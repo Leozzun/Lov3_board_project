@@ -16,7 +16,7 @@
 ## 1. 긴급 정리 (0단계 결정 반영)
 - [x] 비로그인 개인정보 노출 수정: 공개용 회원 DTO 분리, 이메일은 어떤 공개 응답에도 넣지 않음
 - [x] LiveKit 전체 삭제: 백엔드 코드·설정·의존성·Security 규칙, 프론트 화면·라우트·메뉴·패키지
-- [ ] 비밀값 환경변수화: JWT secret(`SPRING_JWT_SECRET`, 없으면 시작 실패), dev DB 비밀번호, compose `MYSQL_ROOT_PASSWORD`, `deploy.yml`의 `.env` 생성 단계, GitHub Secrets 목록 정리
+- [x] 비밀값 환경변수화: JWT secret(`SPRING_JWT_SECRET`, 없으면 시작 실패), dev DB 비밀번호, compose `MYSQL_ROOT_PASSWORD`, `deploy.yml`의 `.env` 생성 단계, GitHub Secrets 목록 정리
 
 ## 2. 공통 기반
 - [ ] Flyway 도입, 운영 DB의 현재 스키마를 baseline으로
@@ -119,3 +119,4 @@
 - 2026-12-05 0단계 결정 반영: 긴급 정리(노출 버그·LiveKit 삭제·비밀값)를 1단계로 추가하고 이후 단계 번호를 하나씩 미룸. 채팅 처리 삭제, Flyway·S3 이전·birth_date·google_place_id·게시판 유지 반영
 - 2026-12-05 1단계 노출 수정: `MemberPublicResDto`(비로그인)·`MemberProfileResDto`(로그인) 분리, 게시글·신청 응답에서 이메일·로그인 ID 제거, 비로그인은 사진·자기소개도 숨김. 프론트 `@id` 표시 제거. 테스트 4/4 통과
 - 2026-12-05 1단계 LiveKit 삭제: 백엔드 Voice 컨트롤러·서비스·설정·의존성·Security 규칙, 프론트 VoiceChat 화면·라우트·메뉴·`livekit-client` 제거. 테스트 4/4 통과
+- 2026-12-05 1단계 비밀값 정리: JWT secret 환경변수 전용(없거나 32바이트 미만이면 시작 실패), dev DB 비밀번호·compose root 비밀번호 환경변수화, deploy.yml에 `MYSQL_ROOT_PASSWORD` 추가, 테스트 전용 더미 secret, `docs/DEPLOY_ENV.md` 작성. 테스트 4/4 통과. 1단계 완료

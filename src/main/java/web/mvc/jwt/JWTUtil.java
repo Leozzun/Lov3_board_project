@@ -21,7 +21,11 @@ public class JWTUtil {
     private final SecretKey secretKey;
 
     // application.properties의 spring.jwt.secret 값을 주입
+    // 비밀키가 비어 있거나 HS256 최소 길이(32바이트)보다 짧으면 앱 시작 단계에서 실패시킴
     public JWTUtil(@Value("${spring.jwt.secret}") String secret) {
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("SPRING_JWT_SECRET 환경변수가 없거나 32바이트보다 짧습니다.");
+        }
         this.secretKey = new SecretKeySpec(
                 secret.getBytes(StandardCharsets.UTF_8),
                 Jwts.SIG.HS256.key().build().getAlgorithm()
