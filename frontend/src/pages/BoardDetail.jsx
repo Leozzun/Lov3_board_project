@@ -180,7 +180,7 @@ export default function BoardDetail() {
               {[
                 { label: '성별', value: author?.gender === 'MALE' ? '남성' : author?.gender === 'FEMALE' ? '여성' : author?.gender || '—' },
                 { label: '나이', value: author?.age ? `${author.age}세` : '—' },
-                { label: '소개', value: author?.introduce || '—' },
+                { label: '소개', value: member ? (author?.introduce || '—') : '로그인 후 볼 수 있어요' },
               ].map(({ label, value }) => (
                 <div key={label} style={{ display: 'grid', gridTemplateColumns: '60px 1fr', padding: '14px 0', borderBottom: '1px solid #f0f0f0' }}>
                   <span style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '1px', textTransform: 'uppercase', color: '#c0c0c0', paddingTop: '1px' }}>{label}</span>
