@@ -37,7 +37,7 @@ services:
     image: ${DOCKER_USERNAME}/lov3-frontend:latest
     container_name: frontend
     ports:
-      - "80:80"                          # 외부에서 80포트로 접근 → Nginx가 처리
+      - "8080:80"                          # 외부에서 80포트로 접근 → Nginx가 처리
     depends_on:
       - backend
     networks:
