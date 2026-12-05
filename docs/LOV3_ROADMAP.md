@@ -25,7 +25,7 @@
 - [ ] 기존 사진 S3 이전: 업로드 API를 S3로 교체, 기존 `/images/...` 파일 이전과 DB URL 갱신
 - [ ] `src/main/resources/static/images` git 추적 제거 + `.gitignore` (S3 이전 후. 먼저 빼면 운영 jar에서 기존 장소 사진이 사라짐)
 - [ ] 공통 오류 응답 형식 확인 (기존 것이 있으면 재사용)
-- [ ] `_reference/`를 `.gitignore`에 추가
+- [x] `_reference/`를 `.gitignore`에 추가
 
 ## 3. 회원가입·인증 (SPEC 1-1, 1-3)
 - [ ] 이메일 인증 코드 발송·검증 (발송 수단 사용자 확인)
