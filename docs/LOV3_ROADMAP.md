@@ -15,12 +15,12 @@
 
 ## 1. 긴급 정리 (0단계 결정 반영)
 - [x] 비로그인 개인정보 노출 수정: 공개용 회원 DTO 분리, 이메일은 어떤 공개 응답에도 넣지 않음
-- [ ] LiveKit 전체 삭제: 백엔드 코드·설정·의존성·Security 규칙, 프론트 화면·라우트·메뉴·패키지
+- [x] LiveKit 전체 삭제: 백엔드 코드·설정·의존성·Security 규칙, 프론트 화면·라우트·메뉴·패키지
 - [ ] 비밀값 환경변수화: JWT secret(`SPRING_JWT_SECRET`, 없으면 시작 실패), dev DB 비밀번호, compose `MYSQL_ROOT_PASSWORD`, `deploy.yml`의 `.env` 생성 단계, GitHub Secrets 목록 정리
 
 ## 2. 공통 기반
 - [ ] Flyway 도입, 운영 DB의 현재 스키마를 baseline으로
-- [ ] 관리자 API 경로 규칙(백엔드 `/admin/**`, 프론트에서는 `/api/admin/**`)과 Security 설정(PATCH 포함), 일반 사용자 403 테스트
+- [ ] 관리자 API 경로 규칙(백엔드 `/admin/**`, 프론트에서는 `/api/admin/**`)과 Security 설정(PATCH 포함), 일반 사용자 403 테스트. `GET /boards/my`가 비로그인 허용이라 500 나는 문제도 같이 수정
 - [ ] S3 업로드 모듈 (업로드, 삭제, 비공개 경로 지원). 버킷·자격 증명은 사용자 확인
 - [ ] 기존 사진 S3 이전: 업로드 API를 S3로 교체, 기존 `/images/...` 파일 이전과 DB URL 갱신
 - [ ] `src/main/resources/static/images` git 추적 제거 + `.gitignore` (S3 이전 후. 먼저 빼면 운영 jar에서 기존 장소 사진이 사라짐)
@@ -118,3 +118,4 @@
 - 2026-12-05 0단계 완료: 현재 구조 조사 → `docs/CURRENT_STRUCTURE.md`. 테스트 1/1·프론트 빌드 통과, 배포는 main 푸시만. 1:1 채팅·댓글 없음, 사진은 로컬 저장, 커밋된 비밀값 발견
 - 2026-12-05 0단계 결정 반영: 긴급 정리(노출 버그·LiveKit 삭제·비밀값)를 1단계로 추가하고 이후 단계 번호를 하나씩 미룸. 채팅 처리 삭제, Flyway·S3 이전·birth_date·google_place_id·게시판 유지 반영
 - 2026-12-05 1단계 노출 수정: `MemberPublicResDto`(비로그인)·`MemberProfileResDto`(로그인) 분리, 게시글·신청 응답에서 이메일·로그인 ID 제거, 비로그인은 사진·자기소개도 숨김. 프론트 `@id` 표시 제거. 테스트 4/4 통과
+- 2026-12-05 1단계 LiveKit 삭제: 백엔드 Voice 컨트롤러·서비스·설정·의존성·Security 규칙, 프론트 VoiceChat 화면·라우트·메뉴·`livekit-client` 제거. 테스트 4/4 통과
