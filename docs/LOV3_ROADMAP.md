@@ -120,3 +120,4 @@
 - 2026-12-05 1단계 노출 수정: `MemberPublicResDto`(비로그인)·`MemberProfileResDto`(로그인) 분리, 게시글·신청 응답에서 이메일·로그인 ID 제거, 비로그인은 사진·자기소개도 숨김. 프론트 `@id` 표시 제거. 테스트 4/4 통과
 - 2026-12-05 1단계 LiveKit 삭제: 백엔드 Voice 컨트롤러·서비스·설정·의존성·Security 규칙, 프론트 VoiceChat 화면·라우트·메뉴·`livekit-client` 제거. 테스트 4/4 통과
 - 2026-12-05 1단계 비밀값 정리: JWT secret 환경변수 전용(없거나 32바이트 미만이면 시작 실패), dev DB 비밀번호·compose root 비밀번호 환경변수화, deploy.yml에 `MYSQL_ROOT_PASSWORD` 추가, 테스트 전용 더미 secret, `docs/DEPLOY_ENV.md` 작성. 테스트 4/4 통과. 1단계 완료
+- 2026-12-06 배포 수정: EC2 디스크 부족으로 백엔드 이미지 pull이 실패했는데 스크립트가 계속 진행해 예전 이미지로 재시작됨. 배포 스크립트에 `set -e`와 `docker image prune -f` 추가

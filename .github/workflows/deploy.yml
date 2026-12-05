@@ -65,8 +65,12 @@ jobs:
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_PRIVATE_KEY }}
           script: |
+            # 명령 하나라도 실패하면 즉시 중단 (pull 실패 시 예전 이미지로 재시작되는 것 방지)
+            set -e
             cd ~/cicd-docker
             docker pull ${{ secrets.DOCKER_USERNAME }}/jwt-app:latest
             docker pull ${{ secrets.DOCKER_USERNAME }}/lov3-frontend:latest
             docker compose down
             docker compose up -d
+            # 새 이미지로 교체되어 태그가 없어진 예전 이미지 정리 (디스크 부족 방지)
+            docker image prune -f
