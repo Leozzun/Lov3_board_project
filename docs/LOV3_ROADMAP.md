@@ -20,7 +20,7 @@
 
 ## 2. 공통 기반
 - [x] Flyway 도입, 운영 DB의 현재 스키마를 baseline으로
-- [ ] 관리자 API 경로 규칙(백엔드 `/admin/**`, 프론트에서는 `/api/admin/**`)과 Security 설정(PATCH 포함), 일반 사용자 403 테스트. `GET /boards/my`가 비로그인 허용이라 500 나는 문제도 같이 수정
+- [x] 관리자 API 경로 규칙(백엔드 `/admin/**`, 프론트에서는 `/api/admin/**`)과 Security 설정(PATCH 포함), 일반 사용자 403 테스트. `GET /boards/my`가 비로그인 허용이라 500 나는 문제도 같이 수정
 - [ ] S3 업로드 모듈 (업로드, 삭제, 비공개 경로 지원). 버킷·자격 증명은 사용자 확인
 - [ ] 기존 사진 S3 이전: 업로드 API를 S3로 교체, 기존 `/images/...` 파일 이전과 DB URL 갱신
 - [ ] `src/main/resources/static/images` git 추적 제거 + `.gitignore` (S3 이전 후. 먼저 빼면 운영 jar에서 기존 장소 사진이 사라짐)
@@ -122,3 +122,4 @@
 - 2026-12-05 1단계 비밀값 정리: JWT secret 환경변수 전용(없거나 32바이트 미만이면 시작 실패), dev DB 비밀번호·compose root 비밀번호 환경변수화, deploy.yml에 `MYSQL_ROOT_PASSWORD` 추가, 테스트 전용 더미 secret, `docs/DEPLOY_ENV.md` 작성. 테스트 4/4 통과. 1단계 완료
 - 2026-12-06 배포 수정: EC2 디스크 부족으로 백엔드 이미지 pull이 실패했는데 스크립트가 계속 진행해 예전 이미지로 재시작됨. 배포 스크립트에 `set -e`와 `docker image prune -f` 추가
 - 2026-12-06 2단계 Flyway: `V1__baseline.sql`(운영 덤프 기준, FK 순서로 재정렬). 빈 MySQL 8.0에서 V1 실행 결과가 기존 스키마와 동일함을 확인, 로컬 DB는 BASELINE으로 기록. 로컬 MySQL은 9.7(운영 8.0)
+- 2026-12-06 2단계 권한: `/admin/**` PATCH 규칙 추가, `GET /boards/my` 로그인 필수(비로그인 500 → 401). `SecurityAccessTest` 7개 추가, 테스트 11/11 통과

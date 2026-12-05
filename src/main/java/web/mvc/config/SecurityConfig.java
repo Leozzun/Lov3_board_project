@@ -87,6 +87,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/members").permitAll()
                 .requestMatchers(HttpMethod.GET, "/members/check").permitAll()
 
+                // 내 게시글 - 로그인 필요 (아래 /boards/** permitAll보다 먼저 와야 함)
+                .requestMatchers(HttpMethod.GET, "/boards/my").authenticated()
+
                 // 게시글 조회, 검색 - 누구나 가능
                 .requestMatchers(HttpMethod.GET, "/boards").permitAll()
                 .requestMatchers(HttpMethod.GET, "/boards/**").permitAll()
@@ -108,6 +111,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/admin/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/admin/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/admin/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/admin/**").hasRole("ADMIN")
 
                 // 나머지 모든 요청 - 로그인 필요
                 .anyRequest().authenticated()
