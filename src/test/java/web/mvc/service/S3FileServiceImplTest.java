@@ -1,0 +1,110 @@
+package web.mvc.service;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockMultipartFile;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import web.mvc.exception.FileException;
+import web.mvc.service.impl.S3FileServiceImpl;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+// 실제 S3 없이 파일 검증과 저장 키 형식만 확인 (S3Client는 Mock)
+class S3FileServiceImplTest {
+
+    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0x10, 'J', 'F', 'I', 'F', 0, 1};
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
+    private static final byte[] WEBP = "RIFF\0\0\0\0WEBPVP8 ".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] GIF = "GIF89a\0\0\0\0\0\0".getBytes(StandardCharsets.US_ASCII);
+
+    private S3Client s3Client;
+    private S3FileService s3FileService;
+
+    @BeforeEach
+    void setUp() {
+        s3Client = mock(S3Client.class);
+        s3FileService = new S3FileServiceImpl(s3Client, mock(S3Presigner.class), "test-bucket", "dev", 60);
+    }
+
+    private MockMultipartFile file(String name, String contentType, byte[] content) {
+        return new MockMultipartFile("file", name, contentType, content);
+    }
+
+    private PutObjectRequest capturePut() {
+        ArgumentCaptor<PutObjectRequest> captor = ArgumentCaptor.forClass(PutObjectRequest.class);
+        verify(s3Client).putObject(captor.capture(), any(RequestBody.class));
+        return captor.getValue();
+    }
+
+    @Test
+    void jpg는_dev_profile_UUID_jpg_키로_저장된다() {
+        String key = s3FileService.upload(file("me.jpeg", "image/jpeg", JPEG), "profile");
+
+        assertThat(key).matches("dev/profile/[0-9a-f\\-]{36}\\.jpg");
+        PutObjectRequest put = capturePut();
+        assertThat(put.bucket()).isEqualTo("test-bucket");
+        assertThat(put.key()).isEqualTo(key);
+        assertThat(put.contentType()).isEqualTo("image/jpeg");
+    }
+
+    @Test
+    void png와_webp도_허용되고_확장자는_실제_형식을_따른다() {
+        // 원래 파일명 확장자와 상관없이 실제 형식으로 저장
+        assertThat(s3FileService.upload(file("a.jpg", "image/jpeg", PNG), "place")).endsWith(".png");
+        assertThat(s3FileService.upload(file("b.png", "image/png", WEBP), "place")).endsWith(".webp");
+    }
+
+    @Test
+    void 확장자만_jpg인_텍스트_파일은_거부() {
+        byte[] text = "hello, not an image".getBytes(StandardCharsets.UTF_8);
+
+        assertThatThrownBy(() -> s3FileService.upload(file("fake.jpg", "image/jpeg", text), "profile"))
+                .isInstanceOf(FileException.class)
+                .hasMessage("jpg, png, webp 이미지만 올릴 수 있습니다.");
+        verify(s3Client, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
+    void gif는_거부() {
+        assertThatThrownBy(() -> s3FileService.upload(file("a.gif", "image/gif", GIF), "profile"))
+                .isInstanceOf(FileException.class);
+    }
+
+    @Test
+    void 용량이_10MB를_넘으면_거부() {
+        byte[] big = Arrays.copyOf(JPEG, 10 * 1024 * 1024 + 1);
+
+        assertThatThrownBy(() -> s3FileService.upload(file("big.jpg", "image/jpeg", big), "profile"))
+                .isInstanceOf(FileException.class)
+                .hasMessage("파일은 10MB 이하만 올릴 수 있습니다.");
+        verify(s3Client, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
+    void 빈_파일은_거부() {
+        assertThatThrownBy(() -> s3FileService.upload(file("empty.jpg", "image/jpeg", new byte[0]), "profile"))
+                .isInstanceOf(FileException.class)
+                .hasMessage("파일이 없습니다.");
+    }
+
+    @Test
+    void 키가_없으면_URL은_null이고_삭제는_아무것도_안_한다() {
+        assertThat(s3FileService.getUrl(null)).isNull();
+        assertThat(s3FileService.getUrl("")).isNull();
+
+        s3FileService.delete(null);
+        verify(s3Client, never()).deleteObject(any(software.amazon.awssdk.services.s3.model.DeleteObjectRequest.class));
+    }
+}

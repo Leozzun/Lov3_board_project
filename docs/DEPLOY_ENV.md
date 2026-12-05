@@ -39,6 +39,24 @@ JWT 키 생성 예: `openssl rand -base64 48`
 
 ---
 
+## 2-1. AWS S3 (2단계에서 추가, 환경변수·Secret 없음)
+
+비밀값이 아니라서 설정 파일에 직접 적음. 콘솔 설정 순서는 `docs/AWS_S3_SETUP.md`.
+
+| 설정 | 위치 | 값 |
+|---|---|---|
+| `aws.region` | `application.properties` | `ap-northeast-2` |
+| `aws.s3.bucket` | `application.properties` | `lov3-uploads-47` |
+| `aws.s3.url-expiration-minutes` | `application.properties` | `60` (서명 URL 유효 시간) |
+| `aws.s3.prefix` | `application-dev.properties` / `application-prod.properties` | `dev` / `prod` |
+| `aws.profile` | `application-dev.properties`만 | `lov3-dev` (`~/.aws`의 로컬 프로필) |
+
+- 운영: `aws.profile`이 없으므로 EC2 IAM 역할(`lov3-ec2-role`)로 자격 증명을 받음. 서버에 AWS 키를 두지 않음.
+  컨테이너에서 역할을 받으려면 EC2 메타데이터 hop limit이 2여야 함.
+- 로컬: `aws configure --profile lov3-dev`로 만든 프로필을 앱이 직접 읽음. 별도 환경변수 필요 없음.
+
+---
+
 ## 3. 주의: 운영 MySQL root 비밀번호
 
 - **현재 운영 DB의 실제 root 비밀번호는 Secret 값과 다름(볼륨 생성 시점 값). 필요하면 ALTER USER로 맞출 것.**
@@ -59,6 +77,7 @@ JWT 키 생성 예: `openssl rand -base64 48`
 
 - 터미널: `SPRING_JWT_SECRET=... MYSQL_PASSWORD=... ./mvnw spring-boot:run`
 - IntelliJ: Run Configuration → Environment variables에 같은 값 입력
+- S3 실제 업로드 확인(선택): `S3_IT=true MYSQL_PASSWORD=... ./mvnw test -Dtest=S3FileServiceIntegrationTest` — `dev/test/`에 올렸다가 지움
 - 로컬 값도 커밋하지 않는다. `.env` 파일을 쓰면 `.gitignore`에 들어 있는지 먼저 확인.
 
 ---

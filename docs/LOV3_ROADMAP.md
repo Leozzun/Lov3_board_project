@@ -21,7 +21,7 @@
 ## 2. 공통 기반
 - [x] Flyway 도입, 운영 DB의 현재 스키마를 baseline으로
 - [x] 관리자 API 경로 규칙(백엔드 `/admin/**`, 프론트에서는 `/api/admin/**`)과 Security 설정(PATCH 포함), 일반 사용자 403 테스트. `GET /boards/my`가 비로그인 허용이라 500 나는 문제도 같이 수정
-- [ ] S3 업로드 모듈 (업로드, 삭제, 비공개 경로 지원). 버킷·자격 증명은 사용자 확인
+- [x] S3 업로드 모듈 (업로드, 삭제, 비공개 경로 지원). 버킷·자격 증명은 사용자 확인
 - [ ] 기존 사진 S3 이전: 업로드 API를 S3로 교체, 기존 `/images/...` 파일 이전과 DB URL 갱신
 - [ ] `src/main/resources/static/images` git 추적 제거 + `.gitignore` (S3 이전 후. 먼저 빼면 운영 jar에서 기존 장소 사진이 사라짐)
 - [x] 공통 오류 응답 형식 확인 (기존 것이 있으면 재사용)
@@ -124,3 +124,4 @@
 - 2026-12-06 2단계 Flyway: `V1__baseline.sql`(운영 덤프 기준, FK 순서로 재정렬). 빈 MySQL 8.0에서 V1 실행 결과가 기존 스키마와 동일함을 확인, 로컬 DB는 BASELINE으로 기록. 로컬 MySQL은 9.7(운영 8.0)
 - 2026-12-06 2단계 권한: `/admin/**` PATCH 규칙 추가, `GET /boards/my` 로그인 필수(비로그인 500 → 401). `SecurityAccessTest` 7개 추가, 테스트 11/11 통과
 - 2026-12-06 2단계 오류 형식: `ErrorResDto`(error, message, method, uri)로 도메인 예외·Spring 기본 예외·500·401/403·로그인 실패 통일. 망가진/만료 토큰은 500 대신 401. `PlaceException` 상태 코드 무시 버그 수정. `ErrorResponseTest` 10개, 테스트 21/21 통과
+- 2026-12-06 2단계 S3 모듈: AWS SDK v2(2.57.13) `S3Config`·`S3FileService`(업로드·서명 URL 1시간·삭제), 파일 시그니처로 jpg/png/webp 판별, 10MB 제한, 키 `{dev|prod}/{dir}/{UUID}.{ext}`. Spring Boot의 httpclient5 버전이 낮아 5.6.4/5.4.3으로 올림. 단위 7개 + 실제 S3 확인(dev/) 통과, 테스트 28/28
