@@ -32,38 +32,38 @@ public class BoardServiceImpl implements BoardService {
     private final PlaceRepository placeRepository;
 
     @Override
-    public Page<BoardResDto> getAllBoards(int page, int size) {
+    public Page<BoardResDto> getAllBoards(int page, int size, boolean loggedIn) {
 
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "boardId"));
 
-        return boardRepository.findAllWithMemberAndPlace(pageable).map(BoardResDto::new);
+        return boardRepository.findAllWithMemberAndPlace(pageable).map(b -> new BoardResDto(b, loggedIn));
     }
 
     @Override
-    public BoardResDto getBoard(Long boardId) {
+    public BoardResDto getBoard(Long boardId, boolean loggedIn) {
 
         Board board = boardRepository.findById(boardId).orElseThrow(() -> new BoardException("글번호 없음"));
 
         board.setViewCount(board.getViewCount() + 1);
 
-        return new BoardResDto(board);
+        return new BoardResDto(board, loggedIn);
     }
 
     @Override
     public List<BoardResDto> getMyBoards(Long memberNo) {
-        return boardRepository.findByMember_MemberNoOrderByBoardIdDesc(memberNo).stream().map(BoardResDto::new).toList();
+        return boardRepository.findByMember_MemberNoOrderByBoardIdDesc(memberNo).stream().map(b -> new BoardResDto(b, true)).toList();
     }
 
     @Override
-    public List<BoardResDto> searchBoards(String keyword) {
+    public List<BoardResDto> searchBoards(String keyword, boolean loggedIn) {
 
-        return boardRepository.searchByKeyword(keyword).stream().map(b -> new BoardResDto(b)).toList();
+        return boardRepository.searchByKeyword(keyword).stream().map(b -> new BoardResDto(b, loggedIn)).toList();
     }
 
     @Override
-    public List<BoardResDto> getBoardsByPlace(Long placeId) {
+    public List<BoardResDto> getBoardsByPlace(Long placeId, boolean loggedIn) {
 
-        return boardRepository.findByPlace_PlaceId(placeId).stream().map(b -> new BoardResDto(b)).toList();
+        return boardRepository.findByPlace_PlaceId(placeId).stream().map(b -> new BoardResDto(b, loggedIn)).toList();
     }
 
     @Override
@@ -82,7 +82,7 @@ public class BoardServiceImpl implements BoardService {
 
         Board saved =  boardRepository.save(board);
 
-        return new BoardResDto(saved);
+        return new BoardResDto(saved, true);
     }
 
     @Override
@@ -97,7 +97,7 @@ public class BoardServiceImpl implements BoardService {
         board.setTitle(boardReqDto.getTitle());
         board.setContent(boardReqDto.getContent());
 
-        return new BoardResDto(board);
+        return new BoardResDto(board, true);
     }
 
     @Override

@@ -23,14 +23,15 @@ public class BoardController {
     @GetMapping
     public ResponseEntity<Page<BoardResDto>> getAllBoards(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(boardService.getAllBoards(page, size));
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        return ResponseEntity.ok(boardService.getAllBoards(page, size, memberDetails != null));
     }
 
     @GetMapping("/{boardId}")
-    public ResponseEntity<BoardResDto> getBoard(@PathVariable Long boardId) {
+    public ResponseEntity<BoardResDto> getBoard(@PathVariable Long boardId, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
 
-        BoardResDto result = boardService.getBoard(boardId);
+        BoardResDto result = boardService.getBoard(boardId, memberDetails != null);
 
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
@@ -41,17 +42,17 @@ public class BoardController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<BoardResDto>> searchBoards(@RequestParam String keyword) {
+    public ResponseEntity<List<BoardResDto>> searchBoards(@RequestParam String keyword, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
 
-        List<BoardResDto> result = boardService.searchBoards(keyword);
+        List<BoardResDto> result = boardService.searchBoards(keyword, memberDetails != null);
 
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
 
     @GetMapping("/place/{placeId}")
-    public ResponseEntity<List<BoardResDto>> getBoardsByPlace(@PathVariable Long placeId) {
+    public ResponseEntity<List<BoardResDto>> getBoardsByPlace(@PathVariable Long placeId, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
 
-        List<BoardResDto> result = boardService.getBoardsByPlace(placeId);
+        List<BoardResDto> result = boardService.getBoardsByPlace(placeId, memberDetails != null);
 
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }

@@ -173,7 +173,6 @@ export default function BoardDetail() {
               <h2 style={{ fontSize: '22px', fontWeight: '800', letterSpacing: '-0.5px', marginTop: '16px', marginBottom: '4px' }}>
                 {author?.name}
               </h2>
-              <p style={{ fontSize: '13px', color: '#a0a0a0' }}>@{author?.id}</p>
             </div>
 
             {/* 프로필 정보 */}

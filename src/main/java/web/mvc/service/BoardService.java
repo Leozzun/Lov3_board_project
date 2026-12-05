@@ -8,15 +8,15 @@ import java.util.List;
 
 public interface BoardService {
 
-    Page<BoardResDto> getAllBoards(int page, int size);
+    Page<BoardResDto> getAllBoards(int page, int size, boolean loggedIn);
 
-    BoardResDto getBoard(Long boardId);
+    BoardResDto getBoard(Long boardId, boolean loggedIn);
 
     List<BoardResDto> getMyBoards(Long memberNo);
 
-    List<BoardResDto> searchBoards(String keyword);
+    List<BoardResDto> searchBoards(String keyword, boolean loggedIn);
 
-    List<BoardResDto> getBoardsByPlace(Long placeId);
+    List<BoardResDto> getBoardsByPlace(Long placeId, boolean loggedIn);
 
     BoardResDto addBoard(BoardReqDto boardReqDto, Long memberNo);
 

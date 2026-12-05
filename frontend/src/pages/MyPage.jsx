@@ -402,7 +402,6 @@ function RequestList({ requests, isReceived, onAccept, onReject, onCancel }) {
                       <p style={{ fontSize: '14px', fontWeight: '600', borderBottom: '1px solid #0a0a0a', display: 'inline' }}>
                         {req.sender?.name}
                       </p>
-                      <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '2px' }}>@{req.sender?.id}</p>
                     </div>
                   </div>
                 </div>
@@ -419,7 +418,7 @@ function RequestList({ requests, isReceived, onAccept, onReject, onCancel }) {
                     <div>
                       <p style={{ fontSize: '14px', fontWeight: '600', borderBottom: '1px solid #0a0a0a', display: 'inline' }}>{req.receiver?.name}</p>
                       <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '2px' }}>
-                        @{req.receiver?.id} · {req.boardTitle || `게시글 #${req.boardId}`}
+                        {req.boardTitle || `게시글 #${req.boardId}`}
                       </p>
                     </div>
                   </div>
@@ -464,7 +463,6 @@ function RequestList({ requests, isReceived, onAccept, onReject, onCancel }) {
               <h2 style={{ fontSize: '22px', fontWeight: '800', letterSpacing: '-0.5px', marginTop: '16px', marginBottom: '4px' }}>
                 {profileTarget.name}
               </h2>
-              <p style={{ fontSize: '13px', color: '#a0a0a0' }}>@{profileTarget.id}</p>
             </div>
 
             <div style={{ borderTop: '1px solid #e8e8e8' }}>
