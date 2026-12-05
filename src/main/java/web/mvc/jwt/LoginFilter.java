@@ -5,12 +5,14 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import web.mvc.domain.Member;
+import web.mvc.dto.common.ErrorResDto;
 import web.mvc.security.CustomMemberDetails;
 
 import java.io.IOException;
@@ -101,9 +103,7 @@ public class LoginFilter extends UsernamePasswordAuthenticationFilter {
         response.setContentType("application/json;charset=UTF-8");
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 
-        Map<String, String> result = new HashMap<>();
-        result.put("message", "아이디 또는 비밀번호가 올바르지 않습니다.");
-        result.put("error", "UNAUTHORIZED");
+        ErrorResDto result = new ErrorResDto(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다.", request);
 
         response.getWriter().write(new Gson().toJson(result));
     }

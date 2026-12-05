@@ -13,7 +13,7 @@ public class PlaceException extends RuntimeException {
 
     public PlaceException(String message, HttpStatus httpStatus) {
         super(message);
-        this.httpStatus = HttpStatus.BAD_REQUEST;
+        this.httpStatus = httpStatus;
     }
 
     public HttpStatus getStatus() {

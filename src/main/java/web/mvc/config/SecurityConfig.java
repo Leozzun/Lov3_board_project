@@ -1,9 +1,11 @@
 package web.mvc.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -18,6 +20,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import web.mvc.dto.common.ErrorResDto;
 import web.mvc.jwt.JWTFilter;
 import web.mvc.jwt.JWTUtil;
 import web.mvc.jwt.LoginFilter;
@@ -37,6 +40,7 @@ public class SecurityConfig {
 
     private final AuthenticationConfiguration authenticationConfiguration;
     private final JWTUtil jwtUtil;
+    private final ObjectMapper objectMapper;
 
     // CORS 설정 Bean - HandlerMappingIntrospector 의존 제거
     @Bean
@@ -126,12 +130,14 @@ public class SecurityConfig {
                 .authenticationEntryPoint((request, response, e) -> {
                     response.setStatus(401);
                     response.setContentType("application/json;charset=UTF-8");
-                    response.getWriter().write("{\"error\":\"UNAUTHORIZED\",\"message\":\"로그인이 필요합니다.\",\"method\":\"" + request.getMethod() + "\",\"uri\":\"" + request.getRequestURI() + "\"}");
+                    response.getWriter().write(objectMapper.writeValueAsString(
+                            new ErrorResDto(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.", request)));
                 })
                 .accessDeniedHandler((request, response, e) -> {
                     response.setStatus(403);
                     response.setContentType("application/json;charset=UTF-8");
-                    response.getWriter().write("{\"error\":\"FORBIDDEN\",\"message\":\"권한이 없습니다.\",\"method\":\"" + request.getMethod() + "\",\"uri\":\"" + request.getRequestURI() + "\"}");
+                    response.getWriter().write(objectMapper.writeValueAsString(
+                            new ErrorResDto(HttpStatus.FORBIDDEN, "권한이 없습니다.", request)));
                 })
         );
 
@@ -141,7 +147,7 @@ public class SecurityConfig {
         loginFilter.setFilterProcessesUrl("/login");
 
         // 필터 순서: JWTFilter → LoginFilter
-        http.addFilterBefore(new JWTFilter(jwtUtil), LoginFilter.class);
+        http.addFilterBefore(new JWTFilter(jwtUtil, objectMapper), LoginFilter.class);
         http.addFilterAt(loginFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

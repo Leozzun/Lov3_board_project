@@ -24,7 +24,7 @@
 - [ ] S3 업로드 모듈 (업로드, 삭제, 비공개 경로 지원). 버킷·자격 증명은 사용자 확인
 - [ ] 기존 사진 S3 이전: 업로드 API를 S3로 교체, 기존 `/images/...` 파일 이전과 DB URL 갱신
 - [ ] `src/main/resources/static/images` git 추적 제거 + `.gitignore` (S3 이전 후. 먼저 빼면 운영 jar에서 기존 장소 사진이 사라짐)
-- [ ] 공통 오류 응답 형식 확인 (기존 것이 있으면 재사용)
+- [x] 공통 오류 응답 형식 확인 (기존 것이 있으면 재사용)
 - [x] `_reference/`를 `.gitignore`에 추가
 
 ## 3. 회원가입·인증 (SPEC 1-1, 1-3)
@@ -123,3 +123,4 @@
 - 2026-12-06 배포 수정: EC2 디스크 부족으로 백엔드 이미지 pull이 실패했는데 스크립트가 계속 진행해 예전 이미지로 재시작됨. 배포 스크립트에 `set -e`와 `docker image prune -f` 추가
 - 2026-12-06 2단계 Flyway: `V1__baseline.sql`(운영 덤프 기준, FK 순서로 재정렬). 빈 MySQL 8.0에서 V1 실행 결과가 기존 스키마와 동일함을 확인, 로컬 DB는 BASELINE으로 기록. 로컬 MySQL은 9.7(운영 8.0)
 - 2026-12-06 2단계 권한: `/admin/**` PATCH 규칙 추가, `GET /boards/my` 로그인 필수(비로그인 500 → 401). `SecurityAccessTest` 7개 추가, 테스트 11/11 통과
+- 2026-12-06 2단계 오류 형식: `ErrorResDto`(error, message, method, uri)로 도메인 예외·Spring 기본 예외·500·401/403·로그인 실패 통일. 망가진/만료 토큰은 500 대신 401. `PlaceException` 상태 코드 무시 버그 수정. `ErrorResponseTest` 10개, 테스트 21/21 통과
