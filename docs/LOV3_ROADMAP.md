@@ -28,10 +28,10 @@
 - [x] `_reference/`를 `.gitignore`에 추가
 
 ## 3. 회원가입·인증 (SPEC 1-1, 1-3)
-- [ ] 이메일 인증 코드 발송·검증 (발송 수단 사용자 확인)
+- [x] 이메일 인증 코드 발송·검증 (Gmail SMTP, `EmailSender` 인터페이스로 SES 교체 가능)
 - [ ] 가입 입력 확장: 성별, 생년월일(`birth_date`, 만 19세 미만 거부), 약관 동의 기록. `name` 컬럼은 유지하고 화면에서 "닉네임"으로 표시
 - [ ] 기존 회원: `birth_date`가 없으면 다음 로그인 때 입력받기
-- [ ] 시작 전 정리: EC2의 예전 업로드 볼륨(`<프로젝트>_upload-images`) 삭제 — 2-7에서 컨테이너 연결만 끊고 남겨둠. 사본: `~/backup/<날짜>/upload-images.tgz`, S3 `prod/legacy/`. 명령은 `docs/DEPLOY_ENV.md` 7장
+- [x] 시작 전 정리: EC2의 예전 업로드 볼륨(`<프로젝트>_upload-images`) 삭제 — 2-7에서 컨테이너 연결만 끊고 남겨둠. 사본: `~/backup/<날짜>/upload-images.tgz`, S3 `prod/legacy/`. 명령은 `docs/DEPLOY_ENV.md` 7장
 - [ ] 탈퇴 시 개인정보 삭제 (S3 프로필 사진 삭제 포함) [미확정: `legacy/` 프로필 사진도 지울지 — 사진 교체 때는 `legacy/` 제외]
 
 ## 4. 지역과 프로필 확장 (SPEC 2)
@@ -134,3 +134,5 @@
 - 2026-12-06 2단계 사진 S3 운영 반영: 백업(DB 덤프·볼륨 tar) → prod/legacy/ 업로드 → 한글 샘플 10개 NFC/NFD 보정 → missing=0 → 배포. V2 적용(images_left 0), 서명 URL 200, 권한 오류 없음, 화면·업로드(1MB 이상) 정상. 호스트 Nginx 12M 적용
 - 2026-12-06 2단계 로컬 사진 경로 정리: `WebMvcConfig`(/images/** 매핑)·`file.upload-dir`·Security `/images/**` 허용·프론트 Nginx `/images/`·Vite 프록시 제거, compose에서 `upload-images` 마운트 제거(EC2 볼륨은 3단계에서 삭제), `static/images` git 추적 해제(로컬 파일 유지) + pom에서 빌드 제외(로컬 jar에 남아 /images/**로 제공되던 문제, jar 104→68MB). 테스트 40/40. 2-6 롤백 기간 종료
 - 2026-12-06 2단계 완료: 운영 확인(백엔드 볼륨 연결 없음, /images/** 401, 사진 표시·업로드 정상), 2-6 롤백용 이미지 삭제(디스크 여유 12GB)
+- 2026-12-06 3단계 시작 전 정리: EC2 upload-images 볼륨 삭제(사용자, 백업 tar 확인)
+- 2026-12-06 3-1 이메일 인증: `V3__email_verification.sql`, 발송·확인 API(`/members/email-verifications`, `/verify`), 6자리·10분·SHA-256 해시 저장, 이메일 1분/24시간 5회, IP 1시간 10회/24시간 30회(내부망 IP면 건너뜀+경고), 틀린 코드 5회, 가입 여부 비노출. 운영 Gmail SMTP·dev 로그 출력, 진짜 IP는 X-Forwarded-For(native). 시도 횟수가 예외 롤백으로 저장 안 되던 문제 수정(noRollbackFor). 테스트 54/54

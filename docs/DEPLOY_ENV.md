@@ -15,6 +15,8 @@
 | `MYSQL_USER` | 앱용 DB 계정 | |
 | `MYSQL_PASSWORD` | 앱용 DB 비밀번호 | |
 | `MYSQL_ROOT_PASSWORD` | MySQL 컨테이너 root 비밀번호 | **1단계에서 추가.** 아래 3번 주의 참고 |
+| `MAIL_USERNAME` | 인증 메일 발송 Gmail 계정 (메일 전용 계정) | **3단계에서 추가.** 없으면 백엔드가 시작 단계에서 실패 |
+| `MAIL_PASSWORD` | 위 계정의 Gmail **앱 비밀번호** (계정 비밀번호 아님) | **3단계에서 추가** |
 | `DOCKER_USERNAME` | Docker Hub 사용자 이름 | |
 | `DOCKER_ACCESS_TOKEN` | Docker Hub 토큰 | 빌드·푸시에만 사용 (`.env`에는 안 들어감) |
 | `EC2_HOST` | 배포 서버 주소 | |
@@ -35,7 +37,7 @@ JWT 키 생성 예: `openssl rand -base64 48`
 | 서비스 | 환경변수 | 쓰는 곳 |
 |---|---|---|
 | `db` (mysql) | `MYSQL_ROOT_PASSWORD`, `MYSQL_USER`, `MYSQL_PASSWORD` | MySQL 이미지 초기화 |
-| `backend` | `SPRING_JWT_SECRET`, `MYSQL_URL`, `MYSQL_USER`, `MYSQL_PASSWORD`, `SPRING_PROFILES_ACTIVE=prod` | `application.properties`, `application-prod.properties` |
+| `backend` | `SPRING_JWT_SECRET`, `MYSQL_URL`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `SPRING_PROFILES_ACTIVE=prod` | `application.properties`, `application-prod.properties` |
 
 ---
 
@@ -77,6 +79,7 @@ JWT 키 생성 예: `openssl rand -base64 48`
 
 - 터미널: `SPRING_JWT_SECRET=... MYSQL_PASSWORD=... ./mvnw spring-boot:run`
 - IntelliJ: Run Configuration → Environment variables에 같은 값 입력
+- 메일: dev 프로필은 실제로 보내지 않고 내용을 로그로 출력(`LogEmailSender`) → 인증 코드는 앱 로그에서 `[DEV 메일]`로 확인. 메일 환경변수 필요 없음
 - S3 실제 업로드 확인(선택): `S3_IT=true MYSQL_PASSWORD=... ./mvnw test -Dtest=S3FileServiceIntegrationTest` — `dev/test/`에 올렸다가 지움
 - 로컬 값도 커밋하지 않는다. `.env` 파일을 쓰면 `.gitignore`에 들어 있는지 먼저 확인.
 
@@ -310,3 +313,39 @@ ls -lh ~/backup/*/upload-images.tgz
 VOL=$(docker volume ls -q | grep upload-images) && echo $VOL && docker volume rm $VOL
 ```
 - 컨테이너에 연결돼 있으면 `volume is in use` 오류가 나며 지워지지 않음 → 7-1에서 연결 해제를 먼저 확인.
+
+---
+
+## 8. 3-1 배포 전후 확인 (이메일 인증 코드)
+
+### 8-1. 배포 전: 호스트 Nginx가 진짜 사용자 IP를 넘기는지 (IP별 발송 제한에 필요)
+요청 흐름이 호스트 Nginx → 프론트 컨테이너 Nginx → 백엔드라서, 백엔드는 `X-Forwarded-For` 헤더로 사용자 IP를 찾는다
+(`server.forward-headers-strategy=native`: Tomcat이 내부망 프록시를 건너뛰고 첫 외부 IP를 사용 → 헤더 위조는 무시됨).
+호스트 Nginx가 이 헤더를 붙이지 않으면 모든 요청이 Docker 내부 IP로 보여서 **IP 제한이 꺼진 채로 동작**한다(사이트 전체 차단은 안 되게 막아둠, 경고 로그만 남음).
+```
+sudo nginx -T 2>/dev/null | grep -nE "^# configuration file|listen|proxy_pass|X-Forwarded-For"
+```
+- 443 server 블록의 `proxy_pass http://...:8080` 근처에 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`가 있으면 됨.
+- 없으면 그 `location` 안에 위 한 줄 추가 → `sudo nginx -t && sudo systemctl reload nginx` (6-4-1과 같은 파일)
+
+### 8-2. 배포 후
+백엔드가 메일 설정을 받고 떴는지 (`MAIL_USERNAME`이 없으면 `Could not resolve placeholder 'MAIL_USERNAME'`로 시작 실패):
+```
+docker logs backend 2>&1 | grep -E "Started Lov3|MAIL_|Migrating schema|Successfully applied"
+```
+→ `Migrating schema ... "3 - email verification"`, `Started ...`
+실제 발송 확인 (본인 메일 주소로, 1분에 1번·하루 5번 제한 있음):
+```
+curl -s -X POST localhost:8087/members/email-verifications -H "Content-Type: application/json" -d '{"email":"본인메일@example.com"}'
+```
+→ `{"message":"인증 코드를 보냈어요..."}` + 메일 도착. 실패하면 `docker logs backend 2>&1 | grep -A3 "인증 메일 발송 실패"`
+(Gmail 앱 비밀번호가 틀리면 `AuthenticationFailedException`)
+사용자 IP가 제대로 기록되는지 — 사이트(브라우저)에서 한 번 발송한 뒤:
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT request_ip, reg_date FROM email_verification ORDER BY verification_id DESC LIMIT 3;"'
+```
+→ 브라우저로 보낸 행의 `request_ip`가 내 공인 IP(`172.`·`10.`·`127.` 아님)면 정상. 위 curl로 보낸 행은 서버 안에서 보낸 것이라 내부 IP로 찍히는 게 정상.
+```
+docker logs backend 2>&1 | grep "IP 제한을 건너뜀" | tail -3
+```
+→ 브라우저 요청에 대해 이 경고가 나오면 8-1 확인

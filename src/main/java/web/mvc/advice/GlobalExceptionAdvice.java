@@ -14,6 +14,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import web.mvc.dto.common.ErrorResDto;
 import web.mvc.exception.BoardException;
 import web.mvc.exception.DateRequestException;
+import web.mvc.exception.EmailVerificationException;
 import web.mvc.exception.FileException;
 import web.mvc.exception.MemberException;
 import web.mvc.exception.PlaceException;
@@ -21,7 +22,7 @@ import web.mvc.exception.PlaceException;
 /**
  * 전역 예외 처리 - 모든 오류 응답을 ErrorResDto 형식으로 통일
  *
- * 1. 도메인 예외(Member/Board/Place/DateRequest/File): 예외에 담긴 상태 코드 + 메시지
+ * 1. 도메인 예외(Member/Board/Place/DateRequest/File/EmailVerification): 예외에 담긴 상태 코드 + 메시지
  * 2. Spring MVC 기본 예외(잘못된 JSON, 파라미터 누락, 없는 URL, 지원 안 하는 메서드, 업로드 용량 초과 등):
  *    ResponseEntityExceptionHandler가 알맞은 상태 코드를 정하고, handleExceptionInternal에서 형식만 바꿈
  * 3. 그 밖의 예외: 500. 내부 오류 내용은 응답에 넣지 않고 로그에만 남김
@@ -56,6 +57,12 @@ public class GlobalExceptionAdvice extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(FileException.class)
     public ResponseEntity<ErrorResDto> handleFileException(FileException e, HttpServletRequest request) {
+
+        return ResponseEntity.status(e.getStatus()).body(new ErrorResDto(e.getStatus(), e.getMessage(), request));
+    }
+
+    @ExceptionHandler(EmailVerificationException.class)
+    public ResponseEntity<ErrorResDto> handleEmailVerificationException(EmailVerificationException e, HttpServletRequest request) {
 
         return ResponseEntity.status(e.getStatus()).body(new ErrorResDto(e.getStatus(), e.getMessage(), request));
     }

@@ -1,0 +1,40 @@
+package web.mvc.controller;
+
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import web.mvc.dto.emailVerification.EmailVerificationReqDto;
+import web.mvc.service.EmailVerificationService;
+
+import java.util.Map;
+
+// 가입 전 이메일 인증 (로그인 불필요)
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/members/email-verifications")
+public class EmailVerificationController {
+
+    private final EmailVerificationService emailVerificationService;
+
+    // 인증 코드 발송. 운영에서는 request.getRemoteAddr()가 X-Forwarded-For로 찾은 진짜 사용자 IP
+    @PostMapping
+    public ResponseEntity<Map<String, String>> sendCode(@RequestBody EmailVerificationReqDto dto, HttpServletRequest request) {
+
+        emailVerificationService.sendCode(dto.getEmail(), request.getRemoteAddr());
+
+        return ResponseEntity.ok(Map.of("message", "인증 코드를 보냈어요. 10분 안에 입력해 주세요."));
+    }
+
+    // 인증 코드 확인
+    @PostMapping("/verify")
+    public ResponseEntity<Map<String, String>> verifyCode(@RequestBody EmailVerificationReqDto dto) {
+
+        emailVerificationService.verifyCode(dto.getEmail(), dto.getCode());
+
+        return ResponseEntity.ok(Map.of("message", "이메일 인증이 완료됐어요."));
+    }
+}

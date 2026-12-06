@@ -91,6 +91,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/members").permitAll()
                 .requestMatchers(HttpMethod.GET, "/members/check").permitAll()
 
+                // 이메일 인증 코드 발송·확인 - 누구나 가능 (가입 전 단계)
+                .requestMatchers(HttpMethod.POST, "/members/email-verifications", "/members/email-verifications/verify").permitAll()
+
                 // 내 게시글 - 로그인 필요 (아래 /boards/** permitAll보다 먼저 와야 함)
                 .requestMatchers(HttpMethod.GET, "/boards/my").authenticated()
 

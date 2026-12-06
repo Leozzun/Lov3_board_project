@@ -1,0 +1,25 @@
+package web.mvc.repository;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import web.mvc.domain.EmailVerification;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+public interface EmailVerificationRepository extends JpaRepository<EmailVerification, Long> {
+
+    // 이 이메일로 가장 최근에 보낸 코드 (재발송 간격 확인)
+    Optional<EmailVerification> findFirstByEmailOrderByVerificationIdDesc(String email);
+
+    // 가장 최근 코드를 잠그고 조회 (코드 확인 시 시도 횟수를 동시에 올리지 못하게)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<EmailVerification> findTopByEmailOrderByVerificationIdDesc(String email);
+
+    // 기간 안에 이 이메일로 보낸 횟수
+    long countByEmailAndRegDateAfter(String email, LocalDateTime after);
+
+    // 기간 안에 이 IP에서 요청한 발송 횟수
+    long countByRequestIpAndRegDateAfter(String requestIp, LocalDateTime after);
+}

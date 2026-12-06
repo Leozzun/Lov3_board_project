@@ -89,6 +89,12 @@
             <artifactId>flyway-mysql</artifactId>
         </dependency>
 
+        <!-- 메일 발송 (가입 인증 코드, JavaMailSender) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- AWS S3 (사진 저장) -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
