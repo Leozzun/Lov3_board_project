@@ -22,13 +22,14 @@ public class BoardResDto {
     private LocalDateTime updateDate;
 
     // loggedIn: 보는 사람이 로그인했는지 (비로그인이면 공개 프로필만)
-    public BoardResDto(Board board, boolean loggedIn) {
+    // writerImgUrl, placeImgUrl: 서비스에서 만든 서명 URL
+    public BoardResDto(Board board, boolean loggedIn, String writerImgUrl, String placeImgUrl) {
         this.boardId = board.getBoardId();
         this.title = board.getTitle();
         this.content = board.getContent();
         this.viewCount = board.getViewCount();
-        this.member = loggedIn ? new MemberProfileResDto(board.getMember()) : new MemberPublicResDto(board.getMember());
-        this.place = new PlaceResDto(board.getPlace());
+        this.member = loggedIn ? new MemberProfileResDto(board.getMember(), writerImgUrl) : new MemberPublicResDto(board.getMember());
+        this.place = new PlaceResDto(board.getPlace(), placeImgUrl);
         this.regDate = board.getRegDate();
         this.updateDate = board.getUpdateDate();
     }

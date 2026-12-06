@@ -17,6 +17,7 @@ import web.mvc.repository.BoardRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.repository.PlaceRepository;
 import web.mvc.service.BoardService;
+import web.mvc.service.S3FileService;
 
 import java.util.List;
 
@@ -31,12 +32,14 @@ public class BoardServiceImpl implements BoardService {
 
     private final PlaceRepository placeRepository;
 
+    private final S3FileService s3FileService;
+
     @Override
     public Page<BoardResDto> getAllBoards(int page, int size, boolean loggedIn) {
 
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "boardId"));
 
-        return boardRepository.findAllWithMemberAndPlace(pageable).map(b -> new BoardResDto(b, loggedIn));
+        return boardRepository.findAllWithMemberAndPlace(pageable).map(b -> toResDto(b, loggedIn));
     }
 
     @Override
@@ -46,24 +49,24 @@ public class BoardServiceImpl implements BoardService {
 
         board.setViewCount(board.getViewCount() + 1);
 
-        return new BoardResDto(board, loggedIn);
+        return toResDto(board, loggedIn);
     }
 
     @Override
     public List<BoardResDto> getMyBoards(Long memberNo) {
-        return boardRepository.findByMember_MemberNoOrderByBoardIdDesc(memberNo).stream().map(b -> new BoardResDto(b, true)).toList();
+        return boardRepository.findByMember_MemberNoOrderByBoardIdDesc(memberNo).stream().map(b -> toResDto(b, true)).toList();
     }
 
     @Override
     public List<BoardResDto> searchBoards(String keyword, boolean loggedIn) {
 
-        return boardRepository.searchByKeyword(keyword).stream().map(b -> new BoardResDto(b, loggedIn)).toList();
+        return boardRepository.searchByKeyword(keyword).stream().map(b -> toResDto(b, loggedIn)).toList();
     }
 
     @Override
     public List<BoardResDto> getBoardsByPlace(Long placeId, boolean loggedIn) {
 
-        return boardRepository.findByPlace_PlaceId(placeId).stream().map(b -> new BoardResDto(b, loggedIn)).toList();
+        return boardRepository.findByPlace_PlaceId(placeId).stream().map(b -> toResDto(b, loggedIn)).toList();
     }
 
     @Override
@@ -82,7 +85,7 @@ public class BoardServiceImpl implements BoardService {
 
         Board saved =  boardRepository.save(board);
 
-        return new BoardResDto(saved, true);
+        return toResDto(saved, true);
     }
 
     @Override
@@ -97,7 +100,7 @@ public class BoardServiceImpl implements BoardService {
         board.setTitle(boardReqDto.getTitle());
         board.setContent(boardReqDto.getContent());
 
-        return new BoardResDto(board, true);
+        return toResDto(board, true);
     }
 
     @Override
@@ -111,5 +114,11 @@ public class BoardServiceImpl implements BoardService {
             throw new BoardException("권한 없음");
         }
     }
-}
 
+    // 게시글 응답 DTO 생성 (사진 키 → 서명 URL). 비로그인이면 작성자 사진은 내려주지 않으므로 URL도 만들지 않음
+    private BoardResDto toResDto(Board board, boolean loggedIn) {
+        String writerImgUrl = loggedIn ? s3FileService.getUrl(board.getMember().getProfileImg()) : null;
+        String placeImgUrl = s3FileService.getUrl(board.getPlace().getPlaceImg());
+        return new BoardResDto(board, loggedIn, writerImgUrl, placeImgUrl);
+    }
+}

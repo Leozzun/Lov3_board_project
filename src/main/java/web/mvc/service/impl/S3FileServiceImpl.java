@@ -19,17 +19,23 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * S3 파일 저장
- * - 저장 위치(키): {prefix}/{dir}/{UUID}.{확장자}  예) prod/profile/3f2a...e1.jpg
- * - prefix는 dev(로컬) / prod(운영)
+ * - DB에 저장하는 키: {dir}/{UUID}.{확장자}  예) profile/3f2a...e1.jpg  (기존 사진은 legacy/원래파일명)
+ * - 실제 S3 위치: {prefix}/{키}  예) prod/profile/3f2a...e1.jpg
+ * - prefix는 dev(로컬) / prod(운영). DB 값에 넣지 않아서 같은 DB 값이 어느 환경에서나 통함
  * - 버킷은 비공개. 화면에서 볼 때는 getUrl()로 만든 서명 URL 사용
  */
 @Service
 public class S3FileServiceImpl implements S3FileService {
 
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;   // 10MB
+
+    // upload()가 만드는 키의 파일명 부분: UUID.확장자
+    private static final Pattern UPLOADED_FILE_NAME =
+            Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp)");
 
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
@@ -62,11 +68,11 @@ public class S3FileServiceImpl implements S3FileService {
         // 확장자·Content-Type은 클라이언트가 바꿀 수 있으므로 파일 앞부분으로 실제 형식 확인
         ImageType type = detectImageType(file);
 
-        String key = prefix + "/" + dir + "/" + UUID.randomUUID() + "." + type.extension;
+        String key = dir + "/" + UUID.randomUUID() + "." + type.extension;
 
         PutObjectRequest request = PutObjectRequest.builder()
                 .bucket(bucket)
-                .key(key)
+                .key(s3Key(key))
                 .contentType(type.contentType)
                 .build();
 
@@ -88,7 +94,7 @@ public class S3FileServiceImpl implements S3FileService {
 
         GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
                 .signatureDuration(urlExpiration)
-                .getObjectRequest(GetObjectRequest.builder().bucket(bucket).key(key).build())
+                .getObjectRequest(GetObjectRequest.builder().bucket(bucket).key(s3Key(key)).build())
                 .build();
 
         return s3Presigner.presignGetObject(presignRequest).url().toString();
@@ -101,7 +107,30 @@ public class S3FileServiceImpl implements S3FileService {
             return;
         }
 
-        s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
+        s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(s3Key(key)).build());
+    }
+
+    @Override
+    public String validateImageKey(String currentKey, String requestedKey, String dir) {
+
+        if (requestedKey == null || requestedKey.isBlank()) {
+            return null;
+        }
+        if (requestedKey.equals(currentKey)) {
+            return currentKey;
+        }
+
+        String expectedStart = dir + "/";
+        if (!requestedKey.startsWith(expectedStart)
+                || !UPLOADED_FILE_NAME.matcher(requestedKey.substring(expectedStart.length())).matches()) {
+            throw new FileException("업로드한 사진만 등록할 수 있습니다.");
+        }
+        return requestedKey;
+    }
+
+    // DB 키 → 실제 S3 위치
+    private String s3Key(String key) {
+        return prefix + "/" + key;
     }
 
     // 허용하는 이미지 형식

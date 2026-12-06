@@ -49,13 +49,14 @@ class S3FileServiceImplTest {
     }
 
     @Test
-    void jpg는_dev_profile_UUID_jpg_키로_저장된다() {
+    void jpg는_profile_UUID_jpg_키를_돌려주고_S3에는_dev_경로로_저장된다() {
         String key = s3FileService.upload(file("me.jpeg", "image/jpeg", JPEG), "profile");
 
-        assertThat(key).matches("dev/profile/[0-9a-f\\-]{36}\\.jpg");
+        // DB에 저장할 키에는 dev/·prod/가 없음
+        assertThat(key).matches("profile/[0-9a-f\\-]{36}\\.jpg");
         PutObjectRequest put = capturePut();
         assertThat(put.bucket()).isEqualTo("test-bucket");
-        assertThat(put.key()).isEqualTo(key);
+        assertThat(put.key()).isEqualTo("dev/" + key);
         assertThat(put.contentType()).isEqualTo("image/jpeg");
     }
 
@@ -106,5 +107,42 @@ class S3FileServiceImplTest {
 
         s3FileService.delete(null);
         verify(s3Client, never()).deleteObject(any(software.amazon.awssdk.services.s3.model.DeleteObjectRequest.class));
+    }
+
+    @Test
+    void 사진_키_검사_빈_값은_null() {
+        assertThat(s3FileService.validateImageKey("legacy/a.jpg", "", "place")).isNull();
+        assertThat(s3FileService.validateImageKey(null, null, "place")).isNull();
+    }
+
+    @Test
+    void 사진_키_검사_지금_값을_그대로_보내면_통과() {
+        assertThat(s3FileService.validateImageKey("legacy/피크닉.jpg", "legacy/피크닉.jpg", "place"))
+                .isEqualTo("legacy/피크닉.jpg");
+    }
+
+    @Test
+    void 사진_키_검사_업로드로_만든_키로_바꾸면_통과() {
+        String uploaded = s3FileService.upload(file("a.png", "image/png", PNG), "place");
+
+        assertThat(s3FileService.validateImageKey("legacy/피크닉.jpg", uploaded, "place")).isEqualTo(uploaded);
+    }
+
+    @Test
+    void 사진_키_검사_임의_URL_다른_폴더_다른_legacy_사진은_거부() {
+        String profileKey = s3FileService.upload(file("a.jpg", "image/jpeg", JPEG), "profile");
+
+        for (String bad : new String[]{
+                "https://evil.example.com/a.jpg",       // 임의 URL
+                "/images/피크닉.jpg",                    // 예전 로컬 경로
+                "legacy/다른사람.jpg",                    // 다른 legacy 사진
+                profileKey,                              // 다른 폴더(profile)의 키를 장소에 사용
+                "place/../profile/x.jpg",                // 경로 조작
+                "place/not-a-uuid.jpg"}) {
+            assertThatThrownBy(() -> s3FileService.validateImageKey("legacy/피크닉.jpg", bad, "place"))
+                    .as(bad)
+                    .isInstanceOf(FileException.class)
+                    .hasMessage("업로드한 사진만 등록할 수 있습니다.");
+        }
     }
 }

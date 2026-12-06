@@ -86,3 +86,118 @@ JWT 키 생성 예: `openssl rand -base64 48`
 
 - LiveKit api-key / api-secret: 기능 삭제(1단계)와 함께 설정에서 제거. git 히스토리에 남아 있으므로 LiveKit 콘솔에서 키 폐기(사용자 담당).
 - `application.properties`의 JWT 기본 secret, `application-dev.properties`의 DB 비밀번호, `docker-compose.yml`의 root 비밀번호: 환경변수로 변경(1단계).
+
+---
+
+## 6. 2-6 배포 절차: 사진을 로컬 디스크에서 S3로 이전
+
+이 배포에서 Flyway `V2`가 DB의 `/images/파일명`을 `legacy/파일명`(S3 키)으로 바꾼다.
+그 전에 기존 파일을 S3 `prod/legacy/`에 올려두고, 빠진 파일이 0개인지 확인한 뒤 배포한다.
+
+EC2에서 root로, **한 줄씩** 실행. 순서를 지킬 것.
+
+### 6-0. 변수 준비
+```
+BK=~/backup/$(date +%Y%m%d-%H%M) && mkdir -p $BK && echo $BK
+```
+```
+VOL=$(docker volume ls -q | grep upload-images) && echo $VOL
+```
+```
+D=$(docker inspect backend --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}') && echo $D
+```
+```
+U=$(grep DOCKER_USERNAME $D/.env | cut -d= -f2) && echo $U
+```
+- `VOL`은 업로드 볼륨 이름(예: `cicd-docker_upload-images`), `D`는 `docker-compose.yml`이 있는 폴더.
+- 새 터미널을 열면 변수가 사라지므로 이 4줄을 다시 실행 (`BK`는 기존 폴더 경로를 직접 넣기: `ls ~/backup`).
+
+### 6-1. 배포 전 백업 (저장 위치: EC2 `~/backup/<날짜-시각>/`)
+DB 전체 덤프(데이터 포함). root 비밀번호가 Secret과 달라서 앱 계정(`MYSQL_USER`)으로 덤프:
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa' | gzip > $BK/jpa-full.sql.gz
+```
+업로드 볼륨 tar:
+```
+docker run --rm -v $VOL:/data:ro -v $BK:/backup alpine:3.20 tar czf /backup/upload-images.tgz -C /data .
+```
+확인 (파일 크기가 0이 아니고, 덤프에 INSERT가 있고, tar에 파일이 21개 + `./`):
+```
+ls -lh $BK && gunzip -c $BK/jpa-full.sql.gz | grep -c "INSERT INTO" && tar tzf $BK/upload-images.tgz | wc -l
+```
+(선택) 서버 밖에도 보관 — S3 `prod/backup/` (비공개 버킷, IAM 역할 사용):
+```
+docker run --rm -v $BK:/backup:ro amazon/aws-cli:2.40.4 s3 cp /backup s3://lov3-uploads-47/prod/backup/$(basename $BK)/ --recursive --only-show-errors
+```
+
+### 6-2. 롤백용 이미지 태그 (지금 돌고 있는 버전을 보관)
+```
+docker tag $U/jwt-app:latest $U/jwt-app:rollback && docker tag $U/lov3-frontend:latest $U/lov3-frontend:rollback && docker images | grep rollback
+```
+- 배포 스크립트의 `docker image prune -f`는 태그 없는 이미지만 지우므로 `rollback` 태그는 남는다.
+
+### 6-3. 기존 사진을 S3 `prod/legacy/`에 업로드
+```
+docker run --rm -v $VOL:/data:ro amazon/aws-cli:2.40.4 s3 cp /data s3://lov3-uploads-47/prod/legacy/ --recursive --only-show-errors
+```
+- `s3 sync`는 버킷 목록 조회(`ListBucket`) 권한이 필요한데 운영 역할에는 없음 → `cp --recursive`로 전부 다시 올림(약 36MB). 같은 파일은 덮어써서 결과는 같음.
+- 파일명은 볼륨에 있는 바이트 그대로 키가 됨(한글 NFC/NFD 그대로). 지금 운영에서 `/images/...`가 보이고 있다면 DB 값과 파일명 바이트가 이미 같다는 뜻.
+
+### 6-4. 빠진 파일 0개 확인 (DB 값 ↔ S3 `prod/legacy/`)
+DB가 참조하는 파일명 목록 만들기:
+```
+printf "SELECT SUBSTRING(profile_img, 9) FROM member WHERE profile_img LIKE '/images/%%' UNION SELECT SUBSTRING(place_img, 9) FROM place WHERE place_img LIKE '/images/%%';\n" > $BK/legacy-keys.sql
+```
+```
+docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa' < $BK/legacy-keys.sql > $BK/legacy-keys.txt && wc -l < $BK/legacy-keys.txt
+```
+(2026-12-06 기준 15개) S3에 하나씩 있는지 확인:
+```
+docker run --rm -v $BK:/w:ro --entrypoint sh amazon/aws-cli:2.40.4 -c 'm=0; while IFS= read -r f; do aws s3api head-object --bucket lov3-uploads-47 --key "prod/legacy/$f" >/dev/null 2>&1 || { echo "MISSING: $f"; m=$((m+1)); }; done < /w/legacy-keys.txt; echo "missing=$m"'
+```
+- **`missing=0`이 아니면 배포하지 않는다.** `MISSING:`으로 나온 파일명을 볼륨 파일명과 비교(한글 표기 차이 등).
+
+### 6-5. 배포 직전: 6-3 업로드와 6-4 확인을 한 번 더
+6-1 이후 사용자가 새로 올린 사진이 있을 수 있으므로, 배포 요청 직전에 6-3 → 6-4를 다시 실행하고 `missing=0`을 확인한 뒤 main 머지·배포.
+
+### 6-6. 배포 후 확인
+Flyway V2 적용:
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Successfully applied|Started Lov3"
+```
+→ `Migrating schema `jpa` to version "2 - image path to s3 key"`, `Successfully applied 1 migration`, `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT version, type, success FROM flyway_schema_history; SELECT COUNT(*) AS images_left FROM place WHERE place_img LIKE \"/images/%\"; SELECT COUNT(*) AS legacy FROM place WHERE place_img LIKE \"legacy/%\";"'
+```
+→ V1 BASELINE + V2 SQL success=1, `images_left` 0
+API가 서명 URL을 주고, 그 URL로 받아지는지:
+```
+U1=$(curl -s localhost:8087/places | grep -o '"placeImg":"[^"]*' | head -1 | cut -d'"' -f4) && echo ${U1:0:80} && curl -s -o /dev/null -w "%{http_code} %{content_type}\n" "$U1"
+```
+→ `https://lov3-uploads-47.s3.ap-northeast-2.amazonaws.com/prod/legacy/...`, `200 image/...`
+화면: 장소 사진·프로필 사진이 보이는지, 관리자 장소 사진 새로 올리기·내 프로필 사진 바꾸기가 되는지.
+S3 권한 오류가 있는지:
+```
+docker logs backend 2>&1 | grep -iE "AccessDenied|Unable to load credentials|S3Exception" | tail -5
+```
+→ 아무것도 안 나와야 정상 (나오면 IAM 역할·hop limit 확인)
+
+### 6-7. 롤백 (문제가 생기면) — 순서: ① DB 되돌리기 → ② 이전 이미지로 재시작
+① V2 되돌리기 (`legacy/파일명` → `/images/파일명`, Flyway 기록에서 V2 삭제):
+```
+printf "UPDATE member SET profile_img = CONCAT('/images/', SUBSTRING(profile_img, 8)) WHERE profile_img LIKE 'legacy/%%';\nUPDATE place SET place_img = CONCAT('/images/', SUBSTRING(place_img, 8)) WHERE place_img LIKE 'legacy/%%';\nDELETE FROM flyway_schema_history WHERE version = '2';\n" > $BK/rollback-v2.sql && cat $BK/rollback-v2.sql
+```
+```
+docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa' < $BK/rollback-v2.sql
+```
+- `legacy/`는 7글자 → 8번째 글자부터가 파일명. V2 → 롤백을 거치면 원래 값과 바이트까지 같음(임시 MySQL 8.0에서 한글 NFC/NFD 포함 검증, 2026-12-06).
+
+② 이전 이미지로 재시작:
+```
+docker tag $U/jwt-app:rollback $U/jwt-app:latest && docker tag $U/lov3-frontend:rollback $U/lov3-frontend:latest && cd $D && docker compose up -d
+```
+주의:
+- 배포 후 새로 올린 사진(`place/…`, `profile/…` 키)은 예전 코드가 보여주지 못함. 롤백 전에 확인:
+  `SELECT place_id, place_img FROM place WHERE place_img LIKE 'place/%'; SELECT member_no, profile_img FROM member WHERE profile_img LIKE 'profile/%';`
+- 롤백한 상태에서 main에 다시 푸시하면 새 코드가 배포되고 V2가 다시 실행됨. 롤백을 유지하려면 main에서 해당 커밋을 되돌린 뒤 푸시.
+- 최후 수단(데이터를 6-1 시점으로 되돌림, 그 이후 변경 사라짐): `gunzip -c $BK/jpa-full.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa'`

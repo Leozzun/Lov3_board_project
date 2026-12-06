@@ -15,6 +15,7 @@ import web.mvc.repository.BoardRepository;
 import web.mvc.repository.DateRequestRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.service.DateRequestService;
+import web.mvc.service.S3FileService;
 
 import java.util.List;
 
@@ -26,6 +27,7 @@ public class DateRequestServiceImpl implements DateRequestService {
     private final DateRequestRepository dateRequestRepository;
     private final BoardRepository boardRepository;
     private final MemberRepository memberRepository;
+    private final S3FileService s3FileService;
 
     @Override
     public DateRequestResDto sendRequest(DateRequestReqDto dateRequestReqDto, Long boardId, Long senderNo) {
@@ -46,7 +48,7 @@ public class DateRequestServiceImpl implements DateRequestService {
 
         DateRequest saved = dateRequestRepository.save(date);
 
-        return new DateRequestResDto(saved);
+        return toResDto(saved);
     }
 
     @Override
@@ -58,7 +60,7 @@ public class DateRequestServiceImpl implements DateRequestService {
             throw new BoardException("본인 게시글만 조회 가능");
         }
 
-        return dateRequestRepository.findByBoard_BoardId(boardId).stream().map(d -> new DateRequestResDto(d)).toList();
+        return dateRequestRepository.findByBoard_BoardId(boardId).stream().map(this::toResDto).toList();
     }
 
     @Override
@@ -66,7 +68,7 @@ public class DateRequestServiceImpl implements DateRequestService {
 
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원 없음"));
 
-        return dateRequestRepository.findByBoard_Member_MemberNo(memberNo).stream().map(d -> new DateRequestResDto(d)).toList();
+        return dateRequestRepository.findByBoard_Member_MemberNo(memberNo).stream().map(this::toResDto).toList();
     }
 
     @Override
@@ -74,7 +76,7 @@ public class DateRequestServiceImpl implements DateRequestService {
 
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원 없음"));
 
-        return dateRequestRepository.findBySender_MemberNo(memberNo).stream().map(d -> new DateRequestResDto(d)).toList();
+        return dateRequestRepository.findBySender_MemberNo(memberNo).stream().map(this::toResDto).toList();
     }
 
     @Override
@@ -88,7 +90,7 @@ public class DateRequestServiceImpl implements DateRequestService {
 
         date.setStatus("ACCEPTED");
 
-        return new DateRequestResDto(date);
+        return toResDto(date);
     }
 
     @Override
@@ -102,7 +104,7 @@ public class DateRequestServiceImpl implements DateRequestService {
 
         date.setStatus("REJECTED");
 
-        return new DateRequestResDto(date);
+        return toResDto(date);
     }
 
     @Override
@@ -115,5 +117,12 @@ public class DateRequestServiceImpl implements DateRequestService {
         }
 
         dateRequestRepository.delete(date);
+    }
+
+    // 신청 응답 DTO 생성 (보낸 사람·받는 사람 사진 키 → 서명 URL)
+    private DateRequestResDto toResDto(DateRequest dateRequest) {
+        return new DateRequestResDto(dateRequest,
+                s3FileService.getUrl(dateRequest.getSender().getProfileImg()),
+                s3FileService.getUrl(dateRequest.getBoard().getMember().getProfileImg()));
     }
 }

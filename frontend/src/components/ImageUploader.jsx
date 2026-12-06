@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+// currentImg: 처음 미리보기에 쓸 이미지 URL (서명 URL)
+// onUploaded: 업로드 성공 시 S3 키(imageKey)를 넘겨줌 → 폼에 저장해서 등록/수정 요청에 그대로 보냄
 export default function ImageUploader({ currentImg, onUploaded, uploadFn }) {
   const [preview, setPreview] = useState(currentImg || '')
   const [uploading, setUploading] = useState(false)
@@ -11,7 +13,7 @@ export default function ImageUploader({ currentImg, onUploaded, uploadFn }) {
     setUploading(true)
     try {
       const res = await uploadFn(file)
-      onUploaded(res.data.imageUrl)
+      onUploaded(res.data.imageKey)
     } catch {
       alert('이미지 업로드에 실패했습니다')
       setPreview(currentImg || '')

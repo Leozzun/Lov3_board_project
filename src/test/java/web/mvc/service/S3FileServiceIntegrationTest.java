@@ -6,6 +6,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -35,6 +38,12 @@ class S3FileServiceIntegrationTest {
     @Value("${aws.region}")
     private String region;
 
+    @Value("${aws.s3.prefix}")
+    private String prefix;
+
+    @Autowired
+    private S3Client s3Client;
+
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     private int getStatus(String url) throws Exception {
@@ -51,7 +60,7 @@ class S3FileServiceIntegrationTest {
 
         String key = s3FileService.upload(new MockMultipartFile("file", "it.png", "image/png", png), "test");
         try {
-            assertThat(key).startsWith("dev/test/").endsWith(".png");
+            assertThat(key).startsWith("test/").endsWith(".png");
 
             // 서명 URL로는 받아짐
             String signedUrl = s3FileService.getUrl(key);
@@ -61,7 +70,7 @@ class S3FileServiceIntegrationTest {
             assertThat(res.body()).isEqualTo(png);
 
             // 서명 없는 주소로는 막힘 (비공개 버킷)
-            String plainUrl = "https://" + bucket + ".s3." + region + ".amazonaws.com/" + key;
+            String plainUrl = "https://" + bucket + ".s3." + region + ".amazonaws.com/" + prefix + "/" + key;
             assertThat(getStatus(plainUrl)).isEqualTo(403);
         } finally {
             s3FileService.delete(key);
@@ -69,5 +78,30 @@ class S3FileServiceIntegrationTest {
 
         // 삭제 후에는 서명 URL로도 못 받음 (ListBucket 권한이 없어서 404 대신 403)
         assertThat(getStatus(s3FileService.getUrl(key))).isNotEqualTo(200);
+    }
+
+    @Test
+    void 한글_공백_대문자_확장자_파일명도_서명URL로_받아진다() throws Exception {
+        // 기존 사진(legacy/)처럼 원래 파일명을 그대로 쓴 키
+        String[] keys = {"test/미술관.JPG", "test/1781069874925_제미나이 사진.jpeg", "test/롯데월드몰.JPEG"};
+        byte[] body = "legacy-image".getBytes();
+
+        for (String key : keys) {
+            s3Client.putObject(PutObjectRequest.builder().bucket(bucket).key(prefix + "/" + key).build(),
+                    RequestBody.fromBytes(body));
+        }
+        try {
+            for (String key : keys) {
+                HttpResponse<byte[]> res = httpClient.send(
+                        HttpRequest.newBuilder(URI.create(s3FileService.getUrl(key))).GET().build(),
+                        HttpResponse.BodyHandlers.ofByteArray());
+                assertThat(res.statusCode()).as(key).isEqualTo(200);
+                assertThat(res.body()).as(key).isEqualTo(body);
+            }
+        } finally {
+            for (String key : keys) {
+                s3FileService.delete(key);
+            }
+        }
     }
 }

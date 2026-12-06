@@ -8,12 +8,12 @@ import web.mvc.domain.Member;
 @Getter
 public class MemberProfileResDto extends MemberPublicResDto {
 
-    private String profileImg;
+    private String profileImg;     // 서명 URL (1시간 유효)
     private String introduce;
 
-    public MemberProfileResDto(Member member) {
+    public MemberProfileResDto(Member member, String profileImgUrl) {
         super(member);
-        this.profileImg = member.getProfileImg();
+        this.profileImg = profileImgUrl;
         this.introduce = member.getIntroduce();
     }
 }

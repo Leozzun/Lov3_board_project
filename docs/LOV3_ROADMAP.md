@@ -125,3 +125,4 @@
 - 2026-12-06 2단계 권한: `/admin/**` PATCH 규칙 추가, `GET /boards/my` 로그인 필수(비로그인 500 → 401). `SecurityAccessTest` 7개 추가, 테스트 11/11 통과
 - 2026-12-06 2단계 오류 형식: `ErrorResDto`(error, message, method, uri)로 도메인 예외·Spring 기본 예외·500·401/403·로그인 실패 통일. 망가진/만료 토큰은 500 대신 401. `PlaceException` 상태 코드 무시 버그 수정. `ErrorResponseTest` 10개, 테스트 21/21 통과
 - 2026-12-06 2단계 S3 모듈: AWS SDK v2(2.57.13) `S3Config`·`S3FileService`(업로드·서명 URL 1시간·삭제), 파일 시그니처로 jpg/png/webp 판별, 10MB 제한, 키 `{dev|prod}/{dir}/{UUID}.{ext}`. Spring Boot의 httpclient5 버전이 낮아 5.6.4/5.4.3으로 올림. 단위 7개 + 실제 S3 확인(dev/) 통과, 테스트 28/28
+- 2026-12-06 2단계 사진 S3 전환(코드): DB에는 dev/·prod/ 없는 S3 키 저장, 응답은 서명 URL + 수정용 `placeImgKey`·`profileImgKey`, 새 사진은 업로드 키만 허용. 업로드 API S3로 교체, `V2__image_path_to_s3_key.sql`. 로컬 16개 dev/legacy/ 이전·누락 0. 한글 파일명 NFC/NFD 혼재 확인(바이트 그대로 키로 사용). V2·롤백 SQL 왕복 검증. 테스트 35/35 + S3 실제 2/2. 운영 이전은 `docs/DEPLOY_ENV.md` 6장 절차로 진행 예정

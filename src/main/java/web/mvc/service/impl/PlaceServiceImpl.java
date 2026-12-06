@@ -9,6 +9,7 @@ import web.mvc.dto.place.PlaceResDto;
 import web.mvc.exception.PlaceException;
 import web.mvc.repository.PlaceRepository;
 import web.mvc.service.PlaceService;
+import web.mvc.service.S3FileService;
 
 import java.util.List;
 
@@ -18,18 +19,19 @@ import java.util.List;
 public class PlaceServiceImpl implements PlaceService {
 
     private final PlaceRepository placeRepository;
+    private final S3FileService s3FileService;
 
 
     @Override
     public List<PlaceResDto> getAllPlaces() {
 
-        return placeRepository.findAll().stream().map(p -> new PlaceResDto(p)).toList();
+        return placeRepository.findAll().stream().map(this::toResDto).toList();
     }
 
     @Override
     public List<PlaceResDto> searchPlaces(String keyword) {
 
-        return placeRepository.findByPlaceNameContaining(keyword).stream().map(p -> new PlaceResDto(p)).toList();
+        return placeRepository.findByPlaceNameContaining(keyword).stream().map(this::toResDto).toList();
     }
 
     @Override
@@ -37,7 +39,7 @@ public class PlaceServiceImpl implements PlaceService {
 
         Place  place = placeRepository.findById(placeId).orElseThrow(() -> new PlaceException("장소 없음"));
 
-        return new PlaceResDto(place);
+        return toResDto(place);
     }
 
 
@@ -48,12 +50,12 @@ public class PlaceServiceImpl implements PlaceService {
 
         Place place = new Place();
         place.setPlaceName(placeReqDto.getPlaceName());
-        place.setPlaceImg(placeReqDto.getPlaceImg());
+        place.setPlaceImg(s3FileService.validateImageKey(null, placeReqDto.getPlaceImg(), "place"));
         place.setPlaceInfo(placeReqDto.getPlaceInfo());
 
         Place saved = placeRepository.save(place);
 
-        return new PlaceResDto(saved);
+        return toResDto(saved);
     }
 
     @Override
@@ -61,10 +63,10 @@ public class PlaceServiceImpl implements PlaceService {
 
         Place place = placeRepository.findById(placeId).orElseThrow(() -> new PlaceException("장소 수정 오류"));
         place.setPlaceName(placeReqDto.getPlaceName());
-        place.setPlaceImg(placeReqDto.getPlaceImg());
+        place.setPlaceImg(s3FileService.validateImageKey(place.getPlaceImg(), placeReqDto.getPlaceImg(), "place"));
         place.setPlaceInfo(placeReqDto.getPlaceInfo());
 
-        return new PlaceResDto(place);
+        return toResDto(place);
     }
 
     @Override
@@ -72,5 +74,10 @@ public class PlaceServiceImpl implements PlaceService {
         Place place = placeRepository.findById(placeId).orElseThrow(() -> new PlaceException("장소 삭제 오류"));
 
         placeRepository.delete(place);
+    }
+
+    // 장소 응답 DTO 생성 (사진 키 → 서명 URL)
+    private PlaceResDto toResDto(Place place) {
+        return new PlaceResDto(place, s3FileService.getUrl(place.getPlaceImg()));
     }
 }

@@ -210,7 +210,7 @@ function ProfileTab({ showToast, onLogout }) {
         gender: r.data.gender || '',
         age: r.data.age || '',
         introduce: r.data.introduce || '',
-        profileImg: r.data.profileImg || '',
+        profileImg: r.data.profileImgKey || '',   // S3 키 (저장 요청용). 화면 표시는 info.profileImg(서명 URL)
       })
     })
   }, [])
@@ -298,8 +298,8 @@ function ProfileTab({ showToast, onLogout }) {
           <div className="form-group">
             <label>프로필 사진</label>
             <ImageUploader
-              currentImg={form.profileImg}
-              onUploaded={(url) => setForm(p => ({ ...p, profileImg: url }))}
+              currentImg={info.profileImg}
+              onUploaded={(key) => setForm(p => ({ ...p, profileImg: key }))}
               uploadFn={uploadUserImage}
             />
           </div>

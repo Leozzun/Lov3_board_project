@@ -12,6 +12,7 @@ import web.mvc.repository.BoardRepository;
 import web.mvc.repository.DateRequestRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.service.MemberService;
+import web.mvc.service.S3FileService;
 
 import java.util.List;
 
@@ -24,6 +25,7 @@ public class MemberServiceImpl implements MemberService {
     private final PasswordEncoder passwordEncoder;
     private final BoardRepository boardRepository;
     private final DateRequestRepository dateRequestRepository;
+    private final S3FileService s3FileService;
 
     @Override
     public MemberResDto signUp(MemberReqDto dto) {
@@ -41,7 +43,7 @@ public class MemberServiceImpl implements MemberService {
 
         Member saved =  memberRepository.save(member);
 
-        return new MemberResDto(saved);
+        return toResDto(saved);
     }
 
     @Override
@@ -57,7 +59,7 @@ public class MemberServiceImpl implements MemberService {
 
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
 
-        return new MemberResDto(member);
+        return toResDto(member);
     }
 
     @Override
@@ -65,12 +67,12 @@ public class MemberServiceImpl implements MemberService {
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("수정할 정보가 없음"));
         member.setName(dto.getName());
         member.setEmail(dto.getEmail());
-        member.setProfileImg(dto.getProfileImg());
+        member.setProfileImg(s3FileService.validateImageKey(member.getProfileImg(), dto.getProfileImg(), "profile"));
         member.setGender(dto.getGender());
         member.setAge(dto.getAge());
         member.setIntroduce(dto.getIntroduce());
 
-        return new MemberResDto(member);
+        return toResDto(member);
     }
 
     @Override
@@ -87,7 +89,7 @@ public class MemberServiceImpl implements MemberService {
     @Override
     public List<MemberResDto> getAllMembers() {
 
-        return memberRepository.findAll().stream().map(m -> new MemberResDto(m)).toList();
+        return memberRepository.findAll().stream().map(this::toResDto).toList();
     }
 
     @Override
@@ -100,5 +102,10 @@ public class MemberServiceImpl implements MemberService {
         dateRequestRepository.deleteByBoardMemberMemberNo(memberNo);
         boardRepository.deleteByMemberMemberNo(memberNo);
         memberRepository.deleteById(memberNo);
+    }
+
+    // 회원 응답 DTO 생성 (사진 키 → 서명 URL)
+    private MemberResDto toResDto(Member member) {
+        return new MemberResDto(member, s3FileService.getUrl(member.getProfileImg()));
     }
 }

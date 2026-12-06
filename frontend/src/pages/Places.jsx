@@ -11,6 +11,7 @@ export default function Places() {
   const [showAddForm, setShowAddForm] = useState(false)
   const [addForm, setAddForm] = useState({ placeName: '', placeImg: '', placeInfo: '' })
   const [editTarget, setEditTarget] = useState(null)
+  const [editImgUrl, setEditImgUrl] = useState('')   // 수정 폼 미리보기용 서명 URL (폼의 placeImg에는 S3 키를 넣음)
   const [editForm, setEditForm] = useState({ placeName: '', placeImg: '', placeInfo: '' })
   const [toast, setToast] = useState('')
   const { isAdmin } = useAuth()
@@ -43,7 +44,8 @@ export default function Places() {
 
   const startEdit = (place) => {
     setEditTarget(place.placeId)
-    setEditForm({ placeName: place.placeName, placeImg: place.placeImg || '', placeInfo: place.placeInfo || '' })
+    setEditForm({ placeName: place.placeName, placeImg: place.placeImgKey || '', placeInfo: place.placeInfo || '' })
+    setEditImgUrl(place.placeImg || '')
   }
 
   const handleUpdate = async (e, placeId) => {
@@ -112,8 +114,7 @@ export default function Places() {
               <div className="form-group">
                 <label>장소 사진</label>
                 <ImageUploader
-                  currentImg={addForm.placeImg}
-                  onUploaded={(url) => setAddForm(p => ({ ...p, placeImg: url }))}
+                  onUploaded={(key) => setAddForm(p => ({ ...p, placeImg: key }))}
                   uploadFn={uploadImage}
                 />
               </div>
@@ -147,8 +148,8 @@ export default function Places() {
                     <div className="form-group" style={{ marginBottom: 0 }}>
                       <label>장소 사진</label>
                       <ImageUploader
-                        currentImg={editForm.placeImg}
-                        onUploaded={(url) => setEditForm(p => ({ ...p, placeImg: url }))}
+                        currentImg={editImgUrl}
+                        onUploaded={(key) => setEditForm(p => ({ ...p, placeImg: key }))}
                         uploadFn={uploadImage}
                       />
                     </div>

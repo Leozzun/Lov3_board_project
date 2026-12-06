@@ -19,12 +19,13 @@ public class DateRequestResDto {
     private String boardTitle;         // 게시글 제목
     private LocalDateTime regDate;
 
-    public DateRequestResDto(DateRequest dateRequest) {
+    // senderImgUrl, receiverImgUrl: 서비스에서 만든 서명 URL
+    public DateRequestResDto(DateRequest dateRequest, String senderImgUrl, String receiverImgUrl) {
         this.requestId = dateRequest.getRequestId();
         this.message = dateRequest.getMessage();
         this.status = dateRequest.getStatus();
-        this.sender = new MemberProfileResDto(dateRequest.getSender());
-        this.receiver = new MemberProfileResDto(dateRequest.getBoard().getMember());
+        this.sender = new MemberProfileResDto(dateRequest.getSender(), senderImgUrl);
+        this.receiver = new MemberProfileResDto(dateRequest.getBoard().getMember(), receiverImgUrl);
         this.boardId = dateRequest.getBoard().getBoardId();
         this.boardTitle = dateRequest.getBoard().getTitle();
         this.regDate = dateRequest.getRegDate();

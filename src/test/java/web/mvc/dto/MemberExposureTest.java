@@ -26,7 +26,7 @@ class MemberExposureTest {
         member.setName("홍길동" + memberNo);
         member.setEmail("user" + memberNo + "@example.com");
         member.setRole("ROLE_USER");
-        member.setProfileImg("/images/profile.jpg");
+        member.setProfileImg("profile/key.jpg");
         member.setGender("MALE");
         member.setAge(25);
         member.setIntroduce("자기소개");
@@ -49,6 +49,7 @@ class MemberExposureTest {
 
     private void assertNoPrivateFields(JsonNode memberJson) {
         assertThat(memberJson.has("email")).isFalse();
+        assertThat(memberJson.has("profileImgKey")).isFalse();
         assertThat(memberJson.has("id")).isFalse();
         assertThat(memberJson.has("pwd")).isFalse();
         assertThat(memberJson.has("role")).isFalse();
@@ -56,7 +57,7 @@ class MemberExposureTest {
 
     @Test
     void 비로그인_게시글_응답에는_공개_프로필만_나간다() throws Exception {
-        JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), false));
+        JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), false, null, null));
         JsonNode writer = json.get("member");
 
         assertNoPrivateFields(writer);
@@ -68,11 +69,11 @@ class MemberExposureTest {
 
     @Test
     void 로그인_게시글_응답에는_사진과_자기소개가_추가된다() throws Exception {
-        JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), true));
+        JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), true, "https://signed/profile.jpg", null));
         JsonNode writer = json.get("member");
 
         assertNoPrivateFields(writer);
-        assertThat(writer.get("profileImg").asText()).isEqualTo("/images/profile.jpg");
+        assertThat(writer.get("profileImg").asText()).isEqualTo("https://signed/profile.jpg");
         assertThat(writer.get("introduce").asText()).isEqualTo("자기소개");
     }
 
@@ -84,7 +85,7 @@ class MemberExposureTest {
         request.setBoard(board(member(1L)));
         request.setSender(member(2L));
 
-        JsonNode json = objectMapper.valueToTree(new DateRequestResDto(request));
+        JsonNode json = objectMapper.valueToTree(new DateRequestResDto(request, "https://signed/a.jpg", "https://signed/b.jpg"));
 
         assertNoPrivateFields(json.get("sender"));
         assertNoPrivateFields(json.get("receiver"));
