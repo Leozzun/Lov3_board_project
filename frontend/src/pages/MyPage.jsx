@@ -206,10 +206,9 @@ function ProfileTab({ showToast, onLogout }) {
       setInfo(r.data)
       setForm({
         name: r.data.name || '',
-        email: r.data.email || '',
-        gender: r.data.gender || '',
-        age: r.data.age || '',
         introduce: r.data.introduce || '',
+        currentPwd: '',
+        pwd: '',
         profileImg: r.data.profileImgKey || '',   // S3 키 (저장 요청용). 화면 표시는 info.profileImg(서명 URL)
       })
     })
@@ -219,12 +218,15 @@ function ProfileTab({ showToast, onLogout }) {
     e.preventDefault()
     setSaving(true)
     try {
-      const res = await updateMyInfo({ ...form, age: form.age ? Number(form.age) : null })
+      // 비밀번호는 새 비밀번호를 입력했을 때만 보냄 (성별·생년월일·이메일은 수정 불가)
+      const { currentPwd, pwd, ...profile } = form
+      const res = await updateMyInfo(pwd ? { ...profile, currentPwd, pwd } : profile)
       setInfo(res.data)
+      setForm(p => ({ ...p, currentPwd: '', pwd: '' }))
       setEditing(false)
       showToast('프로필을 수정했습니다')
-    } catch {
-      showToast('수정에 실패했습니다')
+    } catch (err) {
+      showToast(err.response?.data?.message || '수정에 실패했습니다')
     } finally {
       setSaving(false)
     }
@@ -245,10 +247,11 @@ function ProfileTab({ showToast, onLogout }) {
 
   const fields = [
     { label: '아이디', value: info.id },
-    { label: '이름', value: info.name },
+    { label: '닉네임', value: info.name },
     { label: '이메일', value: info.email || '—' },
     { label: '성별', value: info.gender === 'MALE' ? '남성' : info.gender === 'FEMALE' ? '여성' : info.gender || '—' },
-    { label: '나이', value: info.age ? `${info.age}세` : '—' },
+    { label: '생년월일', value: info.birthDate || '—' },
+    { label: '나이', value: info.age != null ? `${info.age}세` : '—' },
     { label: '소개', value: info.introduce || '—' },
   ]
 
@@ -304,30 +307,23 @@ function ProfileTab({ showToast, onLogout }) {
             />
           </div>
           <div className="form-group">
-            <label>이름</label>
-            <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required />
+            <label>닉네임</label>
+            <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required maxLength={10} placeholder="2~10자" />
           </div>
-          <div className="form-group">
-            <label>이메일</label>
-            <input type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} />
-          </div>
-          <div className="form-group">
-            <label>성별</label>
-            <select value={form.gender} onChange={e => setForm(p => ({ ...p, gender: e.target.value }))}>
-              <option value="">선택 안 함</option>
-              <option value="MALE">남성</option>
-              <option value="FEMALE">여성</option>
-              <option value="OTHER">기타</option>
-            </select>
-          </div>
-          <div className="form-group">
-            <label>나이</label>
-            <input type="number" min="1" max="100" value={form.age} onChange={e => setForm(p => ({ ...p, age: e.target.value }))} />
-          </div>
+          <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '-12px' }}>
+            이메일·성별·생년월일은 바꿀 수 없어요.
+          </p>
           <div className="form-group">
             <label>소개</label>
             <textarea value={form.introduce} onChange={e => setForm(p => ({ ...p, introduce: e.target.value }))}
               placeholder="간단한 자기소개를 입력하세요" style={{ minHeight: '100px' }} />
+          </div>
+          <div className="form-group">
+            <label>비밀번호 변경 (선택)</label>
+            <input type="password" placeholder="현재 비밀번호" value={form.currentPwd}
+              onChange={e => setForm(p => ({ ...p, currentPwd: e.target.value }))} />
+            <input type="password" placeholder="새 비밀번호 (8~64자, 영문과 숫자 포함)" value={form.pwd}
+              onChange={e => setForm(p => ({ ...p, pwd: e.target.value }))} style={{ marginTop: '12px' }} />
           </div>
           <div style={{ display: 'flex', gap: '12px' }}>
             <button type="submit" disabled={saving} className="btn btn-dark" style={{ fontSize: '12px' }}>

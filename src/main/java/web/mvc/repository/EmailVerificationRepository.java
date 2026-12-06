@@ -17,6 +17,10 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<EmailVerification> findTopByEmailOrderByVerificationIdDesc(String email);
 
+    // 가입 토큰으로 조회, 잠금 (같은 토큰으로 동시에 두 번 가입하지 못하게)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<EmailVerification> findBySignupTokenHash(String signupTokenHash);
+
     // 기간 안에 이 이메일로 보낸 횟수
     long countByEmailAndRegDateAfter(String email, LocalDateTime after);
 

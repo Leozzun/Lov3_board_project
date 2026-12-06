@@ -8,6 +8,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
+import web.mvc.dto.member.MemberSignUpReqDto;
 import web.mvc.security.CustomMemberDetails;
 import web.mvc.service.MemberService;
 
@@ -19,7 +20,7 @@ public class MemberController {
     private final MemberService memberService;
 
     @PostMapping
-    public ResponseEntity<MemberResDto> signUp(@RequestBody MemberReqDto dto) {
+    public ResponseEntity<MemberResDto> signUp(@RequestBody MemberSignUpReqDto dto) {
 
         MemberResDto result =  memberService.signUp(dto);
 

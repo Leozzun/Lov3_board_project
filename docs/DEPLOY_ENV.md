@@ -356,3 +356,35 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 docker logs backend 2>&1 | grep "IP 제한을 건너뜀" | tail -3
 ```
 → 브라우저 요청에 대해 이 경고가 나오면 8-1 확인
+
+---
+
+## 9. 3-2 배포 전후 확인 (가입 입력 확장, V4)
+
+### 9-1. 배포 직전: 닉네임 중복·길이 확인 (V4가 닉네임에 unique 제약을 검)
+중복이 있으면 V4가 실패하고 **백엔드가 시작되지 않는다.** (MySQL DDL은 롤백되지 않아 `flyway_schema_history`에 실패 기록이 남음 → 수동 정리 필요)
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT name, COUNT(*) FROM member GROUP BY name HAVING COUNT(*) > 1;"'
+```
+→ 아무것도 안 나와야 배포 (2026-12-06 확인 시 중복 0명)
+
+### 9-2. 배포 후
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Successfully applied|Started Lov3"
+```
+→ `"4 - member signup fields"` 적용, `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SHOW INDEX FROM member WHERE Key_name = \"uk_member_name\"; SHOW TABLES LIKE \"member_agreement\";"'
+```
+→ `uk_member_name` 인덱스와 `member_agreement` 테이블이 보이면 정상
+사이트에서: 회원가입(이메일 인증 → 가입) → 로그인. 받은 메일의 보내는 사람이 **LOV3**로 보이는지, 본문이 정상인지.
+가입 기록 확인 (방금 가입한 아이디로):
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT a.agreement_type, a.agreement_version, a.agree_date FROM member_agreement a JOIN member m ON a.member_no = m.member_no ORDER BY a.agreement_id DESC LIMIT 3;"'
+```
+→ 약관 3종, 버전 `v1`
+
+### 9-3. V4가 실패했을 때 (9-1을 건너뛰어 중복이 있었던 경우)
+1. 중복 닉네임을 관리자가 정리 (`UPDATE member SET name = ... WHERE member_no = ...`)
+2. 실패 기록 삭제: `DELETE FROM flyway_schema_history WHERE version = '4' AND success = 0;`
+3. V4의 첫 ALTER(`member`)는 하나의 문장이라 통째로 실패했으므로 그대로 재시도 가능 → `docker compose restart backend`

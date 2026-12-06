@@ -43,6 +43,8 @@ export const login = async (username, password) => {
 // 회원
 export const signUp           = (data) => api.post('/members', data)
 export const checkId          = (id) => api.get(`/members/check?id=${id}`)
+export const sendEmailCode    = (email) => api.post('/members/email-verifications', { email })
+export const verifyEmailCode  = (email, code) => api.post('/members/email-verifications/verify', { email, code })
 export const getMyInfo        = () => api.get('/members/my')
 export const updateMyInfo     = (data) => api.put('/members/my', data)
 export const deleteMyAccount  = () => api.delete('/members/my')

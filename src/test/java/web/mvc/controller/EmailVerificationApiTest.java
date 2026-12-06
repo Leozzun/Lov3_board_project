@@ -110,7 +110,7 @@ class EmailVerificationApiTest {
     // 가장 최근에 보낸 메일 본문에서 코드 추출
     private String lastSentCode() {
         ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
-        verify(emailSender, atLeastOnce()).send(anyString(), anyString(), text.capture());
+        verify(emailSender, atLeastOnce()).send(anyString(), anyString(), text.capture(), anyString());
         Matcher m = CODE.matcher(text.getValue());
         assertThat(m.find()).isTrue();
         return m.group(1);
@@ -132,7 +132,7 @@ class EmailVerificationApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("인증 코드를 보냈어요. 10분 안에 입력해 주세요."));
 
-        verify(emailSender).send(eq(email), anyString(), anyString());
+        verify(emailSender).send(eq(email), anyString(), anyString(), anyString());
         String code = lastSentCode();
         EmailVerification saved = latest(email);
         assertThat(saved.getCodeHash()).hasSize(64).doesNotContain(code);
@@ -227,10 +227,16 @@ class EmailVerificationApiTest {
         send(email, publicIp());
         String code = lastSentCode();
 
-        verifyCode(email, code)
+        String body = verifyCode(email, code)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("이메일 인증이 완료됐어요."));
+                .andExpect(jsonPath("$.message").value("이메일 인증이 완료됐어요."))
+                .andExpect(jsonPath("$.signupToken").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
         assertThat(latest(email).getVerifiedDate()).isEqualTo(now);
+
+        // 가입 토큰은 DB에 해시로만 저장
+        String token = body.replaceAll(".*\"signupToken\":\"([^\"]+)\".*", "$1");
+        assertThat(latest(email).getSignupTokenHash()).hasSize(64).isNotEqualTo(token);
 
         verifyCode(email, code).andExpect(status().isBadRequest());
     }
@@ -297,7 +303,7 @@ class EmailVerificationApiTest {
     @Test
     void 메일_발송이_실패하면_503이고_발송_횟수에_포함되지_않는다() throws Exception {
         String email = newEmail();
-        willThrow(new MailSendException("smtp down")).given(emailSender).send(anyString(), anyString(), anyString());
+        willThrow(new MailSendException("smtp down")).given(emailSender).send(anyString(), anyString(), anyString(), anyString());
 
         send(email, publicIp())
                 .andExpect(status().isServiceUnavailable())

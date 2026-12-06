@@ -1,47 +1,125 @@
 package web.mvc.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.Member;
+import web.mvc.domain.MemberAgreement;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
+import web.mvc.dto.member.MemberSignUpReqDto;
 import web.mvc.exception.MemberException;
 import web.mvc.repository.BoardRepository;
 import web.mvc.repository.DateRequestRepository;
+import web.mvc.repository.MemberAgreementRepository;
 import web.mvc.repository.MemberRepository;
+import web.mvc.service.EmailVerificationService;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
+import web.mvc.util.AgeUtil;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class MemberServiceImpl implements MemberService {
 
+    private static final int ID_MAX_LENGTH = 30;              // member.id 컬럼 길이
+    private static final int NAME_MIN_LENGTH = 2;
+    private static final int NAME_MAX_LENGTH = 10;
+    private static final int MIN_SIGNUP_AGE = 19;
+    private static final Set<String> SIGNUP_GENDERS = Set.of("MALE", "FEMALE");
+
+    // 8~64자, 영문·숫자 각각 1개 이상, 공백·한글 제외(ASCII 출력 문자만)
+    // 상한 64자: BCrypt는 72바이트까지만 사용하므로, ASCII로 제한해 1자 = 1바이트가 되게 함
+    private static final Pattern PASSWORD_RULE = Pattern.compile("^(?=.*[A-Za-z])(?=.*\\d)[\\x21-\\x7E]{8,64}$");
+
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
     private final BoardRepository boardRepository;
     private final DateRequestRepository dateRequestRepository;
+    private final MemberAgreementRepository memberAgreementRepository;
     private final S3FileService s3FileService;
+    private final EmailVerificationService emailVerificationService;
+    private final Clock clock;
 
+    @Value("${agreement.version.terms-of-service}")
+    private String termsOfServiceVersion;
+
+    @Value("${agreement.version.privacy-collection}")
+    private String privacyCollectionVersion;
+
+    @Value("${agreement.version.overseas-transfer}")
+    private String overseasTransferVersion;
+
+    /**
+     * 회원가입
+     * 1. 입력값 검사 (아이디, 비밀번호, 닉네임, 성별, 생년월일, 약관)
+     * 2. 이메일 인증 토큰 사용 처리 (이 이메일의 토큰, 인증 후 30분 안, 미사용)
+     * 3. 이미 가입된 이메일인지 (이 단계에서만 알려줌)
+     * 4. 회원 + 약관 동의 기록 저장
+     * 중간에 실패하면 트랜잭션 전체가 롤백되어 토큰도 사용 처리되지 않음 → 입력을 고쳐서 다시 가입 가능
+     */
     @Override
-    public MemberResDto signUp(MemberReqDto dto) {
-        if(memberRepository.existsById(dto.getId())) {
+    public MemberResDto signUp(MemberSignUpReqDto dto) {
+
+        String id = dto.getId() == null ? "" : dto.getId().trim();
+        if (id.isEmpty() || id.length() > ID_MAX_LENGTH) {
+            throw new MemberException("아이디는 1~30자로 입력해 주세요.");
+        }
+        if (memberRepository.existsById(id)) {
             throw new MemberException("이미 사용중인 아이디입니다.");
         }
 
-        Member member = dto.toMember();
+        checkPasswordRule(dto.getPwd());
+        String name = checkName(dto.getName(), null);
 
-        // 비번 암호화
+        if (dto.getGender() == null || !SIGNUP_GENDERS.contains(dto.getGender())) {
+            throw new MemberException("성별을 선택해 주세요.");
+        }
+        checkBirthDate(dto.getBirthDate());
+
+        if (!Boolean.TRUE.equals(dto.getAgreeTermsOfService())
+                || !Boolean.TRUE.equals(dto.getAgreePrivacyCollection())
+                || !Boolean.TRUE.equals(dto.getAgreeOverseasTransfer())) {
+            throw new MemberException("필수 약관에 모두 동의해 주세요.");
+        }
+
+        String email = emailVerificationService.consumeSignupToken(dto.getEmail(), dto.getSignupToken());
+        if (memberRepository.existsByEmail(email)) {
+            throw new MemberException("이미 가입된 이메일이에요. 로그인하거나 다른 이메일을 사용해 주세요.");
+        }
+
+        Member member = new Member();
+        member.setId(id);
         member.setPwd(passwordEncoder.encode(dto.getPwd()));
-
-        // ROLE 설정
+        member.setName(name);
+        member.setEmail(email);
+        member.setGender(dto.getGender());
+        member.setBirthDate(dto.getBirthDate());
         member.setRole("ROLE_USER");
 
-        Member saved =  memberRepository.save(member);
+        Member saved;
+        try {
+            // 동시에 같은 아이디·닉네임·이메일로 가입하면 위 검사를 통과해도 DB unique 제약에 걸림
+            saved = memberRepository.saveAndFlush(member);
+        } catch (DataIntegrityViolationException e) {
+            throw new MemberException("이미 사용 중인 아이디·닉네임·이메일이 있어요. 다시 확인해 주세요.");
+        }
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        saveAgreement(saved, MemberAgreement.TERMS_OF_SERVICE, termsOfServiceVersion, now);
+        saveAgreement(saved, MemberAgreement.PRIVACY_COLLECTION, privacyCollectionVersion, now);
+        saveAgreement(saved, MemberAgreement.OVERSEAS_TRANSFER, overseasTransferVersion, now);
 
         return toResDto(saved);
     }
@@ -62,15 +140,22 @@ public class MemberServiceImpl implements MemberService {
         return toResDto(member);
     }
 
+    // 성별·생년월일은 수정 불가(관리자만), 이메일은 읽기 전용
     @Override
     public MemberResDto updateMyInfo(Long memberNo, MemberReqDto dto) {
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("수정할 정보가 없음"));
-        member.setName(dto.getName());
-        member.setEmail(dto.getEmail());
+        member.setName(checkName(dto.getName(), memberNo));
         member.setProfileImg(s3FileService.validateImageKey(member.getProfileImg(), dto.getProfileImg(), "profile"));
-        member.setGender(dto.getGender());
-        member.setAge(dto.getAge());
         member.setIntroduce(dto.getIntroduce());
+
+        // 비밀번호는 새 비밀번호를 보냈을 때만 변경, 현재 비밀번호 확인 필수
+        if (dto.getPwd() != null && !dto.getPwd().isEmpty()) {
+            if (dto.getCurrentPwd() == null || !passwordEncoder.matches(dto.getCurrentPwd(), member.getPwd())) {
+                throw new MemberException("현재 비밀번호가 올바르지 않아요.");
+            }
+            checkPasswordRule(dto.getPwd());
+            member.setPwd(passwordEncoder.encode(dto.getPwd()));
+        }
 
         return toResDto(member);
     }
@@ -83,6 +168,7 @@ public class MemberServiceImpl implements MemberService {
         dateRequestRepository.deleteBySenderMemberNo(memberNo);
         dateRequestRepository.deleteByBoardMemberMemberNo(memberNo);
         boardRepository.deleteByMemberMemberNo(memberNo);
+        memberAgreementRepository.deleteByMemberNo(memberNo);
         memberRepository.deleteById(memberNo);
     }
 
@@ -97,11 +183,58 @@ public class MemberServiceImpl implements MemberService {
         memberRepository.findById(memberNo)
                 .orElseThrow(() -> new MemberException("삭제할 계정이 없음"));
 
-        // FK 제약 순서: 데이트신청 → 게시글 → 회원
+        // FK 제약 순서: 데이트신청 → 게시글 → 약관 동의 → 회원
         dateRequestRepository.deleteBySenderMemberNo(memberNo);
         dateRequestRepository.deleteByBoardMemberMemberNo(memberNo);
         boardRepository.deleteByMemberMemberNo(memberNo);
+        memberAgreementRepository.deleteByMemberNo(memberNo);
         memberRepository.deleteById(memberNo);
+    }
+
+    // 비밀번호 규칙 (가입, 비밀번호 변경 공통)
+    private void checkPasswordRule(String pwd) {
+        if (pwd == null || !PASSWORD_RULE.matcher(pwd).matches()) {
+            throw new MemberException("비밀번호는 8~64자로, 영문과 숫자를 모두 포함해 주세요. (공백·한글 제외)");
+        }
+    }
+
+    // 닉네임 규칙: 앞뒤 공백 제거 후 2~10자, 중복 불가. memberNo가 있으면 본인은 중복에서 제외 (내 정보 수정)
+    private String checkName(String name, Long memberNo) {
+        String trimmed = name == null ? "" : name.trim();
+        int length = trimmed.codePointCount(0, trimmed.length());
+        if (length < NAME_MIN_LENGTH || length > NAME_MAX_LENGTH) {
+            throw new MemberException("닉네임은 2~10자로 입력해 주세요.");
+        }
+        boolean duplicated = memberNo == null
+                ? memberRepository.existsByName(trimmed)
+                : memberRepository.existsByNameAndMemberNoNot(trimmed, memberNo);
+        if (duplicated) {
+            throw new MemberException("이미 사용 중인 닉네임이에요.");
+        }
+        return trimmed;
+    }
+
+    // 생년월일: 필수, 미래 날짜 불가, 만 19세 이상
+    private void checkBirthDate(LocalDate birthDate) {
+        LocalDate today = LocalDate.now(clock);
+        if (birthDate == null) {
+            throw new MemberException("생년월일을 입력해 주세요.");
+        }
+        if (birthDate.isAfter(today) || birthDate.getYear() < 1900) {
+            throw new MemberException("생년월일이 올바르지 않아요.");
+        }
+        if (AgeUtil.age(birthDate, today) < MIN_SIGNUP_AGE) {
+            throw new MemberException("만 19세 이상만 가입할 수 있어요.");
+        }
+    }
+
+    private void saveAgreement(Member member, String type, String version, LocalDateTime now) {
+        MemberAgreement agreement = new MemberAgreement();
+        agreement.setMember(member);
+        agreement.setAgreementType(type);
+        agreement.setAgreementVersion(version);
+        agreement.setAgreeDate(now);
+        memberAgreementRepository.save(agreement);
     }
 
     // 회원 응답 DTO 생성 (사진 키 → 서명 URL)

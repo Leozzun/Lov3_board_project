@@ -21,6 +21,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -32,6 +33,8 @@ import java.util.regex.Pattern;
  * - 같은 IP: 1시간·24시간 횟수 제한 (이메일을 바꿔가며 보내는 남용 방지). 횟수는 application.properties의 email-verification.*
  * - 틀린 코드는 5번까지. 넘으면 코드를 다시 받아야 함
  * - 이미 가입된 이메일이어도 똑같이 발송 (가입 여부를 알려주지 않음)
+ * - 인증 성공 시 일회용 가입 토큰 발급 (DB에는 해시). 가입은 이메일 + 토큰으로만 가능하고, 인증 후 30분 안에 한 번만 사용
+ *   → 남이 인증만 해두고 가입 안 한 이메일로 다른 사람이 가입하는 것을 막음
  */
 @Slf4j
 @Service
@@ -44,6 +47,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     private static final int EMAIL_DAILY_LIMIT = 5;
     private static final int MAX_ATTEMPTS = 5;
     private static final int EMAIL_MAX_LENGTH = 50;   // member.email 컬럼 길이
+    private static final int SIGNUP_TOKEN_VALID_MINUTES = 30;
 
     private static final Pattern EMAIL_FORMAT = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
@@ -102,9 +106,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         emailVerificationRepository.save(verification);
 
         try {
-            emailSender.send(normalized, "[LOV3] 이메일 인증 코드",
-                    "LOV3 가입 인증 코드: " + code + "\n\n" + CODE_VALID_MINUTES + "분 안에 입력해 주세요.\n"
-                            + "본인이 요청하지 않았다면 이 메일은 무시해도 됩니다.");
+            emailSender.send(normalized, "[LOV3] 회원가입 이메일 인증 코드", mailText(code), mailHtml(code));
         } catch (MailException e) {
             log.error("인증 메일 발송 실패: {}", normalized, e);
             throw new EmailVerificationException("메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.",
@@ -115,7 +117,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     // 틀린 코드면 시도 횟수를 저장한 채로 예외를 던져야 하므로, 이 예외로는 롤백하지 않음
     @Override
     @Transactional(noRollbackFor = EmailVerificationException.class)
-    public void verifyCode(String email, String code) {
+    public String verifyCode(String email, String code) {
 
         String normalized = normalize(email);
         LocalDateTime now = LocalDateTime.now(clock);
@@ -139,7 +141,61 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
                     : "입력 횟수를 넘었어요. 코드를 다시 받아 주세요.");
         }
 
+        // 일회용 가입 토큰 (32바이트 랜덤). 원문은 응답으로만 주고 DB에는 해시만 저장
+        byte[] tokenBytes = new byte[32];
+        random.nextBytes(tokenBytes);
+        String signupToken = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
+
         verification.setVerifiedDate(now);
+        verification.setSignupTokenHash(sha256(signupToken));
+        return signupToken;
+    }
+
+    @Override
+    public String consumeSignupToken(String email, String signupToken) {
+
+        String normalized = normalize(email);
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        if (signupToken == null || signupToken.isBlank()) {
+            throw new EmailVerificationException("이메일 인증을 먼저 완료해 주세요.");
+        }
+
+        // 다른 이메일의 토큰이어도 같은 메시지 (어떤 이메일의 토큰인지 알려주지 않음)
+        EmailVerification verification = emailVerificationRepository.findBySignupTokenHash(sha256(signupToken))
+                .filter(v -> v.getEmail().equals(normalized))
+                .orElseThrow(() -> new EmailVerificationException("이메일 인증 정보가 올바르지 않아요. 다시 인증해 주세요."));
+
+        if (verification.getTokenUsedDate() != null) {
+            throw new EmailVerificationException("이미 가입에 사용한 인증이에요. 다시 인증해 주세요.");
+        }
+        if (!verification.getVerifiedDate().plusMinutes(SIGNUP_TOKEN_VALID_MINUTES).isAfter(now)) {
+            throw new EmailVerificationException("이메일 인증 후 30분이 지났어요. 다시 인증해 주세요.");
+        }
+
+        verification.setTokenUsedDate(now);
+        return normalized;
+    }
+
+    // 메일 본문 (외부 링크·이미지 없이: 스팸 분류 방지)
+    private String mailText(String code) {
+        return "LOV3 회원가입 이메일 인증\n\n"
+                + "인증 코드: " + code + "\n"
+                + "가입 화면에 이 코드를 " + CODE_VALID_MINUTES + "분 안에 입력해 주세요.\n\n"
+                + "LOV3에서 회원가입을 요청하지 않았다면 이 메일을 무시해 주세요. 아무 일도 일어나지 않습니다.\n"
+                + "- LOV3";
+    }
+
+    private String mailHtml(String code) {
+        return "<div style=\"font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0a0a0a\">"
+                + "<p style=\"font-size:14px;font-weight:800;letter-spacing:4px;margin:0 0 24px\">LOV3</p>"
+                + "<p style=\"font-size:16px;margin:0 0 16px\">회원가입 이메일 인증 코드입니다.</p>"
+                + "<p style=\"font-size:32px;font-weight:700;letter-spacing:8px;margin:0 0 16px\">" + code + "</p>"
+                + "<p style=\"font-size:14px;color:#5a5a5a;margin:0 0 24px\">가입 화면에 이 코드를 "
+                + CODE_VALID_MINUTES + "분 안에 입력해 주세요.</p>"
+                + "<p style=\"font-size:12px;color:#a0a0a0;margin:0\">LOV3에서 회원가입을 요청하지 않았다면 이 메일을 무시해 주세요. "
+                + "아무 일도 일어나지 않습니다.</p>"
+                + "</div>";
     }
 
     // 이메일 형식 확인 + 앞뒤 공백 제거, 소문자로 통일
@@ -153,9 +209,13 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
 
     // 코드 원문 대신 저장하는 값. 6자리라 해시만으로 완전히 숨길 수는 없지만, 10분 만료·5회 제한과 함께 원문 노출을 막음
     private String hash(String email, String code) {
+        return sha256(email + ":" + code);
+    }
+
+    private String sha256(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest((email + ":" + code).getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

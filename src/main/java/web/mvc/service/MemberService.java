@@ -2,12 +2,13 @@ package web.mvc.service;
 
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
+import web.mvc.dto.member.MemberSignUpReqDto;
 
 import java.util.List;
 
 public interface MemberService {
 
-    MemberResDto signUp(MemberReqDto dto);
+    MemberResDto signUp(MemberSignUpReqDto dto);
 
     boolean checkDuplicateId(String id);
 

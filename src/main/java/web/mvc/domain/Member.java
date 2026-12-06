@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -42,7 +43,10 @@ public class Member {
     private String gender;                  // MALE / FEMALE / OTHER
 
     @Column(name = "age")
-    private Integer age;
+    private Integer age;                    // 예전 직접 입력 값. 더 이상 쓰지 않음 (나이는 birthDate로 계산)
+
+    @Column(name = "birth_date")
+    private LocalDate birthDate;            // 가입 후 사용자가 수정할 수 없음 (관리자만)
 
     @Column(name = "introduce", length = 300)
     private String introduce;              // 자기소개

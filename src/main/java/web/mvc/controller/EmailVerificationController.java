@@ -29,12 +29,12 @@ public class EmailVerificationController {
         return ResponseEntity.ok(Map.of("message", "인증 코드를 보냈어요. 10분 안에 입력해 주세요."));
     }
 
-    // 인증 코드 확인
+    // 인증 코드 확인 → 일회용 가입 토큰 발급 (가입 요청에 이메일과 함께 보냄, 30분 유효)
     @PostMapping("/verify")
     public ResponseEntity<Map<String, String>> verifyCode(@RequestBody EmailVerificationReqDto dto) {
 
-        emailVerificationService.verifyCode(dto.getEmail(), dto.getCode());
+        String signupToken = emailVerificationService.verifyCode(dto.getEmail(), dto.getCode());
 
-        return ResponseEntity.ok(Map.of("message", "이메일 인증이 완료됐어요."));
+        return ResponseEntity.ok(Map.of("message", "이메일 인증이 완료됐어요.", "signupToken", signupToken));
     }
 }

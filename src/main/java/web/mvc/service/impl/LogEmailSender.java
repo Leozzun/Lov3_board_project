@@ -12,7 +12,7 @@ import web.mvc.service.EmailSender;
 public class LogEmailSender implements EmailSender {
 
     @Override
-    public void send(String to, String subject, String text) {
+    public void send(String to, String subject, String text, String html) {
         log.info("[DEV 메일] to={} subject={}\n{}", to, subject, text);
     }
 }

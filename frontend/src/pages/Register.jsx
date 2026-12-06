@@ -1,13 +1,52 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { signUp, checkId } from '../api/axios'
+import { signUp, checkId, sendEmailCode, verifyEmailCode } from '../api/axios'
+
+// 서버와 같은 기준 (서버도 다시 검사함)
+const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d)[\x21-\x7E]{8,64}$/
+const RESEND_SECONDS = 60
+
+// 필수 약관 (전문은 준비 중, 16단계에서 초안 작성)
+const AGREEMENTS = [
+  { key: 'agreeTermsOfService', title: '서비스 이용약관 동의 (필수)', summary: 'LOV3 서비스 이용 조건과 회원의 권리·의무에 동의합니다.' },
+  { key: 'agreePrivacyCollection', title: '개인정보 수집·이용 동의 (필수)', summary: '아이디, 이메일, 닉네임, 성별, 생년월일을 회원 관리와 매칭에 사용합니다.' },
+  { key: 'agreeOverseasTransfer', title: '개인정보 국외 이전 동의 (필수)', summary: 'AI 기능 이용 시 자기소개 등 일부 정보가 미국 소재 서버(AWS)에서 처리될 수 있습니다.' },
+]
+
+// 만 19세가 되는 생년월일의 최대값 (yyyy-MM-dd)
+function maxBirthDate() {
+  const d = new Date()
+  d.setFullYear(d.getFullYear() - 19)
+  return d.toISOString().slice(0, 10)
+}
+
+const linkButtonStyle = {
+  background: 'none', border: 'none', padding: '14px 0',
+  fontSize: '12px', fontWeight: '700', letterSpacing: '0.5px',
+  color: '#0a0a0a', borderBottom: '1.5px solid #0a0a0a',
+  cursor: 'pointer', flexShrink: 0,
+}
 
 export default function Register() {
-  const [form, setForm] = useState({ id: '', pwd: '', name: '', email: '' })
+  const [form, setForm] = useState({ id: '', pwd: '', name: '', email: '', gender: '', birthDate: '' })
+  const [agreements, setAgreements] = useState({ agreeTermsOfService: false, agreePrivacyCollection: false, agreeOverseasTransfer: false })
   const [idStatus, setIdStatus] = useState(null)
+  // 이메일 인증: idle(코드 전) → sent(코드 보냄) → verified(인증 완료, 가입 토큰 받음)
+  const [emailStep, setEmailStep] = useState('idle')
+  const [code, setCode] = useState('')
+  const [signupToken, setSignupToken] = useState('')
+  const [emailMessage, setEmailMessage] = useState('')
+  const [cooldown, setCooldown] = useState(0)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+
+  // 인증 코드 다시 받기 대기 시간
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = setTimeout(() => setCooldown(c => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [cooldown])
 
   const handleCheckId = async () => {
     if (!form.id) return
@@ -19,13 +58,48 @@ export default function Register() {
     }
   }
 
+  const handleSendCode = async () => {
+    if (!form.email) return
+    setEmailMessage('')
+    try {
+      const res = await sendEmailCode(form.email)
+      setEmailStep('sent')
+      setCode('')
+      setCooldown(RESEND_SECONDS)
+      setEmailMessage(`${res.data.message} 메일이 안 보이면 스팸함을 확인해 주세요.`)
+    } catch (err) {
+      setEmailMessage(err.response?.data?.message || '인증 코드를 보내지 못했어요.')
+    }
+  }
+
+  const handleVerifyCode = async () => {
+    if (!code) return
+    try {
+      const res = await verifyEmailCode(form.email, code)
+      setSignupToken(res.data.signupToken)
+      setEmailStep('verified')
+      setEmailMessage(res.data.message)
+    } catch (err) {
+      setEmailMessage(err.response?.data?.message || '인증에 실패했어요.')
+    }
+  }
+
+  const allAgreed = Object.values(agreements).every(Boolean)
+  const toggleAll = () => {
+    const next = !allAgreed
+    setAgreements({ agreeTermsOfService: next, agreePrivacyCollection: next, agreeOverseasTransfer: next })
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (idStatus !== 'ok') { setError('아이디 중복 확인을 해주세요.'); return }
+    if (!PASSWORD_RULE.test(form.pwd)) { setError('비밀번호는 8~64자로, 영문과 숫자를 모두 포함해 주세요. (공백·한글 제외)'); return }
+    if (emailStep !== 'verified') { setError('이메일 인증을 완료해 주세요.'); return }
+    if (!allAgreed) { setError('필수 약관에 모두 동의해 주세요.'); return }
     setError('')
     setLoading(true)
     try {
-      await signUp(form)
+      await signUp({ ...form, signupToken, ...agreements })
       navigate('/login')
     } catch (err) {
       setError(err.response?.data?.message || '회원가입에 실패했습니다.')
@@ -37,6 +111,13 @@ export default function Register() {
   const set = (key) => (e) => {
     setForm(p => ({ ...p, [key]: e.target.value }))
     if (key === 'id') setIdStatus(null)
+    // 이메일을 바꾸면 인증을 처음부터 다시
+    if (key === 'email') {
+      setEmailStep('idle')
+      setSignupToken('')
+      setCode('')
+      setEmailMessage('')
+    }
   }
 
   return (
@@ -91,13 +172,7 @@ export default function Register() {
                     borderBottomColor: idStatus === 'ok' ? '#155724' : idStatus === 'dup' ? '#c8102e' : undefined
                   }}
                 />
-                <button type="button" onClick={handleCheckId}
-                  style={{
-                    background: 'none', border: 'none', padding: '14px 0',
-                    fontSize: '12px', fontWeight: '700', letterSpacing: '0.5px',
-                    color: '#0a0a0a', borderBottom: '1.5px solid #0a0a0a',
-                    cursor: 'pointer', flexShrink: 0,
-                  }}>
+                <button type="button" onClick={handleCheckId} style={linkButtonStyle}>
                   중복확인
                 </button>
               </div>
@@ -107,22 +182,82 @@ export default function Register() {
 
             <div className="form-group">
               <label>비밀번호</label>
-              <input type="password" placeholder="비밀번호" value={form.pwd} onChange={set('pwd')} required />
+              <input type="password" placeholder="8~64자, 영문과 숫자 포함" value={form.pwd} onChange={set('pwd')} required />
             </div>
 
             <div className="form-group">
-              <label>이름</label>
-              <input type="text" placeholder="이름" value={form.name} onChange={set('name')} required />
+              <label>닉네임</label>
+              <input type="text" placeholder="2~10자" value={form.name} onChange={set('name')} required maxLength={10} />
             </div>
 
             <div className="form-group">
               <label>이메일</label>
-              <input type="email" placeholder="이메일 (선택)" value={form.email} onChange={set('email')} />
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px' }}>
+                <input type="email" placeholder="이메일" value={form.email} onChange={set('email')} required
+                  style={{ flex: 1, borderBottomColor: emailStep === 'verified' ? '#155724' : undefined }} />
+                {emailStep !== 'verified' && (
+                  <button type="button" onClick={handleSendCode} disabled={cooldown > 0} style={{
+                    ...linkButtonStyle,
+                    color: cooldown > 0 ? '#a0a0a0' : '#0a0a0a',
+                    cursor: cooldown > 0 ? 'default' : 'pointer',
+                  }}>
+                    {cooldown > 0 ? `다시 받기 ${cooldown}초` : emailStep === 'sent' ? '다시 받기' : '인증 코드 받기'}
+                  </button>
+                )}
+              </div>
+              {emailStep === 'sent' && (
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', marginTop: '12px' }}>
+                  <input type="text" inputMode="numeric" placeholder="인증 코드 6자리" maxLength={6}
+                    value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} style={{ flex: 1 }} />
+                  <button type="button" onClick={handleVerifyCode} style={linkButtonStyle}>확인</button>
+                </div>
+              )}
+              {emailMessage && (
+                <span style={{ fontSize: '12px', color: emailStep === 'verified' ? '#155724' : '#5a5a5a' }}>{emailMessage}</span>
+              )}
+            </div>
+
+            <div className="form-group">
+              <label>성별</label>
+              <div style={{ display: 'flex', gap: '24px', paddingTop: '8px' }}>
+                {[{ value: 'MALE', label: '남성' }, { value: 'FEMALE', label: '여성' }].map(({ value, label }) => (
+                  <label key={value} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', textTransform: 'none', letterSpacing: 0, cursor: 'pointer' }}>
+                    <input type="radio" name="gender" value={value} checked={form.gender === value} onChange={set('gender')} required />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label>생년월일</label>
+              <input type="date" value={form.birthDate} onChange={set('birthDate')} max={maxBirthDate()} min="1900-01-01" required />
+              <span style={{ fontSize: '12px', color: '#a0a0a0' }}>만 19세 이상만 가입할 수 있어요. 가입 후에는 바꿀 수 없어요.</span>
+            </div>
+
+            <div className="form-group">
+              <label>약관 동의</label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: '700', textTransform: 'none', letterSpacing: 0, cursor: 'pointer', paddingTop: '8px' }}>
+                <input type="checkbox" checked={allAgreed} onChange={toggleAll} />
+                전체 동의
+              </label>
+              {AGREEMENTS.map(({ key, title, summary }) => (
+                <div key={key} style={{ paddingLeft: '4px', marginTop: '10px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', textTransform: 'none', letterSpacing: 0, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={agreements[key]}
+                      onChange={e => setAgreements(p => ({ ...p, [key]: e.target.checked }))} />
+                    {title}
+                  </label>
+                  <p style={{ fontSize: '12px', color: '#a0a0a0', margin: '4px 0 0 24px', lineHeight: 1.5 }}>
+                    {summary} (전문은 준비 중)
+                  </p>
+                </div>
+              ))}
             </div>
 
             {error && <p style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>}
 
-            <button type="submit" className="btn btn-dark" disabled={loading}
+            <button type="submit" className="btn btn-dark" disabled={loading || emailStep !== 'verified' || !allAgreed}
               style={{ padding: '16px', fontSize: '13px', letterSpacing: '1.5px', marginTop: '8px' }}>
               {loading ? '가입 중...' : '가입하기'}
             </button>
