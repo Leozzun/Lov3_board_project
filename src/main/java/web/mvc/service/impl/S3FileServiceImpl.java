@@ -10,6 +10,7 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -156,7 +157,45 @@ public class S3FileServiceImpl implements S3FileService {
             log.warn("임시 사진 복사 실패: {} ({})", tempKey, e.statusCode());
             throw new FileException("업로드한 사진을 찾을 수 없어요. 사진을 다시 올려주세요.");
         }
+        deleteOnRollback(finalKey);
         return finalKey;
+    }
+
+    // 트랜잭션이 롤백되면 삭제 (커밋되면 그대로 둠)
+    private void deleteOnRollback(String key) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    deleteQuietly(key);
+                }
+            }
+        });
+    }
+
+    @Override
+    public boolean isProcessed(String key) {
+        return "1".equals(s3Client.headObject(HeadObjectRequest.builder().bucket(bucket).key(s3Key(key)).build())
+                .metadata().get(PROCESSED_METADATA_KEY));
+    }
+
+    @Override
+    public byte[] download(String key) {
+        return s3Client.getObjectAsBytes(GetObjectRequest.builder().bucket(bucket).key(s3Key(key)).build()).asByteArray();
+    }
+
+    @Override
+    public void overwriteProcessed(String key, byte[] jpeg) {
+        s3Client.putObject(PutObjectRequest.builder()
+                        .bucket(bucket)
+                        .key(s3Key(key))
+                        .contentType("image/jpeg")
+                        .metadata(Map.of(PROCESSED_METADATA_KEY, "1"))
+                        .build(),
+                RequestBody.fromBytes(jpeg));
     }
 
     @Override

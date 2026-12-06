@@ -286,4 +286,28 @@ class PhotoApiTest {
                 .andExpect(status().isOk());
         assertThat(deletedKeys()).contains("dev/" + firstKey);
     }
+
+    @Test
+    void 저장_중에_실패하면_먼저_복사한_사진도_지운다() throws Exception {
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        String t1 = upload(bearer, "/upload/image");
+        String t2 = upload(bearer, "/upload/image");
+        clearInvocations(s3Client);
+        // 첫 번째 복사는 성공, 두 번째 복사에서 실패 (임시 파일이 만료된 경우 등) → 트랜잭션 롤백
+        given(s3Client.copyObject(any(CopyObjectRequest.class)))
+                .willReturn(null)
+                .willThrow(software.amazon.awssdk.services.s3.model.S3Exception.builder().statusCode(403).message("denied").build());
+
+        savePhotos(bearer, List.of(t1, t2))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("업로드한 사진을 찾을 수 없어요. 사진을 다시 올려주세요."));
+
+        ArgumentCaptor<CopyObjectRequest> copy = ArgumentCaptor.forClass(CopyObjectRequest.class);
+        verify(s3Client, org.mockito.Mockito.times(2)).copyObject(copy.capture());
+        String firstCopy = copy.getAllValues().get(0).destinationKey();
+        // 첫 번째 복사본은 롤백 후 삭제, 임시 원본은 커밋되지 않았으니 그대로
+        assertThat(deletedKeys()).containsExactly(firstCopy);
+        assertThat(memberPhotoRepository.findAll()).noneMatch(p -> p.getMember().getMemberNo().equals(me.getMemberNo()));
+    }
 }

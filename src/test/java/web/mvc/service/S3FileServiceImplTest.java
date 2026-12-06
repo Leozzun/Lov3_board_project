@@ -201,4 +201,33 @@ class S3FileServiceImplTest {
         }
         verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
     }
+
+    @Test
+    void 복사_후_롤백되면_복사본을_지우고_커밋되면_남긴다() {
+        // 롤백
+        TransactionSynchronizationManager.initSynchronization();
+        String rolledBack;
+        try {
+            rolledBack = s3FileService.copyToFinal("tmp/7/11111111-2222-3333-4444-555555555555.jpg", "profile");
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+        ArgumentCaptor<DeleteObjectRequest> deleted = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(s3Client).deleteObject(deleted.capture());
+        assertThat(deleted.getValue().key()).isEqualTo("dev/" + rolledBack);
+
+        // 커밋
+        org.mockito.Mockito.clearInvocations(s3Client);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            s3FileService.copyToFinal("tmp/7/11111111-2222-3333-4444-555555555555.jpg", "profile");
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_COMMITTED));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+        verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
+    }
 }

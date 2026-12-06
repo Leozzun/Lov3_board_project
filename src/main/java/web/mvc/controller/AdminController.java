@@ -4,9 +4,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import web.mvc.dto.admin.ImageReprocessResDto;
 import web.mvc.dto.member.MemberAdminUpdateReqDto;
 import web.mvc.dto.member.MemberResDto;
 import web.mvc.security.CustomMemberDetails;
+import web.mvc.service.ImageReprocessService;
 import web.mvc.service.MemberService;
 
 import java.util.List;
@@ -17,6 +19,13 @@ import java.util.List;
 public class AdminController {
 
     private final MemberService memberService;
+    private final ImageReprocessService imageReprocessService;
+
+    // 기존 사진 재처리 (배포 후 1회). dryRun=true면 대상만 확인 (docs/DEPLOY_ENV.md 14장)
+    @PostMapping("/images/reprocess")
+    public ResponseEntity<ImageReprocessResDto> reprocessImages(@RequestParam(defaultValue = "true") boolean dryRun) {
+        return ResponseEntity.ok(imageReprocessService.reprocess(dryRun));
+    }
 
     @GetMapping("/members")
     public ResponseEntity<List<MemberResDto>> getAllMembers() {

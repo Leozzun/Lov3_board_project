@@ -113,6 +113,29 @@ curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta
 
 ---
 
+## ⑦ 임시 업로드 자동 삭제 (수명 주기 규칙, 4-4)
+
+사진은 `tmp/{회원번호}/`에 먼저 올라가고, 사진 저장·장소 등록 때 `profile/`·`place/`로 복사됨.
+저장하지 않고 떠난 업로드가 쌓이지 않게 `tmp/`를 1일 뒤 자동 삭제.
+
+S3 콘솔 → 버킷 `lov3-uploads-47` → **Management** 탭 → **Create lifecycle rule**
+
+| 항목 | 값 |
+|---|---|
+| Lifecycle rule name | `prod-tmp-1day` |
+| Choose a rule scope | Limit the scope of this rule using one or more filters |
+| Prefix | `prod/tmp/` |
+| Lifecycle rule actions | **Expire current versions of objects** 체크 |
+| Days after object creation | `1` |
+
+같은 방법으로 하나 더: 이름 `dev-tmp-1day`, Prefix `dev/tmp/`.
+
+- 버킷 버전 관리를 끈 상태(①)라 "noncurrent versions" 설정은 필요 없음.
+- S3가 하루에 한 번 정도 몰아서 지우므로 실제 삭제는 1~2일 걸릴 수 있음.
+- 확인: Management 탭에 두 규칙이 `Enabled`로 보이면 됨.
+
+---
+
 ## ⑥ 끝나면 알려줄 것
 
 - 버킷 이름

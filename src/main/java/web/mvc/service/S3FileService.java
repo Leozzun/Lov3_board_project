@@ -24,7 +24,19 @@ public interface S3FileService {
     boolean isOwnTempKey(String key, Long ownerNo);
 
     // 임시 키를 정식 경로({dir}/{UUID}.jpg)로 복사하고 새 키를 반환 (임시 원본 삭제는 호출한 쪽에서 deleteAfterCommit)
+    // 트랜잭션이 롤백되면 복사한 대상 객체를 지움 (DB에 안 남은 사진이 S3에 쌓이지 않게)
     String copyToFinal(String tempKey, String dir);
+
+    // ---------- 기존 사진 재처리용 ----------
+
+    // 처리(리사이즈·메타데이터 제거)를 마친 객체인지 (S3 메타데이터 lov3-processed)
+    boolean isProcessed(String key);
+
+    // 원본 내려받기
+    byte[] download(String key);
+
+    // 처리한 JPEG로 같은 키에 덮어쓰기 (처리 완료 표시 포함)
+    void overwriteProcessed(String key, byte[] jpeg);
 
     // 트랜잭션이 커밋된 뒤에 S3에서 삭제 (DB가 롤백되면 남김, 삭제 실패는 로그만). 트랜잭션 밖이면 바로 삭제
     void deleteAfterCommit(String key);

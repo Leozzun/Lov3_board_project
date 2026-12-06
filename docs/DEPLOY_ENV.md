@@ -483,3 +483,111 @@ docker inspect backend --format '{{.RestartCount}}'
 → 재시작 횟수 (배포 직후 0)
 적용 확인: `docker exec backend sh -c 'echo $JAVA_TOOL_OPTIONS'` → `-Xmx512m` 포함
 
+
+---
+
+## 14. 4-4 배포 후 사진 정리 (재처리 → 백업 정리 → 안 쓰는 객체 삭제)
+
+4-4부터 새 사진은 올릴 때 리사이즈·EXIF/GPS 제거를 거치지만, 그 전에 올라간 사진(`legacy/`, `profile/`, `place/`)에는 위치 정보 등 메타데이터가 남아 있을 수 있다.
+아래 순서대로 한 번 정리한다. EC2에서 root로, **한 줄씩**.
+
+### 14-1. S3 수명 주기 규칙 (배포 전, 한 번만)
+`docs/AWS_S3_SETUP.md` ⑦ — `prod/tmp/`, `dev/tmp/` 1일 뒤 자동 삭제.
+
+### 14-2. 재처리 전 백업 (DB가 참조하는 사진만 `prod/backup/originals/`로 복사)
+운영 역할에는 목록 조회 권한이 없어서 DB에서 키 목록을 뽑아 하나씩 복사한다.
+```
+BK=~/backup/$(date +%Y%m%d-%H%M)-photos && mkdir -p $BK && echo $BK
+```
+```
+printf "SELECT image_key FROM member_photo UNION SELECT place_img FROM place WHERE place_img IS NOT NULL AND place_img <> '';\n" > $BK/photo-keys.sql
+```
+```
+docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa' < $BK/photo-keys.sql > $BK/photo-keys.txt && wc -l < $BK/photo-keys.txt
+```
+```
+docker run --rm -v $BK:/w:ro --entrypoint sh amazon/aws-cli:2.40.4 -c 'n=0; f=0; while IFS= read -r k; do aws s3 cp "s3://lov3-uploads-47/prod/$k" "s3://lov3-uploads-47/prod/backup/originals/$k" --only-show-errors && n=$((n+1)) || { echo "FAIL: $k"; f=$((f+1)); }; done < /w/photo-keys.txt; echo "backup=$n failed=$f"'
+```
+→ `failed=0` 확인 (키 수와 `backup` 수가 같아야 함)
+
+### 14-3. 재처리 (관리자 API, EC2 안에서 직접 호출)
+Nginx를 거치면 처리 시간이 길 때 끊길 수 있어서 `localhost:8087`로 직접 호출한다. (로컬 dev 17장 기준 약 15초)
+관리자 비밀번호는 기록에 남지 않게 입력받기:
+```
+read -s -p "관리자 비밀번호: " PW; echo
+```
+```
+TOKEN=$(curl -s -D - -o /dev/null -X POST localhost:8087/login --data-urlencode "username=admin" --data-urlencode "password=$PW" | grep -i '^authorization:' | awk '{print $3}' | tr -d '\r') && unset PW && echo ${TOKEN:0:12}...
+```
+(`admin` 자리는 실제 관리자 아이디) 먼저 대상 확인 (`dryRun=true`, 아무것도 바꾸지 않음):
+```
+curl -s -X POST -H "Authorization: Bearer $TOKEN" "localhost:8087/admin/images/reprocess?dryRun=true" | head -c 800; echo
+```
+→ `"total"`, `"processed"`(처리할 키), `"skipped"`, `"failed"` 확인. 실행:
+```
+curl -s -X POST -H "Authorization: Bearer $TOKEN" "localhost:8087/admin/images/reprocess?dryRun=false" > $BK/reprocess.json && grep -o '"failed":\[[^]]*\]' $BK/reprocess.json
+```
+→ `"failed":[]`면 성공. 실패 키가 있으면 `reason` 확인(없는 키는 `S3Exception ... 403`).
+
+### 14-4. 결과 확인
+다시 `dryRun=true` → 모두 `skipped`, `processed`는 빈 목록이어야 함:
+```
+curl -s -X POST -H "Authorization: Bearer $TOKEN" "localhost:8087/admin/images/reprocess?dryRun=true" | grep -o '"processed":\[[^]]*\]'
+```
+사진 한 장의 메타데이터 확인 (`KEY`는 photo-keys.txt의 한 줄):
+```
+KEY=$(head -1 $BK/photo-keys.txt) && echo $KEY
+```
+```
+docker run --rm -e KEY="$KEY" --entrypoint sh amazon/aws-cli:2.40.4 -c 'aws s3 cp "s3://lov3-uploads-47/prod/$KEY" /tmp/a.jpg --only-show-errors && grep -c Exif /tmp/a.jpg; aws s3api head-object --bucket lov3-uploads-47 --key "prod/$KEY" --query Metadata'
+```
+→ `0`과 `{"lov3-processed": "1"}`. 사이트에서 회원·장소 사진이 정상으로 보이는지(회전 방향 포함).
+
+### 14-5. 백업 정리 (원본·예전 백업에도 GPS가 남아 있으므로 확인 후 삭제)
+1) 재처리 전 원본 백업 (`prod/backup/originals/`):
+```
+docker run --rm -v $BK:/w:ro --entrypoint sh amazon/aws-cli:2.40.4 -c 'n=0; while IFS= read -r k; do aws s3 rm "s3://lov3-uploads-47/prod/backup/originals/$k" --only-show-errors && n=$((n+1)); done < /w/photo-keys.txt; echo "deleted=$n"'
+```
+2) 2-6 때 EC2에 만든 업로드 볼륨 tar:
+```
+ls -lh ~/backup/*/upload-images.tgz
+```
+```
+rm ~/backup/*/upload-images.tgz && ls ~/backup/*/
+```
+3) 2-6 때 S3에 올린 백업 `prod/backup/<날짜>/` (6-1의 선택 단계를 했다면): 목록 조회 권한이 없으므로 **S3 콘솔**에서 `prod/backup/` 열기 → `<날짜-시각>` 폴더 선택 → Delete. (`originals/`가 남아 있으면 같이 삭제)
+- 같은 폴더의 DB 덤프(`jpa-full.sql.gz`)도 개인정보가 들어 있다. 2-6 롤백 기간이 끝났으므로 필요 없으면 같이 삭제(EC2 `~/backup/*/jpa-full.sql.gz` 포함).
+
+### 14-6. DB가 안 쓰는 `profile/`·`place/`·`legacy/` 객체 찾아서 삭제
+4-4 이전에 사진을 바꾸면서 남은 객체는 재처리 대상(DB가 참조하는 키)이 아니라 메타데이터가 그대로 남아 있다.
+목록 조회가 필요하므로 **AWS 콘솔의 CloudShell**(콘솔 오른쪽 위 `>_` 아이콘, 네 콘솔 권한으로 실행)에서 진행.
+
+1) EC2에서 DB 키 목록을 새로 뽑고 시각 기록 (이 시각 이후에 올라온 객체는 지우지 않음):
+```
+docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa' < $BK/photo-keys.sql > $BK/db-keys.txt && date -u +%Y-%m-%dT%H:%M:%SZ && cat $BK/db-keys.txt
+```
+2) CloudShell에 `db-keys.txt` 만들기: Actions → Upload file로 올리거나, `cat > db-keys.txt`로 붙여넣고 Ctrl+D.
+3) CloudShell에서 S3 목록과 비교 (`CUTOFF`는 1)에서 출력된 시각):
+```
+CUTOFF=2026-12-08T00:00:00Z
+```
+```
+aws s3api list-objects-v2 --bucket lov3-uploads-47 --prefix prod/ --query 'Contents[].[Key,LastModified]' --output json > all.json
+```
+```
+python3 -c "
+import json, os
+cutoff = os.environ.get('CUTOFF') or '$CUTOFF'
+db = set(l.rstrip('\n') for l in open('db-keys.txt', encoding='utf-8') if l.strip())
+for key, modified in json.load(open('all.json')):
+    k = key[len('prod/'):]
+    if k.startswith(('profile/', 'place/', 'legacy/')) and k not in db and modified < cutoff:
+        print(k)
+" | sort > orphans.txt && wc -l < orphans.txt && cat orphans.txt
+```
+4) 목록을 눈으로 확인한 뒤 삭제:
+```
+while IFS= read -r k; do aws s3 rm "s3://lov3-uploads-47/prod/$k"; done < orphans.txt
+```
+- `tmp/`는 수명 주기 규칙이 지우므로 제외. `backup/`은 14-5에서 정리.
+- 비교는 바이트 단위라 한글 파일명(NFC/NFD)도 DB 값과 정확히 같은 키만 "사용 중"으로 본다. 2-6 보정 때 DB 값 그대로 올렸으므로 사용 중인 사진은 목록에 나오지 않아야 함 → 사용 중인 사진이 보이면 삭제하지 말고 확인.
