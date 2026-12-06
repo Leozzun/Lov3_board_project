@@ -148,8 +148,13 @@ public class S3FileServiceImpl implements S3FileService {
         }
     }
 
+    // HEIC/HEIF(아이폰 기본 사진 형식)의 ftyp 브랜드
+    private static final java.util.Set<String> HEIC_BRANDS =
+            java.util.Set.of("heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1");
+
     // 파일 시그니처(앞 12바이트)로 형식 판별
     // JPEG: FF D8 FF / PNG: 89 50 4E 47 0D 0A 1A 0A / WEBP: "RIFF" ???? "WEBP"
+    // HEIC: ???? "ftyp" + 브랜드(heic 등) → 지원하지 않는다고 따로 안내
     private ImageType detectImageType(MultipartFile file) {
 
         byte[] header;
@@ -172,6 +177,12 @@ public class S3FileServiceImpl implements S3FileService {
                 && new String(header, 0, 4, StandardCharsets.US_ASCII).equals("RIFF")
                 && new String(header, 8, 4, StandardCharsets.US_ASCII).equals("WEBP")) {
             return ImageType.WEBP;
+        }
+
+        if (header.length >= 12
+                && new String(header, 4, 4, StandardCharsets.US_ASCII).equals("ftyp")
+                && HEIC_BRANDS.contains(new String(header, 8, 4, StandardCharsets.US_ASCII))) {
+            throw new FileException("HEIC는 지원하지 않아요. JPG, PNG, WEBP로 올려주세요.");
         }
 
         throw new FileException("jpg, png, webp 이미지만 올릴 수 있습니다.");

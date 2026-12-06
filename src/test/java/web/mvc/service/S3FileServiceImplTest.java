@@ -78,6 +78,20 @@ class S3FileServiceImplTest {
     }
 
     @Test
+    void HEIC는_지원하지_않는다고_안내() {
+        // HEIC 시그니처: 박스 크기(4) + "ftyp" + 브랜드
+        byte[] heic = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c'};
+        byte[] heif = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'm', 'i', 'f', '1'};
+
+        for (byte[] content : new byte[][]{heic, heif}) {
+            assertThatThrownBy(() -> s3FileService.upload(file("IMG_0001.HEIC", "image/heic", content), "profile"))
+                    .isInstanceOf(FileException.class)
+                    .hasMessage("HEIC는 지원하지 않아요. JPG, PNG, WEBP로 올려주세요.");
+        }
+        verify(s3Client, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
     void gif는_거부() {
         assertThatThrownBy(() -> s3FileService.upload(file("a.gif", "image/gif", GIF), "profile"))
                 .isInstanceOf(FileException.class);

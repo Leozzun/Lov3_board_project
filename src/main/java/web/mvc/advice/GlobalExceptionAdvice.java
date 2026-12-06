@@ -85,7 +85,7 @@ public class GlobalExceptionAdvice extends ResponseEntityExceptionHandler {
         return switch (status) {
             case NOT_FOUND -> "요청한 주소를 찾을 수 없습니다.";
             case METHOD_NOT_ALLOWED -> "지원하지 않는 요청 방식입니다.";
-            case PAYLOAD_TOO_LARGE -> "파일 용량이 너무 큽니다.";
+            case PAYLOAD_TOO_LARGE -> "파일은 10MB 이하만 올릴 수 있습니다.";
             case UNSUPPORTED_MEDIA_TYPE -> "지원하지 않는 요청 형식입니다.";
             default -> status.is5xxServerError() ? "서버 오류가 발생했습니다." : "요청 형식이 올바르지 않습니다.";
         };

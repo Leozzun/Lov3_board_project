@@ -7,20 +7,26 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import web.mvc.domain.Member;
 import web.mvc.exception.BoardException;
 import web.mvc.exception.PlaceException;
 import web.mvc.jwt.JWTUtil;
 import web.mvc.service.BoardService;
 import web.mvc.service.PlaceService;
+import web.mvc.service.S3FileService;
 
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -42,6 +48,9 @@ class ErrorResponseTest {
 
     @MockBean
     private PlaceService placeService;
+
+    @MockBean
+    private S3FileService s3FileService;
 
     private String bearer(long expiredMs) {
         Member member = new Member();
@@ -128,6 +137,18 @@ class ErrorResponseTest {
                 .andExpect(jsonPath("$.error").value("INTERNAL_SERVER_ERROR"))
                 .andExpect(jsonPath("$.message").value("서버 오류가 발생했습니다."))
                 .andExpect(content().string(not(containsString("DB 내부 정보"))));
+    }
+
+    @Test
+    void multipart_한도_초과는_413과_이유() throws Exception {
+        // 실제 한도 초과는 Tomcat이 던지지만, 여기서는 같은 예외로 응답 형식만 확인
+        given(s3FileService.upload(any(), anyString())).willThrow(new MaxUploadSizeExceededException(12L * 1024 * 1024));
+
+        mockMvc.perform(multipart("/upload/image").file(new MockMultipartFile("file", "a.png", "image/png", new byte[]{1}))
+                        .header("Authorization", bearer(60_000L)))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.error").value("PAYLOAD_TOO_LARGE"))
+                .andExpect(jsonPath("$.message").value("파일은 10MB 이하만 올릴 수 있습니다."));
     }
 
     @Test

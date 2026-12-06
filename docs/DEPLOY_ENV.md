@@ -157,6 +157,24 @@ docker run --rm -v $BK:/w:ro --entrypoint sh amazon/aws-cli:2.40.4 -c 'm=0; whil
 ```
 - **`missing=0`이 아니면 배포하지 않는다.** `MISSING:`으로 나온 파일명을 볼륨 파일명과 비교(한글 표기 차이 등).
 
+### 6-4-1. 호스트 Nginx 업로드 크기 한도 (한 번만)
+Nginx 기본 한도는 1MB라서, 설정이 없으면 1MB 넘는 사진이 백엔드에 닿기 전에 막힌다(413 HTML).
+백엔드 multipart 요청 한도(12MB)와 같게 맞춘다. 프론트 컨테이너 Nginx(`frontend/nginx.conf`)는 이번 배포로 12M이 적용됨.
+
+현재 값 확인 (아무것도 안 나오면 기본값 1m):
+```
+sudo nginx -T 2>/dev/null | grep -n "client_max_body_size"
+```
+도메인 server 블록이 있는 설정 파일 찾기:
+```
+sudo grep -rln "server_name" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null
+```
+그 파일의 `listen 443 ssl` server 블록 안에 한 줄 추가: `client_max_body_size 12M;`
+문법 확인 후 무중단 반영:
+```
+sudo nginx -t && sudo systemctl reload nginx
+```
+
 ### 6-5. 배포 직전: 6-3 업로드와 6-4 확인을 한 번 더
 6-1 이후 사용자가 새로 올린 사진이 있을 수 있으므로, 배포 요청 직전에 6-3 → 6-4를 다시 실행하고 `missing=0`을 확인한 뒤 main 머지·배포.
 
@@ -191,6 +209,13 @@ printf "UPDATE member SET profile_img = CONCAT('/images/', SUBSTRING(profile_img
 docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa' < $BK/rollback-v2.sql
 ```
 - `legacy/`는 7글자 → 8번째 글자부터가 파일명. V2 → 롤백을 거치면 원래 값과 바이트까지 같음(임시 MySQL 8.0에서 한글 NFC/NFD 포함 검증, 2026-12-06).
+- **V2 기록 삭제(마지막 줄 DELETE)는 빼면 안 됨.** 값만 되돌리고 V2 기록이 남으면, 나중에 새 코드를 다시 배포할 때 Flyway가 V2를 "이미 적용됨"으로 보고 건너뛰어서 DB에 `/images/...`가 남고 사진이 깨진다.
+
+①-확인 (②로 넘어가기 전에):
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT version, type FROM flyway_schema_history; SELECT COUNT(*) AS legacy_left FROM place WHERE place_img LIKE \"legacy/%\"; SELECT COUNT(*) AS legacy_left FROM member WHERE profile_img LIKE \"legacy/%\";"'
+```
+→ `flyway_schema_history`에 version `1`(BASELINE) **한 줄만**, `legacy_left` 둘 다 0
 
 ② 이전 이미지로 재시작:
 ```
@@ -200,4 +225,8 @@ docker tag $U/jwt-app:rollback $U/jwt-app:latest && docker tag $U/lov3-frontend:
 - 배포 후 새로 올린 사진(`place/…`, `profile/…` 키)은 예전 코드가 보여주지 못함. 롤백 전에 확인:
   `SELECT place_id, place_img FROM place WHERE place_img LIKE 'place/%'; SELECT member_no, profile_img FROM member WHERE profile_img LIKE 'profile/%';`
 - 롤백한 상태에서 main에 다시 푸시하면 새 코드가 배포되고 V2가 다시 실행됨. 롤백을 유지하려면 main에서 해당 커밋을 되돌린 뒤 푸시.
-- 최후 수단(데이터를 6-1 시점으로 되돌림, 그 이후 변경 사라짐): `gunzip -c $BK/jpa-full.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa'`
+- 최후 수단 — ① 대신 6-1 덤프 전체 복원 (데이터가 6-1 시점으로 돌아감, 그 이후 가입·글·신청 변경은 사라짐):
+  ```
+  gunzip -c $BK/jpa-full.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa'
+  ```
+  덤프에는 테이블마다 `DROP TABLE` + 데이터가 들어 있어서 `flyway_schema_history`도 6-1 시점(V1 BASELINE만)으로 돌아감 → V2 기록이 따로 남지 않음. 복원 후에도 ①-확인으로 V1 한 줄인지 확인.
