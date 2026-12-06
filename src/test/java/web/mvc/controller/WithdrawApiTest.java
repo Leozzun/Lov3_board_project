@@ -173,9 +173,7 @@ class WithdrawApiTest {
         body.put("name", "t" + random(6));
         body.put("email", email);
         body.put("signupToken", token);
-        body.put("gender", "MALE");
         body.put("birthDate", "2000-01-01");
-        body.put("regionIds", List.of(regionRepository.findAllByOrderBySortOrderAsc().get(0).getRegionId()));
         body.put("agreeTermsOfService", true);
         body.put("agreePrivacyCollection", true);
         body.put("agreeOverseasTransfer", true);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signUp, checkId, sendEmailCode, verifyEmailCode } from '../api/axios'
-import RegionSelector from '../components/RegionSelector'
+import { useAuth } from '../contexts/AuthContext'
 
 // 서버와 같은 기준 (서버도 다시 검사함)
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d)[\x21-\x7E]{8,64}$/
@@ -35,8 +35,8 @@ const linkButtonStyle = {
 }
 
 export default function Register() {
-  const [form, setForm] = useState({ id: '', pwd: '', name: '', email: '', gender: '', birthDate: '' })
-  const [regionIds, setRegionIds] = useState([])
+  // 가입은 최소 항목만. 성별·활동 지역은 가입 후 온보딩에서 받음
+  const [form, setForm] = useState({ id: '', pwd: '', name: '', email: '', birthDate: '' })
   const [agreements, setAgreements] = useState({ agreeTermsOfService: false, agreePrivacyCollection: false, agreeOverseasTransfer: false })
   const [idStatus, setIdStatus] = useState(null)
   // 이메일 인증: idle(코드 전) → sent(코드 보냄) → verified(인증 완료, 가입 토큰 받음)
@@ -49,6 +49,7 @@ export default function Register() {
   const [missing, setMissing] = useState([])   // 가입하기를 눌렀을 때 아직 안 된 항목
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const { login } = useAuth()
 
   // 인증 코드 다시 받기 대기 시간
   useEffect(() => {
@@ -110,10 +111,8 @@ export default function Register() {
     if (!form.email) problems.push('이메일을 입력해 주세요.')
     else if (emailStep === 'idle') problems.push('이메일 인증 코드를 받아 주세요.')
     else if (emailStep === 'sent') problems.push('메일로 받은 인증 코드를 입력하고 확인을 눌러 주세요.')
-    if (!form.gender) problems.push('성별을 선택해 주세요.')
     if (!form.birthDate) problems.push('생년월일을 입력해 주세요.')
     else if (form.birthDate > maxBirthDate()) problems.push('만 19세 이상만 가입할 수 있어요.')
-    if (regionIds.length < 1 || regionIds.length > 3) problems.push('활동 지역을 1~3개 선택해 주세요.')
     if (!allAgreed) problems.push('필수 약관에 모두 동의해 주세요.')
     return problems
   }
@@ -126,10 +125,21 @@ export default function Register() {
     setError('')
     setLoading(true)
     try {
-      await signUp({ ...form, signupToken, regionIds, ...agreements })
-      navigate('/login')
+      await signUp({ ...form, signupToken, ...agreements })
     } catch (err) {
       setError(err.response?.data?.message || '회원가입에 실패했습니다.')
+      setLoading(false)
+      return
+    }
+    // 가입 성공 → 방금 입력한 아이디·비밀번호로 바로 로그인해서 온보딩으로
+    try {
+      await login(form.id, form.pwd)
+      navigate('/onboarding')
+    } catch {
+      try {
+        sessionStorage.setItem('authMessage', '가입이 완료됐어요. 로그인해 주세요.')
+      } catch { /* 저장 불가 환경이면 안내 없이 이동 */ }
+      navigate('/login')
     } finally {
       setLoading(false)
     }
@@ -250,27 +260,11 @@ export default function Register() {
               )}
             </div>
 
-            <div className="form-group">
-              <label>성별</label>
-              <div style={{ display: 'flex', gap: '24px', paddingTop: '8px' }}>
-                {[{ value: 'MALE', label: '남성' }, { value: 'FEMALE', label: '여성' }].map(({ value, label }) => (
-                  <label key={value} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', textTransform: 'none', letterSpacing: 0, cursor: 'pointer' }}>
-                    <input type="radio" name="gender" value={value} checked={form.gender === value} onChange={set('gender')} required />
-                    {label}
-                  </label>
-                ))}
-              </div>
-            </div>
 
             <div className="form-group">
               <label>생년월일</label>
               <input type="date" value={form.birthDate} onChange={set('birthDate')} max={maxBirthDate()} min="1900-01-01" required />
               <span style={{ fontSize: '12px', color: '#a0a0a0' }}>만 19세 이상만 가입할 수 있어요. 가입 후에는 바꿀 수 없어요.</span>
-            </div>
-
-            <div className="form-group">
-              <label>활동 지역</label>
-              <RegionSelector value={regionIds} onChange={setRegionIds} />
             </div>
 
             <div className="form-group">

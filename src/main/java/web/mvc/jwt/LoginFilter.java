@@ -99,7 +99,7 @@ public class LoginFilter extends UsernamePasswordAuthenticationFilter {
         result.put("id", member.getId());
         result.put("name", member.getName());
         result.put("role", role);
-        result.put("birthDateRequired", member.isBirthDateRequired());   // true면 프론트가 생년월일 입력 화면으로 보냄
+        result.put("onboardingSteps", member.getOnboardingSteps());   // 남아 있으면 프론트가 온보딩 화면으로 보냄
         result.put("message", "로그인 성공");
 
         response.getWriter().write(new Gson().toJson(result));

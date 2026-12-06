@@ -55,6 +55,8 @@ export const getMyInfo        = () => api.get('/members/my')
 export const updateMyInfo     = (data) => api.put('/members/my', data)
 export const withdrawMyAccount = (pwd) => api.post('/members/my/withdraw', { pwd })
 export const enterBirthDate   = (birthDate) => api.put('/members/my/birth-date', { birthDate })
+export const enterGender      = (gender) => api.put('/members/my/gender', { gender })
+export const updateMyRegions  = (regionIds) => api.put('/members/my/regions', { regionIds })
 
 // 활동 지역
 export const getRegions        = () => api.get('/regions')

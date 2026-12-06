@@ -109,14 +109,10 @@ public class MemberServiceImpl implements MemberService {
         checkPasswordRule(dto.getPwd());
         String name = checkName(dto.getName(), null);
 
-        if (dto.getGender() == null || !SIGNUP_GENDERS.contains(dto.getGender())) {
-            throw new MemberException("성별을 선택해 주세요.");
-        }
         checkBirthDate(dto.getBirthDate());
         if (isUnderAge(dto.getBirthDate())) {
             throw new MemberException("만 19세 이상만 가입할 수 있어요.");
         }
-        List<Region> regions = checkRegions(dto.getRegionIds());
 
         if (!Boolean.TRUE.equals(dto.getAgreeTermsOfService())
                 || !Boolean.TRUE.equals(dto.getAgreePrivacyCollection())
@@ -137,7 +133,6 @@ public class MemberServiceImpl implements MemberService {
         member.setPwd(passwordEncoder.encode(dto.getPwd()));
         member.setName(name);
         member.setEmail(email);
-        member.setGender(dto.getGender());
         member.setBirthDate(dto.getBirthDate());
         member.setRole("ROLE_USER");
 
@@ -148,8 +143,6 @@ public class MemberServiceImpl implements MemberService {
         } catch (DataIntegrityViolationException e) {
             throw new MemberException("이미 사용 중인 아이디·닉네임·이메일이 있어요. 다시 확인해 주세요.");
         }
-
-        saveRegions(saved, regions);
 
         LocalDateTime now = LocalDateTime.now(clock);
         saveAgreement(saved, MemberAgreement.TERMS_OF_SERVICE, termsOfServiceVersion, now);
@@ -184,12 +177,9 @@ public class MemberServiceImpl implements MemberService {
         member.setProfileImg(s3FileService.validateImageKey(member.getProfileImg(), dto.getProfileImg(), "profile"));
         member.setIntroduce(dto.getIntroduce());
 
-        // 활동 지역: 보냈을 때만 변경 (기존 회원은 아직 없을 수 있음)
+        // 활동 지역: 보냈을 때만 변경
         if (dto.getRegionIds() != null) {
-            List<Region> regions = checkRegions(dto.getRegionIds());
-            memberRegionRepository.deleteByMemberNo(memberNo);   // 즉시 삭제 후 추가 (같은 지역 재선택 시 unique 충돌 방지)
-            member.getMemberRegions().clear();
-            saveRegions(member, regions);
+            replaceRegions(member, dto.getRegionIds());
         }
 
         // 비밀번호는 새 비밀번호를 보냈을 때만 변경, 현재 비밀번호 확인 필수
@@ -219,6 +209,32 @@ public class MemberServiceImpl implements MemberService {
             member.setStatus(Member.STATUS_SUSPENDED);
             member.setStatusReason(Member.REASON_UNDER_AGE);
         }
+
+        return toResDto(member);
+    }
+
+    // 온보딩 성별 (한 번만. 이미 있으면 관리자만 수정)
+    @Override
+    public MemberResDto enterGender(Long memberNo, String gender) {
+        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
+
+        if (member.getGender() != null) {
+            throw new MemberException("성별은 이미 입력했어요. 바꾸려면 관리자에게 문의해 주세요.");
+        }
+        if (gender == null || !SIGNUP_GENDERS.contains(gender)) {
+            throw new MemberException("성별을 선택해 주세요.");
+        }
+        member.setGender(gender);
+
+        return toResDto(member);
+    }
+
+    // 온보딩 활동 지역 (1~3개)
+    @Override
+    public MemberResDto updateMyRegions(Long memberNo, List<Long> regionIds) {
+        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
+
+        replaceRegions(member, regionIds);
 
         return toResDto(member);
     }
@@ -428,6 +444,14 @@ public class MemberServiceImpl implements MemberService {
             throw new MemberException("선택할 수 없는 지역이 있어요.");
         }
         return regions;
+    }
+
+    // 활동 지역 교체: 검사 → 기존 지역 즉시 삭제 → 추가 (같은 지역 재선택 시 unique 충돌 방지)
+    private void replaceRegions(Member member, List<Long> regionIds) {
+        List<Region> regions = checkRegions(regionIds);
+        memberRegionRepository.deleteByMemberNo(member.getMemberNo());
+        member.getMemberRegions().clear();
+        saveRegions(member, regions);
     }
 
     // 지역 저장 + 응답에 바로 보이도록 회원 객체의 목록에도 추가

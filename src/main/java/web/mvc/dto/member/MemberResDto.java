@@ -27,7 +27,7 @@ public class MemberResDto {
     private String role;
     private String status;             // ACTIVE / SUSPENDED / WITHDRAWN (본인·관리자 응답)
     private String statusReason;
-    private boolean birthDateRequired; // 생년월일을 먼저 입력해야 하는지
+    private List<String> onboardingSteps; // 아직 안 한 온보딩 필수 단계 (BIRTH_DATE, GENDER, REGION)
     private LocalDateTime withdrawDate;  // 탈퇴 시각 (관리자 화면)
     private List<RegionResDto> regions;  // 활동 지역 (수정 폼에서 regionId 사용)
     private LocalDateTime regDate;
@@ -46,7 +46,7 @@ public class MemberResDto {
         this.role = member.getRole();
         this.status = member.getStatus();
         this.statusReason = member.getStatusReason();
-        this.birthDateRequired = member.isBirthDateRequired();
+        this.onboardingSteps = member.getOnboardingSteps();
         this.withdrawDate = member.getWithdrawDate();
         this.regions = member.getMemberRegions().stream()
                 .map(MemberRegion::getRegion)

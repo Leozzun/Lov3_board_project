@@ -136,9 +136,7 @@ class SignUpApiTest {
         body.put("name", "t" + random(6));
         body.put("email", email);
         body.put("signupToken", token);
-        body.put("gender", "MALE");
         body.put("birthDate", "2000-01-01");
-        body.put("regionIds", List.of(regionRepository.findAllByOrderBySortOrderAsc().get(0).getRegionId()));
         body.put("agreeTermsOfService", true);
         body.put("agreePrivacyCollection", true);
         body.put("agreeOverseasTransfer", true);
@@ -163,7 +161,10 @@ class SignUpApiTest {
         signUp(body)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value(email))
-                .andExpect(jsonPath("$.gender").value("MALE"))
+                .andExpect(jsonPath("$.gender").doesNotExist())   // 성별·지역은 가입 후 온보딩에서
+                .andExpect(jsonPath("$.onboardingSteps[0]").value("GENDER"))
+                .andExpect(jsonPath("$.onboardingSteps[1]").value("REGION"))
+                .andExpect(jsonPath("$.onboardingSteps.length()").value(2))
                 .andExpect(jsonPath("$.birthDate").value("2000-01-01"))
                 .andExpect(jsonPath("$.age").isNumber());
 
@@ -292,8 +293,6 @@ class SignUpApiTest {
                 {"pwd", "비밀번호abc123", "비밀번호는 8~64자로, 영문과 숫자를 모두 포함해 주세요. (공백·한글 제외)"},
                 {"name", "가", "닉네임은 2~10자로 입력해 주세요."},
                 {"name", "가나다라마바사아자차카", "닉네임은 2~10자로 입력해 주세요."},
-                {"gender", "OTHER", "성별을 선택해 주세요."},
-                {"gender", null, "성별을 선택해 주세요."},
                 {"birthDate", null, "생년월일을 입력해 주세요."},
                 {"birthDate", now.toLocalDate().plusDays(1).toString(), "생년월일이 올바르지 않아요."},
                 {"agreeOverseasTransfer", false, "필수 약관에 모두 동의해 주세요."},

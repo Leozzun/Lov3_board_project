@@ -125,7 +125,7 @@ class MemberStatusApiTest {
 
         mockMvc.perform(get("/members/my").header("Authorization", bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.birthDateRequired").value(true));
+                .andExpect(jsonPath("$.onboardingSteps[0]").value("BIRTH_DATE"));
         mockMvc.perform(get("/boards").header("Authorization", bearer)).andExpect(status().isOk());
 
         json(put("/members/my"), bearer, Map.of("name", member.getName()))
@@ -139,7 +139,7 @@ class MemberStatusApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.birthDate").value("1995-05-05"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
-                .andExpect(jsonPath("$.birthDateRequired").value(false));
+                .andExpect(jsonPath("$.onboardingSteps", not(hasItem("BIRTH_DATE"))));
 
         // 같은 토큰으로 바로 쓰기 가능 (요청마다 DB 확인)
         json(put("/members/my"), bearer, Map.of("name", member.getName())).andExpect(status().isOk());
@@ -186,7 +186,7 @@ class MemberStatusApiTest {
 
         json(put("/members/my"), testMembers.bearer(admin), Map.of("name", admin.getName()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.birthDateRequired").value(false));
+                .andExpect(jsonPath("$.onboardingSteps.length()").value(0));
     }
 
     // ---------- 로그인 ----------
@@ -197,12 +197,12 @@ class MemberStatusApiTest {
     }
 
     @Test
-    void 로그인_응답에_생년월일_입력_필요_여부() throws Exception {
+    void 로그인_응답의_온보딩_단계에_생년월일_입력_필요_여부() throws Exception {
         Member noBirth = testMembers.create("ROLE_USER", null, passwordEncoder.encode("abcd1234"));
         Member withBirth = testMembers.create("ROLE_USER", LocalDate.of(2000, 1, 1), passwordEncoder.encode("abcd1234"));
 
-        login(noBirth.getId(), "abcd1234").andExpect(status().isOk()).andExpect(jsonPath("$.birthDateRequired").value(true));
-        login(withBirth.getId(), "abcd1234").andExpect(status().isOk()).andExpect(jsonPath("$.birthDateRequired").value(false));
+        login(noBirth.getId(), "abcd1234").andExpect(status().isOk()).andExpect(jsonPath("$.onboardingSteps[0]").value("BIRTH_DATE"));
+        login(withBirth.getId(), "abcd1234").andExpect(status().isOk()).andExpect(jsonPath("$.onboardingSteps", not(hasItem("BIRTH_DATE"))));
     }
 
     @Test

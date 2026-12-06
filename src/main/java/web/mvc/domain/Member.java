@@ -82,8 +82,26 @@ public class Member {
     @OneToMany(mappedBy = "member")
     private List<MemberRegion> memberRegions = new ArrayList<>();
 
-    // 생년월일을 먼저 입력해야 하는 회원인지 (기존 회원. 관리자 계정은 제외)
+    // 온보딩 필수 단계 값
+    public static final String STEP_BIRTH_DATE = "BIRTH_DATE";
+    public static final String STEP_GENDER = "GENDER";
+    public static final String STEP_REGION = "REGION";
+
+    // 생년월일을 먼저 입력해야 하는 회원인지 (기존 회원. 관리자 계정은 제외). 서버는 이 경우 쓰기 요청을 막음
     public boolean isBirthDateRequired() {
         return birthDate == null && !"ROLE_ADMIN".equals(role);
+    }
+
+    // 아직 안 한 온보딩 필수 단계 (순서대로). 관리자 계정은 없음
+    // 성별·지역은 화면에서만 막고, 서버는 코스 신청 같은 기능에서 각자 확인
+    public List<String> getOnboardingSteps() {
+        List<String> steps = new ArrayList<>();
+        if ("ROLE_ADMIN".equals(role)) {
+            return steps;
+        }
+        if (birthDate == null) steps.add(STEP_BIRTH_DATE);
+        if (gender == null) steps.add(STEP_GENDER);       // 기존 OTHER 회원은 성별이 있는 것으로 봄 (관리자만 수정)
+        if (memberRegions.isEmpty()) steps.add(STEP_REGION);
+        return steps;
     }
 }

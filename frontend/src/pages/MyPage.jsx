@@ -283,11 +283,6 @@ function ProfileTab({ showToast, onLogout }) {
             </div>
           </div>
 
-          {!info.regions?.length && (
-            <div style={{ background: '#f5f5f5', padding: '14px 18px', fontSize: '13px', color: '#5a5a5a', marginBottom: '24px' }}>
-              활동 지역을 설정해 주세요. 지역에 맞는 코스를 보여주고, 코스 신청에 필요해요. (정보 수정 → 활동 지역)
-            </div>
-          )}
           <div style={{ borderTop: '2px solid #0a0a0a', marginBottom: '48px' }}>
             {fields.map(({ label, value }) => (
               <div key={label} style={{

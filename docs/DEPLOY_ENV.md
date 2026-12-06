@@ -439,18 +439,22 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 
 ---
 
-## 12. 4-1 배포 후 확인 (활동 지역, V7)
+## 12. 4-1 배포 후 확인 (활동 지역·온보딩, V7·V8)
 
 ```
 docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 ```
-→ `"7 - region"` 적용, `Started ...`
+→ `"7 - region"`, `"8 - region incheon seohae"` 적용, `Started ...`
 ```
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT sido, COUNT(*) FROM region GROUP BY sido;"'
 ```
-→ 서울특별시 25, 인천광역시 11, 경기도 31
+→ 서울특별시 25, 인천광역시 11, 경기도 31 (인천에 `서해구`가 있고 `서구`는 없음)
 ```
 curl -s localhost:8087/regions | head -c 200
 ```
 → `[{"regionId":1,"sido":"서울특별시","sigungu":"종로구","name":"서울 종로구"}, ...`
-사이트: 회원가입 화면에 활동 지역 선택(1~3개), MyPage에 "활동 지역을 설정해 주세요" 안내 → 정보 수정에서 지역 저장
+사이트:
+1. 새로 가입 → 자동 로그인 → `/onboarding`에서 성별(확인창) → 활동 지역 → 홈
+2. 기존 계정 로그인 → 빠진 단계만(성별이 있으면 지역만) → 홈. 온보딩 중 다른 메뉴로 이동되지 않는지
+3. MyPage에서 활동 지역 변경
+- 배포 전에 이미 로그인해 있던 브라우저는 다시 로그인해야 온보딩이 시작됨 (로그인 응답으로 단계를 받음)

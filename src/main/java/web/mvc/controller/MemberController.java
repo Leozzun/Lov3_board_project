@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import web.mvc.dto.member.BirthDateReqDto;
+import web.mvc.dto.member.GenderReqDto;
+import web.mvc.dto.member.RegionsReqDto;
 import web.mvc.dto.member.WithdrawReqDto;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
@@ -59,6 +61,20 @@ public class MemberController {
         MemberResDto result = memberService.enterBirthDate(memberDetails.getMember().getMemberNo(), dto.getBirthDate());
 
         return ResponseEntity.status(HttpStatus.OK).body(result);
+    }
+
+    // 온보딩: 성별 (한 번만. 이미 있으면 400)
+    @PutMapping("/my/gender")
+    public ResponseEntity<MemberResDto> enterGender(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody GenderReqDto dto) {
+
+        return ResponseEntity.ok(memberService.enterGender(memberDetails.getMember().getMemberNo(), dto.getGender()));
+    }
+
+    // 온보딩: 활동 지역 (1~3개)
+    @PutMapping("/my/regions")
+    public ResponseEntity<MemberResDto> updateMyRegions(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody RegionsReqDto dto) {
+
+        return ResponseEntity.ok(memberService.updateMyRegions(memberDetails.getMember().getMemberNo(), dto.getRegionIds()));
     }
 
     // 본인 탈퇴 (비밀번호 재확인). DELETE 본문은 프록시에서 버려질 수 있어 POST 사용

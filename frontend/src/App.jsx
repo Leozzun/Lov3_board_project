@@ -9,7 +9,7 @@ import Boards from './pages/Boards'
 import BoardDetail from './pages/BoardDetail'
 import MyPage from './pages/MyPage'
 import Admin from './pages/Admin'
-import BirthDate from './pages/BirthDate'
+import Onboarding from './pages/Onboarding'
 
 function PrivateRoute({ children }) {
   const { member } = useAuth()
@@ -21,19 +21,20 @@ function AdminRoute({ children }) {
   return isAdmin ? children : <Navigate to="/" replace />
 }
 
-// 생년월일을 입력하지 않은 기존 회원은 입력 화면 외에는 갈 수 없음 (서버도 쓰기 요청을 403으로 막음)
-function BirthDateGate({ children }) {
+// 온보딩 필수 단계(생년월일·성별·활동 지역)가 남은 회원은 온보딩 화면 외에는 갈 수 없음
+// (서버는 생년월일 미입력만 쓰기 요청을 403으로 막고, 성별·지역은 기능별로 확인)
+function OnboardingGate({ children }) {
   const { member } = useAuth()
   const location = useLocation()
-  if (member?.birthDateRequired && location.pathname !== '/birth-date') {
-    return <Navigate to="/birth-date" replace />
+  if (member?.onboardingSteps?.length > 0 && location.pathname !== '/onboarding') {
+    return <Navigate to="/onboarding" replace />
   }
   return children
 }
 
 function AppRoutes() {
   return (
-    <BirthDateGate>
+    <OnboardingGate>
       <Navbar />
       <Routes>
         <Route path="/" element={<Home />} />
@@ -44,10 +45,11 @@ function AppRoutes() {
         <Route path="/boards/:boardId" element={<BoardDetail />} />
         <Route path="/mypage" element={<PrivateRoute><MyPage /></PrivateRoute>} />
         <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
-        <Route path="/birth-date" element={<PrivateRoute><BirthDate /></PrivateRoute>} />
+        <Route path="/onboarding" element={<PrivateRoute><Onboarding /></PrivateRoute>} />
+        <Route path="/birth-date" element={<Navigate to="/onboarding" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BirthDateGate>
+    </OnboardingGate>
   )
 }
 
