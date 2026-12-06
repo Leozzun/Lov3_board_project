@@ -458,3 +458,28 @@ curl -s localhost:8087/regions | head -c 200
 2. 기존 계정 로그인 → 빠진 단계만(성별이 있으면 지역만) → 홈. 온보딩 중 다른 메뉴로 이동되지 않는지
 3. MyPage에서 활동 지역 변경
 - 배포 전에 이미 로그인해 있던 브라우저는 다시 로그인해야 온보딩이 시작됨 (로그인 응답으로 단계를 받음)
+
+---
+
+## 13. 백엔드 메모리 (JVM 최대 힙)
+
+- `docker-compose.yml`의 backend `JAVA_TOOL_OPTIONS`에 `-Xmx512m -XX:+ExitOnOutOfMemoryError` (4-4)
+  - 서버 메모리 1.9GB(+ 스왑 2GB, 2026-12-07 추가)에서 MySQL·Nginx와 같이 실행하므로 최대 힙을 명시
+  - 메모리가 부족하면(OutOfMemoryError) 이상한 상태로 계속 돌지 않고 바로 종료 → `restart: unless-stopped`로 재시작
+- 사진 처리는 동시 2장, 긴 변 2160px 이하로 줄여 읽어서 1장 약 20~40MB 안쪽 (`ImageProcessor`)
+
+OOM으로 재시작이 반복되는지 확인:
+```
+docker ps --filter name=backend --format "{{.Names}} {{.Status}}"
+```
+→ `Up X hours`면 정상. `Up 30 seconds`처럼 짧거나 `Restarting`이면 재시작 반복 의심
+```
+docker logs backend 2>&1 | grep -i OutOfMemory | tail -5
+```
+→ 아무것도 안 나와야 정상
+```
+docker inspect backend --format '{{.RestartCount}}'
+```
+→ 재시작 횟수 (배포 직후 0)
+적용 확인: `docker exec backend sh -c 'echo $JAVA_TOOL_OPTIONS'` → `-Xmx512m` 포함
+
