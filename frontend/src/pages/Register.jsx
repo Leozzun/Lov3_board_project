@@ -38,6 +38,7 @@ export default function Register() {
   const [emailMessage, setEmailMessage] = useState('')
   const [cooldown, setCooldown] = useState(0)
   const [error, setError] = useState('')
+  const [missing, setMissing] = useState([])   // 가입하기를 눌렀을 때 아직 안 된 항목
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
@@ -90,12 +91,29 @@ export default function Register() {
     setAgreements({ agreeTermsOfService: next, agreePrivacyCollection: next, agreeOverseasTransfer: next })
   }
 
+  // 가입 전에 확인할 항목 (서버도 다시 검사함). 안 된 항목의 안내 문구 목록
+  const checkForm = () => {
+    const problems = []
+    if (!form.id) problems.push('아이디를 입력해 주세요.')
+    else if (idStatus !== 'ok') problems.push('아이디 중복 확인을 해주세요.')
+    if (!PASSWORD_RULE.test(form.pwd)) problems.push('비밀번호는 8~64자로, 영문과 숫자를 모두 포함해 주세요. (공백·한글 제외)')
+    const nameLength = [...form.name.trim()].length
+    if (nameLength < 2 || nameLength > 10) problems.push('닉네임을 2~10자로 입력해 주세요.')
+    if (!form.email) problems.push('이메일을 입력해 주세요.')
+    else if (emailStep === 'idle') problems.push('이메일 인증 코드를 받아 주세요.')
+    else if (emailStep === 'sent') problems.push('메일로 받은 인증 코드를 입력하고 확인을 눌러 주세요.')
+    if (!form.gender) problems.push('성별을 선택해 주세요.')
+    if (!form.birthDate) problems.push('생년월일을 입력해 주세요.')
+    else if (form.birthDate > maxBirthDate()) problems.push('만 19세 이상만 가입할 수 있어요.')
+    if (!allAgreed) problems.push('필수 약관에 모두 동의해 주세요.')
+    return problems
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (idStatus !== 'ok') { setError('아이디 중복 확인을 해주세요.'); return }
-    if (!PASSWORD_RULE.test(form.pwd)) { setError('비밀번호는 8~64자로, 영문과 숫자를 모두 포함해 주세요. (공백·한글 제외)'); return }
-    if (emailStep !== 'verified') { setError('이메일 인증을 완료해 주세요.'); return }
-    if (!allAgreed) { setError('필수 약관에 모두 동의해 주세요.'); return }
+    const problems = checkForm()
+    setMissing(problems)
+    if (problems.length > 0) { setError(''); return }
     setError('')
     setLoading(true)
     try {
@@ -122,13 +140,18 @@ export default function Register() {
 
   return (
     <div className="auth-layout" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: '100vh' }}>
-      {/* Left */}
+      {/* Left: 폼이 길어져도 늘어나지 않게 화면 높이로 고정하고 스크롤해도 제자리 (sticky) */}
       <div className="auth-layout-left" style={{
         background: '#0a0a0a',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
         padding: '48px',
+        position: 'sticky',
+        top: 0,
+        height: '100vh',
+        boxSizing: 'border-box',
+        alignSelf: 'start',
       }}>
         <Link to="/" style={{ fontSize: '16px', fontWeight: '800', letterSpacing: '4px', color: '#fff' }}>LOV3</Link>
         <div>
@@ -158,7 +181,8 @@ export default function Register() {
             <Link to="/login" style={{ color: '#0a0a0a', fontWeight: '600' }}>로그인</Link>
           </p>
 
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+          {/* noValidate: 브라우저 기본 말풍선 대신 아래에서 빠진 항목을 한 번에 안내 */}
+          <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
             <div className="form-group">
               <label>아이디</label>
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px' }}>
@@ -255,9 +279,17 @@ export default function Register() {
               ))}
             </div>
 
-            {error && <p style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>}
+            {missing.length > 0 && (
+              <div role="alert" style={{ fontSize: '13px', color: '#c8102e', lineHeight: 1.6 }}>
+                <p style={{ fontWeight: '700', marginBottom: '4px' }}>아래 항목을 확인해 주세요</p>
+                <ul style={{ margin: 0, paddingLeft: '18px' }}>
+                  {missing.map(m => <li key={m}>{m}</li>)}
+                </ul>
+              </div>
+            )}
+            {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>}
 
-            <button type="submit" className="btn btn-dark" disabled={loading || emailStep !== 'verified' || !allAgreed}
+            <button type="submit" className="btn btn-dark" disabled={loading}
               style={{ padding: '16px', fontSize: '13px', letterSpacing: '1.5px', marginTop: '8px' }}>
               {loading ? '가입 중...' : '가입하기'}
             </button>
