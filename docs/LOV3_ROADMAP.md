@@ -133,3 +133,4 @@
 - 2026-12-06 2단계 업로드 보완: PNG 실패는 서버 재현 안 됨(9MB PNG 정상, 10MB 초과만 거부) → 프론트가 이유를 가려서 생긴 혼동. 10MB 제한은 S3FileService 400으로 일원화(Tomcat 413은 연결을 끊어 브라우저가 이유를 못 받음), multipart 11/12MB는 안전장치, Nginx 12M. HEIC 안내, 프론트 사전 검사·서버 메시지 표시·accept. 롤백 절차에 V2 기록 삭제 확인 추가. 테스트 39/39
 - 2026-12-06 2단계 사진 S3 운영 반영: 백업(DB 덤프·볼륨 tar) → prod/legacy/ 업로드 → 한글 샘플 10개 NFC/NFD 보정 → missing=0 → 배포. V2 적용(images_left 0), 서명 URL 200, 권한 오류 없음, 화면·업로드(1MB 이상) 정상. 호스트 Nginx 12M 적용
 - 2026-12-06 2단계 로컬 사진 경로 정리: `WebMvcConfig`(/images/** 매핑)·`file.upload-dir`·Security `/images/**` 허용·프론트 Nginx `/images/`·Vite 프록시 제거, compose에서 `upload-images` 마운트 제거(EC2 볼륨은 3단계에서 삭제), `static/images` git 추적 해제(로컬 파일 유지) + pom에서 빌드 제외(로컬 jar에 남아 /images/**로 제공되던 문제, jar 104→68MB). 테스트 40/40. 2-6 롤백 기간 종료
+- 2026-12-06 2단계 완료: 운영 확인(백엔드 볼륨 연결 없음, /images/** 401, 사진 표시·업로드 정상), 2-6 롤백용 이미지 삭제(디스크 여유 12GB)
