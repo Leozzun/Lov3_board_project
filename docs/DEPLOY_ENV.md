@@ -491,6 +491,48 @@ docker inspect backend --format '{{.RestartCount}}'
 4-4부터 새 사진은 올릴 때 리사이즈·EXIF/GPS 제거를 거치지만, 그 전에 올라간 사진(`legacy/`, `profile/`, `place/`)에는 위치 정보 등 메타데이터가 남아 있을 수 있다.
 아래 순서대로 한 번 정리한다. EC2에서 root로, **한 줄씩**.
 
+### 14-0. 4-4 전체 순서
+| 순서 | 할 일 | 어디서 |
+|---|---|---|
+| 1 | 수명 주기 규칙 `prod/tmp/`·`dev/tmp/` 1일 (14-1) | S3 콘솔 |
+| 2 | 배포 전 DB 덤프 (아래) | EC2 |
+| 3 | main 머지 → GitHub Actions 배포 | 사용자 요청 시 |
+| 4 | 배포 확인: V9, 사진 행 수, 메모리 설정 (아래) | EC2 |
+| 5 | 사이트 확인: 내 사진 올리기·순서·삭제, 장소 사진 등록 (아래) | 브라우저 |
+| 6 | 재처리 전 원본 백업 (14-2) → 재처리 (14-3) → 결과 확인 (14-4) | EC2 |
+| 7 | 백업 정리 (14-5) | EC2 + S3 콘솔 |
+| 8 | 안 쓰는 객체 대조 삭제 (14-6) | EC2 + CloudShell |
+
+2) 배포 전 DB 덤프 (V9가 `member_photo`를 만들고 `profile_img`를 옮김. 문제 시 되돌리기용):
+```
+PRE=~/backup/$(date +%Y%m%d-%H%M)-pre44 && mkdir -p $PRE && echo $PRE
+```
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa' | gzip > $PRE/jpa-pre-4-4.sql.gz && ls -lh $PRE
+```
+- 파일 이름이 `jpa-full.sql.gz`가 아니라서 14-5의 정리 대상이 아님. 4-4 운영 확인이 끝나면 직접 삭제(`rm -r $PRE`).
+
+4) 배포 확인:
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"9 - member photo"` 적용, `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM member WHERE profile_img IS NOT NULL AND profile_img <> \"\") AS profile_img, (SELECT COUNT(*) FROM member_photo) AS photos;"'
+```
+→ 두 숫자가 같아야 함 (기존 프로필 사진이 대표 사진으로 옮겨짐)
+```
+docker exec backend sh -c 'echo $JAVA_TOOL_OPTIONS'
+```
+→ `-Xmx512m -XX:+ExitOnOutOfMemoryError` 포함 (13장)
+
+5) 사이트 확인:
+1. MyPage → 내 프로필: 예전 프로필 사진이 대표로 보임
+2. 사진 2장 이상 한 번에 올리기 → 순서 바꾸기·대표로·삭제(확인창)
+3. 게시글 상세에서 작성자 이름 → 프로필 창: 로그인하면 사진 목록, 로그아웃하면 "로그인하면 사진을 볼 수 있어요"
+4. 관리자: 장소 등록·수정에서 사진 올리기
+5. 배포 전에 열어 둔 화면은 새로고침 (예전 화면은 `PUT /members/my`로 사진을 보내서 저장되지 않음)
+
 ### 14-1. S3 수명 주기 규칙 (배포 전, 한 번만)
 `docs/AWS_S3_SETUP.md` ⑦ — `prod/tmp/`, `dev/tmp/` 1일 뒤 자동 삭제.
 

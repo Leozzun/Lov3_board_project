@@ -151,4 +151,58 @@ class MemberUpdateApiTest {
         assertThat(passwordEncoder.matches("abcd1234",
                 memberRepository.findById(me.getMemberNo()).orElseThrow().getPwd())).isTrue();
     }
+
+    // ---------- 보낸 항목만 수정 ----------
+
+    private Map<String, Object> only(String key, Object value) {
+        Map<String, Object> body = new HashMap<>();
+        body.put(key, value);
+        return body;
+    }
+
+    @Test
+    void 닉네임만_보내면_자기소개는_그대로() throws Exception {
+        update(Map.of("name", me.getName(), "introduce", "원래 소개")).andExpect(status().isOk());
+
+        String newName = "새" + random(5);
+        update(only("name", newName))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value(newName))
+                .andExpect(jsonPath("$.introduce").value("원래 소개"));
+    }
+
+    @Test
+    void 자기소개만_보내면_닉네임은_그대로_검사도_안_한다() throws Exception {
+        update(only("introduce", "  새 소개  "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value(me.getName()))
+                .andExpect(jsonPath("$.introduce").value("새 소개"));   // 앞뒤 공백 제거
+    }
+
+    @Test
+    void 빈_문자열을_보내면_자기소개를_비운다() throws Exception {
+        update(only("introduce", "소개")).andExpect(status().isOk());
+
+        update(only("introduce", ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.introduce").doesNotExist());
+        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getIntroduce()).isNull();
+    }
+
+    @Test
+    void 아무것도_안_보내면_아무것도_안_바뀐다() throws Exception {
+        update(Map.of("name", me.getName(), "introduce", "소개")).andExpect(status().isOk());
+
+        update(Map.of()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value(me.getName()))
+                .andExpect(jsonPath("$.introduce").value("소개"));
+    }
+
+    @Test
+    void 자기소개는_300자까지() throws Exception {
+        update(only("introduce", "가".repeat(301)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("자기소개는 300자 이하로 입력해 주세요."));
+        update(only("introduce", "가".repeat(300))).andExpect(status().isOk());
+    }
 }

@@ -6,7 +6,7 @@ import lombok.Setter;
 
 import java.util.List;
 
-// 내 정보 수정 요청 DTO
+// 내 정보 수정 요청 DTO — 보낸 항목만 수정 (null = 그대로, 선택 항목은 "" = 비움)
 // 성별·생년월일은 가입 후 수정 불가(관리자만), 이메일은 읽기 전용 → 이 DTO에 없음 (보내도 무시)
 // 사진은 PUT /members/my/photos로 따로 저장
 @Getter @Setter @NoArgsConstructor

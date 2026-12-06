@@ -61,6 +61,7 @@ public class MemberServiceImpl implements MemberService {
     private static final int STATUS_REASON_MAX_LENGTH = 50;
     private static final int MAX_REGIONS = 3;
     private static final int MAX_PHOTOS = 6;
+    private static final int INTRODUCE_MAX_LENGTH = 300;     // member.introduce 컬럼 길이 (4-2에서 500으로)
 
     // 8~64자, 영문·숫자 각각 1개 이상, 공백·한글 제외(ASCII 출력 문자만)
     // 상한 64자: BCrypt는 72바이트까지만 사용하므로, ASCII로 제한해 1자 = 1바이트가 되게 함
@@ -175,12 +176,25 @@ public class MemberServiceImpl implements MemberService {
         return toResDto(member);
     }
 
+    // 내 정보 수정: 보낸 항목만 바꿈 (null = 그대로, 선택 항목은 "" = 비움). 화면의 카드마다 자기 항목만 보냄
     // 성별·생년월일은 수정 불가(관리자만), 이메일은 읽기 전용
     @Override
     public MemberResDto updateMyInfo(Long memberNo, MemberReqDto dto) {
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("수정할 정보가 없음"));
-        member.setName(checkName(dto.getName(), memberNo));
-        member.setIntroduce(dto.getIntroduce());
+
+        // 닉네임: 보냈을 때만 검사·변경 (필수 항목이라 비울 수 없음)
+        if (dto.getName() != null) {
+            member.setName(checkName(dto.getName(), memberNo));
+        }
+
+        // 자기소개: 보냈을 때만 변경, ""(공백만)이면 비움
+        if (dto.getIntroduce() != null) {
+            String introduce = dto.getIntroduce().strip();
+            if (introduce.codePointCount(0, introduce.length()) > INTRODUCE_MAX_LENGTH) {
+                throw new MemberException("자기소개는 " + INTRODUCE_MAX_LENGTH + "자 이하로 입력해 주세요.");
+            }
+            member.setIntroduce(introduce.isEmpty() ? null : introduce);
+        }
 
         // 활동 지역: 보냈을 때만 변경
         if (dto.getRegionIds() != null) {

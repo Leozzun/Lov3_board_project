@@ -53,6 +53,7 @@ export const sendEmailCode    = (email) => api.post('/members/email-verification
 export const verifyEmailCode  = (email, code) => api.post('/members/email-verifications/verify', { email, code })
 export const getMyInfo        = () => api.get('/members/my')
 export const updateMyInfo     = (data) => api.put('/members/my', data)
+export const saveMyPhotos     = (keys) => api.put('/members/my/photos', { keys })   // 보낸 순서 = 표시 순서, 첫 번째 = 대표
 export const withdrawMyAccount = (pwd) => api.post('/members/my/withdraw', { pwd })
 export const enterBirthDate   = (birthDate) => api.put('/members/my/birth-date', { birthDate })
 export const enterGender      = (gender) => api.put('/members/my/gender', { gender })

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { getBoard, updateBoard, deleteBoard, sendRequest, getPlaces } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
+import ProfileModal from '../components/profile/ProfileModal'
 
 export default function BoardDetail() {
   const { boardId } = useParams()
@@ -157,48 +158,15 @@ export default function BoardDetail() {
         </div>
       </div>
 
-      {/* 작성자 프로필 모달 */}
+      {/* 작성자 프로필 모달 (비로그인이면 사진·자기소개 없이 로그인 안내) */}
       {showProfileModal && (
-        <div className="modal-overlay" onClick={() => setShowProfileModal(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px' }}>
-            {/* 프로필 사진 */}
-            <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-              {author?.profileImg ? (
-                <img src={author.profileImg} alt="" style={{ width: '120px', height: '120px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #e8e8e8', display: 'block', margin: '0 auto' }} />
-              ) : (
-                <div style={{ width: '120px', height: '120px', borderRadius: '50%', background: '#0a0a0a', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
-                  <span style={{ fontSize: '40px', color: '#fff', fontWeight: '700' }}>{author?.name?.[0]}</span>
-                </div>
-              )}
-              <h2 style={{ fontSize: '22px', fontWeight: '800', letterSpacing: '-0.5px', marginTop: '16px', marginBottom: '4px' }}>
-                {author?.name}
-              </h2>
-            </div>
-
-            {/* 프로필 정보 */}
-            <div style={{ borderTop: '1px solid #e8e8e8' }}>
-              {[
-                { label: '성별', value: author?.gender === 'MALE' ? '남성' : author?.gender === 'FEMALE' ? '여성' : author?.gender || '—' },
-                { label: '나이', value: author?.age ? `${author.age}세` : '—' },
-                { label: '소개', value: member ? (author?.introduce || '—') : '로그인 후 볼 수 있어요' },
-              ].map(({ label, value }) => (
-                <div key={label} style={{ display: 'grid', gridTemplateColumns: '60px 1fr', padding: '14px 0', borderBottom: '1px solid #f0f0f0' }}>
-                  <span style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '1px', textTransform: 'uppercase', color: '#c0c0c0', paddingTop: '1px' }}>{label}</span>
-                  <span style={{ fontSize: '14px', color: '#0a0a0a', lineHeight: 1.5 }}>{value}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="modal-actions" style={{ marginTop: '24px' }}>
-              <button onClick={() => setShowProfileModal(false)} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>닫기</button>
-              {member && !isOwner && (
-                <button onClick={() => { setShowProfileModal(false); setShowRequestModal(true) }} className="btn btn-dark" style={{ fontSize: '12px' }}>
-                  데이트 신청하기
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+        <ProfileModal profile={author} onClose={() => setShowProfileModal(false)}
+          actions={member && !isOwner && (
+            <button onClick={() => { setShowProfileModal(false); setShowRequestModal(true) }} className="btn btn-dark" style={{ fontSize: '12px' }}>
+              데이트 신청하기
+            </button>
+          )}
+        />
       )}
 
       {/* 데이트 신청 모달 */}

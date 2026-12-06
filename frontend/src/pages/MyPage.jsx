@@ -3,11 +3,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   getReceivedRequests, getSentRequests,
   acceptRequest, rejectRequest, cancelRequest,
-  getMyInfo, updateMyInfo, withdrawMyAccount, uploadUserImage, getMyBoards,
+  getMyInfo, updateMyInfo, saveMyPhotos, withdrawMyAccount, getMyBoards,
 } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
-import ImageUploader from '../components/ImageUploader'
 import RegionSelector from '../components/RegionSelector'
+import PhotoGrid from '../components/profile/PhotoGrid'
+import ProfileModal from '../components/profile/ProfileModal'
+import ProfileSection, { Field, EditActions } from '../components/profile/ProfileSection'
+import { genderLabel } from '../components/profile/ProfileCard'
 
 const tabs = [
   { key: 'received', label: '받은 신청' },
@@ -195,45 +198,47 @@ function MyBoardsTab() {
 }
 
 /* ── 프로필 탭 ── */
+// 카드마다 톱니로 자기 항목만 수정 (PUT /members/my는 보낸 항목만 바꿈), 사진은 누를 때마다 바로 저장
 function ProfileTab({ showToast, onLogout }) {
   const [info, setInfo] = useState(null)
-  const [editing, setEditing] = useState(false)
+  const [editingCard, setEditingCard] = useState(null)   // 'account' | 'public' | 'intro' | null (한 번에 하나)
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
+  const [cardError, setCardError] = useState('')
+  const [previewOpen, setPreviewOpen] = useState(false)
   const navigate = useNavigate()
 
-  useEffect(() => {
-    getMyInfo().then(r => {
-      setInfo(r.data)
-      setForm({
-        name: r.data.name || '',
-        introduce: r.data.introduce || '',
-        regionIds: (r.data.regions || []).map(region => region.regionId),
-        currentPwd: '',
-        pwd: '',
-        profileImg: r.data.profileImgKey || '',   // S3 키 (저장 요청용). 화면 표시는 info.profileImg(서명 URL)
-      })
-    })
-  }, [])
+  useEffect(() => { getMyInfo().then(r => setInfo(r.data)) }, [])
 
-  const handleSave = async (e) => {
+  const startEdit = (card) => {
+    setCardError('')
+    setEditingCard(card)
+    if (card === 'account') setForm({ currentPwd: '', pwd: '' })
+    if (card === 'public') setForm({ name: info.name || '', regionIds: (info.regions || []).map(r => r.regionId) })
+    if (card === 'intro') setForm({ introduce: info.introduce || '' })
+  }
+  const cancelEdit = () => { setEditingCard(null); setCardError('') }
+
+  // 카드 저장: 그 카드의 항목만 보냄
+  const saveCard = async (e, body, doneMessage) => {
     e.preventDefault()
     setSaving(true)
+    setCardError('')
     try {
-      // 비밀번호는 새 비밀번호를 입력했을 때만 보냄 (성별·생년월일·이메일은 수정 불가)
-      const { currentPwd, pwd, regionIds, ...rest } = form
-      // 지역은 1개 이상 골랐을 때만 보냄 (기존 회원이 아직 안 골랐으면 그대로 둠)
-      const profile = regionIds.length > 0 ? { ...rest, regionIds } : rest
-      const res = await updateMyInfo(pwd ? { ...profile, currentPwd, pwd } : profile)
+      const res = await updateMyInfo(body)
       setInfo(res.data)
-      setForm(p => ({ ...p, currentPwd: '', pwd: '' }))
-      setEditing(false)
-      showToast('프로필을 수정했습니다')
+      setEditingCard(null)
+      showToast(doneMessage)
     } catch (err) {
-      showToast(err.response?.data?.message || '수정에 실패했습니다')
+      setCardError(err.response?.data?.message || '수정에 실패했습니다')
     } finally {
       setSaving(false)
     }
+  }
+
+  const handleSavePhotos = async (keys) => {
+    const res = await saveMyPhotos(keys)
+    setInfo(res.data)
   }
 
   // 탈퇴: 비밀번호 재확인 → 익명화 (게시글은 "탈퇴한 사용자"로 남고 개인정보는 삭제)
@@ -254,116 +259,151 @@ function ProfileTab({ showToast, onLogout }) {
 
   if (!info) return <div className="loading">불러오는 중</div>
 
-  const fields = [
-    { label: '아이디', value: info.id },
-    { label: '닉네임', value: info.name },
-    { label: '이메일', value: info.email || '—' },
-    { label: '성별', value: info.gender === 'MALE' ? '남성' : info.gender === 'FEMALE' ? '여성' : info.gender || '—' },
-    { label: '생년월일', value: info.birthDate || '—' },
-    { label: '활동 지역', value: info.regions?.length ? info.regions.map(r => r.name).join(', ') : '—' },
-    { label: '나이', value: info.age != null ? `${info.age}세` : '—' },
-    { label: '소개', value: info.introduce || '—' },
-  ]
+  // 다른 사람에게 보이는 모습 = 로그인한 사용자가 받는 공개 프로필 (아이디·이메일·생년월일·연락처 제외)
+  const publicView = {
+    name: info.name,
+    gender: info.gender,
+    age: info.age,
+    regions: (info.regions || []).map(r => r.name),
+    photos: (info.photos || []).map(p => p.url),
+    introduce: info.introduce,
+  }
+  const meta = [genderLabel(info.gender), info.age != null ? `${info.age}세` : null].filter(Boolean).join(' · ')
+  const inputStyle = { marginTop: '6px' }
 
   return (
-    <div style={{ maxWidth: '560px' }}>
-      {!editing ? (
-        <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '40px' }}>
-            {info.profileImg ? (
-              <img src={info.profileImg} alt="" style={{ width: '120px', height: '120px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #e8e8e8', flexShrink: 0 }} />
-            ) : (
-              <div style={{ width: '120px', height: '120px', borderRadius: '50%', background: '#0a0a0a', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <span style={{ fontSize: '40px', color: '#fff', fontWeight: '700' }}>{info.name?.[0]}</span>
-              </div>
-            )}
-            <div>
-              <p style={{ fontSize: '18px', fontWeight: '700', color: '#0a0a0a' }}>{info.name}</p>
-              <p style={{ fontSize: '13px', color: '#a0a0a0', marginTop: '2px' }}>@{info.id}</p>
-            </div>
-          </div>
-
-          <div style={{ borderTop: '2px solid #0a0a0a', marginBottom: '48px' }}>
-            {fields.map(({ label, value }) => (
-              <div key={label} style={{
-                display: 'grid', gridTemplateColumns: '120px 1fr',
-                padding: '20px 0', borderBottom: '1px solid #e8e8e8',
-              }}>
-                <span style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '1.5px', textTransform: 'uppercase', color: '#a0a0a0', paddingTop: '2px' }}>
-                  {label}
-                </span>
-                <span style={{ fontSize: '15px', color: '#0a0a0a', lineHeight: 1.5 }}>{value}</span>
-              </div>
-            ))}
-          </div>
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <button onClick={() => setEditing(true)} className="btn btn-dark" style={{ fontSize: '12px' }}>
-              정보 수정
-            </button>
-            <button onClick={() => { setWithdrawOpen(o => !o); setWithdrawPwd('') }} className="btn btn-outline-dark"
-              style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }}>
-              회원 탈퇴
-            </button>
-          </div>
-          {withdrawOpen && (
-            <div style={{ marginTop: '24px', padding: '24px', border: '1px solid #c8102e', maxWidth: '420px' }}>
-              <p style={{ fontSize: '13px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '16px' }}>
-                탈퇴하면 프로필·이메일·생년월일 등 개인정보는 바로 삭제되고,
-                작성한 게시글과 데이트 신청도 함께 삭제돼요. 되돌릴 수 없어요.
-              </p>
-              <div className="form-group">
-                <label>비밀번호 확인</label>
-                <input type="password" value={withdrawPwd} onChange={e => setWithdrawPwd(e.target.value)} placeholder="현재 비밀번호" />
-              </div>
-              <button onClick={handleWithdraw} className="btn btn-outline-dark"
-                style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e', marginTop: '16px' }}>
-                탈퇴하기
-              </button>
+    <div>
+      {/* 맨 위: 대표 사진(보기 전용) + 닉네임 */}
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: '28px', flexWrap: 'wrap', marginBottom: '48px' }}>
+        <div className="photo-frame" style={{ width: '200px', flexShrink: 0 }}>
+          {info.profileImg ? (
+            <img src={info.profileImg} alt="대표 사진" />
+          ) : (
+            <div style={{ width: '100%', height: '100%', background: '#0a0a0a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span style={{ fontSize: '56px', color: '#fff', fontWeight: '700' }}>{info.name?.[0]}</span>
             </div>
           )}
-        </>
-      ) : (
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-          <div className="form-group">
-            <label>프로필 사진</label>
-            <ImageUploader
-              currentImg={info.profileImg}
-              onUploaded={(key) => setForm(p => ({ ...p, profileImg: key }))}
-              uploadFn={uploadUserImage}
-            />
-          </div>
-          <div className="form-group">
-            <label>닉네임</label>
-            <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required maxLength={10} placeholder="2~10자" />
-          </div>
-          <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '-12px' }}>
-            이메일·성별·생년월일은 바꿀 수 없어요.
-          </p>
-          <div className="form-group">
-            <label>활동 지역</label>
-            <RegionSelector value={form.regionIds || []} onChange={ids => setForm(p => ({ ...p, regionIds: ids }))} />
-          </div>
-          <div className="form-group">
-            <label>소개</label>
-            <textarea value={form.introduce} onChange={e => setForm(p => ({ ...p, introduce: e.target.value }))}
-              placeholder="간단한 자기소개를 입력하세요" style={{ minHeight: '100px' }} />
-          </div>
-          <div className="form-group">
-            <label>비밀번호 변경 (선택)</label>
-            <input type="password" placeholder="현재 비밀번호" value={form.currentPwd}
-              onChange={e => setForm(p => ({ ...p, currentPwd: e.target.value }))} />
-            <input type="password" placeholder="새 비밀번호 (8~64자, 영문과 숫자 포함)" value={form.pwd}
-              onChange={e => setForm(p => ({ ...p, pwd: e.target.value }))} style={{ marginTop: '12px' }} />
-          </div>
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <button type="submit" disabled={saving} className="btn btn-dark" style={{ fontSize: '12px' }}>
-              {saving ? '저장 중...' : '저장'}
+        </div>
+        <div>
+          <p style={{ fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>{info.name}</p>
+          {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
+          <button onClick={() => setPreviewOpen(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', marginTop: '16px' }}>
+            다른 사람에게 보이는 모습
+          </button>
+        </div>
+      </div>
+
+      {/* 사진 */}
+      <section style={{ marginBottom: '48px' }}>
+        <h3 style={{ fontSize: '15px', fontWeight: '700', marginBottom: '16px' }}>사진</h3>
+        <PhotoGrid photos={info.photos || []} onSave={handleSavePhotos} showToast={showToast} />
+      </section>
+
+      {/* 정보 카드: PC 2열 / 모바일 1열 */}
+      <div className="profile-grid">
+        <ProfileSection title="계정" note="나만 볼 수 있어요"
+          editing={editingCard === 'account'} onEdit={() => startEdit('account')}
+          view={<>
+            <Field label="아이디" value={info.id} />
+            <Field label="이메일" value={info.email} />
+            <Field label="생년월일" value={info.birthDate} />
+            <Field label="비밀번호" value="••••••••" />
+          </>}
+          edit={
+            <form onSubmit={e => saveCard(e, { currentPwd: form.currentPwd, pwd: form.pwd }, '비밀번호를 바꿨습니다')}>
+              <div className="form-group">
+                <label>현재 비밀번호</label>
+                <input type="password" value={form.currentPwd || ''} required style={inputStyle}
+                  onChange={e => setForm(p => ({ ...p, currentPwd: e.target.value }))} />
+              </div>
+              <div className="form-group" style={{ marginTop: '12px' }}>
+                <label>새 비밀번호</label>
+                <input type="password" value={form.pwd || ''} required placeholder="8~64자, 영문과 숫자 포함" style={inputStyle}
+                  onChange={e => setForm(p => ({ ...p, pwd: e.target.value }))} />
+              </div>
+              <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '10px' }}>이메일·생년월일은 바꿀 수 없어요.</p>
+              <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
+            </form>
+          }
+        />
+
+        <ProfileSection title="공개 프로필" note="로그인한 사람에게 보여요"
+          editing={editingCard === 'public'} onEdit={() => startEdit('public')}
+          view={<>
+            <Field label="닉네임" value={info.name} />
+            <Field label="성별" value={genderLabel(info.gender)} />
+            <Field label="나이" value={info.age != null ? `${info.age}세` : null} />
+            <Field label="활동 지역" value={info.regions?.length ? info.regions.map(r => r.name).join(', ') : null} />
+          </>}
+          edit={
+            <form onSubmit={e => saveCard(e, form.regionIds.length > 0 ? form : { name: form.name }, '공개 프로필을 수정했습니다')}>
+              <div className="form-group">
+                <label>닉네임</label>
+                <input value={form.name || ''} required maxLength={10} placeholder="2~10자" style={inputStyle}
+                  onChange={e => setForm(p => ({ ...p, name: e.target.value }))} />
+              </div>
+              <div className="form-group" style={{ marginTop: '12px' }}>
+                <label>활동 지역</label>
+                <RegionSelector value={form.regionIds || []} onChange={ids => setForm(p => ({ ...p, regionIds: ids }))} />
+              </div>
+              <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '10px' }}>성별·나이는 바꿀 수 없어요.</p>
+              <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
+            </form>
+          }
+        />
+
+        <ProfileSection title="소개" note="로그인한 사람에게 보여요"
+          editing={editingCard === 'intro'} onEdit={() => startEdit('intro')}
+          view={<>
+            <Field label="한 줄 메시지" value="준비 중" />
+            <Field label="자기소개" value={info.introduce} />
+            <Field label="취향 태그" value="준비 중" />
+          </>}
+          edit={
+            <form onSubmit={e => saveCard(e, { introduce: form.introduce }, '소개를 수정했습니다')}>
+              <div className="form-group">
+                <label>자기소개</label>
+                <textarea value={form.introduce || ''} maxLength={300} placeholder="간단한 자기소개를 입력하세요"
+                  style={{ minHeight: '120px', marginTop: '6px' }}
+                  onChange={e => setForm(p => ({ ...p, introduce: e.target.value }))} />
+                <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{(form.introduce || '').length}/300</p>
+              </div>
+              <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
+            </form>
+          }
+        />
+
+        <ProfileSection title="연락처" note="나만 볼 수 있어요 · 참여가 확정된 상대에게만 공개돼요"
+          view={<Field label="카카오톡·인스타그램" value="준비 중" />}
+        />
+      </div>
+
+      {/* 회원 탈퇴 */}
+      <div style={{ marginTop: '64px' }}>
+        <button onClick={() => { setWithdrawOpen(o => !o); setWithdrawPwd('') }} className="btn btn-outline-dark"
+          style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }}>
+          회원 탈퇴
+        </button>
+        {withdrawOpen && (
+          <div style={{ marginTop: '24px', padding: '24px', border: '1px solid #c8102e', maxWidth: '420px' }}>
+            <p style={{ fontSize: '13px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '16px' }}>
+              탈퇴하면 프로필·사진·이메일·생년월일 등 개인정보는 바로 삭제되고,
+              작성한 게시글과 데이트 신청도 함께 삭제돼요. 되돌릴 수 없어요.
+            </p>
+            <div className="form-group">
+              <label>비밀번호 확인</label>
+              <input type="password" value={withdrawPwd} onChange={e => setWithdrawPwd(e.target.value)} placeholder="현재 비밀번호" />
+            </div>
+            <button onClick={handleWithdraw} className="btn btn-outline-dark"
+              style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e', marginTop: '16px' }}>
+              탈퇴하기
             </button>
-            <button type="button" onClick={() => setEditing(false)} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>
-              취소
-            </button>
           </div>
-        </form>
+        )}
+      </div>
+
+      {previewOpen && (
+        <ProfileModal profile={publicView} title="다른 사람에게 보이는 모습" onClose={() => setPreviewOpen(false)} />
       )}
     </div>
   )
@@ -475,41 +515,7 @@ function RequestList({ requests, isReceived, onAccept, onReject, onCancel }) {
       </div>
 
       {/* 신청자 프로필 모달 */}
-      {profileTarget && (
-        <div className="modal-overlay" onClick={() => setProfileTarget(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px' }}>
-            <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-              {profileTarget.profileImg ? (
-                <img src={profileTarget.profileImg} alt="" style={{ width: '120px', height: '120px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #e8e8e8', display: 'block', margin: '0 auto' }} />
-              ) : (
-                <div style={{ width: '120px', height: '120px', borderRadius: '50%', background: '#0a0a0a', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
-                  <span style={{ fontSize: '40px', color: '#fff', fontWeight: '700' }}>{profileTarget.name?.[0]}</span>
-                </div>
-              )}
-              <h2 style={{ fontSize: '22px', fontWeight: '800', letterSpacing: '-0.5px', marginTop: '16px', marginBottom: '4px' }}>
-                {profileTarget.name}
-              </h2>
-            </div>
-
-            <div style={{ borderTop: '1px solid #e8e8e8' }}>
-              {[
-                { label: '성별', value: profileTarget.gender === 'MALE' ? '남성' : profileTarget.gender === 'FEMALE' ? '여성' : profileTarget.gender || '—' },
-                { label: '나이', value: profileTarget.age ? `${profileTarget.age}세` : '—' },
-                { label: '소개', value: profileTarget.introduce || '—' },
-              ].map(({ label, value }) => (
-                <div key={label} style={{ display: 'grid', gridTemplateColumns: '60px 1fr', padding: '14px 0', borderBottom: '1px solid #f0f0f0' }}>
-                  <span style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '1px', textTransform: 'uppercase', color: '#c0c0c0', paddingTop: '1px' }}>{label}</span>
-                  <span style={{ fontSize: '14px', color: '#0a0a0a', lineHeight: 1.5 }}>{value}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="modal-actions" style={{ marginTop: '24px' }}>
-              <button onClick={() => setProfileTarget(null)} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>닫기</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {profileTarget && <ProfileModal profile={profileTarget} onClose={() => setProfileTarget(null)} />}
     </>
   )
 }

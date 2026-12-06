@@ -303,3 +303,13 @@ img { max-width: 100%; display: block; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
+
+/* 프로필: 정보 카드(PC 2열 / 모바일 1열), 사진 6칸(PC 한 줄 / 모바일 3x2), 사진은 4:5로 잘라서 표시 */
+.profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.photo-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.photo-frame { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #f5f5f5; }
+.photo-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@media (max-width: 768px) {
+  .profile-grid { grid-template-columns: 1fr; }
+  .photo-grid { grid-template-columns: repeat(3, 1fr); }
+}
