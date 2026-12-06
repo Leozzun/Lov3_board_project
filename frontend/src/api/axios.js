@@ -53,7 +53,7 @@ export const sendEmailCode    = (email) => api.post('/members/email-verification
 export const verifyEmailCode  = (email, code) => api.post('/members/email-verifications/verify', { email, code })
 export const getMyInfo        = () => api.get('/members/my')
 export const updateMyInfo     = (data) => api.put('/members/my', data)
-export const deleteMyAccount  = () => api.delete('/members/my')
+export const withdrawMyAccount = (pwd) => api.post('/members/my/withdraw', { pwd })
 export const enterBirthDate   = (birthDate) => api.put('/members/my/birth-date', { birthDate })
 
 // 관리자

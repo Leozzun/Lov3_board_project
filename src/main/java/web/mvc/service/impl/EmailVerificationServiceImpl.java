@@ -10,19 +10,19 @@ import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.EmailVerification;
 import web.mvc.exception.EmailVerificationException;
 import web.mvc.repository.EmailVerificationRepository;
+import web.mvc.service.BlockedEmailService;
 import web.mvc.service.EmailSender;
 import web.mvc.service.EmailVerificationService;
+import web.mvc.util.HashUtil;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -53,6 +53,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
 
     private final EmailVerificationRepository emailVerificationRepository;
     private final EmailSender emailSender;
+    private final BlockedEmailService blockedEmailService;
     private final Clock clock;
 
     @Value("${email-verification.ip-hourly-limit}")
@@ -141,6 +142,11 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
                     : "입력 횟수를 넘었어요. 코드를 다시 받아 주세요.");
         }
 
+        // 가입 차단 이메일 (정지 상태로 탈퇴한 회원). 코드가 맞은 뒤에 확인해서, 메일함 주인만 알 수 있게 함
+        if (blockedEmailService.isBlocked(normalized)) {
+            throw new EmailVerificationException("가입할 수 없는 이메일이에요.");
+        }
+
         // 일회용 가입 토큰 (32바이트 랜덤). 원문은 응답으로만 주고 DB에는 해시만 저장
         byte[] tokenBytes = new byte[32];
         random.nextBytes(tokenBytes);
@@ -213,12 +219,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     }
 
     private String sha256(String value) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return HashUtil.sha256(value);
     }
 
     // 사설·루프백·링크로컬 IP가 아니면 true (IP 문자열은 DNS 조회 없이 해석됨)

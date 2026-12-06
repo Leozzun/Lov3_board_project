@@ -1,0 +1,411 @@
+package web.mvc.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import web.mvc.domain.Board;
+import web.mvc.domain.DateRequest;
+import web.mvc.domain.EmailVerification;
+import web.mvc.domain.Member;
+import web.mvc.domain.MemberAgreement;
+import web.mvc.domain.Place;
+import web.mvc.repository.BlockedEmailRepository;
+import web.mvc.repository.BoardRepository;
+import web.mvc.repository.DateRequestRepository;
+import web.mvc.repository.EmailVerificationRepository;
+import web.mvc.repository.MemberAgreementRepository;
+import web.mvc.repository.MemberRepository;
+import web.mvc.repository.PlaceRepository;
+import web.mvc.service.EmailSender;
+import web.mvc.service.S3FileService;
+import web.mvc.support.TestMembers;
+import web.mvc.util.HashUtil;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 3-4: 탈퇴 익명화 (로컬 MySQL, 메일·S3는 Mock)
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class WithdrawApiTest {
+
+    private static final Pattern CODE = Pattern.compile("(\\d{6})");
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private TestMembers testMembers;
+    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private MemberRepository memberRepository;
+    @Autowired private MemberAgreementRepository memberAgreementRepository;
+    @Autowired private EmailVerificationRepository emailVerificationRepository;
+    @Autowired private BlockedEmailRepository blockedEmailRepository;
+    @Autowired private BoardRepository boardRepository;
+    @Autowired private PlaceRepository placeRepository;
+    @Autowired private DateRequestRepository dateRequestRepository;
+
+    @MockBean private EmailSender emailSender;
+    @MockBean private S3FileService s3FileService;
+
+    private final List<Long> boards = new ArrayList<>();
+    private final List<Long> places = new ArrayList<>();
+    private final List<String> blockedEmails = new ArrayList<>();
+
+    @AfterEach
+    void cleanUp() {
+        for (Long boardId : boards) {
+            dateRequestRepository.deleteAll(dateRequestRepository.findByBoard_BoardId(boardId));
+            boardRepository.deleteById(boardId);
+        }
+        places.forEach(placeRepository::deleteById);
+        for (String email : blockedEmails) {
+            blockedEmailRepository.findAll().stream()
+                    .filter(b -> b.getEmailHash().equals(HashUtil.emailHash(email)))
+                    .forEach(blockedEmailRepository::delete);
+        }
+        emailVerificationRepository.deleteAll(emailVerificationRepository.findAll().stream()
+                .filter(v -> v.getEmail().endsWith(TestMembers.EMAIL_DOMAIN)).toList());
+        testMembers.cleanUp();
+        boards.clear();
+        places.clear();
+        blockedEmails.clear();
+    }
+
+    private String random(int length) {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, length);
+    }
+
+    private Member member(String role) {
+        return testMembers.create(role, LocalDate.of(2000, 1, 1), passwordEncoder.encode("abcd1234"));
+    }
+
+    private ResultActions json(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder builder,
+                               String bearer, Object body) throws Exception {
+        if (bearer != null) builder.header("Authorization", bearer);
+        return mockMvc.perform(builder.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body)));
+    }
+
+    private ResultActions withdraw(Member member, String pwd) throws Exception {
+        return json(post("/members/my/withdraw"), testMembers.bearer(member), Map.of("pwd", pwd));
+    }
+
+    private Board board(Member writer) {
+        Place place = new Place();
+        place.setPlaceName("테스트장소");
+        place = placeRepository.save(place);
+        places.add(place.getPlaceId());
+        Board board = new Board();
+        board.setTitle("제목-" + random(6));
+        board.setContent("내용");
+        board.setMember(writer);
+        board.setPlace(place);
+        board = boardRepository.save(board);
+        boards.add(board.getBoardId());
+        return board;
+    }
+
+    private void dateRequest(Board board, Member sender) {
+        DateRequest request = new DateRequest();
+        request.setMessage("안녕하세요");
+        request.setBoard(board);
+        request.setSender(sender);
+        dateRequestRepository.save(request);
+    }
+
+    private void verification(String email) {
+        EmailVerification v = new EmailVerification();
+        v.setEmail(email);
+        v.setCodeHash("x".repeat(64));
+        v.setRequestIp("203.0.113.1");
+        v.setExpireDate(LocalDateTime.now().plusMinutes(10));
+        v.setRegDate(LocalDateTime.now());
+        emailVerificationRepository.save(v);
+    }
+
+    // 이메일 인증 → 가입 토큰 (같은 이메일 재가입 확인용)
+    private ResultActions verifyEmail(String email) throws Exception {
+        json(post("/members/email-verifications"), null, Map.of("email", email)).andExpect(status().isOk());
+        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
+        verify(emailSender, atLeastOnce()).send(anyString(), anyString(), text.capture(), anyString());
+        Matcher m = CODE.matcher(text.getValue());
+        assertThat(m.find()).isTrue();
+        return json(post("/members/email-verifications/verify"), null, Map.of("email", email, "code", m.group(1)));
+    }
+
+    private ResultActions signUp(String id, String email, String token) throws Exception {
+        Map<String, Object> body = new HashMap<>();
+        body.put("id", id);
+        body.put("pwd", "abcd1234");
+        body.put("name", "t" + random(6));
+        body.put("email", email);
+        body.put("signupToken", token);
+        body.put("gender", "MALE");
+        body.put("birthDate", "2000-01-01");
+        body.put("agreeTermsOfService", true);
+        body.put("agreePrivacyCollection", true);
+        body.put("agreeOverseasTransfer", true);
+        return json(post("/members"), null, body);
+    }
+
+    private String token(ResultActions verified) throws Exception {
+        return objectMapper.readTree(verified.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .get("signupToken").asText();
+    }
+
+    private void trackSignedUp(String id) {
+        memberRepository.findById(id).ifPresent(m -> testMembers.track(m.getMemberNo()));
+    }
+
+    // ---------- 본인 탈퇴 ----------
+
+    @Test
+    void 탈퇴하면_개인정보를_지우고_게시글과_약관기록은_남기고_신청과_인증기록은_지운다() throws Exception {
+        Member me = member("ROLE_USER");
+        Member other = member("ROLE_USER");
+        me.setProfileImg("profile/11111111-2222-3333-4444-555555555555.jpg");
+        me.setIntroduce("소개");
+        memberRepository.save(me);
+        MemberAgreement agreement = new MemberAgreement();
+        agreement.setMember(me);
+        agreement.setAgreementType(MemberAgreement.TERMS_OF_SERVICE);
+        agreement.setAgreementVersion("v1");
+        agreement.setAgreeDate(LocalDateTime.now());
+        memberAgreementRepository.save(agreement);
+        verification(me.getEmail());
+
+        Board myBoard = board(me);
+        dateRequest(myBoard, other);           // 내 글에 온 신청
+        dateRequest(board(other), me);         // 내가 보낸 신청
+
+        withdraw(me, "abcd1234").andExpect(status().isNoContent());
+
+        Member saved = memberRepository.findById(me.getMemberNo()).orElseThrow();
+        assertThat(saved.getId()).isEqualTo("withdrawn_" + me.getMemberNo());
+        assertThat(saved.getName()).isEqualTo("withdrawn_" + me.getMemberNo());
+        assertThat(saved.getEmail()).isNull();
+        assertThat(saved.getIntroduce()).isNull();
+        assertThat(saved.getGender()).isNull();
+        assertThat(saved.getBirthDate()).isNull();
+        assertThat(saved.getProfileImg()).isNull();
+        assertThat(saved.getStatus()).isEqualTo(Member.STATUS_WITHDRAWN);
+        assertThat(saved.getWithdrawDate()).isNotNull();
+        assertThat(passwordEncoder.matches("abcd1234", saved.getPwd())).isFalse();
+
+        assertThat(memberAgreementRepository.findByMember_MemberNo(me.getMemberNo())).hasSize(1);
+        assertThat(emailVerificationRepository.findFirstByEmailOrderByVerificationIdDesc(me.getEmail())).isEmpty();
+        assertThat(boardRepository.findById(myBoard.getBoardId())).isPresent();
+        assertThat(dateRequestRepository.findBySender_MemberNo(me.getMemberNo())).isEmpty();
+        assertThat(dateRequestRepository.findByBoard_Member_MemberNo(me.getMemberNo())).isEmpty();
+
+        // 사진은 커밋 후 S3에서 삭제
+        verify(s3FileService).delete("profile/11111111-2222-3333-4444-555555555555.jpg");
+        // 일반 탈퇴는 가입 차단 대상 아님
+        assertThat(blockedEmailRepository.existsByEmailHash(HashUtil.emailHash(me.getEmail()))).isFalse();
+    }
+
+    @Test
+    void 비밀번호가_틀리면_탈퇴되지_않는다() throws Exception {
+        Member me = member("ROLE_USER");
+
+        withdraw(me, "wrong1234")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("비밀번호가 올바르지 않아요."));
+
+        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getStatus()).isEqualTo(Member.STATUS_ACTIVE);
+    }
+
+    @Test
+    void 탈퇴_직후_기존_토큰은_401이고_예전_아이디로_로그인할_수_없다() throws Exception {
+        Member me = member("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+
+        withdraw(me, "abcd1234").andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/members/my").header("Authorization", bearer))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("탈퇴한 계정이에요."));
+        mockMvc.perform(post("/login").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("username", me.getId()).param("password", "abcd1234"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("아이디 또는 비밀번호가 올바르지 않습니다."));
+    }
+
+    @Test
+    void S3_사진_삭제가_실패해도_탈퇴는_완료된다() throws Exception {
+        Member me = member("ROLE_USER");
+        me.setProfileImg("profile/aaaaaaaa-2222-3333-4444-555555555555.png");
+        memberRepository.save(me);
+        willThrow(new RuntimeException("s3 down")).given(s3FileService).delete(anyString());
+
+        withdraw(me, "abcd1234").andExpect(status().isNoContent());
+
+        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getStatus()).isEqualTo(Member.STATUS_WITHDRAWN);
+    }
+
+    @Test
+    void legacy_사진은_다른_곳에서_같은_키를_쓰면_지우지_않는다() throws Exception {
+        String shared = "legacy/shared-" + random(6) + ".jpg";
+        Member me = member("ROLE_USER");
+        Member other = member("ROLE_USER");
+        me.setProfileImg(shared);
+        other.setProfileImg(shared);
+        memberRepository.save(me);
+        memberRepository.save(other);
+
+        withdraw(me, "abcd1234").andExpect(status().isNoContent());
+        verify(s3FileService, never()).delete(shared);
+
+        // 마지막 사용자가 탈퇴하면 삭제
+        withdraw(other, "abcd1234").andExpect(status().isNoContent());
+        verify(s3FileService).delete(shared);
+    }
+
+    // ---------- 재가입 ----------
+
+    @Test
+    void 일반_탈퇴_후_같은_아이디와_이메일로_다시_가입할_수_있다() throws Exception {
+        Member me = member("ROLE_USER");
+        String id = me.getId();
+        String email = me.getEmail();
+        withdraw(me, "abcd1234").andExpect(status().isNoContent());
+
+        String token = token(verifyEmail(email));
+        signUp(id, email, token).andExpect(status().isCreated());
+        trackSignedUp(id);
+    }
+
+    @Test
+    void 정지_회원을_강제_탈퇴하면_같은_이메일로_다시_가입할_수_없다() throws Exception {
+        String admin = testMembers.bearer("ROLE_ADMIN");
+        Member suspended = member("ROLE_USER");
+        String email = suspended.getEmail();
+        blockedEmails.add(email);
+        json(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/admin/members/" + suspended.getMemberNo()),
+                admin, Map.of("birthDate", LocalDate.now().minusYears(17).toString()))
+                .andExpect(jsonPath("$.status").value("SUSPENDED"));
+
+        mockMvc.perform(delete("/admin/members/" + suspended.getMemberNo()).header("Authorization", admin))
+                .andExpect(status().isNoContent());
+
+        assertThat(blockedEmailRepository.findAll()).anySatisfy(b -> {
+            assertThat(b.getEmailHash()).isEqualTo(HashUtil.emailHash(email));
+            assertThat(b.getBlockReason()).isEqualTo(Member.REASON_UNDER_AGE);
+        });
+
+        // 인증 코드 확인 단계에서 거부 (대소문자·공백이 달라도 같은 이메일)
+        verifyEmail("  " + email.toUpperCase() + " ")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("가입할 수 없는 이메일이에요."));
+    }
+
+    @Test
+    void 인증을_먼저_받아둔_뒤_차단된_이메일도_가입_단계에서_거부() throws Exception {
+        String email = "it-" + random(8) + TestMembers.EMAIL_DOMAIN;
+        String token = token(verifyEmail(email));
+
+        blockedEmails.add(email);
+        blockedEmailRepository.save(blocked(email));
+
+        signUp("it" + random(8), email, token)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("가입할 수 없는 이메일이에요."));
+    }
+
+    private web.mvc.domain.BlockedEmail blocked(String email) {
+        web.mvc.domain.BlockedEmail b = new web.mvc.domain.BlockedEmail();
+        b.setEmailHash(HashUtil.emailHash(email));
+        b.setBlockReason(Member.REASON_UNDER_AGE);
+        b.setRegDate(LocalDateTime.now());
+        return b;
+    }
+
+    // ---------- 관리자 강제 탈퇴 ----------
+
+    @Test
+    void 관리자_강제_탈퇴도_익명화하고_본인과_이미_탈퇴한_회원은_거부() throws Exception {
+        Member adminMember = member("ROLE_ADMIN");
+        String admin = testMembers.bearer(adminMember);
+        Member target = member("ROLE_USER");
+
+        mockMvc.perform(delete("/admin/members/" + target.getMemberNo()).header("Authorization", admin))
+                .andExpect(status().isNoContent());
+        Member saved = memberRepository.findById(target.getMemberNo()).orElseThrow();
+        assertThat(saved.getStatus()).isEqualTo(Member.STATUS_WITHDRAWN);
+        assertThat(saved.getEmail()).isNull();
+
+        mockMvc.perform(delete("/admin/members/" + target.getMemberNo()).header("Authorization", admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("이미 탈퇴한 회원이에요."));
+        mockMvc.perform(delete("/admin/members/" + adminMember.getMemberNo()).header("Authorization", admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("본인 계정은 강제 탈퇴할 수 없어요."));
+    }
+
+    // ---------- 탈퇴한 사람의 글 ----------
+
+    @Test
+    void 탈퇴한_사람의_글은_남고_작성자는_탈퇴한_사용자로_보이며_신청은_불가() throws Exception {
+        Member writer = member("ROLE_USER");
+        Board board = board(writer);
+        withdraw(writer, "abcd1234").andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/boards/" + board.getBoardId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.member.name").value("탈퇴한 사용자"))
+                .andExpect(jsonPath("$.member.withdrawn").value(true))
+                .andExpect(jsonPath("$.member.gender").doesNotExist())
+                .andExpect(jsonPath("$.member.age").doesNotExist());
+
+        json(post("/boards/" + board.getBoardId() + "/date-requests"), testMembers.bearer("ROLE_USER"), Map.of("message", "안녕"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("탈퇴한 사용자의 글에는 신청할 수 없어요."));
+    }
+
+    // ---------- 예약 접두어 ----------
+
+    @Test
+    void withdrawn_으로_시작하는_아이디와_닉네임은_쓸_수_없다() throws Exception {
+        mockMvc.perform(get("/members/check").param("id", "Withdrawn_123")).andExpect(jsonPath("$").value(false));
+
+        String email = "it-" + random(8) + TestMembers.EMAIL_DOMAIN;
+        signUp("withdrawn_" + random(4), email, token(verifyEmail(email)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("사용할 수 없는 아이디예요."));
+
+        Member me = member("ROLE_USER");
+        // 닉네임은 최대 10자라 접두어 자체(10자, 대소문자 무시)만 해당
+        json(put("/members/my"), testMembers.bearer(me), Map.of("name", "Withdrawn_"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("사용할 수 없는 닉네임이에요."));
+    }
+}

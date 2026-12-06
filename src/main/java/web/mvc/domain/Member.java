@@ -23,6 +23,9 @@ public class Member {
     public static final String REASON_UNDER_AGE = "UNDER_AGE";    // 만 19세 미만
     public static final String REASON_ADMIN = "ADMIN";            // 관리자 처리 (이유를 따로 적지 않은 경우)
 
+    // 탈퇴 회원의 아이디·닉네임 접두어 (withdrawn_<회원번호>). 가입·닉네임 변경 때 이 접두어는 사용 불가
+    public static final String WITHDRAWN_PREFIX = "withdrawn_";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "member_no")
@@ -65,6 +68,9 @@ public class Member {
 
     @Column(name = "status_reason", length = 50)
     private String statusReason;
+
+    @Column(name = "withdraw_date")
+    private LocalDateTime withdrawDate;     // 탈퇴 시각 (탈퇴하면 개인정보는 지우고 이 행은 익명으로 남김)
 
     @CreationTimestamp
     @Column(name = "reg_date", updatable = false)

@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import web.mvc.dto.member.BirthDateReqDto;
+import web.mvc.dto.member.WithdrawReqDto;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
@@ -60,10 +61,11 @@ public class MemberController {
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
 
-    @DeleteMapping("/my")
-    public ResponseEntity<Void> deleteMyAccount(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
+    // 본인 탈퇴 (비밀번호 재확인). DELETE 본문은 프록시에서 버려질 수 있어 POST 사용
+    @PostMapping("/my/withdraw")
+    public ResponseEntity<Void> withdrawMyAccount(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody WithdrawReqDto dto) {
 
-        memberService.deleteMyAccount(memberDetails.getMember().getMemberNo());
+        memberService.withdrawMyAccount(memberDetails.getMember().getMemberNo(), dto.getPwd());
 
         return ResponseEntity.noContent().build();
     }

@@ -3,6 +3,9 @@ package web.mvc.repository;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import web.mvc.domain.EmailVerification;
 
 import java.time.LocalDateTime;
@@ -26,4 +29,9 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
 
     // 기간 안에 이 IP에서 요청한 발송 횟수
     long countByRequestIpAndRegDateAfter(String requestIp, LocalDateTime after);
+
+    // 탈퇴 시 그 이메일의 인증 기록 삭제 (이메일이 들어 있으므로)
+    @Modifying
+    @Query("DELETE FROM EmailVerification v WHERE v.email = :email")
+    void deleteByEmail(@Param("email") String email);
 }

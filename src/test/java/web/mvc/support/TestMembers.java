@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import web.mvc.domain.Member;
 import web.mvc.jwt.JWTUtil;
+import web.mvc.repository.MemberAgreementRepository;
 import web.mvc.repository.MemberRepository;
 
 import java.time.LocalDate;
@@ -23,6 +24,7 @@ public class TestMembers {
     public static final String EMAIL_DOMAIN = "@lov3-test.example";
 
     private final MemberRepository memberRepository;
+    private final MemberAgreementRepository memberAgreementRepository;
     private final JWTUtil jwtUtil;
 
     private final List<Long> created = new ArrayList<>();
@@ -63,7 +65,15 @@ public class TestMembers {
         return bearer(create(role));
     }
 
+    // 다른 곳(가입 API 등)에서 만든 회원도 같이 지우도록 등록
+    public void track(Long memberNo) {
+        created.add(memberNo);
+    }
+
     public void cleanUp() {
+        for (Long memberNo : created) {
+            memberAgreementRepository.deleteAll(memberAgreementRepository.findByMember_MemberNo(memberNo));
+        }
         memberRepository.deleteAllById(created);
         created.clear();
     }

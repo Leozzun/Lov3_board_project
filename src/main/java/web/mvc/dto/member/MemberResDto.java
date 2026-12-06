@@ -24,6 +24,7 @@ public class MemberResDto {
     private String status;             // ACTIVE / SUSPENDED / WITHDRAWN (본인·관리자 응답)
     private String statusReason;
     private boolean birthDateRequired; // 생년월일을 먼저 입력해야 하는지
+    private LocalDateTime withdrawDate;  // 탈퇴 시각 (관리자 화면)
     private LocalDateTime regDate;
 
     public MemberResDto(Member member, String profileImgUrl) {
@@ -41,6 +42,7 @@ public class MemberResDto {
         this.status = member.getStatus();
         this.statusReason = member.getStatusReason();
         this.birthDateRequired = member.isBirthDateRequired();
+        this.withdrawDate = member.getWithdrawDate();
         this.regDate = member.getRegDate();
     }
 }

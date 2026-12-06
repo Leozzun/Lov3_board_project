@@ -33,10 +33,11 @@ public class AdminController {
         return ResponseEntity.ok(memberService.updateMemberByAdmin(memberDetails.getMember().getMemberNo(), memberNo, dto));
     }
 
+    // 강제 탈퇴 (익명화, 본인 계정 불가)
     @DeleteMapping("/members/{memberNo}")
-    public ResponseEntity<Void> deleteMember(@PathVariable Long memberNo) {
+    public ResponseEntity<Void> deleteMember(@AuthenticationPrincipal CustomMemberDetails memberDetails, @PathVariable Long memberNo) {
 
-        memberService.deleteMemberByAdmin(memberNo);
+        memberService.withdrawMemberByAdmin(memberDetails.getMember().getMemberNo(), memberNo);
 
         return ResponseEntity.noContent().build();
     }

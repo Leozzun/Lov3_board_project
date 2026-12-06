@@ -38,6 +38,10 @@ public class DateRequestServiceImpl implements DateRequestService {
                 .filter(b -> !Member.STATUS_SUSPENDED.equals(b.getMember().getStatus()))
                 .orElseThrow(() -> new BoardException("보드 아이디 없음", HttpStatus.NOT_FOUND));
 
+        if (Member.STATUS_WITHDRAWN.equals(board.getMember().getStatus())) {
+            throw new BoardException("탈퇴한 사용자의 글에는 신청할 수 없어요.");
+        }
+
         if(board.getMember().getMemberNo().equals(senderNo)) {
             throw new BoardException("본인 게시글에 신청 불가");
         }

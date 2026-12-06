@@ -1,11 +1,14 @@
 package web.mvc.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import web.mvc.domain.Member;
 import web.mvc.domain.MemberAgreement;
 import web.mvc.dto.member.MemberAdminUpdateReqDto;
@@ -13,10 +16,12 @@ import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
 import web.mvc.exception.MemberException;
-import web.mvc.repository.BoardRepository;
 import web.mvc.repository.DateRequestRepository;
+import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
 import web.mvc.repository.MemberRepository;
+import web.mvc.repository.PlaceRepository;
+import web.mvc.service.BlockedEmailService;
 import web.mvc.service.EmailVerificationService;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
@@ -26,9 +31,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -49,11 +57,13 @@ public class MemberServiceImpl implements MemberService {
 
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
-    private final BoardRepository boardRepository;
     private final DateRequestRepository dateRequestRepository;
     private final MemberAgreementRepository memberAgreementRepository;
     private final S3FileService s3FileService;
     private final EmailVerificationService emailVerificationService;
+    private final EmailVerificationRepository emailVerificationRepository;
+    private final BlockedEmailService blockedEmailService;
+    private final PlaceRepository placeRepository;
     private final Clock clock;
 
     @Value("${agreement.version.terms-of-service}")
@@ -80,6 +90,9 @@ public class MemberServiceImpl implements MemberService {
         if (id.isEmpty() || id.length() > ID_MAX_LENGTH) {
             throw new MemberException("아이디는 1~30자로 입력해 주세요.");
         }
+        if (isReserved(id)) {
+            throw new MemberException("사용할 수 없는 아이디예요.");
+        }
         if (memberRepository.existsById(id)) {
             throw new MemberException("이미 사용중인 아이디입니다.");
         }
@@ -102,6 +115,9 @@ public class MemberServiceImpl implements MemberService {
         }
 
         String email = emailVerificationService.consumeSignupToken(dto.getEmail(), dto.getSignupToken());
+        if (blockedEmailService.isBlocked(email)) {
+            throw new MemberException("가입할 수 없는 이메일이에요.");
+        }
         if (memberRepository.existsByEmail(email)) {
             throw new MemberException("이미 가입된 이메일이에요. 로그인하거나 다른 이메일을 사용해 주세요.");
         }
@@ -134,7 +150,8 @@ public class MemberServiceImpl implements MemberService {
     @Override
     public boolean checkDuplicateId(String id) {
 
-        boolean exists = memberRepository.existsById(id);
+        // 탈퇴 회원용 예약 아이디는 사용 불가로 응답
+        boolean exists = id == null || isReserved(id) || memberRepository.existsById(id);
 
         return !exists;
     }
@@ -187,15 +204,14 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
-    public void deleteMyAccount(Long memberNo) {
-        memberRepository.findById(memberNo)
-                .orElseThrow(() -> new MemberException("삭제할 계정이 없음"));
+    public void withdrawMyAccount(Long memberNo, String pwd) {
+        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
 
-        dateRequestRepository.deleteBySenderMemberNo(memberNo);
-        dateRequestRepository.deleteByBoardMemberMemberNo(memberNo);
-        boardRepository.deleteByMemberMemberNo(memberNo);
-        memberAgreementRepository.deleteByMemberNo(memberNo);
-        memberRepository.deleteById(memberNo);
+        if (pwd == null || !passwordEncoder.matches(pwd, member.getPwd())) {
+            throw new MemberException("비밀번호가 올바르지 않아요.");
+        }
+
+        withdraw(member);
     }
 
     @Override
@@ -205,16 +221,87 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
-    public void deleteMemberByAdmin(Long memberNo) {
-        memberRepository.findById(memberNo)
-                .orElseThrow(() -> new MemberException("삭제할 계정이 없음"));
+    public void withdrawMemberByAdmin(Long adminNo, Long memberNo) {
+        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
 
-        // FK 제약 순서: 데이트신청 → 게시글 → 약관 동의 → 회원
+        if (memberNo.equals(adminNo)) {
+            throw new MemberException("본인 계정은 강제 탈퇴할 수 없어요.");
+        }
+
+        withdraw(member);
+    }
+
+    /**
+     * 탈퇴 = 익명화 (본인 탈퇴, 관리자 강제 탈퇴 공통)
+     * - 회원 행은 남기고 개인정보를 지움: 아이디·닉네임은 withdrawn_<회원번호>, 이메일 NULL(재가입 가능),
+     *   비밀번호는 아무도 모르는 값, 자기소개·성별·나이·생년월일·사진 NULL
+     * - 게시글은 남김(작성자는 "탈퇴한 사용자"로 표시), 데이트 신청(보낸 것, 내 글에 온 것)은 삭제
+     * - 약관 동의 기록은 남김(개인정보 없음, 동의 증거)
+     * - 그 이메일의 인증 기록 삭제
+     * - 정지 상태에서 탈퇴하면 이메일 해시를 가입 차단 목록에 보관 (생년월일만 바꿔 재가입 방지)
+     * - S3 사진은 DB 커밋이 성공한 뒤 삭제 (삭제 실패는 로그만 남기고 탈퇴는 완료)
+     */
+    private void withdraw(Member member) {
+        if (Member.STATUS_WITHDRAWN.equals(member.getStatus())) {
+            throw new MemberException("이미 탈퇴한 회원이에요.");
+        }
+
+        Long memberNo = member.getMemberNo();
+        String email = member.getEmail();
+        String profileImg = member.getProfileImg();
+
         dateRequestRepository.deleteBySenderMemberNo(memberNo);
         dateRequestRepository.deleteByBoardMemberMemberNo(memberNo);
-        boardRepository.deleteByMemberMemberNo(memberNo);
-        memberAgreementRepository.deleteByMemberNo(memberNo);
-        memberRepository.deleteById(memberNo);
+
+        if (email != null) {
+            emailVerificationRepository.deleteByEmail(email.trim().toLowerCase(Locale.ROOT));
+            if (Member.STATUS_SUSPENDED.equals(member.getStatus())) {
+                blockedEmailService.block(email, member.getStatusReason());
+            }
+        }
+
+        member.setId(Member.WITHDRAWN_PREFIX + memberNo);
+        member.setName(Member.WITHDRAWN_PREFIX + memberNo);
+        member.setEmail(null);
+        member.setPwd(passwordEncoder.encode(UUID.randomUUID().toString()));
+        member.setIntroduce(null);
+        member.setGender(null);
+        member.setAge(null);
+        member.setBirthDate(null);
+        member.setProfileImg(null);
+        member.setStatus(Member.STATUS_WITHDRAWN);
+        member.setWithdrawDate(LocalDateTime.now(clock));
+
+        if (profileImg != null && canDeleteImage(profileImg, memberNo)) {
+            deleteImageAfterCommit(profileImg);
+        }
+    }
+
+    // legacy/ 사진은 같은 파일을 다른 회원·장소가 쓸 수 있어서, 아무도 안 쓸 때만 삭제
+    private boolean canDeleteImage(String key, Long memberNo) {
+        if (!key.startsWith("legacy/")) {
+            return true;
+        }
+        return !memberRepository.existsByProfileImgAndMemberNoNot(key, memberNo) && !placeRepository.existsByPlaceImg(key);
+    }
+
+    // 트랜잭션이 커밋된 뒤에 S3 삭제 (DB가 롤백되면 사진은 그대로 남음)
+    private void deleteImageAfterCommit(String key) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    s3FileService.delete(key);
+                } catch (Exception e) {
+                    log.warn("탈퇴 회원 사진 S3 삭제 실패 (탈퇴는 완료됨): {}", key, e);
+                }
+            }
+        });
+    }
+
+    // 탈퇴 회원용 예약 접두어 (대소문자 무시)
+    private boolean isReserved(String value) {
+        return value.trim().toLowerCase(Locale.ROOT).startsWith(Member.WITHDRAWN_PREFIX);
     }
 
     @Override
@@ -278,6 +365,9 @@ public class MemberServiceImpl implements MemberService {
         int length = trimmed.codePointCount(0, trimmed.length());
         if (length < NAME_MIN_LENGTH || length > NAME_MAX_LENGTH) {
             throw new MemberException("닉네임은 2~10자로 입력해 주세요.");
+        }
+        if (isReserved(trimmed)) {
+            throw new MemberException("사용할 수 없는 닉네임이에요.");
         }
         boolean duplicated = memberNo == null
                 ? memberRepository.existsByName(trimmed)

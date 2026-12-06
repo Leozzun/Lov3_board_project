@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   getReceivedRequests, getSentRequests,
   acceptRequest, rejectRequest, cancelRequest,
-  getMyInfo, updateMyInfo, deleteMyAccount, uploadUserImage, getMyBoards,
+  getMyInfo, updateMyInfo, withdrawMyAccount, uploadUserImage, getMyBoards,
 } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import ImageUploader from '../components/ImageUploader'
@@ -232,14 +232,19 @@ function ProfileTab({ showToast, onLogout }) {
     }
   }
 
+  // 탈퇴: 비밀번호 재확인 → 익명화 (게시글은 "탈퇴한 사용자"로 남고 개인정보는 삭제)
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [withdrawPwd, setWithdrawPwd] = useState('')
+
   const handleWithdraw = async () => {
-    if (!window.confirm('정말 탈퇴하시겠어요? 모든 데이터가 삭제되며 복구할 수 없습니다.')) return
+    if (!withdrawPwd) { showToast('비밀번호를 입력해 주세요'); return }
+    if (!window.confirm('정말 탈퇴하시겠어요? 되돌릴 수 없어요.')) return
     try {
-      await deleteMyAccount()
+      await withdrawMyAccount(withdrawPwd)
       onLogout()
       navigate('/')
-    } catch {
-      showToast('탈퇴에 실패했습니다')
+    } catch (err) {
+      showToast(err.response?.data?.message || '탈퇴에 실패했습니다')
     }
   }
 
@@ -290,11 +295,27 @@ function ProfileTab({ showToast, onLogout }) {
             <button onClick={() => setEditing(true)} className="btn btn-dark" style={{ fontSize: '12px' }}>
               정보 수정
             </button>
-            <button onClick={handleWithdraw} className="btn btn-outline-dark"
+            <button onClick={() => { setWithdrawOpen(o => !o); setWithdrawPwd('') }} className="btn btn-outline-dark"
               style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }}>
               회원 탈퇴
             </button>
           </div>
+          {withdrawOpen && (
+            <div style={{ marginTop: '24px', padding: '24px', border: '1px solid #c8102e', maxWidth: '420px' }}>
+              <p style={{ fontSize: '13px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '16px' }}>
+                탈퇴하면 프로필·이메일·생년월일 등 개인정보는 바로 삭제되고, 데이트 신청도 함께 지워져요.
+                작성한 게시글은 "탈퇴한 사용자"로 남아요. 되돌릴 수 없어요.
+              </p>
+              <div className="form-group">
+                <label>비밀번호 확인</label>
+                <input type="password" value={withdrawPwd} onChange={e => setWithdrawPwd(e.target.value)} placeholder="현재 비밀번호" />
+              </div>
+              <button onClick={handleWithdraw} className="btn btn-outline-dark"
+                style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e', marginTop: '16px' }}>
+                탈퇴하기
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>

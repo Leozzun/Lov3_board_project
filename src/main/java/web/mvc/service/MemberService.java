@@ -21,11 +21,13 @@ public interface MemberService {
     // 기존 회원 생년월일 입력 (한 번만). 만 19세 미만이면 이용 정지
     MemberResDto enterBirthDate(Long memberNo, LocalDate birthDate);
 
-    void deleteMyAccount(Long memberNo);
+    // 본인 탈퇴 (비밀번호 재확인) → 익명화
+    void withdrawMyAccount(Long memberNo, String pwd);
 
     List<MemberResDto> getAllMembers();
 
-    void deleteMemberByAdmin(Long memberNo);
+    // 관리자 강제 탈퇴 → 익명화 (정지 상태였으면 이메일 해시를 가입 차단 목록에 보관)
+    void withdrawMemberByAdmin(Long adminNo, Long memberNo);
 
     // 관리자 회원 수정 (상태·이유, 생년월일, 성별)
     MemberResDto updateMemberByAdmin(Long adminNo, Long memberNo, MemberAdminUpdateReqDto dto);

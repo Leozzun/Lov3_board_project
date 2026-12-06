@@ -171,6 +171,9 @@ export default function Admin() {
                     </span>
                   </span>
                   <div style={{ textAlign: 'right', display: 'flex', gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                    {m.status === 'WITHDRAWN' ? (
+                      <span style={{ fontSize: '12px', color: '#a0a0a0' }}>{m.withdrawDate?.slice(0, 10)} 탈퇴</span>
+                    ) : (<>
                     {m.role !== 'ROLE_ADMIN' && (m.status === 'SUSPENDED' ? (
                       <button onClick={() => handleActivate(m)} className="btn btn-outline-dark" style={{ fontSize: '11px', padding: '6px 10px' }}>
                         해제
@@ -193,6 +196,7 @@ export default function Admin() {
                         강제탈퇴
                       </button>
                     )}
+                    </>)}
                   </div>
                 </div>
                 {editing?.memberNo === m.memberNo && (

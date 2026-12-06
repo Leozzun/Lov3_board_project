@@ -29,4 +29,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // 이메일 중복 확인 (가입 완료 단계에서만 사용)
     boolean existsByEmail(String email);
 
+    // 같은 사진 키를 다른 회원이 쓰는지 (탈퇴 시 legacy/ 사진 삭제 판단)
+    boolean existsByProfileImgAndMemberNoNot(String profileImg, Long memberNo);
+
 }
