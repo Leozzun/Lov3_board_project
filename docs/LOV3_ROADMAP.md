@@ -118,6 +118,9 @@
 - [ ] 안전 검사 테스트셋 측정 (규칙만 vs 규칙+LLM)
 - [ ] 결과를 `docs/MEASUREMENT.md`에 정리
 
+## 18. 운영 준비
+- [ ] 자체 도메인 메일로 전환: Gmail SMTP → AWS SES (`EmailSender`·`spring.mail.*`만 교체), 도메인에 SPF·DKIM·DMARC 레코드 설정 (새 Gmail 계정 발송이 스팸함으로 분류되는 문제 해결)
+
 ## 진행 로그
 - 2026-12-05 0단계 완료: 현재 구조 조사 → `docs/CURRENT_STRUCTURE.md`. 테스트 1/1·프론트 빌드 통과, 배포는 main 푸시만. 1:1 채팅·댓글 없음, 사진은 로컬 저장, 커밋된 비밀값 발견
 - 2026-12-05 0단계 결정 반영: 긴급 정리(노출 버그·LiveKit 삭제·비밀값)를 1단계로 추가하고 이후 단계 번호를 하나씩 미룸. 채팅 처리 삭제, Flyway·S3 이전·birth_date·google_place_id·게시판 유지 반영
@@ -137,3 +140,4 @@
 - 2026-12-06 3단계 시작 전 정리: EC2 upload-images 볼륨 삭제(사용자, 백업 tar 확인)
 - 2026-12-06 3-1 이메일 인증: `V3__email_verification.sql`, 발송·확인 API(`/members/email-verifications`, `/verify`), 6자리·10분·SHA-256 해시 저장, 이메일 1분/24시간 5회, IP 1시간 10회/24시간 30회(내부망 IP면 건너뜀+경고), 틀린 코드 5회, 가입 여부 비노출. 운영 Gmail SMTP·dev 로그 출력, 진짜 IP는 X-Forwarded-For(native). 시도 횟수가 예외 롤백으로 저장 안 되던 문제 수정(noRollbackFor). 테스트 54/54
 - 2026-12-06 3-1 보완: IP 발송 제한을 설정값(`email-verification.ip-hourly-limit`/`ip-daily-limit`)으로 분리, 기본 1시간 30회·24시간 100회(발표 때 같은 와이파이 고려). 호스트 Nginx X-Forwarded-For 이미 설정됨 확인. 테스트 55/55
+- 2026-12-06 3-1 운영 확인: 실제 Gmail 발송·코드 확인 성공, request_ip가 사용자 공인 IP와 일치. 새 Gmail 계정이라 스팸함 분류 → 3-2에서 안내·메일 개선, 18단계(운영 준비)에 SES·SPF/DKIM/DMARC 추가
