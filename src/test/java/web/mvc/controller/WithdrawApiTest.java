@@ -23,6 +23,7 @@ import web.mvc.repository.BoardRepository;
 import web.mvc.repository.DateRequestRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
+import web.mvc.repository.MemberPhotoRepository;
 import web.mvc.repository.MemberRegionRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.repository.RegionRepository;
@@ -76,6 +77,7 @@ class WithdrawApiTest {
     @Autowired private BoardRepository boardRepository;
     @Autowired private PlaceRepository placeRepository;
     @Autowired private DateRequestRepository dateRequestRepository;
+    @Autowired private MemberPhotoRepository memberPhotoRepository;
     @Autowired private MemberRegionRepository memberRegionRepository;
 
     @MockBean private EmailSender emailSender;
@@ -138,6 +140,15 @@ class WithdrawApiTest {
         return board;
     }
 
+    private void photo(Member member, String key, int order) {
+        web.mvc.domain.MemberPhoto photo = new web.mvc.domain.MemberPhoto();
+        photo.setMember(member);
+        photo.setImageKey(key);
+        photo.setSortOrder(order);
+        photo.setRegDate(LocalDateTime.now());
+        memberPhotoRepository.save(photo);
+    }
+
     private void dateRequest(Board board, Member sender) {
         DateRequest request = new DateRequest();
         request.setMessage("안녕하세요");
@@ -195,9 +206,10 @@ class WithdrawApiTest {
     void 탈퇴하면_개인정보_게시글_신청_인증기록을_지우고_약관기록은_남긴다() throws Exception {
         Member me = member("ROLE_USER");
         Member other = member("ROLE_USER");
-        me.setProfileImg("profile/11111111-2222-3333-4444-555555555555.jpg");
         me.setIntroduce("소개");
         memberRepository.save(me);
+        photo(me, "profile/11111111-2222-3333-4444-555555555555.jpg", 0);
+        photo(me, "profile/22222222-2222-3333-4444-555555555555.jpg", 1);
         MemberAgreement agreement = new MemberAgreement();
         agreement.setMember(me);
         agreement.setAgreementType(MemberAgreement.TERMS_OF_SERVICE);
@@ -237,8 +249,10 @@ class WithdrawApiTest {
         assertThat(dateRequestRepository.findBySender_MemberNo(me.getMemberNo())).isEmpty();
         assertThat(dateRequestRepository.findByBoard_Member_MemberNo(me.getMemberNo())).isEmpty();
 
-        // 사진은 커밋 후 S3에서 삭제
-        verify(s3FileService).delete("profile/11111111-2222-3333-4444-555555555555.jpg");
+        // 사진(전부)은 커밋 후 S3에서 삭제, 사진 목록도 비움
+        verify(s3FileService).deleteAfterCommit("profile/11111111-2222-3333-4444-555555555555.jpg");
+        verify(s3FileService).deleteAfterCommit("profile/22222222-2222-3333-4444-555555555555.jpg");
+        assertThat(memberPhotoRepository.findAll()).noneMatch(p -> p.getMember().getMemberNo().equals(me.getMemberNo()));
         // 일반 탈퇴는 가입 차단 대상 아님
         assertThat(blockedEmailRepository.existsByEmailHash(HashUtil.emailHash(me.getEmail()))).isFalse();
     }
@@ -271,33 +285,19 @@ class WithdrawApiTest {
     }
 
     @Test
-    void S3_사진_삭제가_실패해도_탈퇴는_완료된다() throws Exception {
-        Member me = member("ROLE_USER");
-        me.setProfileImg("profile/aaaaaaaa-2222-3333-4444-555555555555.png");
-        memberRepository.save(me);
-        willThrow(new RuntimeException("s3 down")).given(s3FileService).delete(anyString());
-
-        withdraw(me, "abcd1234").andExpect(status().isNoContent());
-
-        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getStatus()).isEqualTo(Member.STATUS_WITHDRAWN);
-    }
-
-    @Test
     void legacy_사진은_다른_곳에서_같은_키를_쓰면_지우지_않는다() throws Exception {
         String shared = "legacy/shared-" + random(6) + ".jpg";
         Member me = member("ROLE_USER");
         Member other = member("ROLE_USER");
-        me.setProfileImg(shared);
-        other.setProfileImg(shared);
-        memberRepository.save(me);
-        memberRepository.save(other);
+        photo(me, shared, 0);
+        photo(other, shared, 0);
 
         withdraw(me, "abcd1234").andExpect(status().isNoContent());
-        verify(s3FileService, never()).delete(shared);
+        verify(s3FileService, never()).deleteAfterCommit(shared);
 
         // 마지막 사용자가 탈퇴하면 삭제
         withdraw(other, "abcd1234").andExpect(status().isNoContent());
-        verify(s3FileService).delete(shared);
+        verify(s3FileService).deleteAfterCommit(shared);
     }
 
     // ---------- 재가입 ----------

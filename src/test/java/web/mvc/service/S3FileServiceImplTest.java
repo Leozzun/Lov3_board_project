@@ -6,7 +6,12 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import web.mvc.exception.FileException;
 import web.mvc.image.ImageProcessor;
@@ -19,6 +24,7 @@ import java.util.Arrays;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -124,43 +130,75 @@ class S3FileServiceImplTest {
         assertThat(s3FileService.getUrl("")).isNull();
 
         s3FileService.delete(null);
-        verify(s3Client, never()).deleteObject(any(software.amazon.awssdk.services.s3.model.DeleteObjectRequest.class));
+        verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
     }
 
     @Test
-    void 사진_키_검사_빈_값은_null() {
-        assertThat(s3FileService.validateImageKey("legacy/a.jpg", "", "place")).isNull();
-        assertThat(s3FileService.validateImageKey(null, null, "place")).isNull();
-    }
+    void 업로드는_내_임시_경로에_저장되고_내_임시_키만_인정한다() {
+        String key = s3FileService.upload(file("a.png", "image/png", PNG), s3FileService.tempDir(7L));
 
-    @Test
-    void 사진_키_검사_지금_값을_그대로_보내면_통과() {
-        assertThat(s3FileService.validateImageKey("legacy/피크닉.jpg", "legacy/피크닉.jpg", "place"))
-                .isEqualTo("legacy/피크닉.jpg");
-    }
-
-    @Test
-    void 사진_키_검사_업로드로_만든_키로_바꾸면_통과() {
-        String uploaded = s3FileService.upload(file("a.png", "image/png", PNG), "place");
-
-        assertThat(s3FileService.validateImageKey("legacy/피크닉.jpg", uploaded, "place")).isEqualTo(uploaded);
-    }
-
-    @Test
-    void 사진_키_검사_임의_URL_다른_폴더_다른_legacy_사진은_거부() {
-        String profileKey = s3FileService.upload(file("a.jpg", "image/jpeg", JPEG), "profile");
-
+        assertThat(key).matches("tmp/7/[0-9a-f\\-]{36}\\.jpg");
+        assertThat(s3FileService.isOwnTempKey(key, 7L)).isTrue();
+        assertThat(s3FileService.isOwnTempKey(key, 8L)).isFalse();                       // 남의 임시 키
         for (String bad : new String[]{
-                "https://evil.example.com/a.jpg",       // 임의 URL
-                "/images/피크닉.jpg",                    // 예전 로컬 경로
-                "legacy/다른사람.jpg",                    // 다른 legacy 사진
-                profileKey,                              // 다른 폴더(profile)의 키를 장소에 사용
-                "place/../profile/x.jpg",                // 경로 조작
-                "place/not-a-uuid.jpg"}) {
-            assertThatThrownBy(() -> s3FileService.validateImageKey("legacy/피크닉.jpg", bad, "place"))
-                    .as(bad)
-                    .isInstanceOf(FileException.class)
-                    .hasMessage("업로드한 사진만 등록할 수 있습니다.");
+                "profile/11111111-2222-3333-4444-555555555555.jpg",                          // 정식 경로
+                "tmp/7/not-a-uuid.jpg",
+                "tmp/7/../8/11111111-2222-3333-4444-555555555555.jpg",                      // 경로 조작
+                "tmp/71/11111111-2222-3333-4444-555555555555.jpg",                          // 비슷한 번호
+                "https://evil.example.com/a.jpg",
+                ""}) {
+            assertThat(s3FileService.isOwnTempKey(bad, 7L)).as(bad).isFalse();
         }
+        assertThat(s3FileService.isOwnTempKey(null, 7L)).isFalse();
+    }
+
+    @Test
+    void 임시_키를_정식_경로로_복사한다() {
+        String finalKey = s3FileService.copyToFinal("tmp/7/11111111-2222-3333-4444-555555555555.jpg", "profile");
+
+        assertThat(finalKey).matches("profile/[0-9a-f\\-]{36}\\.jpg");
+        ArgumentCaptor<CopyObjectRequest> captor = ArgumentCaptor.forClass(CopyObjectRequest.class);
+        verify(s3Client).copyObject(captor.capture());
+        assertThat(captor.getValue().sourceKey()).isEqualTo("dev/tmp/7/11111111-2222-3333-4444-555555555555.jpg");
+        assertThat(captor.getValue().destinationKey()).isEqualTo("dev/" + finalKey);
+    }
+
+    @Test
+    void 없는_임시_키를_복사하면_다시_올려달라고_안내() {
+        given(s3Client.copyObject(any(CopyObjectRequest.class)))
+                .willThrow(S3Exception.builder().statusCode(403).message("denied").build());
+
+        assertThatThrownBy(() -> s3FileService.copyToFinal("tmp/7/11111111-2222-3333-4444-555555555555.jpg", "profile"))
+                .isInstanceOf(FileException.class)
+                .hasMessage("업로드한 사진을 찾을 수 없어요. 사진을 다시 올려주세요.");
+    }
+
+    @Test
+    void 커밋_후_삭제는_커밋될_때_실행되고_실패해도_예외를_던지지_않는다() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            s3FileService.deleteAfterCommit("profile/a.jpg");
+            verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));   // 아직 커밋 전
+
+            given(s3Client.deleteObject(any(DeleteObjectRequest.class))).willThrow(new RuntimeException("s3 down"));
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+
+            verify(s3Client).deleteObject(any(DeleteObjectRequest.class));             // 실패해도 예외 없이 로그만
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void 롤백되면_삭제하지_않는다() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            s3FileService.deleteAfterCommit("profile/a.jpg");
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+        verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
     }
 }

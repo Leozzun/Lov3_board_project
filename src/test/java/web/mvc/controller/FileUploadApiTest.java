@@ -12,6 +12,7 @@ import web.mvc.support.TestMembers;
 import web.mvc.service.S3FileService;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -47,13 +48,14 @@ class FileUploadApiTest {
     }
 
     @Test
-    void 프로필_사진은_로그인_사용자가_profile_폴더로_올린다() throws Exception {
-        given(s3FileService.upload(any(), eq("profile"))).willReturn("profile/k.jpg");
-        given(s3FileService.getUrl("profile/k.jpg")).willReturn("https://signed/k.jpg");
+    void 프로필_사진은_로그인_사용자의_임시_경로로_올린다() throws Exception {
+        given(s3FileService.tempDir(anyLong())).willReturn("tmp/9");
+        given(s3FileService.upload(any(), eq("tmp/9"))).willReturn("tmp/9/k.jpg");
+        given(s3FileService.getUrl("tmp/9/k.jpg")).willReturn("https://signed/k.jpg");
 
         mockMvc.perform(multipart("/upload/image").file(file).header("Authorization", bearer("ROLE_USER")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.imageKey").value("profile/k.jpg"))
+                .andExpect(jsonPath("$.imageKey").value("tmp/9/k.jpg"))
                 .andExpect(jsonPath("$.imageUrl").value("https://signed/k.jpg"));
     }
 
@@ -65,14 +67,15 @@ class FileUploadApiTest {
     }
 
     @Test
-    void 장소_사진_업로드는_관리자만_place_폴더로() throws Exception {
+    void 장소_사진_업로드는_관리자만_내_임시_경로로() throws Exception {
         mockMvc.perform(multipart("/admin/upload/image").file(file).header("Authorization", bearer("ROLE_USER")))
                 .andExpect(status().isForbidden());
 
-        given(s3FileService.upload(any(), eq("place"))).willReturn("place/k.jpg");
-        given(s3FileService.getUrl("place/k.jpg")).willReturn("https://signed/k.jpg");
+        given(s3FileService.tempDir(anyLong())).willReturn("tmp/9");
+        given(s3FileService.upload(any(), eq("tmp/9"))).willReturn("tmp/9/k.jpg");
+        given(s3FileService.getUrl("tmp/9/k.jpg")).willReturn("https://signed/k.jpg");
         mockMvc.perform(multipart("/admin/upload/image").file(file).header("Authorization", bearer("ROLE_ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.imageKey").value("place/k.jpg"));
+                .andExpect(jsonPath("$.imageKey").value("tmp/9/k.jpg"));
     }
 }

@@ -13,9 +13,10 @@ public interface PlaceService {
 
     PlaceResDto getPlace(Long placeId);
 
-    PlaceResDto addPlace(PlaceReqDto placeReqDto);
+    // adminNo: 사진을 올린 관리자 (본인이 올린 임시 키만 사용 가능)
+    PlaceResDto addPlace(PlaceReqDto placeReqDto, Long adminNo);
 
-    PlaceResDto updatePlace(PlaceReqDto placeReqDto, Long placeId);
+    PlaceResDto updatePlace(PlaceReqDto placeReqDto, Long placeId, Long adminNo);
 
     void deletePlace(Long placeId);
 }

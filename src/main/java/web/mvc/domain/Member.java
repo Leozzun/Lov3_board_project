@@ -50,7 +50,7 @@ public class Member {
 
     // ── 프로필 (기본 공개) ──────────────────────────
     @Column(name = "profile_img")
-    private String profileImg;              // 프로필 사진 URL
+    private String profileImg;              // 더 이상 쓰지 않음 (사진은 member_photo, V9에서 옮김). 4단계 마지막에 컬럼 삭제
 
     // ── 프로필 (매칭 후 공개) ───────────────────────
     @Column(name = "gender", length = 10)
@@ -81,6 +81,11 @@ public class Member {
     // 활동 지역 (읽기용. 저장·삭제는 MemberRegionRepository로)
     @OneToMany(mappedBy = "member")
     private List<MemberRegion> memberRegions = new ArrayList<>();
+
+    // 사진 최대 6장, 첫 번째가 대표 사진 (읽기용. 저장·삭제는 MemberPhotoRepository로)
+    @OneToMany(mappedBy = "member")
+    @OrderBy("sortOrder ASC")
+    private List<MemberPhoto> photos = new ArrayList<>();
 
     // 온보딩 필수 단계 값
     public static final String STEP_BIRTH_DATE = "BIRTH_DATE";

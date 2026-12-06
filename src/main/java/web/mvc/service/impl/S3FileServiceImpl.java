@@ -1,13 +1,18 @@
 package web.mvc.service.impl;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import web.mvc.exception.FileException;
@@ -25,11 +30,13 @@ import java.util.regex.Pattern;
 
 /**
  * S3 파일 저장
- * - DB에 저장하는 키: {dir}/{UUID}.{확장자}  예) profile/3f2a...e1.jpg  (기존 사진은 legacy/원래파일명)
+ * - 업로드: tmp/{회원번호}/{UUID}.jpg (임시) → 저장할 때 profile/·place/{UUID}.jpg로 복사
+ * - DB에 저장하는 키: {dir}/{UUID}.jpg  예) profile/3f2a...e1.jpg  (기존 사진은 legacy/원래파일명)
  * - 실제 S3 위치: {prefix}/{키}  예) prod/profile/3f2a...e1.jpg
  * - prefix는 dev(로컬) / prod(운영). DB 값에 넣지 않아서 같은 DB 값이 어느 환경에서나 통함
  * - 버킷은 비공개. 화면에서 볼 때는 getUrl()로 만든 서명 URL 사용
  */
+@Slf4j
 @Service
 public class S3FileServiceImpl implements S3FileService {
 
@@ -123,21 +130,58 @@ public class S3FileServiceImpl implements S3FileService {
     }
 
     @Override
-    public String validateImageKey(String currentKey, String requestedKey, String dir) {
+    public String tempDir(Long ownerNo) {
+        return "tmp/" + ownerNo;
+    }
 
-        if (requestedKey == null || requestedKey.isBlank()) {
-            return null;
-        }
-        if (requestedKey.equals(currentKey)) {
-            return currentKey;
-        }
+    @Override
+    public boolean isOwnTempKey(String key, Long ownerNo) {
+        String expectedStart = tempDir(ownerNo) + "/";
+        return key != null
+                && key.startsWith(expectedStart)
+                && UPLOADED_FILE_NAME.matcher(key.substring(expectedStart.length())).matches();
+    }
 
-        String expectedStart = dir + "/";
-        if (!requestedKey.startsWith(expectedStart)
-                || !UPLOADED_FILE_NAME.matcher(requestedKey.substring(expectedStart.length())).matches()) {
-            throw new FileException("업로드한 사진만 등록할 수 있습니다.");
+    @Override
+    public String copyToFinal(String tempKey, String dir) {
+        String finalKey = dir + "/" + UUID.randomUUID() + ".jpg";
+        try {
+            // 메타데이터(lov3-processed)는 그대로 복사됨
+            s3Client.copyObject(CopyObjectRequest.builder()
+                    .sourceBucket(bucket).sourceKey(s3Key(tempKey))
+                    .destinationBucket(bucket).destinationKey(s3Key(finalKey))
+                    .build());
+        } catch (S3Exception e) {
+            // 없는 키(만료·삭제)는 ListBucket 권한이 없어서 404 대신 403으로 옴
+            log.warn("임시 사진 복사 실패: {} ({})", tempKey, e.statusCode());
+            throw new FileException("업로드한 사진을 찾을 수 없어요. 사진을 다시 올려주세요.");
         }
-        return requestedKey;
+        return finalKey;
+    }
+
+    @Override
+    public void deleteAfterCommit(String key) {
+        if (key == null || key.isBlank()) {
+            return;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            deleteQuietly(key);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteQuietly(key);
+            }
+        });
+    }
+
+    private void deleteQuietly(String key) {
+        try {
+            delete(key);
+        } catch (Exception e) {
+            log.warn("S3 사진 삭제 실패 (DB 변경은 완료됨): {}", key, e);
+        }
     }
 
     // DB 키 → 실제 S3 위치

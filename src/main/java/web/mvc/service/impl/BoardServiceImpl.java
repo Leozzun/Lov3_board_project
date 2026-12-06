@@ -121,8 +121,12 @@ public class BoardServiceImpl implements BoardService {
 
     // 게시글 응답 DTO 생성 (사진 키 → 서명 URL). 비로그인이면 작성자 사진은 내려주지 않으므로 URL도 만들지 않음
     private BoardResDto toResDto(Board board, boolean loggedIn) {
-        String writerImgUrl = loggedIn ? s3FileService.getUrl(board.getMember().getProfileImg()) : null;
+        List<String> writerPhotoUrls = loggedIn ? photoUrls(board.getMember()) : List.of();
         String placeImgUrl = s3FileService.getUrl(board.getPlace().getPlaceImg());
-        return new BoardResDto(board, loggedIn, writerImgUrl, placeImgUrl);
+        return new BoardResDto(board, loggedIn, writerPhotoUrls, placeImgUrl);
+    }
+
+    private List<String> photoUrls(Member member) {
+        return member.getPhotos().stream().map(p -> s3FileService.getUrl(p.getImageKey())).toList();
     }
 }

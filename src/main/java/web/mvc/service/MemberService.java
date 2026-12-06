@@ -27,6 +27,9 @@ public interface MemberService {
     // 온보딩: 활동 지역 (1~3개)
     MemberResDto updateMyRegions(Long memberNo, List<Long> regionIds);
 
+    // 내 사진 저장 (최대 6장, 순서 = 표시 순서)
+    MemberResDto updateMyPhotos(Long memberNo, List<String> keys);
+
     // 본인 탈퇴 (비밀번호 재확인) → 익명화
     void withdrawMyAccount(Long memberNo, String pwd);
 

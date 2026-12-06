@@ -8,6 +8,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import web.mvc.dto.member.BirthDateReqDto;
 import web.mvc.dto.member.GenderReqDto;
+import web.mvc.dto.member.PhotosReqDto;
 import web.mvc.dto.member.RegionsReqDto;
 import web.mvc.dto.member.WithdrawReqDto;
 import web.mvc.dto.member.MemberReqDto;
@@ -75,6 +76,13 @@ public class MemberController {
     public ResponseEntity<MemberResDto> updateMyRegions(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody RegionsReqDto dto) {
 
         return ResponseEntity.ok(memberService.updateMyRegions(memberDetails.getMember().getMemberNo(), dto.getRegionIds()));
+    }
+
+    // 내 사진 저장 (최대 6장, 보낸 순서 = 표시 순서, 첫 번째 = 대표 사진)
+    @PutMapping("/my/photos")
+    public ResponseEntity<MemberResDto> updateMyPhotos(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody PhotosReqDto dto) {
+
+        return ResponseEntity.ok(memberService.updateMyPhotos(memberDetails.getMember().getMemberNo(), dto.getKeys()));
     }
 
     // 본인 탈퇴 (비밀번호 재확인). DELETE 본문은 프록시에서 버려질 수 있어 POST 사용

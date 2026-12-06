@@ -18,8 +18,8 @@ public class MemberResDto {
     private String id;
     private String name;
     private String email;
-    private String profileImg;         // 화면 표시용 서명 URL (1시간 유효)
-    private String profileImgKey;      // 수정 폼용 S3 키 (본인 정보 수정 시 이 값을 그대로 보냄)
+    private String profileImg;         // 대표 사진 서명 URL (= photos 첫 번째, 1시간 유효)
+    private List<PhotoResDto> photos;  // 사진 (키 + 서명 URL), 대표 사진부터 순서대로
     private String gender;
     private Integer age;               // 생년월일로 계산한 만 나이 (생년월일 입력 전이면 null)
     private LocalDate birthDate;       // 본인·관리자 응답에만 있음
@@ -32,13 +32,13 @@ public class MemberResDto {
     private List<RegionResDto> regions;  // 활동 지역 (수정 폼에서 regionId 사용)
     private LocalDateTime regDate;
 
-    public MemberResDto(Member member, String profileImgUrl) {
+    public MemberResDto(Member member, List<PhotoResDto> photos) {
         this.memberNo = member.getMemberNo();
         this.id = member.getId();
         this.name = member.getName();
         this.email = member.getEmail();
-        this.profileImg = profileImgUrl;
-        this.profileImgKey = member.getProfileImg();
+        this.photos = photos;
+        this.profileImg = photos.isEmpty() ? null : photos.get(0).getUrl();
         this.gender = member.getGender();
         this.age = AgeUtil.age(member.getBirthDate());
         this.birthDate = member.getBirthDate();

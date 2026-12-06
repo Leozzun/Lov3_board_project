@@ -126,7 +126,11 @@ public class DateRequestServiceImpl implements DateRequestService {
     // 신청 응답 DTO 생성 (보낸 사람·받는 사람 사진 키 → 서명 URL)
     private DateRequestResDto toResDto(DateRequest dateRequest) {
         return new DateRequestResDto(dateRequest,
-                s3FileService.getUrl(dateRequest.getSender().getProfileImg()),
-                s3FileService.getUrl(dateRequest.getBoard().getMember().getProfileImg()));
+                photoUrls(dateRequest.getSender()),
+                photoUrls(dateRequest.getBoard().getMember()));
+    }
+
+    private List<String> photoUrls(Member member) {
+        return member.getPhotos().stream().map(p -> s3FileService.getUrl(p.getImageKey())).toList();
     }
 }

@@ -7,13 +7,13 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import web.mvc.domain.Member;
 import web.mvc.domain.MemberAgreement;
+import web.mvc.domain.MemberPhoto;
 import web.mvc.domain.MemberRegion;
 import web.mvc.domain.Region;
 import web.mvc.dto.member.MemberAdminUpdateReqDto;
+import web.mvc.dto.member.PhotoResDto;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
@@ -22,6 +22,7 @@ import web.mvc.repository.BoardRepository;
 import web.mvc.repository.DateRequestRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
+import web.mvc.repository.MemberPhotoRepository;
 import web.mvc.repository.MemberRegionRepository;
 import web.mvc.repository.RegionRepository;
 import web.mvc.repository.MemberRepository;
@@ -35,8 +36,11 @@ import web.mvc.util.AgeUtil;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -56,6 +60,7 @@ public class MemberServiceImpl implements MemberService {
     private static final Set<String> ADMIN_STATUSES = Set.of(Member.STATUS_ACTIVE, Member.STATUS_SUSPENDED);
     private static final int STATUS_REASON_MAX_LENGTH = 50;
     private static final int MAX_REGIONS = 3;
+    private static final int MAX_PHOTOS = 6;
 
     // 8~64자, 영문·숫자 각각 1개 이상, 공백·한글 제외(ASCII 출력 문자만)
     // 상한 64자: BCrypt는 72바이트까지만 사용하므로, ASCII로 제한해 1자 = 1바이트가 되게 함
@@ -70,7 +75,8 @@ public class MemberServiceImpl implements MemberService {
     private final EmailVerificationService emailVerificationService;
     private final EmailVerificationRepository emailVerificationRepository;
     private final BlockedEmailService blockedEmailService;
-    private final PlaceRepository placeRepository;
+    private final MemberPhotoRepository memberPhotoRepository;
+    private final ImageReferenceChecker imageReferenceChecker;
     private final RegionRepository regionRepository;
     private final MemberRegionRepository memberRegionRepository;
     private final Clock clock;
@@ -174,7 +180,6 @@ public class MemberServiceImpl implements MemberService {
     public MemberResDto updateMyInfo(Long memberNo, MemberReqDto dto) {
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("수정할 정보가 없음"));
         member.setName(checkName(dto.getName(), memberNo));
-        member.setProfileImg(s3FileService.validateImageKey(member.getProfileImg(), dto.getProfileImg(), "profile"));
         member.setIntroduce(dto.getIntroduce());
 
         // 활동 지역: 보냈을 때만 변경
@@ -239,6 +244,66 @@ public class MemberServiceImpl implements MemberService {
         return toResDto(member);
     }
 
+    /**
+     * 내 사진 저장 (최대 6장, 보낸 순서 = 표시 순서, 첫 번째 = 대표 사진)
+     * 1. 모든 키를 먼저 검사 (내 임시 키 tmp/{내 회원번호}/... 또는 지금 내 사진 목록에 있는 키만) → 하나라도 틀리면 아무것도 바꾸지 않음
+     * 2. 임시 키는 profile/{UUID}.jpg로 복사
+     * 3. 사진 목록 교체, 빠진 사진과 복사 끝난 임시 원본은 커밋 후 S3에서 삭제 (legacy/는 다른 곳에서 안 쓸 때만)
+     */
+    @Override
+    public MemberResDto updateMyPhotos(Long memberNo, List<String> keys) {
+        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
+
+        if (keys == null || keys.size() > MAX_PHOTOS) {
+            throw new MemberException("사진은 최대 6장까지 올릴 수 있어요.");
+        }
+        if (new HashSet<>(keys).size() != keys.size()) {
+            throw new MemberException("같은 사진이 두 번 들어 있어요.");
+        }
+        List<String> currentKeys = member.getPhotos().stream().map(MemberPhoto::getImageKey).toList();
+        for (String key : keys) {
+            if (!currentKeys.contains(key) && !s3FileService.isOwnTempKey(key, memberNo)) {
+                throw new MemberException("올릴 수 없는 사진이에요.");
+            }
+        }
+
+        // 임시 키 → 정식 경로
+        List<String> finalKeys = new ArrayList<>();
+        List<String> usedTempKeys = new ArrayList<>();
+        for (String key : keys) {
+            if (currentKeys.contains(key)) {
+                finalKeys.add(key);
+            } else {
+                finalKeys.add(s3FileService.copyToFinal(key, "profile"));
+                usedTempKeys.add(key);
+            }
+        }
+
+        // 목록 교체 (즉시 삭제 후 추가)
+        memberPhotoRepository.deleteByMemberNo(memberNo);
+        member.getPhotos().clear();
+        LocalDateTime now = LocalDateTime.now(clock);
+        for (int i = 0; i < finalKeys.size(); i++) {
+            MemberPhoto photo = new MemberPhoto();
+            photo.setMember(member);
+            photo.setImageKey(finalKeys.get(i));
+            photo.setSortOrder(i);
+            photo.setRegDate(now);
+            member.getPhotos().add(memberPhotoRepository.save(photo));
+        }
+
+        // 빠진 사진, 복사 끝난 임시 원본은 커밋 후 삭제
+        Set<String> kept = new HashSet<>(finalKeys);
+        for (String removed : currentKeys) {
+            if (!kept.contains(removed) && imageReferenceChecker.canDeleteMemberPhoto(removed, memberNo)) {
+                s3FileService.deleteAfterCommit(removed);
+            }
+        }
+        usedTempKeys.forEach(s3FileService::deleteAfterCommit);
+
+        return toResDto(member);
+    }
+
     @Override
     public void withdrawMyAccount(Long memberNo, String pwd) {
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
@@ -277,7 +342,7 @@ public class MemberServiceImpl implements MemberService {
      * - 약관 동의 기록은 남김(개인정보 없음, 동의 증거)
      * - 그 이메일의 인증 기록 삭제
      * - 정지 상태에서 탈퇴하면 이메일 해시를 가입 차단 목록에 보관 (생년월일만 바꿔 재가입 방지)
-     * - S3 사진은 DB 커밋이 성공한 뒤 삭제 (삭제 실패는 로그만 남기고 탈퇴는 완료)
+     * - 사진(최대 6장)은 DB 커밋이 성공한 뒤 S3에서 삭제 (삭제 실패는 로그만 남기고 탈퇴는 완료)
      */
     private void withdraw(Member member) {
         if (Member.STATUS_WITHDRAWN.equals(member.getStatus())) {
@@ -286,12 +351,13 @@ public class MemberServiceImpl implements MemberService {
 
         Long memberNo = member.getMemberNo();
         String email = member.getEmail();
-        String profileImg = member.getProfileImg();
+        List<String> photoKeys = member.getPhotos().stream().map(MemberPhoto::getImageKey).toList();
 
         dateRequestRepository.deleteBySenderMemberNo(memberNo);
         dateRequestRepository.deleteByBoardMemberMemberNo(memberNo);
         boardRepository.deleteByMemberMemberNo(memberNo);
         memberRegionRepository.deleteByMemberNo(memberNo);
+        memberPhotoRepository.deleteByMemberNo(memberNo);
 
         if (email != null) {
             emailVerificationRepository.deleteByEmail(email.trim().toLowerCase(Locale.ROOT));
@@ -312,31 +378,12 @@ public class MemberServiceImpl implements MemberService {
         member.setStatus(Member.STATUS_WITHDRAWN);
         member.setWithdrawDate(LocalDateTime.now(clock));
 
-        if (profileImg != null && canDeleteImage(profileImg, memberNo)) {
-            deleteImageAfterCommit(profileImg);
-        }
-    }
-
-    // legacy/ 사진은 같은 파일을 다른 회원·장소가 쓸 수 있어서, 아무도 안 쓸 때만 삭제
-    private boolean canDeleteImage(String key, Long memberNo) {
-        if (!key.startsWith("legacy/")) {
-            return true;
-        }
-        return !memberRepository.existsByProfileImgAndMemberNoNot(key, memberNo) && !placeRepository.existsByPlaceImg(key);
-    }
-
-    // 트랜잭션이 커밋된 뒤에 S3 삭제 (DB가 롤백되면 사진은 그대로 남음)
-    private void deleteImageAfterCommit(String key) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    s3FileService.delete(key);
-                } catch (Exception e) {
-                    log.warn("탈퇴 회원 사진 S3 삭제 실패 (탈퇴는 완료됨): {}", key, e);
-                }
+        // 사진은 커밋 후 S3에서 삭제 (legacy/는 다른 곳에서 안 쓸 때만, 삭제 실패는 로그만)
+        for (String key : photoKeys) {
+            if (imageReferenceChecker.canDeleteMemberPhoto(key, memberNo)) {
+                s3FileService.deleteAfterCommit(key);
             }
-        });
+        }
     }
 
     // 탈퇴 회원용 예약 접두어 (대소문자 무시)
@@ -475,6 +522,9 @@ public class MemberServiceImpl implements MemberService {
 
     // 회원 응답 DTO 생성 (사진 키 → 서명 URL)
     private MemberResDto toResDto(Member member) {
-        return new MemberResDto(member, s3FileService.getUrl(member.getProfileImg()));
+        List<PhotoResDto> photos = member.getPhotos().stream()
+                .map(p -> new PhotoResDto(p.getImageKey(), s3FileService.getUrl(p.getImageKey())))
+                .toList();
+        return new MemberResDto(member, photos);
     }
 }

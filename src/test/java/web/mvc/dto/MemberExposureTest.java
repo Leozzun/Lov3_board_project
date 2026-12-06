@@ -57,11 +57,12 @@ class MemberExposureTest {
 
     @Test
     void 비로그인_게시글_응답에는_공개_프로필만_나간다() throws Exception {
-        JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), false, null, null));
+        JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), false, java.util.List.of(), null));
         JsonNode writer = json.get("member");
 
         assertNoPrivateFields(writer);
         assertThat(writer.has("profileImg")).isFalse();
+        assertThat(writer.has("photos")).isFalse();
         assertThat(writer.has("introduce")).isFalse();
         assertThat(writer.get("name").asText()).isEqualTo("홍길동1");
         assertThat(writer.get("memberNo").asLong()).isEqualTo(1L);
@@ -69,11 +70,13 @@ class MemberExposureTest {
 
     @Test
     void 로그인_게시글_응답에는_사진과_자기소개가_추가된다() throws Exception {
-        JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), true, "https://signed/profile.jpg", null));
+        JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), true,
+                java.util.List.of("https://signed/profile.jpg", "https://signed/second.jpg"), null));
         JsonNode writer = json.get("member");
 
         assertNoPrivateFields(writer);
-        assertThat(writer.get("profileImg").asText()).isEqualTo("https://signed/profile.jpg");
+        assertThat(writer.get("profileImg").asText()).isEqualTo("https://signed/profile.jpg");   // 대표 사진 = 첫 번째
+        assertThat(writer.get("photos").size()).isEqualTo(2);
         assertThat(writer.get("introduce").asText()).isEqualTo("자기소개");
     }
 
@@ -85,7 +88,8 @@ class MemberExposureTest {
         request.setBoard(board(member(1L)));
         request.setSender(member(2L));
 
-        JsonNode json = objectMapper.valueToTree(new DateRequestResDto(request, "https://signed/a.jpg", "https://signed/b.jpg"));
+        JsonNode json = objectMapper.valueToTree(new DateRequestResDto(request,
+                java.util.List.of("https://signed/a.jpg"), java.util.List.of("https://signed/b.jpg")));
 
         assertNoPrivateFields(json.get("sender"));
         assertNoPrivateFields(json.get("receiver"));

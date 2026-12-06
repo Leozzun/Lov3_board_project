@@ -5,6 +5,7 @@ import web.mvc.domain.DateRequest;
 import web.mvc.dto.member.MemberProfileResDto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 // 데이트 신청 응답 DTO
 @Getter
@@ -19,13 +20,13 @@ public class DateRequestResDto {
     private String boardTitle;         // 게시글 제목
     private LocalDateTime regDate;
 
-    // senderImgUrl, receiverImgUrl: 서비스에서 만든 서명 URL
-    public DateRequestResDto(DateRequest dateRequest, String senderImgUrl, String receiverImgUrl) {
+    // senderPhotoUrls, receiverPhotoUrls: 서비스에서 만든 서명 URL
+    public DateRequestResDto(DateRequest dateRequest, List<String> senderPhotoUrls, List<String> receiverPhotoUrls) {
         this.requestId = dateRequest.getRequestId();
         this.message = dateRequest.getMessage();
         this.status = dateRequest.getStatus();
-        this.sender = new MemberProfileResDto(dateRequest.getSender(), senderImgUrl);
-        this.receiver = new MemberProfileResDto(dateRequest.getBoard().getMember(), receiverImgUrl);
+        this.sender = new MemberProfileResDto(dateRequest.getSender(), senderPhotoUrls);
+        this.receiver = new MemberProfileResDto(dateRequest.getBoard().getMember(), receiverPhotoUrls);
         this.boardId = dateRequest.getBoard().getBoardId();
         this.boardTitle = dateRequest.getBoard().getTitle();
         this.regDate = dateRequest.getRegDate();

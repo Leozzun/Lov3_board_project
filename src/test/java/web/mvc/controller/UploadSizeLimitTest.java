@@ -100,7 +100,7 @@ class UploadSizeLimitTest {
         ResponseEntity<String> res = upload(png);
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(res.getBody()).contains("\"imageKey\":\"profile/").contains(".jpg\"");
+        assertThat(res.getBody()).contains("\"imageKey\":\"tmp/").contains(".jpg\"");
     }
 
     @Test

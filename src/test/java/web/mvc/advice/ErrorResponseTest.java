@@ -144,7 +144,7 @@ class ErrorResponseTest {
     @Test
     void multipart_한도_초과는_413과_이유() throws Exception {
         // 실제 한도 초과는 Tomcat이 던지지만, 여기서는 같은 예외로 응답 형식만 확인
-        given(s3FileService.upload(any(), anyString())).willThrow(new MaxUploadSizeExceededException(12L * 1024 * 1024));
+        given(s3FileService.upload(any(), any())).willThrow(new MaxUploadSizeExceededException(12L * 1024 * 1024));
 
         mockMvc.perform(multipart("/upload/image").file(new MockMultipartFile("file", "a.png", "image/png", new byte[]{1}))
                         .header("Authorization", bearer(60_000L)))
