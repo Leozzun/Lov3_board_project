@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signUp, checkId, sendEmailCode, verifyEmailCode } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
@@ -27,6 +27,13 @@ function maxBirthDate() {
   return `${year}-${pad(month + 1)}-${pad(day)}`
 }
 
+// 단계 (조건을 채우면 다음 단계 칸이 아래에 나타남. 한 번 나타난 칸은 다시 숨기지 않음)
+// 1 아이디·비밀번호 → 2 닉네임 → 3 이메일 인증 → 4 생년월일 → 5 약관·가입하기
+const STEP_NAMES = { 2: '닉네임', 3: '이메일 인증', 4: '생년월일', 5: '약관 동의' }
+
+const hintStyle = (ok) => ({ fontSize: '12px', color: ok ? '#155724' : '#a0a0a0' })
+const warnStyle = { fontSize: '12px', color: '#c8102e' }
+
 const linkButtonStyle = {
   background: 'none', border: 'none', padding: '14px 0',
   fontSize: '12px', fontWeight: '700', letterSpacing: '0.5px',
@@ -37,6 +44,10 @@ const linkButtonStyle = {
 export default function Register() {
   // 가입은 최소 항목만. 성별·활동 지역은 가입 후 온보딩에서 받음
   const [form, setForm] = useState({ id: '', pwd: '', name: '', email: '', birthDate: '' })
+  const [pwdConfirm, setPwdConfirm] = useState('')   // 비밀번호 확인 (프론트에서만 비교, 서버로 안 보냄)
+  const [revealed, setRevealed] = useState(1)        // 지금까지 나타난 단계 수
+  const [announce, setAnnounce] = useState('')       // 화면 읽기 프로그램 안내 (aria-live)
+  const stepRefs = useRef({})                        // 단계별 첫 입력 칸 (나타날 때 자동 포커스)
   const [agreements, setAgreements] = useState({ agreeTermsOfService: false, agreePrivacyCollection: false, agreeOverseasTransfer: false })
   const [idStatus, setIdStatus] = useState(null)
   // 이메일 인증: idle(코드 전) → sent(코드 보냄) → verified(인증 완료, 가입 토큰 받음)
@@ -94,6 +105,39 @@ export default function Register() {
     }
   }
 
+  // 비밀번호 규칙 (실시간 표시)
+  const pwdRules = [
+    { label: '8~64자 (공백·한글 제외)', ok: /^[\x21-\x7E]{8,64}$/.test(form.pwd) },
+    { label: '영문 포함', ok: /[A-Za-z]/.test(form.pwd) },
+    { label: '숫자 포함', ok: /\d/.test(form.pwd) },
+  ]
+  const pwdOk = PASSWORD_RULE.test(form.pwd)
+  const pwdConfirmOk = pwdConfirm !== '' && pwdConfirm === form.pwd
+  const nameLength = [...form.name.trim()].length
+  const nameOk = nameLength >= 2 && nameLength <= 10
+  const birthOk = !!form.birthDate && form.birthDate <= maxBirthDate() && form.birthDate >= '1900-01-01'
+
+  // 단계별 완료 조건 (n단계를 마치면 n+1단계가 나타남)
+  const stepDone = {
+    1: idStatus === 'ok' && pwdOk && pwdConfirmOk,
+    2: nameOk,
+    3: emailStep === 'verified',
+    4: birthOk,
+  }
+  const allStepsDone = [1, 2, 3, 4].every(n => stepDone[n])
+
+  // 지금 마지막으로 나타난 단계를 마치면 다음 단계를 엶 (닫지는 않음)
+  useEffect(() => {
+    if (revealed < 5 && stepDone[revealed]) setRevealed(r => r + 1)
+  })
+
+  // 새 단계가 나타나면 그 칸으로 포커스 + 화면 읽기 프로그램 안내
+  useEffect(() => {
+    if (revealed === 1) return
+    setAnnounce(`${STEP_NAMES[revealed]} 입력 칸이 나타났어요.`)
+    stepRefs.current[revealed]?.focus()
+  }, [revealed])
+
   const allAgreed = Object.values(agreements).every(Boolean)
   const toggleAll = () => {
     const next = !allAgreed
@@ -105,20 +149,23 @@ export default function Register() {
     const problems = []
     if (!form.id) problems.push('아이디를 입력해 주세요.')
     else if (idStatus !== 'ok') problems.push('아이디 중복 확인을 해주세요.')
-    if (!PASSWORD_RULE.test(form.pwd)) problems.push('비밀번호는 8~64자로, 영문과 숫자를 모두 포함해 주세요. (공백·한글 제외)')
-    const nameLength = [...form.name.trim()].length
-    if (nameLength < 2 || nameLength > 10) problems.push('닉네임을 2~10자로 입력해 주세요.')
+    if (!pwdOk) problems.push('비밀번호는 8~64자로, 영문과 숫자를 모두 포함해 주세요. (공백·한글 제외)')
+    else if (!pwdConfirmOk) problems.push('비밀번호 확인이 일치하지 않아요.')
+    if (!nameOk) problems.push('닉네임을 2~10자로 입력해 주세요.')
     if (!form.email) problems.push('이메일을 입력해 주세요.')
     else if (emailStep === 'idle') problems.push('이메일 인증 코드를 받아 주세요.')
     else if (emailStep === 'sent') problems.push('메일로 받은 인증 코드를 입력하고 확인을 눌러 주세요.')
     if (!form.birthDate) problems.push('생년월일을 입력해 주세요.')
     else if (form.birthDate > maxBirthDate()) problems.push('만 19세 이상만 가입할 수 있어요.')
+    else if (!birthOk) problems.push('생년월일이 올바르지 않아요.')
     if (!allAgreed) problems.push('필수 약관에 모두 동의해 주세요.')
     return problems
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    // 약관 단계 전에는 Enter로 제출되지 않게 (가입하기 버튼은 5단계에서 나타남)
+    if (revealed < 5) return
     const problems = checkForm()
     setMissing(problems)
     if (problems.length > 0) { setError(''); return }
@@ -200,8 +247,12 @@ export default function Register() {
             <Link to="/login" style={{ color: '#0a0a0a', fontWeight: '600' }}>로그인</Link>
           </p>
 
+          {/* 새 칸이 나타날 때 화면 읽기 프로그램에 알림 */}
+          <p className="sr-only" aria-live="polite">{announce}</p>
+
           {/* noValidate: 브라우저 기본 말풍선 대신 아래에서 빠진 항목을 한 번에 안내 */}
           <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+            {/* 1단계: 아이디 + 비밀번호 + 비밀번호 확인 */}
             <div className="form-group">
               <label>아이디</label>
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px' }}>
@@ -221,22 +272,41 @@ export default function Register() {
               </div>
               {idStatus === 'ok'  && <span style={{ fontSize: '12px', color: '#155724' }}>사용 가능한 아이디입니다</span>}
               {idStatus === 'dup' && <span style={{ fontSize: '12px', color: '#c8102e' }}>이미 사용 중인 아이디입니다</span>}
+              {idStatus === null && revealed > 1 && <span style={warnStyle}>아이디를 바꿨어요. 중복 확인을 다시 해주세요.</span>}
             </div>
 
             <div className="form-group">
               <label>비밀번호</label>
               <input type="password" placeholder="8~64자, 영문과 숫자 포함" value={form.pwd} onChange={set('pwd')} required />
+              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                {pwdRules.map(rule => (
+                  <span key={rule.label} style={hintStyle(rule.ok)}>{rule.ok ? '✓' : '·'} {rule.label}</span>
+                ))}
+              </div>
             </div>
 
             <div className="form-group">
-              <label>닉네임</label>
-              <input type="text" placeholder="2~10자" value={form.name} onChange={set('name')} required maxLength={10} />
+              <label>비밀번호 확인</label>
+              <input type="password" placeholder="비밀번호를 한 번 더 입력" value={pwdConfirm} onChange={e => setPwdConfirm(e.target.value)} required />
+              {pwdConfirm && !pwdConfirmOk && <span style={warnStyle}>비밀번호가 일치하지 않아요.</span>}
+              {pwdConfirmOk && <span style={hintStyle(true)}>✓ 비밀번호가 일치해요</span>}
             </div>
 
-            <div className="form-group">
+            {/* 2단계: 닉네임 */}
+            {revealed >= 2 && (
+              <div className="form-group reveal-step">
+                <label>닉네임</label>
+                <input ref={el => { stepRefs.current[2] = el }} type="text" placeholder="2~10자" value={form.name} onChange={set('name')} required maxLength={10} />
+                {!nameOk && (form.name || revealed > 2) && <span style={warnStyle}>닉네임은 2~10자로 입력해 주세요.</span>}
+              </div>
+            )}
+
+            {/* 3단계: 이메일 인증 */}
+            {revealed >= 3 && (
+            <div className="form-group reveal-step">
               <label>이메일</label>
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px' }}>
-                <input type="email" placeholder="이메일" value={form.email} onChange={set('email')} required
+                <input ref={el => { stepRefs.current[3] = el }} type="email" placeholder="이메일" value={form.email} onChange={set('email')} required
                   style={{ flex: 1, borderBottomColor: emailStep === 'verified' ? '#155724' : undefined }} />
                 {emailStep !== 'verified' && (
                   <button type="button" onClick={handleSendCode} disabled={cooldown > 0} style={{
@@ -258,19 +328,30 @@ export default function Register() {
               {emailMessage && (
                 <span style={{ fontSize: '12px', color: emailStep === 'verified' ? '#155724' : '#5a5a5a' }}>{emailMessage}</span>
               )}
+              {!emailMessage && emailStep !== 'verified' && revealed > 3 && (
+                <span style={warnStyle}>이메일을 바꿨어요. 인증을 다시 해주세요.</span>
+              )}
             </div>
+            )}
 
+            {/* 4단계: 생년월일 */}
+            {revealed >= 4 && (
+              <div className="form-group reveal-step">
+                <label>생년월일</label>
+                <input ref={el => { stepRefs.current[4] = el }} type="date" value={form.birthDate} onChange={set('birthDate')} max={maxBirthDate()} min="1900-01-01" required />
+                <span style={{ fontSize: '12px', color: '#a0a0a0' }}>만 19세 이상만 가입할 수 있어요. 가입 후에는 바꿀 수 없어요.</span>
+                {form.birthDate && !birthOk && (
+                  <span style={warnStyle}>{form.birthDate > maxBirthDate() ? '만 19세 이상만 가입할 수 있어요.' : '생년월일이 올바르지 않아요.'}</span>
+                )}
+              </div>
+            )}
 
-            <div className="form-group">
-              <label>생년월일</label>
-              <input type="date" value={form.birthDate} onChange={set('birthDate')} max={maxBirthDate()} min="1900-01-01" required />
-              <span style={{ fontSize: '12px', color: '#a0a0a0' }}>만 19세 이상만 가입할 수 있어요. 가입 후에는 바꿀 수 없어요.</span>
-            </div>
-
-            <div className="form-group">
+            {/* 5단계: 약관 + 가입하기 */}
+            {revealed >= 5 && (<>
+            <div className="form-group reveal-step">
               <label>약관 동의</label>
               <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: '700', textTransform: 'none', letterSpacing: 0, cursor: 'pointer', paddingTop: '8px' }}>
-                <input type="checkbox" checked={allAgreed} onChange={toggleAll} />
+                <input ref={el => { stepRefs.current[5] = el }} type="checkbox" checked={allAgreed} onChange={toggleAll} />
                 전체 동의
               </label>
               {AGREEMENTS.map(({ key, title, summary }) => (
@@ -297,10 +378,14 @@ export default function Register() {
             )}
             {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>}
 
+            {/* 앞 단계 조건이 깨졌거나 약관 미동의면 흐리게 표시(aria-disabled). 눌러도 가입하지 않고 빠진 항목만 안내 */}
             <button type="submit" className="btn btn-dark" disabled={loading}
-              style={{ padding: '16px', fontSize: '13px', letterSpacing: '1.5px', marginTop: '8px' }}>
+              aria-disabled={!allStepsDone || !allAgreed}
+              style={{ padding: '16px', fontSize: '13px', letterSpacing: '1.5px', marginTop: '8px',
+                opacity: !allStepsDone || !allAgreed ? 0.4 : 1 }}>
               {loading ? '가입 중...' : '가입하기'}
             </button>
+            </>)}
           </form>
         </div>
       </div>

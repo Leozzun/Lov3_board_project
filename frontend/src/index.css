@@ -291,3 +291,15 @@ img { max-width: 100%; display: block; }
   .mypage-tabs::-webkit-scrollbar { display: none; }
   .mypage-tab-btn { padding: 20px 0 !important; margin-right: 24px !important; font-size: 13px !important; white-space: nowrap; }
 }
+
+/* 가입 화면: 조건을 채우면 아래에 나타나는 칸 */
+.reveal-step { animation: slideUp 0.3s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-step { animation: none; }
+}
+
+/* 화면에는 안 보이고 화면 읽기 프로그램만 읽는 글 */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
