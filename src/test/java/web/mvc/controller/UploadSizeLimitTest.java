@@ -2,6 +2,7 @@ package web.mvc.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,8 +21,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
-import web.mvc.domain.Member;
-import web.mvc.jwt.JWTUtil;
+import web.mvc.support.TestMembers;
 
 import java.net.URL;
 
@@ -45,7 +45,7 @@ class UploadSizeLimitTest {
     private TestRestTemplate restTemplate;
 
     @Autowired
-    private JWTUtil jwtUtil;
+    private TestMembers testMembers;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -63,15 +63,15 @@ class UploadSizeLimitTest {
         given(s3Presigner.presignGetObject(any(GetObjectPresignRequest.class))).willReturn(presigned);
     }
 
-    private ResponseEntity<String> uploadPng(int size) {
-        Member member = new Member();
-        member.setMemberNo(1L);
-        member.setId("tester");
-        member.setName("테스터");
+    @AfterEach
+    void cleanUp() {
+        testMembers.cleanUp();
+    }
 
+    private ResponseEntity<String> uploadPng(int size) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        headers.set("Authorization", "Bearer " + jwtUtil.createJwt(member, "ROLE_USER", 60_000L));
+        headers.set("Authorization", testMembers.bearer("ROLE_USER"));   // 실제 회원 (JWTFilter가 DB에서 확인)
 
         byte[] content = new byte[size];
         System.arraycopy(PNG_SIGNATURE, 0, content, 0, PNG_SIGNATURE.length);

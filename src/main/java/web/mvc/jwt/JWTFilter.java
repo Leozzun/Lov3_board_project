@@ -13,9 +13,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import web.mvc.domain.Member;
 import web.mvc.dto.common.ErrorResDto;
+import web.mvc.repository.MemberRepository;
 import web.mvc.security.CustomMemberDetails;
 
 import java.io.IOException;
+import java.util.Set;
 
 /**
  * JWT 검증 필터
@@ -24,14 +26,20 @@ import java.io.IOException;
  * 동작 흐름:
  * 1. 요청 헤더에서 "Authorization: Bearer {token}" 추출
  * 2. 토큰 유효성 검사 (서명, 만료 여부) - 실패하면 401 JSON 응답
- * 3. 토큰에서 회원 정보 추출 후 SecurityContext에 저장
- * 4. 이후 컨트롤러에서 @AuthenticationPrincipal로 회원 정보 사용 가능
+ * 3. 토큰의 회원번호로 DB에서 회원 조회 → 없거나 정지·탈퇴면 401 (토큰이 만료 전이어도 바로 막음)
+ * 4. 생년월일을 아직 입력하지 않은 회원은 조회(GET)만 허용, 나머지는 403 (생년월일 입력 API는 예외)
+ * 5. DB의 회원 정보로 SecurityContext에 저장 (권한도 DB 기준)
+ * 6. 이후 컨트롤러에서 @AuthenticationPrincipal로 회원 정보 사용 가능
  */
 @RequiredArgsConstructor
 public class JWTFilter extends OncePerRequestFilter {
 
+    private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS");
+    private static final String BIRTH_DATE_ENTRY_URI = "/members/my/birth-date";
+
     private final JWTUtil jwtUtil;
     private final ObjectMapper objectMapper;
+    private final MemberRepository memberRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -51,21 +59,39 @@ public class JWTFilter extends OncePerRequestFilter {
         // 2. "Bearer " 제거 → 순수 토큰 추출
         String token = authorization.substring("Bearer ".length());
 
-        Member member = new Member();
+        Long memberNo;
         try {
-            // 3. 토큰 만료 확인 (서명이 틀리거나 만료·손상된 토큰은 파싱 단계에서 JwtException 발생)
+            // 토큰 만료 확인 (서명이 틀리거나 만료·손상된 토큰은 파싱 단계에서 JwtException 발생)
             if (jwtUtil.isExpired(token)) {
-                writeUnauthorized(request, response);
+                writeError(request, response, HttpStatus.UNAUTHORIZED, "로그인이 만료되었거나 올바르지 않습니다. 다시 로그인해 주세요.");
                 return;
             }
-
-            // 4. 토큰에서 회원 정보 추출
-            member.setMemberNo(jwtUtil.getMemberNo(token));
-            member.setId(jwtUtil.getId(token));
-            member.setName(jwtUtil.getName(token));
-            member.setRole(jwtUtil.getRole(token));
+            memberNo = jwtUtil.getMemberNo(token);
         } catch (JwtException | IllegalArgumentException e) {
-            writeUnauthorized(request, response);
+            writeError(request, response, HttpStatus.UNAUTHORIZED, "로그인이 만료되었거나 올바르지 않습니다. 다시 로그인해 주세요.");
+            return;
+        }
+
+        // 3. DB에서 회원 상태 확인
+        Member member = memberNo == null ? null : memberRepository.findById(memberNo).orElse(null);
+        if (member == null) {
+            writeError(request, response, HttpStatus.UNAUTHORIZED, "로그인 정보를 찾을 수 없어요. 다시 로그인해 주세요.");
+            return;
+        }
+        if (Member.STATUS_SUSPENDED.equals(member.getStatus())) {
+            writeError(request, response, HttpStatus.UNAUTHORIZED, "이용이 정지된 계정이에요. 관리자에게 문의해 주세요.");
+            return;
+        }
+        if (Member.STATUS_WITHDRAWN.equals(member.getStatus())) {
+            writeError(request, response, HttpStatus.UNAUTHORIZED, "탈퇴한 계정이에요.");
+            return;
+        }
+
+        // 4. 생년월일 미입력 회원은 조회만 가능 (생년월일 입력 요청은 허용)
+        if (member.isBirthDateRequired()
+                && !READ_METHODS.contains(request.getMethod())
+                && !isBirthDateEntry(request)) {
+            writeError(request, response, HttpStatus.FORBIDDEN, "생년월일을 먼저 입력해 주세요.");
             return;
         }
 
@@ -79,11 +105,15 @@ public class JWTFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    // 토큰이 유효하지 않을 때 401 JSON 응답 (프론트는 401이면 토큰을 지우고 로그인 화면으로 이동)
-    private void writeUnauthorized(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+    private boolean isBirthDateEntry(HttpServletRequest request) {
+        return "PUT".equals(request.getMethod()) && BIRTH_DATE_ENTRY_URI.equals(request.getRequestURI());
+    }
+
+    // 401(토큰 문제·정지): 프론트는 401이면 토큰을 지우고 로그인 화면으로 이동 / 403(생년월일 미입력)
+    private void writeError(HttpServletRequest request, HttpServletResponse response,
+                            HttpStatus status, String message) throws IOException {
+        response.setStatus(status.value());
         response.setContentType("application/json;charset=UTF-8");
-        response.getWriter().write(objectMapper.writeValueAsString(
-                new ErrorResDto(HttpStatus.UNAUTHORIZED, "로그인이 만료되었거나 올바르지 않습니다. 다시 로그인해 주세요.", request)));
+        response.getWriter().write(objectMapper.writeValueAsString(new ErrorResDto(status, message, request)));
     }
 }

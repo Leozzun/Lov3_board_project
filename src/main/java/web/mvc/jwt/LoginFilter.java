@@ -71,6 +71,19 @@ public class LoginFilter extends UsernamePasswordAuthenticationFilter {
         Member member = memberDetails.getMember();
         String role = memberDetails.getAuthorities().iterator().next().getAuthority();
 
+        // 정지·탈퇴 회원은 토큰을 주지 않음
+        // (Spring Security의 계정 잠금 검사는 비밀번호보다 먼저 실행돼 비밀번호 없이 정지 여부가 드러나므로,
+        //  비밀번호가 맞은 뒤인 여기서 확인)
+        if (!Member.STATUS_ACTIVE.equals(member.getStatus())) {
+            String message = Member.STATUS_SUSPENDED.equals(member.getStatus())
+                    ? "이용이 정지된 계정이에요. 관리자에게 문의해 주세요."
+                    : "아이디 또는 비밀번호가 올바르지 않습니다.";
+            response.setContentType("application/json;charset=UTF-8");
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.getWriter().write(new Gson().toJson(new ErrorResDto(HttpStatus.UNAUTHORIZED, message, request)));
+            return;
+        }
+
         // JWT 토큰 생성
         String token = jwtUtil.createJwt(member, role, JWT_EXPIRE_MS);
 
@@ -86,6 +99,7 @@ public class LoginFilter extends UsernamePasswordAuthenticationFilter {
         result.put("id", member.getId());
         result.put("name", member.getName());
         result.put("role", role);
+        result.put("birthDateRequired", member.isBirthDateRequired());   // true면 프론트가 생년월일 입력 화면으로 보냄
         result.put("message", "로그인 성공");
 
         response.getWriter().write(new Gson().toJson(result));

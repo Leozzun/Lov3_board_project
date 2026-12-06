@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.Member;
 import web.mvc.domain.MemberAgreement;
+import web.mvc.dto.member.MemberAdminUpdateReqDto;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
@@ -38,6 +39,9 @@ public class MemberServiceImpl implements MemberService {
     private static final int NAME_MAX_LENGTH = 10;
     private static final int MIN_SIGNUP_AGE = 19;
     private static final Set<String> SIGNUP_GENDERS = Set.of("MALE", "FEMALE");
+    private static final Set<String> ADMIN_GENDERS = Set.of("MALE", "FEMALE", "OTHER");   // 기존 회원의 OTHER 유지
+    private static final Set<String> ADMIN_STATUSES = Set.of(Member.STATUS_ACTIVE, Member.STATUS_SUSPENDED);
+    private static final int STATUS_REASON_MAX_LENGTH = 50;
 
     // 8~64자, 영문·숫자 각각 1개 이상, 공백·한글 제외(ASCII 출력 문자만)
     // 상한 64자: BCrypt는 72바이트까지만 사용하므로, ASCII로 제한해 1자 = 1바이트가 되게 함
@@ -87,6 +91,9 @@ public class MemberServiceImpl implements MemberService {
             throw new MemberException("성별을 선택해 주세요.");
         }
         checkBirthDate(dto.getBirthDate());
+        if (isUnderAge(dto.getBirthDate())) {
+            throw new MemberException("만 19세 이상만 가입할 수 있어요.");
+        }
 
         if (!Boolean.TRUE.equals(dto.getAgreeTermsOfService())
                 || !Boolean.TRUE.equals(dto.getAgreePrivacyCollection())
@@ -161,6 +168,25 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
+    public MemberResDto enterBirthDate(Long memberNo, LocalDate birthDate) {
+        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
+
+        if (member.getBirthDate() != null) {
+            throw new MemberException("생년월일은 이미 입력했어요. 바꾸려면 관리자에게 문의해 주세요.");
+        }
+        checkBirthDate(birthDate);
+        member.setBirthDate(birthDate);
+
+        // 만 19세 미만이면 저장 후 이용 정지 (관리자가 확인 후 수정 가능)
+        if (isUnderAge(birthDate)) {
+            member.setStatus(Member.STATUS_SUSPENDED);
+            member.setStatusReason(Member.REASON_UNDER_AGE);
+        }
+
+        return toResDto(member);
+    }
+
+    @Override
     public void deleteMyAccount(Long memberNo) {
         memberRepository.findById(memberNo)
                 .orElseThrow(() -> new MemberException("삭제할 계정이 없음"));
@@ -191,6 +217,54 @@ public class MemberServiceImpl implements MemberService {
         memberRepository.deleteById(memberNo);
     }
 
+    @Override
+    public MemberResDto updateMemberByAdmin(Long adminNo, Long memberNo, MemberAdminUpdateReqDto dto) {
+        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
+
+        if (Member.STATUS_WITHDRAWN.equals(member.getStatus())) {
+            throw new MemberException("탈퇴한 회원은 수정할 수 없어요.");
+        }
+
+        if (dto.getGender() != null) {
+            if (!ADMIN_GENDERS.contains(dto.getGender())) {
+                throw new MemberException("성별은 MALE, FEMALE, OTHER 중 하나예요.");
+            }
+            member.setGender(dto.getGender());
+        }
+
+        if (dto.getBirthDate() != null) {
+            checkBirthDate(dto.getBirthDate());
+            member.setBirthDate(dto.getBirthDate());
+        }
+
+        if (dto.getStatus() != null) {
+            if (!ADMIN_STATUSES.contains(dto.getStatus())) {
+                throw new MemberException("상태는 ACTIVE 또는 SUSPENDED로만 바꿀 수 있어요.");
+            }
+            if (memberNo.equals(adminNo) && Member.STATUS_SUSPENDED.equals(dto.getStatus())) {
+                throw new MemberException("본인 계정은 정지할 수 없어요.");
+            }
+            String reason = dto.getStatusReason() == null || dto.getStatusReason().isBlank()
+                    ? Member.REASON_ADMIN : dto.getStatusReason().trim();
+            if (reason.length() > STATUS_REASON_MAX_LENGTH) {
+                throw new MemberException("정지 이유는 50자 이하로 입력해 주세요.");
+            }
+            member.setStatus(dto.getStatus());
+            member.setStatusReason(Member.STATUS_ACTIVE.equals(dto.getStatus()) ? null : reason);
+        }
+
+        // 만 19세 미만은 항상 정지 (관리자도 해제 불가)
+        if (isUnderAge(member.getBirthDate())) {
+            if (Member.STATUS_ACTIVE.equals(dto.getStatus())) {
+                throw new MemberException("만 19세 미만 회원은 정지를 해제할 수 없어요.");
+            }
+            member.setStatus(Member.STATUS_SUSPENDED);
+            member.setStatusReason(Member.REASON_UNDER_AGE);
+        }
+
+        return toResDto(member);
+    }
+
     // 비밀번호 규칙 (가입, 비밀번호 변경 공통)
     private void checkPasswordRule(String pwd) {
         if (pwd == null || !PASSWORD_RULE.matcher(pwd).matches()) {
@@ -214,18 +288,19 @@ public class MemberServiceImpl implements MemberService {
         return trimmed;
     }
 
-    // 생년월일: 필수, 미래 날짜 불가, 만 19세 이상
+    // 생년월일 값 검사: 필수, 미래 날짜·1900년 이전 불가 (나이 제한은 isUnderAge로 따로)
     private void checkBirthDate(LocalDate birthDate) {
-        LocalDate today = LocalDate.now(clock);
         if (birthDate == null) {
             throw new MemberException("생년월일을 입력해 주세요.");
         }
-        if (birthDate.isAfter(today) || birthDate.getYear() < 1900) {
+        if (birthDate.isAfter(LocalDate.now(clock)) || birthDate.getYear() < 1900) {
             throw new MemberException("생년월일이 올바르지 않아요.");
         }
-        if (AgeUtil.age(birthDate, today) < MIN_SIGNUP_AGE) {
-            throw new MemberException("만 19세 이상만 가입할 수 있어요.");
-        }
+    }
+
+    // 만 19세 미만인지 (생년월일이 없으면 false)
+    private boolean isUnderAge(LocalDate birthDate) {
+        return birthDate != null && AgeUtil.age(birthDate, LocalDate.now(clock)) < MIN_SIGNUP_AGE;
     }
 
     private void saveAgreement(Member member, String type, String version, LocalDateTime now) {

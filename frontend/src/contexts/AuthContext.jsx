@@ -23,10 +23,19 @@ export function AuthProvider({ children }) {
     setMember(null)
   }, [])
 
+  // 로그인 정보 일부 갱신 (예: 생년월일 입력 후 birthDateRequired 해제)
+  const updateMember = useCallback((changes) => {
+    setMember(prev => {
+      const next = { ...prev, ...changes }
+      localStorage.setItem('member', JSON.stringify(next))
+      return next
+    })
+  }, [])
+
   const isAdmin = member?.role === 'ROLE_ADMIN'
 
   return (
-    <AuthContext.Provider value={{ member, login, logout, isAdmin }}>
+    <AuthContext.Provider value={{ member, login, logout, updateMember, isAdmin }}>
       {children}
     </AuthContext.Provider>
   )

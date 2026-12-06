@@ -25,13 +25,13 @@ public class BoardController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @AuthenticationPrincipal CustomMemberDetails memberDetails) {
-        return ResponseEntity.ok(boardService.getAllBoards(page, size, memberDetails != null));
+        return ResponseEntity.ok(boardService.getAllBoards(page, size, memberDetails != null, isAdmin(memberDetails)));
     }
 
     @GetMapping("/{boardId}")
     public ResponseEntity<BoardResDto> getBoard(@PathVariable Long boardId, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
 
-        BoardResDto result = boardService.getBoard(boardId, memberDetails != null);
+        BoardResDto result = boardService.getBoard(boardId, memberDetails != null, isAdmin(memberDetails));
 
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
@@ -44,7 +44,7 @@ public class BoardController {
     @GetMapping("/search")
     public ResponseEntity<List<BoardResDto>> searchBoards(@RequestParam String keyword, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
 
-        List<BoardResDto> result = boardService.searchBoards(keyword, memberDetails != null);
+        List<BoardResDto> result = boardService.searchBoards(keyword, memberDetails != null, isAdmin(memberDetails));
 
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
@@ -52,7 +52,7 @@ public class BoardController {
     @GetMapping("/place/{placeId}")
     public ResponseEntity<List<BoardResDto>> getBoardsByPlace(@PathVariable Long placeId, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
 
-        List<BoardResDto> result = boardService.getBoardsByPlace(placeId, memberDetails != null);
+        List<BoardResDto> result = boardService.getBoardsByPlace(placeId, memberDetails != null, isAdmin(memberDetails));
 
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
@@ -79,5 +79,10 @@ public class BoardController {
         boardService.deleteBoard(boardId, memberDetails.getMember().getMemberNo(), memberDetails.getMember().getRole());
 
         return ResponseEntity.noContent().build();
+    }
+
+    // 관리자는 이용 정지 회원의 글도 봄
+    private boolean isAdmin(CustomMemberDetails memberDetails) {
+        return memberDetails != null && "ROLE_ADMIN".equals(memberDetails.getMember().getRole());
     }
 }

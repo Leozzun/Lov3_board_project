@@ -8,15 +8,16 @@ import java.util.List;
 
 public interface BoardService {
 
-    Page<BoardResDto> getAllBoards(int page, int size, boolean loggedIn);
+    // admin: 보는 사람이 관리자면 이용 정지 회원의 글도 보여줌 (그 외에는 숨김)
+    Page<BoardResDto> getAllBoards(int page, int size, boolean loggedIn, boolean admin);
 
-    BoardResDto getBoard(Long boardId, boolean loggedIn);
+    BoardResDto getBoard(Long boardId, boolean loggedIn, boolean admin);
 
     List<BoardResDto> getMyBoards(Long memberNo);
 
-    List<BoardResDto> searchBoards(String keyword, boolean loggedIn);
+    List<BoardResDto> searchBoards(String keyword, boolean loggedIn, boolean admin);
 
-    List<BoardResDto> getBoardsByPlace(Long placeId, boolean loggedIn);
+    List<BoardResDto> getBoardsByPlace(Long placeId, boolean loggedIn, boolean admin);
 
     BoardResDto addBoard(BoardReqDto boardReqDto, Long memberNo);
 

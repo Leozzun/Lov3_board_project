@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import web.mvc.dto.member.BirthDateReqDto;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
@@ -46,6 +47,15 @@ public class MemberController {
     public ResponseEntity<MemberResDto> updateMyInfo(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody MemberReqDto dto) {
 
         MemberResDto result =  memberService.updateMyInfo(memberDetails.getMember().getMemberNo(), dto);
+
+        return ResponseEntity.status(HttpStatus.OK).body(result);
+    }
+
+    // 기존 회원 생년월일 입력 (한 번만). 응답 status가 SUSPENDED면 만 19세 미만으로 이용 정지된 것
+    @PutMapping("/my/birth-date")
+    public ResponseEntity<MemberResDto> enterBirthDate(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody BirthDateReqDto dto) {
+
+        MemberResDto result = memberService.enterBirthDate(memberDetails.getMember().getMemberNo(), dto.getBirthDate());
 
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }

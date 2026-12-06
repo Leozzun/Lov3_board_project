@@ -4,7 +4,16 @@ import { useAuth } from '../contexts/AuthContext'
 
 export default function Login() {
   const [form, setForm] = useState({ username: '', password: '' })
-  const [error, setError] = useState('')
+  // 다른 화면에서 401로 로그아웃되어 온 경우 그 이유를 한 번 보여줌 (예: 이용 정지)
+  const [error, setError] = useState(() => {
+    try {
+      const message = sessionStorage.getItem('authMessage')
+      sessionStorage.removeItem('authMessage')
+      return message || ''
+    } catch {
+      return ''
+    }
+  })
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
   const navigate = useNavigate()
@@ -16,8 +25,8 @@ export default function Login() {
     try {
       await login(form.username, form.password)
       navigate('/')
-    } catch {
-      setError('아이디 또는 비밀번호가 올바르지 않습니다.')
+    } catch (err) {
+      setError(err.response?.data?.message || '아이디 또는 비밀번호가 올바르지 않습니다.')
     } finally {
       setLoading(false)
     }

@@ -388,3 +388,25 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 1. 중복 닉네임을 관리자가 정리 (`UPDATE member SET name = ... WHERE member_no = ...`)
 2. 실패 기록 삭제: `DELETE FROM flyway_schema_history WHERE version = '4' AND success = 0;`
 3. V4의 첫 ALTER(`member`)는 하나의 문장이라 통째로 실패했으므로 그대로 재시도 가능 → `docker compose restart backend`
+
+---
+
+## 10. 3-3 배포 후 확인 (회원 상태·생년월일 입력, V5)
+
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"5 - member status"` 적용, `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT status, COUNT(*) FROM member GROUP BY status; SELECT COUNT(*) AS no_birth_date FROM member WHERE birth_date IS NULL AND role <> \"ROLE_ADMIN\";"'
+```
+→ 기존 회원은 모두 `ACTIVE`. `no_birth_date` = 다음 로그인 때 생년월일 입력 화면으로 가는 회원 수
+
+동작이 바뀌는 점:
+- **배포 직후 모든 사용자의 요청이 DB에서 회원 상태를 확인**함 (요청당 회원 조회 1번). 정지·탈퇴·삭제된 회원의 토큰은 만료 전이어도 바로 401.
+- 생년월일이 없는 기존 회원(관리자 제외)은 로그인하면 생년월일 입력 화면으로 이동하고, 입력 전에는 쓰기 요청이 403.
+- 게시글 상세에서 없는 글의 응답이 400 → 404로 바뀜.
+
+사이트에서 확인:
+1. 생년월일 없는 기존 계정으로 로그인 → 입력 화면 → 입력 후 홈으로
+2. 관리자 화면에서 테스트 계정 정지 → 그 계정으로 로그인하면 "이용이 정지된 계정이에요..." 안내, 그 계정의 게시글이 목록에서 사라짐(관리자에게는 보임) → 해제

@@ -21,6 +21,9 @@ public class MemberResDto {
     private LocalDate birthDate;       // 본인·관리자 응답에만 있음
     private String introduce;
     private String role;
+    private String status;             // ACTIVE / SUSPENDED / WITHDRAWN (본인·관리자 응답)
+    private String statusReason;
+    private boolean birthDateRequired; // 생년월일을 먼저 입력해야 하는지
     private LocalDateTime regDate;
 
     public MemberResDto(Member member, String profileImgUrl) {
@@ -35,6 +38,9 @@ public class MemberResDto {
         this.birthDate = member.getBirthDate();
         this.introduce = member.getIntroduce();
         this.role = member.getRole();
+        this.status = member.getStatus();
+        this.statusReason = member.getStatusReason();
+        this.birthDateRequired = member.isBirthDateRequired();
         this.regDate = member.getRegDate();
     }
 }

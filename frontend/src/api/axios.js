@@ -14,12 +14,18 @@ api.interceptors.request.use((config) => {
 })
 
 // 응답 인터셉터: 401 시 로그아웃 처리
+// - 로그인 요청 자체의 401(아이디·비밀번호 틀림, 정지 계정)은 로그인 화면이 직접 안내하므로 이동하지 않음
+// - 그 밖의 401(토큰 만료, 사용 중 정지 등)은 이유를 잠깐 저장해 두고 로그인 화면에서 한 번 보여줌
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && error.config?.url !== '/login') {
       localStorage.removeItem('token')
       localStorage.removeItem('member')
+      try {
+        const message = error.response?.data?.message
+        if (message) sessionStorage.setItem('authMessage', message)
+      } catch { /* 저장 불가 환경이면 안내 없이 이동 */ }
       window.location.href = '/login'
     }
     return Promise.reject(error)
@@ -48,10 +54,12 @@ export const verifyEmailCode  = (email, code) => api.post('/members/email-verifi
 export const getMyInfo        = () => api.get('/members/my')
 export const updateMyInfo     = (data) => api.put('/members/my', data)
 export const deleteMyAccount  = () => api.delete('/members/my')
+export const enterBirthDate   = (birthDate) => api.put('/members/my/birth-date', { birthDate })
 
 // 관리자
 export const adminGetMembers      = () => api.get('/admin/members')
 export const adminDeleteMember    = (memberNo) => api.delete(`/admin/members/${memberNo}`)
+export const adminUpdateMember    = (memberNo, data) => api.patch(`/admin/members/${memberNo}`, data)
 
 // 파일 업로드
 export const uploadImage     = (file) => { const f = new FormData(); f.append('file', file); return api.post('/admin/upload/image', f) }

@@ -1,5 +1,6 @@
 package web.mvc.controller;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -7,8 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
-import web.mvc.domain.Member;
-import web.mvc.jwt.JWTUtil;
+import web.mvc.support.TestMembers;
 import web.mvc.service.S3FileService;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -29,19 +29,21 @@ class FileUploadApiTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private JWTUtil jwtUtil;
+    private TestMembers testMembers;
 
     @MockBean
     private S3FileService s3FileService;
 
     private final MockMultipartFile file = new MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[]{1, 2, 3});
 
+    @AfterEach
+    void cleanUp() {
+        testMembers.cleanUp();
+    }
+
+    // 실제 회원을 만들어 토큰 발급 (JWTFilter가 DB에서 회원을 확인함)
     private String bearer(String role) {
-        Member member = new Member();
-        member.setMemberNo(1L);
-        member.setId("tester");
-        member.setName("테스터");
-        return "Bearer " + jwtUtil.createJwt(member, role, 60_000L);
+        return testMembers.bearer(role);
     }
 
     @Test

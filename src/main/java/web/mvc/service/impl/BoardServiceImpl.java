@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.Board;
@@ -35,17 +36,20 @@ public class BoardServiceImpl implements BoardService {
     private final S3FileService s3FileService;
 
     @Override
-    public Page<BoardResDto> getAllBoards(int page, int size, boolean loggedIn) {
+    public Page<BoardResDto> getAllBoards(int page, int size, boolean loggedIn, boolean admin) {
 
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "boardId"));
 
-        return boardRepository.findAllWithMemberAndPlace(pageable).map(b -> toResDto(b, loggedIn));
+        return boardRepository.findAllWithMemberAndPlace(admin, pageable).map(b -> toResDto(b, loggedIn));
     }
 
     @Override
-    public BoardResDto getBoard(Long boardId, boolean loggedIn) {
+    public BoardResDto getBoard(Long boardId, boolean loggedIn, boolean admin) {
 
-        Board board = boardRepository.findById(boardId).orElseThrow(() -> new BoardException("글번호 없음"));
+        // 없는 글과 정지 회원의 글은 똑같이 404 (숨긴 글이 있다는 것을 알리지 않음)
+        Board board = boardRepository.findById(boardId)
+                .filter(b -> admin || !Member.STATUS_SUSPENDED.equals(b.getMember().getStatus()))
+                .orElseThrow(() -> new BoardException("글번호 없음", HttpStatus.NOT_FOUND));
 
         board.setViewCount(board.getViewCount() + 1);
 
@@ -58,15 +62,15 @@ public class BoardServiceImpl implements BoardService {
     }
 
     @Override
-    public List<BoardResDto> searchBoards(String keyword, boolean loggedIn) {
+    public List<BoardResDto> searchBoards(String keyword, boolean loggedIn, boolean admin) {
 
-        return boardRepository.searchByKeyword(keyword).stream().map(b -> toResDto(b, loggedIn)).toList();
+        return boardRepository.searchByKeyword(keyword, admin).stream().map(b -> toResDto(b, loggedIn)).toList();
     }
 
     @Override
-    public List<BoardResDto> getBoardsByPlace(Long placeId, boolean loggedIn) {
+    public List<BoardResDto> getBoardsByPlace(Long placeId, boolean loggedIn, boolean admin) {
 
-        return boardRepository.findByPlace_PlaceId(placeId).stream().map(b -> toResDto(b, loggedIn)).toList();
+        return boardRepository.findByPlaceId(placeId, admin).stream().map(b -> toResDto(b, loggedIn)).toList();
     }
 
     @Override

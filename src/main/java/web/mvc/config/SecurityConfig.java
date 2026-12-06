@@ -24,6 +24,7 @@ import web.mvc.dto.common.ErrorResDto;
 import web.mvc.jwt.JWTFilter;
 import web.mvc.jwt.JWTUtil;
 import web.mvc.jwt.LoginFilter;
+import web.mvc.repository.MemberRepository;
 
 import java.util.List;
 
@@ -41,6 +42,7 @@ public class SecurityConfig {
     private final AuthenticationConfiguration authenticationConfiguration;
     private final JWTUtil jwtUtil;
     private final ObjectMapper objectMapper;
+    private final MemberRepository memberRepository;
 
     // CORS 설정 Bean - HandlerMappingIntrospector 의존 제거
     @Bean
@@ -147,7 +149,7 @@ public class SecurityConfig {
         loginFilter.setFilterProcessesUrl("/login");
 
         // 필터 순서: JWTFilter → LoginFilter
-        http.addFilterBefore(new JWTFilter(jwtUtil, objectMapper), LoginFilter.class);
+        http.addFilterBefore(new JWTFilter(jwtUtil, objectMapper, memberRepository), LoginFilter.class);
         http.addFilterAt(loginFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

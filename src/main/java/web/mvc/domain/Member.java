@@ -14,6 +14,15 @@ import java.time.LocalDateTime;
 @Getter @Setter @NoArgsConstructor
 public class Member {
 
+    // status 값
+    public static final String STATUS_ACTIVE = "ACTIVE";          // 정상
+    public static final String STATUS_SUSPENDED = "SUSPENDED";    // 이용 정지 (로그인·API 사용 불가)
+    public static final String STATUS_WITHDRAWN = "WITHDRAWN";    // 탈퇴
+
+    // status_reason 값 (정지 이유)
+    public static final String REASON_UNDER_AGE = "UNDER_AGE";    // 만 19세 미만
+    public static final String REASON_ADMIN = "ADMIN";            // 관리자 처리 (이유를 따로 적지 않은 경우)
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "member_no")
@@ -51,7 +60,18 @@ public class Member {
     @Column(name = "introduce", length = 300)
     private String introduce;              // 자기소개
 
+    @Column(name = "status", nullable = false, length = 20)
+    private String status = STATUS_ACTIVE;
+
+    @Column(name = "status_reason", length = 50)
+    private String statusReason;
+
     @CreationTimestamp
     @Column(name = "reg_date", updatable = false)
     private LocalDateTime regDate;
+
+    // 생년월일을 먼저 입력해야 하는 회원인지 (기존 회원. 관리자 계정은 제외)
+    public boolean isBirthDateRequired() {
+        return birthDate == null && !"ROLE_ADMIN".equals(role);
+    }
 }

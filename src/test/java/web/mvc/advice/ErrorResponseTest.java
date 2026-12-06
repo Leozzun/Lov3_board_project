@@ -1,5 +1,6 @@
 package web.mvc.advice;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -10,10 +11,9 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import web.mvc.domain.Member;
 import web.mvc.exception.BoardException;
 import web.mvc.exception.PlaceException;
-import web.mvc.jwt.JWTUtil;
+import web.mvc.support.TestMembers;
 import web.mvc.service.BoardService;
 import web.mvc.service.PlaceService;
 import web.mvc.service.S3FileService;
@@ -41,7 +41,7 @@ class ErrorResponseTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private JWTUtil jwtUtil;
+    private TestMembers testMembers;
 
     @MockBean
     private BoardService boardService;
@@ -52,17 +52,19 @@ class ErrorResponseTest {
     @MockBean
     private S3FileService s3FileService;
 
+    @AfterEach
+    void cleanUp() {
+        testMembers.cleanUp();
+    }
+
+    // 실제 회원을 만들어 토큰 발급 (JWTFilter가 DB에서 회원을 확인함)
     private String bearer(long expiredMs) {
-        Member member = new Member();
-        member.setMemberNo(1L);
-        member.setId("tester");
-        member.setName("테스터");
-        return "Bearer " + jwtUtil.createJwt(member, "ROLE_USER", expiredMs);
+        return testMembers.bearer(testMembers.create("ROLE_USER"), expiredMs);
     }
 
     @Test
     void 도메인_예외는_예외의_상태코드와_메시지() throws Exception {
-        given(boardService.getBoard(anyLong(), anyBoolean())).willThrow(new BoardException("글번호 없음"));
+        given(boardService.getBoard(anyLong(), anyBoolean(), anyBoolean())).willThrow(new BoardException("글번호 없음"));
 
         mockMvc.perform(get("/boards/999"))
                 .andExpect(status().isBadRequest())
@@ -130,7 +132,7 @@ class ErrorResponseTest {
 
     @Test
     void 예상하지_못한_예외는_500이고_내부_내용을_숨긴다() throws Exception {
-        given(boardService.getBoard(anyLong(), anyBoolean())).willThrow(new IllegalStateException("DB 내부 정보"));
+        given(boardService.getBoard(anyLong(), anyBoolean(), anyBoolean())).willThrow(new IllegalStateException("DB 내부 정보"));
 
         mockMvc.perform(get("/boards/1"))
                 .andExpect(status().isInternalServerError())

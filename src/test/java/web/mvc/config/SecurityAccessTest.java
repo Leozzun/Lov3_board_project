@@ -1,18 +1,19 @@
 package web.mvc.config;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
-import web.mvc.domain.Member;
-import web.mvc.jwt.JWTUtil;
+import web.mvc.support.TestMembers;
 import web.mvc.service.BoardService;
 import web.mvc.service.MemberService;
 
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -28,7 +29,7 @@ class SecurityAccessTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private JWTUtil jwtUtil;
+    private TestMembers testMembers;
 
     @MockBean
     private MemberService memberService;
@@ -36,12 +37,14 @@ class SecurityAccessTest {
     @MockBean
     private BoardService boardService;
 
+    @AfterEach
+    void cleanUp() {
+        testMembers.cleanUp();
+    }
+
+    // 실제 회원을 만들어 토큰 발급 (JWTFilter가 DB에서 회원을 확인함)
     private String bearer(String role) {
-        Member member = new Member();
-        member.setMemberNo(1L);
-        member.setId("tester");
-        member.setName("테스터");
-        return "Bearer " + jwtUtil.createJwt(member, role, 1000L * 60);
+        return testMembers.bearer(role);
     }
 
     @Test
@@ -78,7 +81,7 @@ class SecurityAccessTest {
 
     @Test
     void 내_게시글은_로그인하면_200() throws Exception {
-        given(boardService.getMyBoards(1L)).willReturn(List.of());
+        given(boardService.getMyBoards(anyLong())).willReturn(List.of());
 
         mockMvc.perform(get("/boards/my").header("Authorization", bearer("ROLE_USER")))
                 .andExpect(status().isOk());

@@ -1,6 +1,7 @@
 package web.mvc.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.Board;
@@ -32,7 +33,10 @@ public class DateRequestServiceImpl implements DateRequestService {
     @Override
     public DateRequestResDto sendRequest(DateRequestReqDto dateRequestReqDto, Long boardId, Long senderNo) {
 
-        Board board = boardRepository.findById(boardId).orElseThrow(() -> new BoardException("보드 아이디 없음"));
+        // 이용 정지 회원의 글은 숨겨진 글이므로 없는 글처럼 처리
+        Board board = boardRepository.findById(boardId)
+                .filter(b -> !Member.STATUS_SUSPENDED.equals(b.getMember().getStatus()))
+                .orElseThrow(() -> new BoardException("보드 아이디 없음", HttpStatus.NOT_FOUND));
 
         if(board.getMember().getMemberNo().equals(senderNo)) {
             throw new BoardException("본인 게시글에 신청 불가");
