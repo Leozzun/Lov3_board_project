@@ -303,8 +303,8 @@ function ProfileTab({ showToast, onLogout }) {
           {withdrawOpen && (
             <div style={{ marginTop: '24px', padding: '24px', border: '1px solid #c8102e', maxWidth: '420px' }}>
               <p style={{ fontSize: '13px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '16px' }}>
-                탈퇴하면 프로필·이메일·생년월일 등 개인정보는 바로 삭제되고, 데이트 신청도 함께 지워져요.
-                작성한 게시글은 "탈퇴한 사용자"로 남아요. 되돌릴 수 없어요.
+                탈퇴하면 프로필·이메일·생년월일 등 개인정보는 바로 삭제되고,
+                작성한 게시글과 데이트 신청도 함께 삭제돼요. 되돌릴 수 없어요.
               </p>
               <div className="form-group">
                 <label>비밀번호 확인</label>

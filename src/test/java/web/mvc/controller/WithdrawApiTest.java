@@ -189,7 +189,7 @@ class WithdrawApiTest {
     // ---------- 본인 탈퇴 ----------
 
     @Test
-    void 탈퇴하면_개인정보를_지우고_게시글과_약관기록은_남기고_신청과_인증기록은_지운다() throws Exception {
+    void 탈퇴하면_개인정보_게시글_신청_인증기록을_지우고_약관기록은_남긴다() throws Exception {
         Member me = member("ROLE_USER");
         Member other = member("ROLE_USER");
         me.setProfileImg("profile/11111111-2222-3333-4444-555555555555.jpg");
@@ -204,8 +204,9 @@ class WithdrawApiTest {
         verification(me.getEmail());
 
         Board myBoard = board(me);
+        Board otherBoard = board(other);
         dateRequest(myBoard, other);           // 내 글에 온 신청
-        dateRequest(board(other), me);         // 내가 보낸 신청
+        dateRequest(otherBoard, me);           // 내가 보낸 신청
 
         withdraw(me, "abcd1234").andExpect(status().isNoContent());
 
@@ -223,7 +224,8 @@ class WithdrawApiTest {
 
         assertThat(memberAgreementRepository.findByMember_MemberNo(me.getMemberNo())).hasSize(1);
         assertThat(emailVerificationRepository.findFirstByEmailOrderByVerificationIdDesc(me.getEmail())).isEmpty();
-        assertThat(boardRepository.findById(myBoard.getBoardId())).isPresent();
+        assertThat(boardRepository.findById(myBoard.getBoardId())).isEmpty();       // 내 글 삭제
+        assertThat(boardRepository.findById(otherBoard.getBoardId())).isPresent();  // 남의 글은 그대로
         assertThat(dateRequestRepository.findBySender_MemberNo(me.getMemberNo())).isEmpty();
         assertThat(dateRequestRepository.findByBoard_Member_MemberNo(me.getMemberNo())).isEmpty();
 
@@ -374,21 +376,32 @@ class WithdrawApiTest {
     // ---------- 탈퇴한 사람의 글 ----------
 
     @Test
-    void 탈퇴한_사람의_글은_남고_작성자는_탈퇴한_사용자로_보이며_신청은_불가() throws Exception {
+    void 탈퇴하면_그_회원의_글이_목록과_상세에서_사라진다() throws Exception {
         Member writer = member("ROLE_USER");
         Board board = board(writer);
+        mockMvc.perform(get("/boards/" + board.getBoardId())).andExpect(status().isOk());
+
         withdraw(writer, "abcd1234").andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/boards/" + board.getBoardId()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.member.name").value("탈퇴한 사용자"))
-                .andExpect(jsonPath("$.member.withdrawn").value(true))
-                .andExpect(jsonPath("$.member.gender").doesNotExist())
-                .andExpect(jsonPath("$.member.age").doesNotExist());
+        mockMvc.perform(get("/boards/" + board.getBoardId())).andExpect(status().isNotFound());
+        mockMvc.perform(get("/boards/place/" + board.getPlace().getPlaceId())).andExpect(jsonPath("$.length()").value(0));
+    }
 
-        json(post("/boards/" + board.getBoardId() + "/date-requests"), testMembers.bearer("ROLE_USER"), Map.of("message", "안녕"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("탈퇴한 사용자의 글에는 신청할 수 없어요."));
+    // ---------- 생년월일 미입력 회원 ----------
+
+    @Test
+    void 생년월일을_입력하지_않은_회원도_탈퇴할_수_있다() throws Exception {
+        Member me = testMembers.create("ROLE_USER", null, passwordEncoder.encode("abcd1234"));
+        String bearer = testMembers.bearer(me);
+
+        // 다른 쓰기 요청은 여전히 생년월일 먼저
+        json(put("/members/my"), bearer, Map.of("name", me.getName()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("생년월일을 먼저 입력해 주세요."));
+
+        json(post("/members/my/withdraw"), bearer, Map.of("pwd", "abcd1234")).andExpect(status().isNoContent());
+
+        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getStatus()).isEqualTo(Member.STATUS_WITHDRAWN);
     }
 
     // ---------- 예약 접두어 ----------

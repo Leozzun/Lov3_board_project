@@ -423,13 +423,14 @@ docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SHOW COLUMNS FROM member LIKE \"withdraw_date\"; SHOW TABLES LIKE \"blocked_email\";"'
 ```
 동작이 바뀌는 점:
-- 탈퇴(본인·관리자 강제)가 **하드 삭제 → 익명화**로 바뀜. 회원 행은 `withdrawn_<번호>`로 남고 게시글은 "탈퇴한 사용자"로 표시.
+- 탈퇴(본인·관리자 강제)가 **하드 삭제 → 익명화**로 바뀜. 회원 행은 `withdrawn_<번호>`로 남고 개인정보는 NULL. **게시글과 데이트 신청은 삭제**.
+- 생년월일을 입력하지 않은 회원도 탈퇴 가능 (생년월일 입력 화면 아래 "회원 탈퇴").
 - 본인 탈퇴 API가 `DELETE /members/my` → `POST /members/my/withdraw`(비밀번호 필요)로 바뀜. 예전 API는 없음.
 - 정지 상태에서 강제 탈퇴된 회원의 이메일은 해시로 `blocked_email`에 남아 같은 이메일로 재가입 불가.
 
 사이트에서 확인 (테스트 계정으로):
 1. MyPage → 회원 탈퇴 → 비밀번호 입력 → 탈퇴 → 로그아웃되고 예전 아이디로 로그인 불가
-2. 그 계정이 쓴 게시글이 남아 있고 작성자가 "탈퇴한 사용자", 신청 버튼 대신 "탈퇴한 사용자의 글이에요"
+2. 그 계정이 쓴 게시글이 목록에서 사라졌는지
 3. 관리자 화면에서 그 회원이 "탈퇴"로 보이고 버튼이 없는지
 ```
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT member_no, id, name, email, status, withdraw_date FROM member WHERE status = \"WITHDRAWN\" ORDER BY withdraw_date DESC LIMIT 3;"'

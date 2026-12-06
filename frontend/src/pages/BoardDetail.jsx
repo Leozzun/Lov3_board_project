@@ -53,7 +53,6 @@ export default function BoardDetail() {
   const canDelete = isOwner || isAdmin
   const place = board?.place
   const author = board?.member
-  const authorWithdrawn = !!author?.withdrawn   // 탈퇴한 사용자의 글: 프로필·신청 불가
 
   if (loading) return <div className="page loading">불러오는 중</div>
   if (!board) return null
@@ -106,10 +105,10 @@ export default function BoardDetail() {
 
         {/* 메타 */}
         <div style={{ display: 'flex', gap: '32px', flexWrap: 'wrap', paddingBottom: '36px', borderBottom: '1px solid #e8e8e8', marginBottom: '52px' }}>
-          {/* 작성자 — 클릭 시 프로필 모달 (탈퇴한 사용자는 프로필 없음) */}
+          {/* 작성자 — 클릭 시 프로필 모달 */}
           <div
-            onClick={() => { if (!authorWithdrawn) setShowProfileModal(true) }}
-            style={{ cursor: authorWithdrawn ? 'default' : 'pointer' }}
+            onClick={() => setShowProfileModal(true)}
+            style={{ cursor: 'pointer' }}
           >
             <p style={{ fontSize: '10px', fontWeight: '700', letterSpacing: '2px', textTransform: 'uppercase', color: '#c0c0c0', marginBottom: '6px' }}>작성자</p>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -120,7 +119,7 @@ export default function BoardDetail() {
                   <span style={{ fontSize: '11px', color: '#fff', fontWeight: '700' }}>{author?.name?.[0]}</span>
                 </div>
               )}
-              <p style={{ fontSize: '14px', fontWeight: '600', color: authorWithdrawn ? '#a0a0a0' : '#0a0a0a', borderBottom: authorWithdrawn ? 'none' : '1px solid #0a0a0a' }}>{author?.name}</p>
+              <p style={{ fontSize: '14px', fontWeight: '600', color: '#0a0a0a', borderBottom: '1px solid #0a0a0a' }}>{author?.name}</p>
             </div>
           </div>
 
@@ -149,8 +148,6 @@ export default function BoardDetail() {
             </>
           ) : canDelete ? (
             <button onClick={handleDelete} className="btn btn-outline-dark" style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }}>삭제 (관리자)</button>
-          ) : authorWithdrawn ? (
-            <span style={{ fontSize: '13px', color: '#a0a0a0', alignSelf: 'center' }}>탈퇴한 사용자의 글이에요</span>
           ) : member ? (
             <button onClick={() => setShowRequestModal(true)} className="btn btn-dark" style={{ fontSize: '12px' }}>데이트 신청하기</button>
           ) : (

@@ -27,7 +27,7 @@ import java.util.Set;
  * 1. 요청 헤더에서 "Authorization: Bearer {token}" 추출
  * 2. 토큰 유효성 검사 (서명, 만료 여부) - 실패하면 401 JSON 응답
  * 3. 토큰의 회원번호로 DB에서 회원 조회 → 없거나 정지·탈퇴면 401 (토큰이 만료 전이어도 바로 막음)
- * 4. 생년월일을 아직 입력하지 않은 회원은 조회(GET)만 허용, 나머지는 403 (생년월일 입력 API는 예외)
+ * 4. 생년월일을 아직 입력하지 않은 회원은 조회(GET)만 허용, 나머지는 403 (생년월일 입력·탈퇴 API는 예외)
  * 5. DB의 회원 정보로 SecurityContext에 저장 (권한도 DB 기준)
  * 6. 이후 컨트롤러에서 @AuthenticationPrincipal로 회원 정보 사용 가능
  */
@@ -36,6 +36,7 @@ public class JWTFilter extends OncePerRequestFilter {
 
     private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS");
     private static final String BIRTH_DATE_ENTRY_URI = "/members/my/birth-date";
+    private static final String WITHDRAW_URI = "/members/my/withdraw";
 
     private final JWTUtil jwtUtil;
     private final ObjectMapper objectMapper;
@@ -87,10 +88,11 @@ public class JWTFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 4. 생년월일 미입력 회원은 조회만 가능 (생년월일 입력 요청은 허용)
+        // 4. 생년월일 미입력 회원은 조회만 가능 (생년월일 입력, 탈퇴는 허용: 탈퇴하려는 사람에게 생년월일을 요구하지 않음)
         if (member.isBirthDateRequired()
                 && !READ_METHODS.contains(request.getMethod())
-                && !isBirthDateEntry(request)) {
+                && !isBirthDateEntry(request)
+                && !isWithdraw(request)) {
             writeError(request, response, HttpStatus.FORBIDDEN, "생년월일을 먼저 입력해 주세요.");
             return;
         }
@@ -107,6 +109,10 @@ public class JWTFilter extends OncePerRequestFilter {
 
     private boolean isBirthDateEntry(HttpServletRequest request) {
         return "PUT".equals(request.getMethod()) && BIRTH_DATE_ENTRY_URI.equals(request.getRequestURI());
+    }
+
+    private boolean isWithdraw(HttpServletRequest request) {
+        return "POST".equals(request.getMethod()) && WITHDRAW_URI.equals(request.getRequestURI());
     }
 
     // 401(토큰 문제·정지): 프론트는 401이면 토큰을 지우고 로그인 화면으로 이동 / 403(생년월일 미입력)

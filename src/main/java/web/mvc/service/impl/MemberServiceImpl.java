@@ -16,6 +16,7 @@ import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
 import web.mvc.exception.MemberException;
+import web.mvc.repository.BoardRepository;
 import web.mvc.repository.DateRequestRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
@@ -58,6 +59,7 @@ public class MemberServiceImpl implements MemberService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
     private final DateRequestRepository dateRequestRepository;
+    private final BoardRepository boardRepository;
     private final MemberAgreementRepository memberAgreementRepository;
     private final S3FileService s3FileService;
     private final EmailVerificationService emailVerificationService;
@@ -235,7 +237,9 @@ public class MemberServiceImpl implements MemberService {
      * 탈퇴 = 익명화 (본인 탈퇴, 관리자 강제 탈퇴 공통)
      * - 회원 행은 남기고 개인정보를 지움: 아이디·닉네임은 withdrawn_<회원번호>, 이메일 NULL(재가입 가능),
      *   비밀번호는 아무도 모르는 값, 자기소개·성별·나이·생년월일·사진 NULL
-     * - 게시글은 남김(작성자는 "탈퇴한 사용자"로 표시), 데이트 신청(보낸 것, 내 글에 온 것)은 삭제
+     * - 데이트 신청(보낸 것, 내 글에 온 것) 삭제 → 게시글 삭제 (FK 순서)
+     *   게시글은 "이 장소에서 데이트할 사람 구함"이라 작성자가 없으면 의미가 없고, 본문에 본인 정보가 들어가기 쉬움
+     *   (앞으로 만들 댓글은 남기고 "탈퇴한 사용자"로 표시)
      * - 약관 동의 기록은 남김(개인정보 없음, 동의 증거)
      * - 그 이메일의 인증 기록 삭제
      * - 정지 상태에서 탈퇴하면 이메일 해시를 가입 차단 목록에 보관 (생년월일만 바꿔 재가입 방지)
@@ -252,6 +256,7 @@ public class MemberServiceImpl implements MemberService {
 
         dateRequestRepository.deleteBySenderMemberNo(memberNo);
         dateRequestRepository.deleteByBoardMemberMemberNo(memberNo);
+        boardRepository.deleteByMemberMemberNo(memberNo);
 
         if (email != null) {
             emailVerificationRepository.deleteByEmail(email.trim().toLowerCase(Locale.ROOT));

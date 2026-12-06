@@ -16,7 +16,7 @@ public class MemberPublicResDto {
     private String name;
     private String gender;
     private Integer age;           // 생년월일로 계산한 만 나이 (생년월일 입력 전이면 null)
-    private boolean withdrawn;     // 탈퇴한 회원이면 true (프론트에서 프로필·신청 버튼 숨김)
+    private boolean withdrawn;     // 탈퇴한 회원이면 true (탈퇴 시 게시글은 삭제되므로 앞으로 만들 댓글 작성자 표시용)
 
     public MemberPublicResDto(Member member) {
         this.memberNo = member.getMemberNo();

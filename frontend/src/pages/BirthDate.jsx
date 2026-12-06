@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { enterBirthDate } from '../api/axios'
+import { enterBirthDate, withdrawMyAccount } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 
 const SUSPENDED_MESSAGE = '이용이 정지된 계정이에요. 관리자에게 문의해 주세요.'
@@ -19,6 +19,22 @@ export default function BirthDate() {
   const [error, setError] = useState('')
   const [suspended, setSuspended] = useState(false)
   const [saving, setSaving] = useState(false)
+  // 탈퇴하려는 사람에게는 생년월일을 요구하지 않음 (서버도 탈퇴 요청은 허용)
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [withdrawPwd, setWithdrawPwd] = useState('')
+  const [withdrawError, setWithdrawError] = useState('')
+
+  const handleWithdraw = async () => {
+    if (!withdrawPwd) { setWithdrawError('비밀번호를 입력해 주세요.'); return }
+    if (!window.confirm('정말 탈퇴하시겠어요? 되돌릴 수 없어요.')) return
+    try {
+      await withdrawMyAccount(withdrawPwd)
+      logout()
+      navigate('/')
+    } catch (err) {
+      setWithdrawError(err.response?.data?.message || '탈퇴에 실패했어요.')
+    }
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -88,6 +104,29 @@ export default function BirthDate() {
           </button>
         </div>
       </form>
+
+      <div style={{ marginTop: '48px', borderTop: '1px solid #e8e8e8', paddingTop: '24px' }}>
+        <button type="button" onClick={() => { setWithdrawOpen(o => !o); setWithdrawPwd(''); setWithdrawError('') }}
+          style={{ background: 'none', border: 'none', padding: 0, fontSize: '12px', color: '#a0a0a0', textDecoration: 'underline', cursor: 'pointer' }}>
+          회원 탈퇴
+        </button>
+        {withdrawOpen && (
+          <div style={{ marginTop: '16px' }}>
+            <p style={{ fontSize: '12px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '12px' }}>
+              탈퇴하면 개인정보와 작성한 게시글·데이트 신청이 모두 삭제돼요. 되돌릴 수 없어요.
+            </p>
+            <div className="form-group">
+              <label>비밀번호 확인</label>
+              <input type="password" value={withdrawPwd} onChange={e => setWithdrawPwd(e.target.value)} placeholder="현재 비밀번호" />
+            </div>
+            {withdrawError && <p role="alert" style={{ fontSize: '13px', color: '#c8102e', marginTop: '8px' }}>{withdrawError}</p>}
+            <button type="button" onClick={handleWithdraw} className="btn btn-outline-dark"
+              style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e', marginTop: '12px' }}>
+              탈퇴하기
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
