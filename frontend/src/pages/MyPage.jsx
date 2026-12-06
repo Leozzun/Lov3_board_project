@@ -7,6 +7,7 @@ import {
 } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import ImageUploader from '../components/ImageUploader'
+import RegionSelector from '../components/RegionSelector'
 
 const tabs = [
   { key: 'received', label: '받은 신청' },
@@ -207,6 +208,7 @@ function ProfileTab({ showToast, onLogout }) {
       setForm({
         name: r.data.name || '',
         introduce: r.data.introduce || '',
+        regionIds: (r.data.regions || []).map(region => region.regionId),
         currentPwd: '',
         pwd: '',
         profileImg: r.data.profileImgKey || '',   // S3 키 (저장 요청용). 화면 표시는 info.profileImg(서명 URL)
@@ -219,7 +221,9 @@ function ProfileTab({ showToast, onLogout }) {
     setSaving(true)
     try {
       // 비밀번호는 새 비밀번호를 입력했을 때만 보냄 (성별·생년월일·이메일은 수정 불가)
-      const { currentPwd, pwd, ...profile } = form
+      const { currentPwd, pwd, regionIds, ...rest } = form
+      // 지역은 1개 이상 골랐을 때만 보냄 (기존 회원이 아직 안 골랐으면 그대로 둠)
+      const profile = regionIds.length > 0 ? { ...rest, regionIds } : rest
       const res = await updateMyInfo(pwd ? { ...profile, currentPwd, pwd } : profile)
       setInfo(res.data)
       setForm(p => ({ ...p, currentPwd: '', pwd: '' }))
@@ -256,6 +260,7 @@ function ProfileTab({ showToast, onLogout }) {
     { label: '이메일', value: info.email || '—' },
     { label: '성별', value: info.gender === 'MALE' ? '남성' : info.gender === 'FEMALE' ? '여성' : info.gender || '—' },
     { label: '생년월일', value: info.birthDate || '—' },
+    { label: '활동 지역', value: info.regions?.length ? info.regions.map(r => r.name).join(', ') : '—' },
     { label: '나이', value: info.age != null ? `${info.age}세` : '—' },
     { label: '소개', value: info.introduce || '—' },
   ]
@@ -278,6 +283,11 @@ function ProfileTab({ showToast, onLogout }) {
             </div>
           </div>
 
+          {!info.regions?.length && (
+            <div style={{ background: '#f5f5f5', padding: '14px 18px', fontSize: '13px', color: '#5a5a5a', marginBottom: '24px' }}>
+              활동 지역을 설정해 주세요. 지역에 맞는 코스를 보여주고, 코스 신청에 필요해요. (정보 수정 → 활동 지역)
+            </div>
+          )}
           <div style={{ borderTop: '2px solid #0a0a0a', marginBottom: '48px' }}>
             {fields.map(({ label, value }) => (
               <div key={label} style={{
@@ -334,6 +344,10 @@ function ProfileTab({ showToast, onLogout }) {
           <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '-12px' }}>
             이메일·성별·생년월일은 바꿀 수 없어요.
           </p>
+          <div className="form-group">
+            <label>활동 지역</label>
+            <RegionSelector value={form.regionIds || []} onChange={ids => setForm(p => ({ ...p, regionIds: ids }))} />
+          </div>
           <div className="form-group">
             <label>소개</label>
             <textarea value={form.introduce} onChange={e => setForm(p => ({ ...p, introduce: e.target.value }))}

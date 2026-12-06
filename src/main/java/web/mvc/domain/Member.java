@@ -8,6 +8,8 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "member")
@@ -75,6 +77,10 @@ public class Member {
     @CreationTimestamp
     @Column(name = "reg_date", updatable = false)
     private LocalDateTime regDate;
+
+    // 활동 지역 (읽기용. 저장·삭제는 MemberRegionRepository로)
+    @OneToMany(mappedBy = "member")
+    private List<MemberRegion> memberRegions = new ArrayList<>();
 
     // 생년월일을 먼저 입력해야 하는 회원인지 (기존 회원. 관리자 계정은 제외)
     public boolean isBirthDateRequired() {

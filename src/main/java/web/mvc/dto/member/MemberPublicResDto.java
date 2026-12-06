@@ -1,7 +1,11 @@
 package web.mvc.dto.member;
 
 import lombok.Getter;
+
+import java.util.Comparator;
+import java.util.List;
 import web.mvc.domain.Member;
+import web.mvc.domain.MemberRegion;
 import web.mvc.util.AgeUtil;
 
 // 다른 회원에게 보이는 프로필 (비로그인 사용자도 볼 수 있음)
@@ -16,6 +20,7 @@ public class MemberPublicResDto {
     private String name;
     private String gender;
     private Integer age;           // 생년월일로 계산한 만 나이 (생년월일 입력 전이면 null)
+    private List<String> regions;  // 활동 지역 이름 ("서울 성동구"), 공개
     private boolean withdrawn;     // 탈퇴한 회원이면 true (탈퇴 시 게시글은 삭제되므로 앞으로 만들 댓글 작성자 표시용)
 
     public MemberPublicResDto(Member member) {
@@ -24,5 +29,10 @@ public class MemberPublicResDto {
         this.name = withdrawn ? WITHDRAWN_NAME : member.getName();
         this.gender = withdrawn ? null : member.getGender();
         this.age = withdrawn ? null : AgeUtil.age(member.getBirthDate());
+        this.regions = withdrawn ? List.of() : member.getMemberRegions().stream()
+                .map(MemberRegion::getRegion)
+                .sorted(Comparator.comparingInt(r -> r.getSortOrder()))
+                .map(r -> r.getDisplayName())
+                .toList();
     }
 }

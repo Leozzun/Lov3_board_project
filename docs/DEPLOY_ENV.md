@@ -436,3 +436,21 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT member_no, id, name, email, status, withdraw_date FROM member WHERE status = \"WITHDRAWN\" ORDER BY withdraw_date DESC LIMIT 3;"'
 ```
 → `id`·`name`이 `withdrawn_<번호>`, `email` NULL
+
+---
+
+## 12. 4-1 배포 후 확인 (활동 지역, V7)
+
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"7 - region"` 적용, `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT sido, COUNT(*) FROM region GROUP BY sido;"'
+```
+→ 서울특별시 25, 인천광역시 11, 경기도 31
+```
+curl -s localhost:8087/regions | head -c 200
+```
+→ `[{"regionId":1,"sido":"서울특별시","sigungu":"종로구","name":"서울 종로구"}, ...`
+사이트: 회원가입 화면에 활동 지역 선택(1~3개), MyPage에 "활동 지역을 설정해 주세요" 안내 → 정보 수정에서 지역 저장

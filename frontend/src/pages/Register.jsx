@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signUp, checkId, sendEmailCode, verifyEmailCode } from '../api/axios'
+import RegionSelector from '../components/RegionSelector'
 
 // 서버와 같은 기준 (서버도 다시 검사함)
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d)[\x21-\x7E]{8,64}$/
@@ -35,6 +36,7 @@ const linkButtonStyle = {
 
 export default function Register() {
   const [form, setForm] = useState({ id: '', pwd: '', name: '', email: '', gender: '', birthDate: '' })
+  const [regionIds, setRegionIds] = useState([])
   const [agreements, setAgreements] = useState({ agreeTermsOfService: false, agreePrivacyCollection: false, agreeOverseasTransfer: false })
   const [idStatus, setIdStatus] = useState(null)
   // 이메일 인증: idle(코드 전) → sent(코드 보냄) → verified(인증 완료, 가입 토큰 받음)
@@ -111,6 +113,7 @@ export default function Register() {
     if (!form.gender) problems.push('성별을 선택해 주세요.')
     if (!form.birthDate) problems.push('생년월일을 입력해 주세요.')
     else if (form.birthDate > maxBirthDate()) problems.push('만 19세 이상만 가입할 수 있어요.')
+    if (regionIds.length < 1 || regionIds.length > 3) problems.push('활동 지역을 1~3개 선택해 주세요.')
     if (!allAgreed) problems.push('필수 약관에 모두 동의해 주세요.')
     return problems
   }
@@ -123,7 +126,7 @@ export default function Register() {
     setError('')
     setLoading(true)
     try {
-      await signUp({ ...form, signupToken, ...agreements })
+      await signUp({ ...form, signupToken, regionIds, ...agreements })
       navigate('/login')
     } catch (err) {
       setError(err.response?.data?.message || '회원가입에 실패했습니다.')
@@ -263,6 +266,11 @@ export default function Register() {
               <label>생년월일</label>
               <input type="date" value={form.birthDate} onChange={set('birthDate')} max={maxBirthDate()} min="1900-01-01" required />
               <span style={{ fontSize: '12px', color: '#a0a0a0' }}>만 19세 이상만 가입할 수 있어요. 가입 후에는 바꿀 수 없어요.</span>
+            </div>
+
+            <div className="form-group">
+              <label>활동 지역</label>
+              <RegionSelector value={regionIds} onChange={setRegionIds} />
             </div>
 
             <div className="form-group">

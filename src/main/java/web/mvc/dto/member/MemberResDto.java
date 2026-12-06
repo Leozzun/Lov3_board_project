@@ -2,10 +2,14 @@ package web.mvc.dto.member;
 
 import lombok.Getter;
 import web.mvc.domain.Member;
+import web.mvc.domain.MemberRegion;
+import web.mvc.dto.region.RegionResDto;
 import web.mvc.util.AgeUtil;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
 
 @Getter
 public class MemberResDto {
@@ -25,6 +29,7 @@ public class MemberResDto {
     private String statusReason;
     private boolean birthDateRequired; // 생년월일을 먼저 입력해야 하는지
     private LocalDateTime withdrawDate;  // 탈퇴 시각 (관리자 화면)
+    private List<RegionResDto> regions;  // 활동 지역 (수정 폼에서 regionId 사용)
     private LocalDateTime regDate;
 
     public MemberResDto(Member member, String profileImgUrl) {
@@ -43,6 +48,11 @@ public class MemberResDto {
         this.statusReason = member.getStatusReason();
         this.birthDateRequired = member.isBirthDateRequired();
         this.withdrawDate = member.getWithdrawDate();
+        this.regions = member.getMemberRegions().stream()
+                .map(MemberRegion::getRegion)
+                .sorted(Comparator.comparingInt(r -> r.getSortOrder()))
+                .map(RegionResDto::new)
+                .toList();
         this.regDate = member.getRegDate();
     }
 }

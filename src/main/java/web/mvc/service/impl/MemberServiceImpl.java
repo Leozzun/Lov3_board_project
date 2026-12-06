@@ -11,6 +11,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import web.mvc.domain.Member;
 import web.mvc.domain.MemberAgreement;
+import web.mvc.domain.MemberRegion;
+import web.mvc.domain.Region;
 import web.mvc.dto.member.MemberAdminUpdateReqDto;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
@@ -20,6 +22,8 @@ import web.mvc.repository.BoardRepository;
 import web.mvc.repository.DateRequestRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
+import web.mvc.repository.MemberRegionRepository;
+import web.mvc.repository.RegionRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.repository.PlaceRepository;
 import web.mvc.service.BlockedEmailService;
@@ -51,6 +55,7 @@ public class MemberServiceImpl implements MemberService {
     private static final Set<String> ADMIN_GENDERS = Set.of("MALE", "FEMALE", "OTHER");   // 기존 회원의 OTHER 유지
     private static final Set<String> ADMIN_STATUSES = Set.of(Member.STATUS_ACTIVE, Member.STATUS_SUSPENDED);
     private static final int STATUS_REASON_MAX_LENGTH = 50;
+    private static final int MAX_REGIONS = 3;
 
     // 8~64자, 영문·숫자 각각 1개 이상, 공백·한글 제외(ASCII 출력 문자만)
     // 상한 64자: BCrypt는 72바이트까지만 사용하므로, ASCII로 제한해 1자 = 1바이트가 되게 함
@@ -66,6 +71,8 @@ public class MemberServiceImpl implements MemberService {
     private final EmailVerificationRepository emailVerificationRepository;
     private final BlockedEmailService blockedEmailService;
     private final PlaceRepository placeRepository;
+    private final RegionRepository regionRepository;
+    private final MemberRegionRepository memberRegionRepository;
     private final Clock clock;
 
     @Value("${agreement.version.terms-of-service}")
@@ -109,6 +116,7 @@ public class MemberServiceImpl implements MemberService {
         if (isUnderAge(dto.getBirthDate())) {
             throw new MemberException("만 19세 이상만 가입할 수 있어요.");
         }
+        List<Region> regions = checkRegions(dto.getRegionIds());
 
         if (!Boolean.TRUE.equals(dto.getAgreeTermsOfService())
                 || !Boolean.TRUE.equals(dto.getAgreePrivacyCollection())
@@ -140,6 +148,8 @@ public class MemberServiceImpl implements MemberService {
         } catch (DataIntegrityViolationException e) {
             throw new MemberException("이미 사용 중인 아이디·닉네임·이메일이 있어요. 다시 확인해 주세요.");
         }
+
+        saveRegions(saved, regions);
 
         LocalDateTime now = LocalDateTime.now(clock);
         saveAgreement(saved, MemberAgreement.TERMS_OF_SERVICE, termsOfServiceVersion, now);
@@ -173,6 +183,14 @@ public class MemberServiceImpl implements MemberService {
         member.setName(checkName(dto.getName(), memberNo));
         member.setProfileImg(s3FileService.validateImageKey(member.getProfileImg(), dto.getProfileImg(), "profile"));
         member.setIntroduce(dto.getIntroduce());
+
+        // 활동 지역: 보냈을 때만 변경 (기존 회원은 아직 없을 수 있음)
+        if (dto.getRegionIds() != null) {
+            List<Region> regions = checkRegions(dto.getRegionIds());
+            memberRegionRepository.deleteByMemberNo(memberNo);   // 즉시 삭제 후 추가 (같은 지역 재선택 시 unique 충돌 방지)
+            member.getMemberRegions().clear();
+            saveRegions(member, regions);
+        }
 
         // 비밀번호는 새 비밀번호를 보냈을 때만 변경, 현재 비밀번호 확인 필수
         if (dto.getPwd() != null && !dto.getPwd().isEmpty()) {
@@ -257,6 +275,7 @@ public class MemberServiceImpl implements MemberService {
         dateRequestRepository.deleteBySenderMemberNo(memberNo);
         dateRequestRepository.deleteByBoardMemberMemberNo(memberNo);
         boardRepository.deleteByMemberMemberNo(memberNo);
+        memberRegionRepository.deleteByMemberNo(memberNo);
 
         if (email != null) {
             emailVerificationRepository.deleteByEmail(email.trim().toLowerCase(Locale.ROOT));
@@ -396,6 +415,29 @@ public class MemberServiceImpl implements MemberService {
     // 만 19세 미만인지 (생년월일이 없으면 false)
     private boolean isUnderAge(LocalDate birthDate) {
         return birthDate != null && AgeUtil.age(birthDate, LocalDate.now(clock)) < MIN_SIGNUP_AGE;
+    }
+
+    // 활동 지역: 1~3개, 중복 없이, 목록에 있는 지역만
+    private List<Region> checkRegions(List<Long> regionIds) {
+        List<Long> ids = regionIds == null ? List.of() : regionIds.stream().distinct().toList();
+        if (ids.isEmpty() || ids.size() > MAX_REGIONS || ids.contains(null)) {
+            throw new MemberException("활동 지역을 1~3개 선택해 주세요.");
+        }
+        List<Region> regions = regionRepository.findAllById(ids);
+        if (regions.size() != ids.size()) {
+            throw new MemberException("선택할 수 없는 지역이 있어요.");
+        }
+        return regions;
+    }
+
+    // 지역 저장 + 응답에 바로 보이도록 회원 객체의 목록에도 추가
+    private void saveRegions(Member member, List<Region> regions) {
+        for (Region region : regions) {
+            MemberRegion memberRegion = new MemberRegion();
+            memberRegion.setMember(member);
+            memberRegion.setRegion(region);
+            member.getMemberRegions().add(memberRegionRepository.save(memberRegion));
+        }
     }
 
     private void saveAgreement(Member member, String type, String version, LocalDateTime now) {

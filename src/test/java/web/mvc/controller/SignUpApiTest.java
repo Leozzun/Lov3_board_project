@@ -18,6 +18,7 @@ import web.mvc.domain.MemberAgreement;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
 import web.mvc.repository.MemberRepository;
+import web.mvc.repository.RegionRepository;
 import web.mvc.service.EmailSender;
 
 import java.time.Clock;
@@ -60,6 +61,9 @@ class SignUpApiTest {
 
     @Autowired
     private MemberRepository memberRepository;
+
+    @Autowired
+    private RegionRepository regionRepository;
 
     @Autowired
     private MemberAgreementRepository memberAgreementRepository;
@@ -134,6 +138,7 @@ class SignUpApiTest {
         body.put("signupToken", token);
         body.put("gender", "MALE");
         body.put("birthDate", "2000-01-01");
+        body.put("regionIds", List.of(regionRepository.findAllByOrderBySortOrderAsc().get(0).getRegionId()));
         body.put("agreeTermsOfService", true);
         body.put("agreePrivacyCollection", true);
         body.put("agreeOverseasTransfer", true);

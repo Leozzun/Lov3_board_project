@@ -23,7 +23,9 @@ import web.mvc.repository.BoardRepository;
 import web.mvc.repository.DateRequestRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
+import web.mvc.repository.MemberRegionRepository;
 import web.mvc.repository.MemberRepository;
+import web.mvc.repository.RegionRepository;
 import web.mvc.repository.PlaceRepository;
 import web.mvc.service.EmailSender;
 import web.mvc.service.S3FileService;
@@ -67,12 +69,14 @@ class WithdrawApiTest {
     @Autowired private TestMembers testMembers;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private MemberRepository memberRepository;
+    @Autowired private RegionRepository regionRepository;
     @Autowired private MemberAgreementRepository memberAgreementRepository;
     @Autowired private EmailVerificationRepository emailVerificationRepository;
     @Autowired private BlockedEmailRepository blockedEmailRepository;
     @Autowired private BoardRepository boardRepository;
     @Autowired private PlaceRepository placeRepository;
     @Autowired private DateRequestRepository dateRequestRepository;
+    @Autowired private MemberRegionRepository memberRegionRepository;
 
     @MockBean private EmailSender emailSender;
     @MockBean private S3FileService s3FileService;
@@ -171,6 +175,7 @@ class WithdrawApiTest {
         body.put("signupToken", token);
         body.put("gender", "MALE");
         body.put("birthDate", "2000-01-01");
+        body.put("regionIds", List.of(regionRepository.findAllByOrderBySortOrderAsc().get(0).getRegionId()));
         body.put("agreeTermsOfService", true);
         body.put("agreePrivacyCollection", true);
         body.put("agreeOverseasTransfer", true);
@@ -202,6 +207,10 @@ class WithdrawApiTest {
         agreement.setAgreeDate(LocalDateTime.now());
         memberAgreementRepository.save(agreement);
         verification(me.getEmail());
+        web.mvc.domain.MemberRegion region = new web.mvc.domain.MemberRegion();
+        region.setMember(me);
+        region.setRegion(regionRepository.findAllByOrderBySortOrderAsc().get(0));
+        memberRegionRepository.save(region);
 
         Board myBoard = board(me);
         Board otherBoard = board(other);
@@ -223,6 +232,7 @@ class WithdrawApiTest {
         assertThat(passwordEncoder.matches("abcd1234", saved.getPwd())).isFalse();
 
         assertThat(memberAgreementRepository.findByMember_MemberNo(me.getMemberNo())).hasSize(1);
+        assertThat(memberRegionRepository.findAll()).noneMatch(r -> r.getMember().getMemberNo().equals(me.getMemberNo()));
         assertThat(emailVerificationRepository.findFirstByEmailOrderByVerificationIdDesc(me.getEmail())).isEmpty();
         assertThat(boardRepository.findById(myBoard.getBoardId())).isEmpty();       // 내 글 삭제
         assertThat(boardRepository.findById(otherBoard.getBoardId())).isPresent();  // 남의 글은 그대로
