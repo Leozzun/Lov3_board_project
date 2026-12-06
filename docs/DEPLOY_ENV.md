@@ -141,7 +141,9 @@ docker tag $U/jwt-app:latest $U/jwt-app:rollback && docker tag $U/lov3-frontend:
 docker run --rm -v $VOL:/data:ro amazon/aws-cli:2.40.4 s3 cp /data s3://lov3-uploads-47/prod/legacy/ --recursive --only-show-errors
 ```
 - `s3 sync`는 버킷 목록 조회(`ListBucket`) 권한이 필요한데 운영 역할에는 없음 → `cp --recursive`로 전부 다시 올림(약 36MB). 같은 파일은 덮어써서 결과는 같음.
-- 파일명은 볼륨에 있는 바이트 그대로 키가 됨(한글 NFC/NFD 그대로). 지금 운영에서 `/images/...`가 보이고 있다면 DB 값과 파일명 바이트가 이미 같다는 뜻.
+- 파일명은 볼륨에 있는 바이트 그대로 키가 됨(한글 NFC/NFD 그대로). **DB 값과 바이트가 다른 파일이 있을 수 있음** → 6-4에서 확인하고 6-4-0에서 보정.
+- 지금 운영에서 `/images/...` 사진이 보인다고 바이트가 같은 것은 아님. `WebMvcConfig`가 볼륨에서 못 찾으면 jar 안의 `static/images`(git에서 온 NFC 파일명)에서 응답하기 때문.
+  실제로 2026-12-06에 타임스탬프 없는 한글 샘플 사진 10개가 볼륨에는 NFD(자모 분리형), DB에는 NFC(완성형)라 볼륨 파일로는 키가 맞지 않았음.
 
 ### 6-4. 빠진 파일 0개 확인 (DB 값 ↔ S3 `prod/legacy/`)
 DB가 참조하는 파일명 목록 만들기:
@@ -151,32 +153,73 @@ printf "SELECT SUBSTRING(profile_img, 9) FROM member WHERE profile_img LIKE '/im
 ```
 docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa' < $BK/legacy-keys.sql > $BK/legacy-keys.txt && wc -l < $BK/legacy-keys.txt
 ```
-(2026-12-06 기준 15개) S3에 하나씩 있는지 확인:
+(2026-12-06 배포 시점 18개) S3에 하나씩 있는지 확인:
 ```
 docker run --rm -v $BK:/w:ro --entrypoint sh amazon/aws-cli:2.40.4 -c 'm=0; while IFS= read -r f; do aws s3api head-object --bucket lov3-uploads-47 --key "prod/legacy/$f" >/dev/null 2>&1 || { echo "MISSING: $f"; m=$((m+1)); }; done < /w/legacy-keys.txt; echo "missing=$m"'
 ```
-- **`missing=0`이 아니면 배포하지 않는다.** `MISSING:`으로 나온 파일명을 볼륨 파일명과 비교(한글 표기 차이 등).
+- **`missing=0`이 아니면 배포하지 않는다.** 한글 파일명이면 대부분 NFC/NFD 차이 → 6-4-0으로 보정 후 6-4 확인을 다시 실행.
+
+### 6-4-0. 한글 파일명 표기(NFC/NFD) 보정 — 6-4에서 missing이 나오면
+볼륨 파일 중 DB 값과 **바이트는 다르지만 NFC로 맞추면 같은 이름**인 파일을 찾아, DB 값 그대로의 이름으로 `$BK/fix/`에 복사한다.
+(이름이 이미 바이트까지 같은 파일은 건너뜀, 볼륨에 아예 없는 파일은 `NOT FOUND`로 표시)
+```
+docker run --rm -v $VOL:/data:ro -v $BK:/w python:3.12-alpine python3 -c '
+import os, shutil, unicodedata as u
+names = set(os.listdir("/data"))
+by_nfc = {u.normalize("NFC", f): f for f in names}
+os.makedirs("/w/fix", exist_ok=True)
+n = 0
+for key in open("/w/legacy-keys.txt", encoding="utf-8").read().splitlines():
+    if not key or key in names:
+        continue
+    src = by_nfc.get(u.normalize("NFC", key))
+    if src:
+        shutil.copy2(os.path.join("/data", src), os.path.join("/w/fix", key))
+        n += 1
+        print("fix:", key)
+    else:
+        print("NOT FOUND:", key)
+print("fixed =", n)'
+```
+→ `fix: <파일명>` 줄과 `fixed = <개수>`. `NOT FOUND`가 있으면 배포하지 않고 원인 확인.
+보정한 파일을 DB 값 그대로의 키로 올리기:
+```
+docker run --rm -v $BK/fix:/fix:ro amazon/aws-cli:2.40.4 s3 cp /fix s3://lov3-uploads-47/prod/legacy/ --recursive --only-show-errors
+```
+그다음 6-4의 확인 명령(`missing=`)을 다시 실행해서 `missing=0` 확인.
+- 이 명령은 macOS에서 시험할 때 파일 존재 확인(`os.path.exists`)이 NFC/NFD를 같은 이름으로 취급해 결과가 달랐음 → 디렉터리 목록과 바이트 비교(`key in names`)로 작성.
 
 ### 6-4-1. 호스트 Nginx 업로드 크기 한도 (한 번만)
 Nginx 기본 한도는 1MB라서, 설정이 없으면 1MB 넘는 사진이 백엔드에 닿기 전에 막힌다(413 HTML).
 백엔드 multipart 요청 한도(12MB)와 같게 맞춘다. 프론트 컨테이너 Nginx(`frontend/nginx.conf`)는 이번 배포로 12M이 적용됨.
 
-현재 값 확인 (아무것도 안 나오면 기본값 1m):
-```
-sudo nginx -T 2>/dev/null | grep -n "client_max_body_size"
-```
-도메인 server 블록이 있는 설정 파일 찾기:
-```
-sudo grep -rln "server_name" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null
-```
-그 파일의 `listen 443 ssl` server 블록 안에 한 줄 추가: `client_max_body_size 12M;`
-문법 확인 후 무중단 반영:
-```
-sudo nginx -t && sudo systemctl reload nginx
-```
+요청 흐름: 브라우저 → **호스트 Nginx**(80/443, Let's Encrypt) → **프론트 컨테이너 Nginx**(호스트 8080 → 컨테이너 80) → 백엔드(8087).
+두 Nginx 모두 한도가 있어야 함. 프론트 컨테이너 쪽은 `frontend/nginx.conf`로 배포되고, 호스트 쪽은 EC2에서 직접 설정.
 
-### 6-5. 배포 직전: 6-3 업로드와 6-4 확인을 한 번 더
-6-1 이후 사용자가 새로 올린 사진이 있을 수 있으므로, 배포 요청 직전에 6-3 → 6-4를 다시 실행하고 `missing=0`을 확인한 뒤 main 머지·배포.
+실제로 적용된 설정 전체를 보고(`nginx -T`), 어느 파일의 어느 server 블록인지와 현재 한도를 확인:
+```
+sudo nginx -T 2>/dev/null | grep -nE "^# configuration file|server_name|listen|client_max_body_size"
+```
+- `# configuration file /etc/nginx/sites-enabled/default:` 아래에 `listen 443 ssl`과 도메인 `server_name`이 보이면 그 파일이 대상.
+- `client_max_body_size`가 안 보이면 기본값 1m.
+- `sites-enabled/default`는 `sites-available/default`를 가리키는 심볼릭 링크라서 `grep -rl`로는 못 찾을 수 있음 → 위처럼 `nginx -T`로 찾는다. 실제 파일 확인: `readlink -f /etc/nginx/sites-enabled/default`
+
+백업 후, `listen 443 ssl`이 있는 server 블록 안에 `client_max_body_size 12M;` 한 줄 추가:
+```
+sudo cp "$(readlink -f /etc/nginx/sites-enabled/default)" $BK/nginx-default.bak && sudo nano "$(readlink -f /etc/nginx/sites-enabled/default)"
+```
+문법 확인 후 무중단 반영, 반영 확인:
+```
+sudo nginx -t && sudo systemctl reload nginx && sudo nginx -T 2>/dev/null | grep -n "client_max_body_size"
+```
+- 2026-12-06 적용 완료 (호스트 443 블록, 백업 `$BK/nginx-default.bak`).
+
+### 6-5. 배포 직전: 6-3 → 6-4 → (missing이 있으면) 6-4-0 → 6-4를 한 번 더
+6-1 이후 사용자가 새로 올린 사진이 있을 수 있으므로, 배포 요청 직전에 다시 실행한다.
+1. 6-3 볼륨 업로드
+2. 6-4 목록 다시 만들기(`legacy-keys.txt`) + 확인
+3. missing이 있으면 6-4-0 보정 (`$BK/fix`를 지우고 다시: `rm -rf $BK/fix`) → 업로드 → 6-4 확인
+4. `missing=0`이면 main 머지·배포
 
 ### 6-6. 배포 후 확인
 Flyway V2 적용:
