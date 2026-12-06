@@ -22,7 +22,7 @@
 - [x] Flyway 도입, 운영 DB의 현재 스키마를 baseline으로
 - [x] 관리자 API 경로 규칙(백엔드 `/admin/**`, 프론트에서는 `/api/admin/**`)과 Security 설정(PATCH 포함), 일반 사용자 403 테스트. `GET /boards/my`가 비로그인 허용이라 500 나는 문제도 같이 수정
 - [x] S3 업로드 모듈 (업로드, 삭제, 비공개 경로 지원). 버킷·자격 증명은 사용자 확인
-- [ ] 기존 사진 S3 이전: 업로드 API를 S3로 교체, 기존 `/images/...` 파일 이전과 DB URL 갱신
+- [x] 기존 사진 S3 이전: 업로드 API를 S3로 교체, 기존 `/images/...` 파일 이전과 DB URL 갱신
 - [ ] `src/main/resources/static/images` git 추적 제거 + `.gitignore` (S3 이전 후. 먼저 빼면 운영 jar에서 기존 장소 사진이 사라짐)
 - [x] 공통 오류 응답 형식 확인 (기존 것이 있으면 재사용)
 - [x] `_reference/`를 `.gitignore`에 추가
@@ -130,3 +130,4 @@
 - 2026-12-06 2단계 S3 모듈: AWS SDK v2(2.57.13) `S3Config`·`S3FileService`(업로드·서명 URL 1시간·삭제), 파일 시그니처로 jpg/png/webp 판별, 10MB 제한, 키 `{dev|prod}/{dir}/{UUID}.{ext}`. Spring Boot의 httpclient5 버전이 낮아 5.6.4/5.4.3으로 올림. 단위 7개 + 실제 S3 확인(dev/) 통과, 테스트 28/28
 - 2026-12-06 2단계 사진 S3 전환(코드): DB에는 dev/·prod/ 없는 S3 키 저장, 응답은 서명 URL + 수정용 `placeImgKey`·`profileImgKey`, 새 사진은 업로드 키만 허용. 업로드 API S3로 교체, `V2__image_path_to_s3_key.sql`. 로컬 16개 dev/legacy/ 이전·누락 0. 한글 파일명 NFC/NFD 혼재 확인(바이트 그대로 키로 사용). V2·롤백 SQL 왕복 검증. 테스트 35/35 + S3 실제 2/2. 운영 이전은 `docs/DEPLOY_ENV.md` 6장 절차로 진행 예정
 - 2026-12-06 2단계 업로드 보완: PNG 실패는 서버 재현 안 됨(9MB PNG 정상, 10MB 초과만 거부) → 프론트가 이유를 가려서 생긴 혼동. 10MB 제한은 S3FileService 400으로 일원화(Tomcat 413은 연결을 끊어 브라우저가 이유를 못 받음), multipart 11/12MB는 안전장치, Nginx 12M. HEIC 안내, 프론트 사전 검사·서버 메시지 표시·accept. 롤백 절차에 V2 기록 삭제 확인 추가. 테스트 39/39
+- 2026-12-06 2단계 사진 S3 운영 반영: 백업(DB 덤프·볼륨 tar) → prod/legacy/ 업로드 → 한글 샘플 10개 NFC/NFD 보정 → missing=0 → 배포. V2 적용(images_left 0), 서명 URL 200, 권한 오류 없음, 화면·업로드(1MB 이상) 정상. 호스트 Nginx 12M 적용
