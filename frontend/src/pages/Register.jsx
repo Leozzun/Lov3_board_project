@@ -13,11 +13,17 @@ const AGREEMENTS = [
   { key: 'agreeOverseasTransfer', title: '개인정보 국외 이전 동의 (필수)', summary: 'AI 기능 이용 시 자기소개 등 일부 정보가 미국 소재 서버(AWS)에서 처리될 수 있습니다.' },
 ]
 
-// 만 19세가 되는 생년월일의 최대값 (yyyy-MM-dd)
+// 만 19세가 되는 생년월일의 최대값 (yyyy-MM-dd, 사용자 PC의 로컬 날짜 기준)
+// toISOString()은 UTC라 한국 새벽(00~09시)에 하루 어긋나므로 쓰지 않음
+// 2월 29일 → 19년 전 2월 28일 (서버 LocalDate.minusYears와 같게 말일로 맞춤)
 function maxBirthDate() {
-  const d = new Date()
-  d.setFullYear(d.getFullYear() - 19)
-  return d.toISOString().slice(0, 10)
+  const today = new Date()
+  const year = today.getFullYear() - 19
+  const month = today.getMonth()
+  const lastDay = new Date(year, month + 1, 0).getDate()
+  const day = Math.min(today.getDate(), lastDay)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${year}-${pad(month + 1)}-${pad(day)}`
 }
 
 const linkButtonStyle = {
