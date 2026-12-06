@@ -60,14 +60,15 @@ class S3FileServiceIntegrationTest {
 
         String key = s3FileService.upload(new MockMultipartFile("file", "it.png", "image/png", png), "test");
         try {
-            assertThat(key).startsWith("test/").endsWith(".png");
+            assertThat(key).startsWith("test/").endsWith(".jpg");
 
             // 서명 URL로는 받아짐
             String signedUrl = s3FileService.getUrl(key);
             HttpResponse<byte[]> res = httpClient.send(HttpRequest.newBuilder(URI.create(signedUrl)).GET().build(),
                     HttpResponse.BodyHandlers.ofByteArray());
             assertThat(res.statusCode()).isEqualTo(200);
-            assertThat(res.body()).isEqualTo(png);
+            assertThat(res.headers().firstValue("Content-Type")).hasValue("image/jpeg");
+            assertThat(ImageIO.read(new java.io.ByteArrayInputStream(res.body())).getWidth()).isEqualTo(1);
 
             // 서명 없는 주소로는 막힘 (비공개 버킷)
             String plainUrl = "https://" + bucket + ".s3." + region + ".amazonaws.com/" + prefix + "/" + key;

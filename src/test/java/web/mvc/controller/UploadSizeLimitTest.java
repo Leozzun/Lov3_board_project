@@ -21,6 +21,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
+import web.mvc.support.TestImages;
 import web.mvc.support.TestMembers;
 
 import java.net.URL;
@@ -69,12 +70,15 @@ class UploadSizeLimitTest {
     }
 
     private ResponseEntity<String> uploadPng(int size) {
+        byte[] content = new byte[size];
+        System.arraycopy(PNG_SIGNATURE, 0, content, 0, PNG_SIGNATURE.length);
+        return upload(content);
+    }
+
+    private ResponseEntity<String> upload(byte[] content) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         headers.set("Authorization", testMembers.bearer("ROLE_USER"));   // 실제 회원 (JWTFilter가 DB에서 확인)
-
-        byte[] content = new byte[size];
-        System.arraycopy(PNG_SIGNATURE, 0, content, 0, PNG_SIGNATURE.length);
 
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
         body.add("file", new ByteArrayResource(content) {
@@ -89,10 +93,14 @@ class UploadSizeLimitTest {
 
     @Test
     void 십MB_이하_PNG는_업로드된다() {
-        ResponseEntity<String> res = uploadPng(10 * MB - 1024);
+        // 10MB에 가까운 진짜 PNG (무작위 픽셀이라 압축이 거의 안 됨)
+        byte[] png = TestImages.noisePng(1800, 1800);
+        assertThat(png.length).isBetween(9 * MB, 10 * MB - 1024);
+
+        ResponseEntity<String> res = upload(png);
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(res.getBody()).contains("\"imageKey\":\"profile/").contains(".png\"");
+        assertThat(res.getBody()).contains("\"imageKey\":\"profile/").contains(".jpg\"");
     }
 
     @Test

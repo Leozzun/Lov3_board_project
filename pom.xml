@@ -101,6 +101,28 @@
             <artifactId>s3</artifactId>
         </dependency>
 
+        <!-- 사진 처리: 리사이즈(Thumbnailator), WebP·CMYK JPEG 읽기(TwelveMonkeys), 회전 정보 읽기(metadata-extractor) -->
+        <dependency>
+            <groupId>net.coobird</groupId>
+            <artifactId>thumbnailator</artifactId>
+            <version>0.4.21</version>
+        </dependency>
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>3.15.3</version>
+        </dependency>
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-jpeg</artifactId>
+            <version>3.15.3</version>
+        </dependency>
+        <dependency>
+            <groupId>com.drewnoakes</groupId>
+            <artifactId>metadata-extractor</artifactId>
+            <version>2.22.0</version>
+        </dependency>
+
         <!-- Lombok (getter/setter 자동 생성) -->
         <dependency>
             <groupId>org.projectlombok</groupId>

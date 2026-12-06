@@ -11,6 +11,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import web.mvc.exception.FileException;
+import web.mvc.image.ImageProcessor;
 import web.mvc.service.S3FileService;
 
 import java.io.IOException;
@@ -18,6 +19,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -33,23 +35,29 @@ public class S3FileServiceImpl implements S3FileService {
 
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;   // 10MB
 
+    // 처리(리사이즈·메타데이터 제거)를 마친 객체 표시. 기존 사진 재처리 때 이미 처리한 객체는 건너뜀
+    public static final String PROCESSED_METADATA_KEY = "lov3-processed";
+
     // upload()가 만드는 키의 파일명 부분: UUID.확장자
     private static final Pattern UPLOADED_FILE_NAME =
             Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp)");
 
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
+    private final ImageProcessor imageProcessor;
     private final String bucket;
     private final String prefix;
     private final Duration urlExpiration;
 
     public S3FileServiceImpl(S3Client s3Client,
                              S3Presigner s3Presigner,
+                             ImageProcessor imageProcessor,
                              @Value("${aws.s3.bucket}") String bucket,
                              @Value("${aws.s3.prefix}") String prefix,
                              @Value("${aws.s3.url-expiration-minutes}") long urlExpirationMinutes) {
         this.s3Client = s3Client;
         this.s3Presigner = s3Presigner;
+        this.imageProcessor = imageProcessor;
         this.bucket = bucket;
         this.prefix = prefix;
         this.urlExpiration = Duration.ofMinutes(urlExpirationMinutes);
@@ -65,22 +73,26 @@ public class S3FileServiceImpl implements S3FileService {
             throw new FileException("파일은 10MB 이하만 올릴 수 있습니다.");
         }
 
-        // 확장자·Content-Type은 클라이언트가 바꿀 수 있으므로 파일 앞부분으로 실제 형식 확인
-        ImageType type = detectImageType(file);
+        // 확장자·Content-Type은 클라이언트가 바꿀 수 있으므로 파일 앞부분으로 실제 형식 확인 (허용 형식만 통과)
+        detectImageType(file);
 
-        String key = dir + "/" + UUID.randomUUID() + "." + type.extension;
+        // 리사이즈·회전 반영·메타데이터 제거 후 항상 JPEG로 저장
+        byte[] processed;
+        try {
+            processed = imageProcessor.toJpeg(file.getBytes());
+        } catch (IOException e) {
+            throw new FileException("파일을 읽을 수 없습니다.");
+        }
+
+        String key = dir + "/" + UUID.randomUUID() + ".jpg";
 
         PutObjectRequest request = PutObjectRequest.builder()
                 .bucket(bucket)
                 .key(s3Key(key))
-                .contentType(type.contentType)
+                .contentType("image/jpeg")
+                .metadata(Map.of(PROCESSED_METADATA_KEY, "1"))
                 .build();
-
-        try (InputStream in = file.getInputStream()) {
-            s3Client.putObject(request, RequestBody.fromInputStream(in, file.getSize()));
-        } catch (IOException e) {
-            throw new FileException("파일을 읽을 수 없습니다.");
-        }
+        s3Client.putObject(request, RequestBody.fromBytes(processed));
 
         return key;
     }

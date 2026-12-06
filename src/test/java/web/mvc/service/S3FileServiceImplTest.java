@@ -9,6 +9,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import web.mvc.exception.FileException;
+import web.mvc.image.ImageProcessor;
+import web.mvc.support.TestImages;
 import web.mvc.service.impl.S3FileServiceImpl;
 
 import java.nio.charset.StandardCharsets;
@@ -21,12 +23,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-// 실제 S3 없이 파일 검증과 저장 키 형식만 확인 (S3Client는 Mock)
+// 실제 S3 없이 파일 검증과 저장 키 형식만 확인 (S3Client는 Mock, 사진 처리는 실제 ImageProcessor)
 class S3FileServiceImplTest {
 
-    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0x10, 'J', 'F', 'I', 'F', 0, 1};
-    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
-    private static final byte[] WEBP = "RIFF\0\0\0\0WEBPVP8 ".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] JPEG = TestImages.jpeg(40, 30);
+    private static final byte[] PNG = TestImages.png(40, 30);
+    private static final byte[] WEBP = TestImages.resource("sample-1600x800.webp");
     private static final byte[] GIF = "GIF89a\0\0\0\0\0\0".getBytes(StandardCharsets.US_ASCII);
 
     private S3Client s3Client;
@@ -35,7 +37,7 @@ class S3FileServiceImplTest {
     @BeforeEach
     void setUp() {
         s3Client = mock(S3Client.class);
-        s3FileService = new S3FileServiceImpl(s3Client, mock(S3Presigner.class), "test-bucket", "dev", 60);
+        s3FileService = new S3FileServiceImpl(s3Client, mock(S3Presigner.class), new ImageProcessor(2, 1), "test-bucket", "dev", 60);
     }
 
     private MockMultipartFile file(String name, String contentType, byte[] content) {
@@ -58,13 +60,15 @@ class S3FileServiceImplTest {
         assertThat(put.bucket()).isEqualTo("test-bucket");
         assertThat(put.key()).isEqualTo("dev/" + key);
         assertThat(put.contentType()).isEqualTo("image/jpeg");
+        assertThat(put.metadata()).containsEntry(S3FileServiceImpl.PROCESSED_METADATA_KEY, "1");
     }
 
     @Test
-    void png와_webp도_허용되고_확장자는_실제_형식을_따른다() {
+    void png와_webp도_허용되고_JPEG로_저장된다() {
         // 원래 파일명 확장자와 상관없이 실제 형식으로 저장
-        assertThat(s3FileService.upload(file("a.jpg", "image/jpeg", PNG), "place")).endsWith(".png");
-        assertThat(s3FileService.upload(file("b.png", "image/png", WEBP), "place")).endsWith(".webp");
+        // png·webp도 처리 후 항상 JPEG로 저장
+        assertThat(s3FileService.upload(file("a.png", "image/png", PNG), "place")).endsWith(".jpg");
+        assertThat(s3FileService.upload(file("b.webp", "image/webp", WEBP), "place")).endsWith(".jpg");
     }
 
     @Test
