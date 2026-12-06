@@ -273,3 +273,40 @@ docker tag $U/jwt-app:rollback $U/jwt-app:latest && docker tag $U/lov3-frontend:
   gunzip -c $BK/jpa-full.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa'
   ```
   덤프에는 테이블마다 `DROP TABLE` + 데이터가 들어 있어서 `flyway_schema_history`도 6-1 시점(V1 BASELINE만)으로 돌아감 → V2 기록이 따로 남지 않음. 복원 후에도 ①-확인으로 V1 한 줄인지 확인.
+
+---
+
+## 7. 2-7 배포 후 정리 (로컬 사진 경로 제거)
+
+2-7부터 백엔드는 `/app/images` 볼륨을 쓰지 않는다(compose에서 마운트 제거). **2-6 이전 버전으로의 롤백(6-7)은 더 이상 불가** — 예전 코드는 이 볼륨 마운트가 있어야 사진을 보여줌.
+
+### 7-1. 배포 확인
+```
+docker inspect backend --format '{{range .Mounts}}{{.Name}} {{end}}'
+```
+→ 아무것도 안 나와야 함 (`upload-images` 연결 해제)
+```
+curl -s -o /dev/null -w "%{http_code}\n" localhost:8087/images/test.jpg
+```
+→ `401` (경로 자체가 없어서 로그인 필요 응답. 예전처럼 파일을 주지 않음)
+사이트: 장소·프로필 사진이 지금처럼 보이는지(S3 서명 URL), 사진 업로드가 되는지.
+
+### 7-2. 롤백용 이미지 삭제 (7-1 확인 후)
+6-0의 `U` 변수가 필요 (`U=$(grep DOCKER_USERNAME $D/.env | cut -d= -f2)`):
+```
+docker images | grep rollback
+```
+```
+docker image rm $U/jwt-app:rollback $U/lov3-frontend:rollback && docker image prune -f && df -h /
+```
+- `rm`은 태그만 떼고, 다른 태그가 없는 이미지 데이터는 `prune`이 지움.
+
+### 7-3. 예전 업로드 볼륨 삭제 — 3단계 시작할 때 (지금은 하지 않음)
+사본이 남아 있는지 먼저 확인:
+```
+ls -lh ~/backup/*/upload-images.tgz
+```
+```
+VOL=$(docker volume ls -q | grep upload-images) && echo $VOL && docker volume rm $VOL
+```
+- 컨테이너에 연결돼 있으면 `volume is in use` 오류가 나며 지워지지 않음 → 7-1에서 연결 해제를 먼저 확인.

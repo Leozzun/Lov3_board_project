@@ -18,8 +18,6 @@ services:
     container_name: backend
     ports:
       - "8087:8087"
-    volumes:
-      - upload-images:/app/images
     environment:
       SPRING_JWT_SECRET: ${SPRING_JWT_SECRET}
       MYSQL_URL: ${MYSQL_URL}
@@ -45,7 +43,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  upload-images:
   mysql-data:                            # DB 데이터 영구 보존
 
 networks:

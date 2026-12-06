@@ -10,10 +10,6 @@ export default defineConfig({
         target: 'http://localhost:8087',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, '')
-      },
-      '/images': {
-        target: 'http://localhost:8087',
-        changeOrigin: true,
       }
     }
   }

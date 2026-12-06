@@ -16,6 +16,7 @@ import java.util.List;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // URL별 접근 권한 확인 (서비스는 Mock이라 DB 데이터와 무관)
@@ -81,6 +82,17 @@ class SecurityAccessTest {
 
         mockMvc.perform(get("/boards/my").header("Authorization", bearer("ROLE_USER")))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void 예전_로컬_사진_경로는_더_이상_제공하지_않는다() throws Exception {
+        // 2-7: /images/** 매핑 제거 (사진은 S3 서명 URL로만 제공)
+        mockMvc.perform(get("/images/피크닉.jpg"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/images/피크닉.jpg").header("Authorization", bearer("ROLE_USER")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("NOT_FOUND"));
     }
 
     @Test

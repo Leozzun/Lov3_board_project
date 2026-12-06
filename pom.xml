@@ -131,6 +131,16 @@
     </dependencies>
 
     <build>
+        <!-- 예전 로컬 업로드 사진(static/images)은 git에서 빠졌지만 개발자 PC에 남아 있을 수 있음
+             → 빌드 결과물(jar)에 들어가 /images/** 로 다시 제공되지 않도록 제외 (사진은 S3로만 제공) -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes>
+                    <exclude>static/images/**</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

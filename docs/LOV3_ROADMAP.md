@@ -23,7 +23,7 @@
 - [x] 관리자 API 경로 규칙(백엔드 `/admin/**`, 프론트에서는 `/api/admin/**`)과 Security 설정(PATCH 포함), 일반 사용자 403 테스트. `GET /boards/my`가 비로그인 허용이라 500 나는 문제도 같이 수정
 - [x] S3 업로드 모듈 (업로드, 삭제, 비공개 경로 지원). 버킷·자격 증명은 사용자 확인
 - [x] 기존 사진 S3 이전: 업로드 API를 S3로 교체, 기존 `/images/...` 파일 이전과 DB URL 갱신
-- [ ] `src/main/resources/static/images` git 추적 제거 + `.gitignore` (S3 이전 후. 먼저 빼면 운영 jar에서 기존 장소 사진이 사라짐)
+- [x] `src/main/resources/static/images` git 추적 제거 + `.gitignore` (S3 이전 후. 먼저 빼면 운영 jar에서 기존 장소 사진이 사라짐)
 - [x] 공통 오류 응답 형식 확인 (기존 것이 있으면 재사용)
 - [x] `_reference/`를 `.gitignore`에 추가
 
@@ -31,6 +31,7 @@
 - [ ] 이메일 인증 코드 발송·검증 (발송 수단 사용자 확인)
 - [ ] 가입 입력 확장: 성별, 생년월일(`birth_date`, 만 19세 미만 거부), 약관 동의 기록. `name` 컬럼은 유지하고 화면에서 "닉네임"으로 표시
 - [ ] 기존 회원: `birth_date`가 없으면 다음 로그인 때 입력받기
+- [ ] 시작 전 정리: EC2의 예전 업로드 볼륨(`<프로젝트>_upload-images`) 삭제 — 2-7에서 컨테이너 연결만 끊고 남겨둠. 사본: `~/backup/<날짜>/upload-images.tgz`, S3 `prod/legacy/`. 명령은 `docs/DEPLOY_ENV.md` 7장
 - [ ] 탈퇴 시 개인정보 삭제 (S3 프로필 사진 삭제 포함) [미확정: `legacy/` 프로필 사진도 지울지 — 사진 교체 때는 `legacy/` 제외]
 
 ## 4. 지역과 프로필 확장 (SPEC 2)
@@ -131,3 +132,4 @@
 - 2026-12-06 2단계 사진 S3 전환(코드): DB에는 dev/·prod/ 없는 S3 키 저장, 응답은 서명 URL + 수정용 `placeImgKey`·`profileImgKey`, 새 사진은 업로드 키만 허용. 업로드 API S3로 교체, `V2__image_path_to_s3_key.sql`. 로컬 16개 dev/legacy/ 이전·누락 0. 한글 파일명 NFC/NFD 혼재 확인(바이트 그대로 키로 사용). V2·롤백 SQL 왕복 검증. 테스트 35/35 + S3 실제 2/2. 운영 이전은 `docs/DEPLOY_ENV.md` 6장 절차로 진행 예정
 - 2026-12-06 2단계 업로드 보완: PNG 실패는 서버 재현 안 됨(9MB PNG 정상, 10MB 초과만 거부) → 프론트가 이유를 가려서 생긴 혼동. 10MB 제한은 S3FileService 400으로 일원화(Tomcat 413은 연결을 끊어 브라우저가 이유를 못 받음), multipart 11/12MB는 안전장치, Nginx 12M. HEIC 안내, 프론트 사전 검사·서버 메시지 표시·accept. 롤백 절차에 V2 기록 삭제 확인 추가. 테스트 39/39
 - 2026-12-06 2단계 사진 S3 운영 반영: 백업(DB 덤프·볼륨 tar) → prod/legacy/ 업로드 → 한글 샘플 10개 NFC/NFD 보정 → missing=0 → 배포. V2 적용(images_left 0), 서명 URL 200, 권한 오류 없음, 화면·업로드(1MB 이상) 정상. 호스트 Nginx 12M 적용
+- 2026-12-06 2단계 로컬 사진 경로 정리: `WebMvcConfig`(/images/** 매핑)·`file.upload-dir`·Security `/images/**` 허용·프론트 Nginx `/images/`·Vite 프록시 제거, compose에서 `upload-images` 마운트 제거(EC2 볼륨은 3단계에서 삭제), `static/images` git 추적 해제(로컬 파일 유지) + pom에서 빌드 제외(로컬 jar에 남아 /images/**로 제공되던 문제, jar 104→68MB). 테스트 40/40. 2-6 롤백 기간 종료
