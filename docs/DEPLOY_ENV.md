@@ -327,6 +327,8 @@ sudo nginx -T 2>/dev/null | grep -nE "^# configuration file|listen|proxy_pass|X-
 ```
 - 443 server 블록의 `proxy_pass http://...:8080` 근처에 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`가 있으면 됨.
 - 없으면 그 `location` 안에 위 한 줄 추가 → `sudo nginx -t && sudo systemctl reload nginx` (6-4-1과 같은 파일)
+- 2026-12-06 확인: 443 블록 location에 이미 있음(`proxy_pass` 바로 아래). 추가 작업 없음.
+- IP 제한 횟수는 `application.properties`의 `email-verification.ip-hourly-limit`(기본 30), `email-verification.ip-daily-limit`(기본 100). 바꾸려면 값 수정 후 재배포.
 
 ### 8-2. 배포 후
 백엔드가 메일 설정을 받고 떴는지 (`MAIL_USERNAME`이 없으면 `Could not resolve placeholder 'MAIL_USERNAME'`로 시작 실패):
@@ -340,11 +342,16 @@ curl -s -X POST localhost:8087/members/email-verifications -H "Content-Type: app
 ```
 → `{"message":"인증 코드를 보냈어요..."}` + 메일 도착. 실패하면 `docker logs backend 2>&1 | grep -A3 "인증 메일 발송 실패"`
 (Gmail 앱 비밀번호가 틀리면 `AuthenticationFailedException`)
-사용자 IP가 제대로 기록되는지 — 사이트(브라우저)에서 한 번 발송한 뒤:
+사용자 IP가 제대로 기록되는지 — **내 공인 IP와 백엔드에 기록된 IP 비교**:
+1. 내 맥(브라우저를 쓰는 PC)에서 내 공인 IP 확인: `curl -s https://checkip.amazonaws.com`
+2. 같은 PC의 브라우저에서 인증 코드를 보냄 (3-2 가입 화면 전이면 브라우저 개발자도구 Console에서:
+   `fetch('/api/members/email-verifications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'본인메일@example.com'})}).then(r=>r.json()).then(console.log)`)
+3. EC2에서 기록된 IP 확인:
 ```
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT request_ip, reg_date FROM email_verification ORDER BY verification_id DESC LIMIT 3;"'
 ```
-→ 브라우저로 보낸 행의 `request_ip`가 내 공인 IP(`172.`·`10.`·`127.` 아님)면 정상. 위 curl로 보낸 행은 서버 안에서 보낸 것이라 내부 IP로 찍히는 게 정상.
+→ 브라우저로 보낸 행의 `request_ip`가 1번의 공인 IP와 **같으면 정상**. `172.`·`10.`·`127.`로 시작하면 진짜 IP를 못 찾은 것(8-1 확인).
+   EC2 안에서 curl로 보낸 행은 서버 안에서 보낸 것이라 내부 IP(`127.0.0.1` 등)로 찍히는 게 정상.
 ```
 docker logs backend 2>&1 | grep "IP 제한을 건너뜀" | tail -3
 ```

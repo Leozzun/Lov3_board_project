@@ -39,8 +39,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 이메일 인증 API (로컬 MySQL 사용, 메일·시계는 Mock)
  * 시도 횟수가 실제로 커밋되는지 보려고 테스트에 @Transactional을 쓰지 않고, 만든 데이터는 @AfterEach에서 지움
+ * IP 제한은 설정값대로 동작하는지 보려고 작은 값(1시간 3번, 24시간 5번)으로 덮어씀
  */
-@SpringBootTest
+@SpringBootTest(properties = {"email-verification.ip-hourly-limit=3", "email-verification.ip-daily-limit=5"})
 @AutoConfigureMockMvc
 class EmailVerificationApiTest {
 
@@ -169,9 +170,9 @@ class EmailVerificationApiTest {
     }
 
     @Test
-    void 같은_IP는_이메일을_바꿔도_1시간에_10번까지() throws Exception {
+    void 같은_IP는_이메일을_바꿔도_설정한_1시간_횟수까지() throws Exception {
         String ip = publicIp();
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 3; i++) {
             send(newEmail(), ip).andExpect(status().isOk());
         }
 
@@ -184,11 +185,11 @@ class EmailVerificationApiTest {
     }
 
     @Test
-    void 같은_IP는_24시간에_30번까지() throws Exception {
+    void 같은_IP는_설정한_24시간_횟수까지() throws Exception {
         String ip = publicIp();
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < 5; i++) {
             send(newEmail(), ip).andExpect(status().isOk());
-            at(now.plusMinutes(7));   // 1시간에 10번 제한에는 걸리지 않게 간격을 둠
+            at(now.plusMinutes(25));   // 1시간 제한(3번)에는 걸리지 않게 간격을 둠
         }
 
         send(newEmail(), ip).andExpect(status().isTooManyRequests());
@@ -196,7 +197,7 @@ class EmailVerificationApiTest {
 
     @Test
     void 내부망_IP는_진짜_사용자_IP가_아니므로_IP_제한을_건너뛴다() throws Exception {
-        for (int i = 0; i < 11; i++) {
+        for (int i = 0; i < 6; i++) {   // 1시간·24시간 제한보다 많이
             send(newEmail(), "172.18.0.3").andExpect(status().isOk());
         }
     }

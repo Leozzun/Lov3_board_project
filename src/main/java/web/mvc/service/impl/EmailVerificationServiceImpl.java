@@ -2,6 +2,7 @@ package web.mvc.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
@@ -28,7 +29,7 @@ import java.util.regex.Pattern;
  * 가입 이메일 인증 코드
  * - 6자리 숫자, 10분 유효, 가장 최근에 보낸 코드만 유효
  * - 같은 이메일: 1분에 1번, 24시간에 5번까지
- * - 같은 IP: 1시간에 10번, 24시간에 30번까지 (이메일을 바꿔가며 보내는 남용 방지)
+ * - 같은 IP: 1시간·24시간 횟수 제한 (이메일을 바꿔가며 보내는 남용 방지). 횟수는 application.properties의 email-verification.*
  * - 틀린 코드는 5번까지. 넘으면 코드를 다시 받아야 함
  * - 이미 가입된 이메일이어도 똑같이 발송 (가입 여부를 알려주지 않음)
  */
@@ -41,8 +42,6 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     private static final int CODE_VALID_MINUTES = 10;
     private static final int RESEND_INTERVAL_SECONDS = 60;
     private static final int EMAIL_DAILY_LIMIT = 5;
-    private static final int IP_HOURLY_LIMIT = 10;
-    private static final int IP_DAILY_LIMIT = 30;
     private static final int MAX_ATTEMPTS = 5;
     private static final int EMAIL_MAX_LENGTH = 50;   // member.email 컬럼 길이
 
@@ -51,6 +50,12 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     private final EmailVerificationRepository emailVerificationRepository;
     private final EmailSender emailSender;
     private final Clock clock;
+
+    @Value("${email-verification.ip-hourly-limit}")
+    private int ipHourlyLimit;
+
+    @Value("${email-verification.ip-daily-limit}")
+    private int ipDailyLimit;
 
     private final SecureRandom random = new SecureRandom();
 
@@ -76,8 +81,8 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
 
         // 3. 같은 IP 횟수 (진짜 사용자 IP를 알 때만. 내부망 IP면 모든 사용자가 같은 IP로 보여서 건너뜀)
         if (isPublicIp(requestIp)) {
-            if (emailVerificationRepository.countByRequestIpAndRegDateAfter(requestIp, now.minusHours(1)) >= IP_HOURLY_LIMIT
-                    || emailVerificationRepository.countByRequestIpAndRegDateAfter(requestIp, now.minusDays(1)) >= IP_DAILY_LIMIT) {
+            if (emailVerificationRepository.countByRequestIpAndRegDateAfter(requestIp, now.minusHours(1)) >= ipHourlyLimit
+                    || emailVerificationRepository.countByRequestIpAndRegDateAfter(requestIp, now.minusDays(1)) >= ipDailyLimit) {
                 throw new EmailVerificationException("인증 코드 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",
                         HttpStatus.TOO_MANY_REQUESTS);
             }

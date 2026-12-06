@@ -136,3 +136,4 @@
 - 2026-12-06 2단계 완료: 운영 확인(백엔드 볼륨 연결 없음, /images/** 401, 사진 표시·업로드 정상), 2-6 롤백용 이미지 삭제(디스크 여유 12GB)
 - 2026-12-06 3단계 시작 전 정리: EC2 upload-images 볼륨 삭제(사용자, 백업 tar 확인)
 - 2026-12-06 3-1 이메일 인증: `V3__email_verification.sql`, 발송·확인 API(`/members/email-verifications`, `/verify`), 6자리·10분·SHA-256 해시 저장, 이메일 1분/24시간 5회, IP 1시간 10회/24시간 30회(내부망 IP면 건너뜀+경고), 틀린 코드 5회, 가입 여부 비노출. 운영 Gmail SMTP·dev 로그 출력, 진짜 IP는 X-Forwarded-For(native). 시도 횟수가 예외 롤백으로 저장 안 되던 문제 수정(noRollbackFor). 테스트 54/54
+- 2026-12-06 3-1 보완: IP 발송 제한을 설정값(`email-verification.ip-hourly-limit`/`ip-daily-limit`)으로 분리, 기본 1시간 30회·24시간 100회(발표 때 같은 와이파이 고려). 호스트 Nginx X-Forwarded-For 이미 설정됨 확인. 테스트 55/55
