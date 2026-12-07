@@ -60,10 +60,10 @@
 - [ ] Haiku 5.5 계정 제한 해제(지원 케이스 대기) → Marketplace 구독 한 번 + Lambda 환경변수만 변경
 
 ## 7. 장소 확정 이식 + 장소 저장 (SPEC 3)
-- [ ] lab의 `core/ extract/ search/ resolve/` 이식, 의존성 맞추기(AWS SDK v2 lambda)
-- [ ] `LambdaPlaceExtractor`, Google Places Text Search 구현체
-  - 모델 응답이 프롬프트 규칙과 달리 ```` ```json ... ``` ```` 코드블록으로 감싸져 옴(6단계 실측) → parse 이식 때 앞뒤 ``` 표시를 벗기고 파싱 + 테스트(코드블록·앞뒤 설명 문장·순수 JSON)
-- [ ] lab 단위 테스트 이식 후 통과
+- [x] 7-1 lab의 `core/ extract/ search/ resolve/` 이식(`web.mvc.place.resolver.*`, `PlaceResolverConfig`, `place-resolver.*`), 추가 의존성 없음(Google은 `RestClient`). 검색어 장소당 2개, 로그에 검색어 안 남김
+- [x] 7-1 `LambdaPlaceExtractor`(앞뒤 ``` 코드블록 표시를 벗기고 파싱, 예외 메시지에 모델 출력 없음), `GooglePlaceSearchClient`(Text Search Pro 필드만, Google types → 내부 카테고리 코드, 키 없음·403·429는 `SearchAuthException`)
+- [x] 7-1 `docs/GOOGLE_PLACES_SETUP.md`: 프로젝트·결제·API 사용·키 2개(운영 Elastic IP 제한)·할당량·예산 알림·무료 확인 명령·가격(공식 가격표 2026-12-07)
+- [x] 7-1 lab 단위 테스트 이식 후 통과 + 추출 파싱·Google 검색·흐름 테스트
 - [ ] 기존 `place` 테이블에 `google_place_id`(nullable, unique) 추가. 기존 컬럼과 관리자 수동 입력 장소는 그대로 유지. AI로 확정한 장소는 `google_place_id`만 저장(`place_name` NOT NULL 처리 방법 확인). 지역·카테고리 컬럼은 기존 네이밍으로 제안
 - [ ] 관리자 API: 장소 추출·확정, 장소 Details 조회(저장 없이), 하루 호출 제한
 - [ ] 관리자 화면: 신뢰도별 선택 UI, 공개 장소 확인, 숙박 유형 경고
@@ -194,3 +194,5 @@
 - 2026-12-07 AWS_AI_SETUP ② 수정: Condition `StringLike` → `ArnLike`(bedrock:InferenceProfileArn은 ARN 연산자, 정책 편집기 경고), `<계정ID>` 바꿀 곳 3곳(Condition 포함)
 - 2026-12-07 6단계 콘솔 설정·로컬 연결 확인 완료(사용자): 장소 추출 실측 700/120 토큰, 약 2초, Haiku 4.5 약 $0.0013. Lambda `ClientError` 로그에 `awsMessage`(최대 400자, 응답에는 안 넣음) 추가 + 테스트(Python 8/8). 모델 응답 코드블록 처리는 7단계 parse 이식 때. AWS_AI_SETUP: Python 3.15, 첫 호출 문제 해결 순서(정책 반영 지연, 사용 사례 FTU CloudShell 제출, Marketplace 임시 정책 → 구독 → 제거), ⑤ zsh `read`, ⑧ 실측
 - 2026-12-07 6단계 운영 확인: main 배포, V15 적용, EC2 `/admin/ai/ping` ok(`lov3-ai-prod`, Haiku 4.5, 1169ms 콜드 스타트 포함), Lambda 콘솔 코드 dev·prod 저장소 최신으로 재배포 후 `place` 테스트 200. Haiku 5.5는 지원 케이스 대기(FTU 제출 후에도 403) → 풀리면 AWS_AI_SETUP ⑦. 6단계 완료(5.5 전환만 남음)
+- 2026-12-07 7단계 결정: place_name은 관리자가 확인한 이름(NOT NULL 유지, Google 이름 저장 안 함), V16 컬럼 `google_place_id`·`region_id`·`place_category`·`member_no`·`reg_date`, Google 하루 한도 Text Search 150 / Details 300(`ai_daily_usage`에 따로, AI 전체 한도와 별개, Details 소진 시 저장된 이름 + place_id 지도 링크), 장소 추출 전체 50 유지, Google 키 운영(Elastic IP 제한)·로컬 2개, 7-4는 Details Essentials만(사진·지도 임베드는 8단계), 장소 목록 기본은 내 활동 지역
+- 2026-12-07 7-1 lab 이식: core 14개(패키지만 변경, QueryBuilder에 최대 개수 인자), PlaceResolver(검색어 2개 설정, 로그에 검색어 없음), LambdaPlaceExtractor(코드블록 처리), GooglePlaceSearchClient(RestClient, 연결 2초·응답 5초), GOOGLE_PLACES_SETUP 문서. 새 테스트 22개

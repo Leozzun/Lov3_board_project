@@ -1,0 +1,148 @@
+# Google Places API 설정 (콘솔 순서, 7단계)
+
+결정 사항 (2026-12-07, 7단계): 개인 Google Cloud 프로젝트 하나, **키 2개**(운영·로컬), Places API (New)만 사용.
+키는 환경변수 `GOOGLE_PLACES_API_KEY`로만 받음 (운영은 GitHub Secret, 로컬은 셸·IntelliJ). 저장소·문서·채팅에 키와 IP를 쓰지 않음.
+
+순서: ① 프로젝트 → ② 결제 연결 → ③ API 사용 설정 → ④ 키 2개 → ⑤ 할당량 → ⑥ 예산 알림 → ⑦ 로컬 확인
+(가격 ⑧, 지켜야 할 규칙 ⑨, 문제 해결 ⑩)
+
+- 아래 `<ElasticIP>`는 EC2 콘솔 → 탄력적 IP에서 확인해 직접 넣음. 문서·커밋에 실제 값을 쓰지 말 것.
+- 콘솔 언어는 오른쪽 위 설정(톱니바퀴) → 환경설정 → 언어 → 한국어.
+
+---
+
+## ① 프로젝트 만들기
+
+Google Cloud 콘솔(console.cloud.google.com) → 위쪽 프로젝트 선택 메뉴 → **새 프로젝트**
+- 프로젝트 이름 `lov3`, 조직 없음 → **만들기**
+- 만든 뒤 위쪽 프로젝트 선택 메뉴에서 `lov3`가 선택돼 있는지 확인하고 아래를 진행
+
+---
+
+## ② 결제 계정 연결
+
+왼쪽 메뉴 → **결제** → "이 프로젝트에는 결제 계정이 없습니다" → **결제 계정 연결** (없으면 **결제 계정 만들기**, 카드 등록)
+- Places API는 결제 계정이 연결돼 있어야 호출된다 (무료 사용량 안이어도 필요).
+- 신규 무료 체험 크레딧이 나오면 받아 둬도 됨. 체험이 끝나도 자동으로 유료 전환되지 않는 경우가 많지만, 화면 문구를 확인.
+
+---
+
+## ③ API 사용 설정
+
+왼쪽 메뉴 → **API 및 서비스** → **라이브러리** → `Places API (New)` 검색 → **사용**
+- **옛 "Places API"가 아니라 "Places API (New)"** 를 켤 것. 이름이 비슷하니 "(New)" 확인.
+- 지도 표시(Maps JavaScript API)·사진은 8단계에서 필요할 때 따로 켬.
+
+---
+
+## ④ API 키 2개
+
+**API 및 서비스** → **사용자 인증 정보** → **사용자 인증 정보 만들기** → **API 키** → 만들어진 키 → **키 수정**(연필)
+
+**운영 키** `lov3-places-prod`
+1. 이름: `lov3-places-prod`
+2. **애플리케이션 제한사항**: **IP 주소** → 항목 추가 → `<ElasticIP>` → 완료
+   - EC2의 Docker 컨테이너에서 나가는 요청도 EC2의 Elastic IP로 나가므로 이것 하나면 됨
+3. **API 제한사항**: **키 제한** → `Places API (New)`만 체크
+4. **저장** → 키 값 복사 → GitHub 저장소 → Settings → Secrets and variables → Actions → **New repository secret**
+   - 이름 `GOOGLE_PLACES_API_KEY`, 값: 운영 키 (비밀번호 관리자에도 보관)
+
+**로컬 키** `lov3-places-dev`
+1. 이름: `lov3-places-dev`
+2. **애플리케이션 제한사항**: **없음** (집·카페 IP가 바뀌어서)
+3. **API 제한사항**: **키 제한** → `Places API (New)`만 체크
+4. **저장** → 키 값은 비밀번호 관리자에 보관, 로컬 실행 때 환경변수로 (⑦)
+
+- 제한을 저장한 뒤 반영까지 최대 몇 분 걸릴 수 있다.
+- 키가 노출되면: 같은 화면에서 **키 다시 생성** → Secret·로컬 값 교체 → 예전 키 삭제.
+
+---
+
+## ⑤ 할당량 (Google 쪽 상한)
+
+콘솔 → **Google Maps Platform** → **할당량** → API 선택: `Places API (New)`
+- Places API (New)는 **API 메서드별 분당 한도**가 기본이다 (Text Search, Place Details 각각). 하루 단위 한도 항목이 목록에 있으면 그것도 줄인다.
+- 바꿀 항목 체크 → **수정** → 값 입력 → **요청 제출** (낮추는 것은 바로 반영)
+
+| 항목 (콘솔에서 이름 확인) | 값 |
+|---|---|
+| Text Search 분당 요청 | **30** |
+| Place Details (Get Place) 분당 요청 | **60** |
+| 하루 단위 항목이 있으면: Text Search / Place Details | **200 / 400** (앱 한도 150 / 300보다 조금 크게) |
+
+- **실제 하루 방어선은 앱의 하루 호출 제한** (`ai_daily_usage`의 `GOOGLE_TEXT_SEARCH` 150, `GOOGLE_DETAILS` 300, 7-2). 콘솔 한도는 앱 버그나 키 유출 때의 보조.
+- 분당 한도를 넘으면 Google이 `429`를 돌려주고, 앱은 "Google 할당량 초과"로 안내한다.
+- 콘솔에서 본 정확한 항목 이름과 하루 단위 항목이 있는지 알려주면 이 표를 실제 이름으로 고침.
+
+---
+
+## ⑥ 예산 알림
+
+왼쪽 메뉴 → **결제** → **예산 및 알림** → **예산 만들기**
+1. 이름 `lov3-places-monthly`, 범위: 프로젝트 `lov3`, 서비스: 전체 (또는 `Places API (New)`)
+2. 금액: **지정 금액** → 월 **$5** (결제 통화가 원화면 **₩7,000** 정도)
+3. 알림 기준: 실제 비용 **50% / 90% / 100%** → 결제 관리자에게 이메일 → **완료**
+- 예산 알림은 **결제를 막지 않는다** (알림만). 집계도 몇 시간~하루 늦다.
+- 무료 사용량(⑧) 안이면 비용 0 → 알림이 오면 무료 사용량을 넘었다는 뜻이니 원인(관리자 사용량, 키 유출)을 확인.
+
+---
+
+## ⑦ 로컬 확인
+
+키를 셸 기록에 남기지 않게 입력받기 (zsh):
+```
+read -s "GOOGLE_PLACES_API_KEY?로컬 Google 키: "; echo; export GOOGLE_PLACES_API_KEY
+```
+**무료로 확인** (필드 마스크를 `places.id`만 → "Text Search Essentials (IDs Only)", 무료 무제한):
+```
+curl -s -X POST https://places.googleapis.com/v1/places:searchText -H "Content-Type: application/json" -H "X-Goog-Api-Key: $GOOGLE_PLACES_API_KEY" -H "X-Goog-FieldMask: places.id" -d '{"textQuery":"성수동 어니언","languageCode":"ko","regionCode":"KR","pageSize":1}'; echo
+```
+→ `{"places":[{"id":"ChIJ..."}]}` 이면 키·API 설정 정상
+→ `PERMISSION_DENIED` / `API_KEY_INVALID` 등은 ⑩
+
+로컬 백엔드: 같은 터미널에서 실행하거나, IntelliJ 실행 구성 → Environment variables에 `GOOGLE_PLACES_API_KEY` 추가.
+(키가 없으면 앱은 정상으로 뜨고 장소 검색만 "사용할 수 없어요" — 7-2부터 관리자 API로 확인)
+
+운영: GitHub Secret `GOOGLE_PLACES_API_KEY` → `deploy.yml`이 `.env`에 씀 → compose 환경변수 (연결은 7-2에서 추가, `DEPLOY_ENV.md`에 순서 기록). **Secret 먼저 → 머지.**
+
+---
+
+## ⑧ 가격 (공식 가격표 기준, 2026-12-07 확인)
+
+developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구간 1,000건당 가격 / 매달 무료 사용량 (SKU별)
+
+| SKU | 무료(월) | 1,000건당 | LOV3에서 |
+|---|---|---|---|
+| Text Search Essentials (IDs Only) | 무제한 | 무료 | ⑦ 확인용 |
+| **Text Search Pro** | **5,000** | **$32** | 관리자 장소 추출 검색 (이름·주소·좌표·유형) |
+| Text Search Enterprise | 1,000 | $35 | 쓰지 않음 (평점·전화·영업시간) |
+| **Place Details Essentials** | **10,000** | **$5** | 장소 탭 상세 (주소·좌표, 7-4) |
+| Place Details Pro | 5,000 | $17 | 쓰지 않음 (이름 등. 이름은 관리자가 확인한 값을 저장) |
+| Place Details Photos | 1,000 | $7 | 8단계 |
+
+- **요청한 필드 중 가장 높은 등급으로 청구**된다. 그래서 필드 마스크를 꼭 필요한 것만 (`GooglePlaceSearchClient.FIELD_MASK`).
+- 앱 하루 한도 기준 최악의 경우: Text Search 150 × 30일 = 4,500건 → 무료 범위 안. Details 300 × 30일 = 9,000건 → 무료 범위 안.
+- 글 하나 추출 = 장소 최대 8곳 × 검색어 2개 = Text Search 최대 16번 → 하루 150이면 글 약 10개.
+
+---
+
+## ⑨ 지켜야 할 규칙 (CLAUDE.md "외부 서비스 규칙")
+
+- DB에는 `google_place_id`만 영구 저장. Google이 준 이름·주소·좌표·사진은 저장·캐시하지 않음 (같은 요청 안에서만 사용)
+- Google 데이터를 보여주는 곳에는 Google 출처 표시. 사진을 쓰면 사진 작성자(authorAttributions)도 표시 (8단계)
+- 지도에 표시하면 Google 지도 위에
+- 로그·예외 메시지에 키를 남기지 않음
+
+---
+
+## ⑩ 문제 해결
+
+| 증상 | 확인 |
+|---|---|
+| `403 PERMISSION_DENIED` "... has not been used in project ... or it is disabled" | ③ `Places API (New)` 사용 설정 (옛 Places API만 켠 경우) |
+| `403` "API_KEY_SERVICE_BLOCKED" / "requests to this API ... are blocked" | ④ API 제한사항에 `Places API (New)`가 체크됐는지 |
+| 운영에서만 `403` "IP address ... not authorized" | ④ 운영 키 IP 제한에 `<ElasticIP>`가 맞는지 (EC2를 다시 만들었거나 탄력적 IP를 바꾼 경우) |
+| `400 API_KEY_INVALID` | 키 값 복사 오류(앞뒤 공백), Secret 값 확인 |
+| `403` "billing ... not enabled" | ② 결제 계정 연결 |
+| `429 RESOURCE_EXHAUSTED` | ⑤ 분당 한도. 잠시 뒤 다시. 자주 나면 값 확인 |
+| 앱에서 "Google Places API 키가 설정되지 않았어요" | 환경변수 `GOOGLE_PLACES_API_KEY`가 백엔드 프로세스에 전달됐는지 (로컬: 같은 터미널/IntelliJ 실행 구성, 운영: `.env`·compose) |
