@@ -805,3 +805,9 @@ docker exec backend printenv GOOGLE_PLACES_API_KEY | wc -c
 curl -s -H "Authorization: Bearer $TOKEN" localhost:8087/admin/places/google-status; echo
 ```
 → `"configured":true`, `textSearchLimit` 150, `detailsLimit` 300
+
+### 20-2. 운영 확인 결과 (2026-12-08, 7-1~7-3)
+- 배포 전 DB 덤프(`~/backup/…-pre7`), main 배포, V16 `place google` 적용, 앱 정상 기동
+- 컨테이너 `GOOGLE_PLACES_API_KEY` 들어감(길이만 확인), `google-status` → `configured:true`, 한도 150 / 300
+- EC2에서 `google-search` 실제 호출 성공(어니언 성수점) → 운영 키 Elastic IP 제한 정상
+- 운영 사이트: 관리자 탭, AI 장소 추출·확정, 장소 관리, 본인확인, 사진 변경, 취향 태그 정상

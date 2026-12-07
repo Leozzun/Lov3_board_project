@@ -60,13 +60,13 @@
 - [ ] Haiku 5.5 계정 제한 해제(지원 케이스 대기) → Marketplace 구독 한 번 + Lambda 환경변수만 변경
 
 ## 7. 장소 확정 이식 + 장소 저장 (SPEC 3)
-- [x] 7-1 lab의 `core/ extract/ search/ resolve/` 이식(`web.mvc.place.resolver.*`, `PlaceResolverConfig`, `place-resolver.*`), 추가 의존성 없음(Google은 `RestClient`). 검색어 장소당 2개, 로그에 검색어 안 남김
-- [x] 7-1 `LambdaPlaceExtractor`(앞뒤 ``` 코드블록 표시를 벗기고 파싱, 예외 메시지에 모델 출력 없음), `GooglePlaceSearchClient`(Text Search Pro 필드만, Google types → 내부 카테고리 코드, 키 없음·403·429는 `SearchAuthException`)
-- [x] 7-1 `docs/GOOGLE_PLACES_SETUP.md`: 프로젝트·결제·API 사용·키 2개(운영 Elastic IP 제한)·할당량·예산 알림·무료 확인 명령·가격(공식 가격표 2026-12-07)
-- [x] 7-1 lab 단위 테스트 이식 후 통과 + 추출 파싱·Google 검색·흐름 테스트
-- [x] 7-2 `V16`: `place`에 `google_place_id`(unique)·`region_id`·`place_category`·`member_no`(ON DELETE SET NULL)·`reg_date`. `place_name`은 NOT NULL 유지, Google 장소도 관리자가 확인한 이름 저장. 기존 수동 장소는 그대로
-- [x] 7-2 관리자 API: `POST /admin/places/extract`, `GET /admin/places/google-search`, `POST /admin/places/confirm`(공개 장소 확인 true 아니면 400, 같은 place_id 재사용, 하나라도 틀리면 전부 저장 안 함), `GET /admin/places/google-status`. Google 하루 한도(호출 전 차감, 검색어 1개 = 1회, 모자라면 장소마다 첫 검색어부터 → 못 보낸 장소 LOW + `searchLimited`), AI 전체 한도는 AI 기능만 합산. Details 클라이언트(Essentials 필드만)·place_id 지도 링크 준비(사용은 7-4). `deploy.yml`·compose에 `GOOGLE_PLACES_API_KEY`
-- [x] 7-3 관리자 화면 `PlaceExtractor`: AI·Google 상태와 오늘 사용량, 신뢰도별(HIGH 미리 선택 / MEDIUM 후보 선택 / LOW·NOT_FOUND 직접 검색), 후보마다 주소 + "지도에서 보기"(새 탭), 점수는 막대 + 높음/보통/낮음(숫자는 툴팁), "Google Maps" 출처 표시, 이름 기본값은 글에서 뽑은 이름, 공개 장소 확인 체크, 숙박 경고, AI를 못 써도 "직접 검색으로 추가"
+- [x] 7-1 lab의 `core/ extract/ search/ resolve/` 이식(`web.mvc.place.resolver.*`, `PlaceResolverConfig`, `place-resolver.*`), 추가 의존성 없음(Google은 `RestClient`). 검색어 장소당 2개, 로그에 검색어 안 남김 — 운영 반영 2026-12-08
+- [x] 7-1 `LambdaPlaceExtractor`(앞뒤 ``` 코드블록 표시를 벗기고 파싱, 예외 메시지에 모델 출력 없음), `GooglePlaceSearchClient`(Text Search Pro 필드만, Google types → 내부 카테고리 코드, 키 없음·403·429는 `SearchAuthException`) — 운영 반영 2026-12-08
+- [x] 7-1 `docs/GOOGLE_PLACES_SETUP.md`: 프로젝트·결제·API 사용·키 2개(운영 Elastic IP 제한)·할당량·예산 알림·무료 확인 명령·가격(공식 가격표 2026-12-07) — 운영 반영 2026-12-08
+- [x] 7-1 lab 단위 테스트 이식 후 통과 + 추출 파싱·Google 검색·흐름 테스트 — 운영 반영 2026-12-08
+- [x] 7-2 `V16`: `place`에 `google_place_id`(unique)·`region_id`·`place_category`·`member_no`(ON DELETE SET NULL)·`reg_date`. `place_name`은 NOT NULL 유지, Google 장소도 관리자가 확인한 이름 저장. 기존 수동 장소는 그대로 — 운영 반영 2026-12-08
+- [x] 7-2 관리자 API: `POST /admin/places/extract`, `GET /admin/places/google-search`, `POST /admin/places/confirm`(공개 장소 확인 true 아니면 400, 같은 place_id 재사용, 하나라도 틀리면 전부 저장 안 함), `GET /admin/places/google-status`. Google 하루 한도(호출 전 차감, 검색어 1개 = 1회, 모자라면 장소마다 첫 검색어부터 → 못 보낸 장소 LOW + `searchLimited`), AI 전체 한도는 AI 기능만 합산. Details 클라이언트(Essentials 필드만)·place_id 지도 링크 준비(사용은 7-4). `deploy.yml`·compose에 `GOOGLE_PLACES_API_KEY` — 운영 반영 2026-12-08
+- [x] 7-3 관리자 화면 `PlaceExtractor`: AI·Google 상태와 오늘 사용량, 신뢰도별(HIGH 미리 선택 / MEDIUM 후보 선택 / LOW·NOT_FOUND 직접 검색), 후보마다 주소 + "지도에서 보기"(새 탭), 점수는 막대 + 높음/보통/낮음(숫자는 툴팁), "Google Maps" 출처 표시, 이름 기본값은 글에서 뽑은 이름, 공개 장소 확인 체크, 숙박 경고, AI를 못 써도 "직접 검색으로 추가" — 운영 반영 2026-12-08
 - [ ] 장소 탭: 수동 장소는 저장된 정보, Google 장소는 Details 조회 + Google 출처 표시. 장소 생성은 관리자만, 장소별 사용자 글(기존 게시판)은 유지
   - 7-4 할 것(7-3 로컬 확인 때 정함): Google 장소는 주소·위치를 Details(Essentials)로 조회해서 표시 + "Google Maps" 출처(`GoogleMapsAttribution`) + 지도 링크(`GoogleMapsLinks`), 저장된 지역·카테고리 표시, 목록 기본은 내 활동 지역
   - 설명: `place.place_info`(varchar 500, 관리자 작성)가 이미 있음 → 새 컬럼 없이 그대로 사용. 관리자 확정 폼에 "설명" 칸 추가할지 7-4 계획에서 확인 (장소 관리 탭 수정에서는 지금도 입력 가능)
@@ -210,3 +210,4 @@
 - 2026-12-08 7-3 관리자 장소 추출 화면. 출처 표시는 Places 정책대로 "Google Maps" 텍스트(번역·변경 금지, `translate="no"`, 12px #5E5E5E) → 공용 `GoogleMapsAttribution`(7-4 장소 탭에서도 사용)
 - 2026-12-08 7-3 로컬 확인 후 수정: ① 후보를 바꾸면 지역·카테고리를 새 후보 추천값으로(관리자가 직접 바꾼 칸은 유지하고 "추천값으로" 버튼), 공개 장소 확인은 다시 받음 ② 직접 추가 여러 번 → 카드마다 폼(항목·선택·검색 상태를 카드 하나에 묶고 고유 id로 관리. 가짜 API로 재현했을 때는 그대로 나오지 않았고, 카드 안에 열려 있던 검색칸에서 검색해 앞 카드의 선택이 바뀐 것으로 추정) ③ 직접 검색 패널을 버튼 바로 아래로, 고르면 카드 맨 위에 추가 + 스크롤, 기존 선택 유지 ④ 확정 폼에 "Google 이름"·주소·지도 링크를 참고용으로(저장·복사 없음) ⑤ 관리자 페이지 탭(회원 관리 / AI 장소 추출 / 장소 관리 / 본인확인 검수 / 사진 변경 확인 / 취향 태그, `?tab=`, 대기 건수 배지, `TABS` 배열에 한 줄로 추가). 장소 등록·수정·삭제는 장소 탭 페이지에서 관리자 "장소 관리" 탭으로 옮김(장소 탭에는 관리자용 링크만)
 - 2026-12-08 7-3 재확인 정상. 확정 성공 시 "n곳 추가했어요 (새로 등록 a곳 / 이미 있던 장소 b곳) · 장소 탭에서 보기" 안내(닫기 전까지) + AI 장소 추출 탭 초기화(글·카드·직접 검색 패널), 실패 시(서버는 하나라도 틀리면 전부 저장 안 함) 카드 유지 + 이유를 버튼 옆에 표시, 상태줄 사용량 새로 고침. 로드맵에 7-4 결정 항목(상세 Google 이름 Pro 조회 여부)·7-5(링크로 장소 추출) 추가
+- 2026-12-08 7단계(7-1~7-3) 운영 확인: 배포 전 DB 덤프, V16 적용, 키 주입·google-status configured, EC2 google-search 성공(Elastic IP 제한 정상), 관리자 탭·AI 장소 추출·확정·장소 관리·본인확인·사진 변경·취향 태그 정상 (DEPLOY_ENV 20-2)
