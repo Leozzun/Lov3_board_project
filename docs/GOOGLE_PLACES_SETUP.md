@@ -61,18 +61,22 @@ Google Cloud 콘솔(console.cloud.google.com) → 위쪽 프로젝트 선택 메
 ## ⑤ 할당량 (Google 쪽 상한)
 
 콘솔 → **Google Maps Platform** → **할당량** → API 선택: `Places API (New)`
-- Places API (New)는 **API 메서드별 분당 한도**가 기본이다 (Text Search, Place Details 각각). 하루 단위 한도 항목이 목록에 있으면 그것도 줄인다.
+- API 메서드별로 **하루(per day)·분당(per minute)** 한도가 있다 (2026-12-08 콘솔 확인).
 - 바꿀 항목 체크 → **수정** → 값 입력 → **요청 제출** (낮추는 것은 바로 반영)
 
-| 항목 (콘솔에서 이름 확인) | 값 |
-|---|---|
-| Text Search 분당 요청 | **30** |
-| Place Details (Get Place) 분당 요청 | **60** |
-| 하루 단위 항목이 있으면: Text Search / Place Details | **200 / 400** (앱 한도 150 / 300보다 조금 크게) |
+| 항목 (콘솔 이름) | 값 | 용도 |
+|---|---|---|
+| `SearchTextRequest per day` | **200** | Text Search (앱 한도 150보다 조금 크게) |
+| `SearchTextRequest per minute` | **30** | |
+| `GetPlaceRequest per day` | **400** | Place Details (앱 한도 300보다 조금 크게) |
+| `GetPlaceRequest per minute` | **60** | |
+| `AutocompletePlacesRequest per day` | **0** (0이 안 되면 1) | 쓰지 않음 |
+| `SearchNearbyRequest per day` | **0** (0이 안 되면 1) | 쓰지 않음 |
+| `GetPhotoMediaRequest per day` | **0** (0이 안 되면 1) | 8단계에서 장소 사진을 쓸 때 올림 |
 
 - **실제 하루 방어선은 앱의 하루 호출 제한** (`ai_daily_usage`의 `GOOGLE_TEXT_SEARCH` 150, `GOOGLE_DETAILS` 300, 7-2). 콘솔 한도는 앱 버그나 키 유출 때의 보조.
-- 분당 한도를 넘으면 Google이 `429`를 돌려주고, 앱은 "Google 할당량 초과"로 안내한다.
-- 콘솔에서 본 정확한 항목 이름과 하루 단위 항목이 있는지 알려주면 이 표를 실제 이름으로 고침.
+- 콘솔 한도를 넘으면 Google이 `429`를 돌려주고, 앱은 "Google Places API 할당량을 넘었어요"로 안내한다.
+- 하루 한도는 태평양 시간 자정에 초기화된다(Google 기준). 앱 한도는 서울 자정.
 
 ---
 
@@ -160,5 +164,5 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 | 운영에서만 `403` "IP address ... not authorized" | ④ 운영 키 IP 제한에 `<ElasticIP>`가 맞는지 (EC2를 다시 만들었거나 탄력적 IP를 바꾼 경우) |
 | `400 API_KEY_INVALID` | 키 값 복사 오류(앞뒤 공백), Secret 값 확인 |
 | `403` "billing ... not enabled" | ② 결제 계정 연결 |
-| `429 RESOURCE_EXHAUSTED` | ⑤ 분당 한도. 잠시 뒤 다시. 자주 나면 값 확인 |
+| `429 RESOURCE_EXHAUSTED` | ⑤ 콘솔 한도(하루·분당). 분당이면 잠시 뒤 다시, 하루면 다음 날(태평양 시간 자정). 8단계 사진은 `GetPhotoMediaRequest per day`를 올렸는지 |
 | 앱에서 "Google Places API 키가 설정되지 않았어요" | 환경변수 `GOOGLE_PLACES_API_KEY`가 백엔드 프로세스에 전달됐는지 (로컬: 같은 터미널/IntelliJ 실행 구성, 운영: `.env`·compose) |
