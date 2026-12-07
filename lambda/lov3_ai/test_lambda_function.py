@@ -94,6 +94,19 @@ class LambdaTest(unittest.TestCase):
         self.assertNotIn("모델출력", joined)
         self.assertIn('"inputTokens": 120', joined)
 
+    def test_client_error_log_has_aws_message_but_not_user_text(self):
+        message = "Model access is denied due to IAM user or service role is not authorized to perform aws-marketplace:ViewSubscriptions " + "x" * 500
+        denied = ClientError({"Error": {"Code": "AccessDeniedException", "Message": message}}, "Converse")
+        self.use(FakeBedrock(error=denied))
+        with self.assertLogs(level="INFO") as logs:
+            result = fn.lambda_handler({"task": "place_extract", "text": "비밀 장소 메모 010-1234-5678"}, None)
+        logged = json.loads(logs.records[-1].getMessage())
+        self.assertEqual(logged["awsCode"], "AccessDeniedException")
+        self.assertEqual(logged["awsMessage"], message[:400])          # AWS 설명은 남고 400자로 자름
+        joined = "\n".join(logs.output)
+        self.assertNotIn("비밀 장소", joined)
+        self.assertNotIn("010-1234-5678", joined)
+        self.assertNotIn("awsMessage", result["body"])                 # 응답에는 넣지 않음 (로그에만)
 
     def test_bedrock_client_has_no_retry_and_fits_lambda_timeout(self):
         with mock.patch.object(fn, "_bedrock", None):

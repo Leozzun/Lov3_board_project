@@ -763,7 +763,7 @@ docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 ```
 → `"15 - ai daily usage"` 적용, `Started ...`
 
-AI 연결 (EC2에서, 14-3과 같은 방법으로 관리자 토큰 받기):
+AI 연결 (EC2에서, 14-3과 같은 방법으로 관리자 토큰 받기. 아래 `read`는 EC2 **bash** 기준, 맥 zsh는 `AWS_AI_SETUP.md` ⑤):
 ```
 read -s -p "관리자 비밀번호: " PW; echo
 ```

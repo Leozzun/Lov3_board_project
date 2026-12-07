@@ -7,7 +7,7 @@ LOV3 AI Lambda (6단계) - 함수 하나 + task로 구분
 
 - 모델 ID는 task별 환경변수(MODEL_*). 코드에 하드코딩하지 않음
 - 단발성 호출만 (대화 기록 없음)
-- 로그에는 task, 토큰 수, 걸린 시간, 오류 코드만 남김 (사용자 글·프롬프트·모델 출력은 남기지 않음)
+- 로그에는 task, 토큰 수, 걸린 시간, 오류 코드(+ AWS 오류 설명 400자)만 남김 (사용자 글·프롬프트·모델 출력은 남기지 않음)
 - task "ping": Bedrock을 호출하지 않고 설정된 모델 ID만 돌려줌 (연결 확인용, 비용 없음)
 """
 import json
@@ -129,8 +129,12 @@ def lambda_handler(event, context):
         logger.info(json.dumps({"task": task, "error": e.code}))
         return response(400, {"error": e.code})
     except ClientError as e:
-        code = e.response.get("Error", {}).get("Code", "ClientError")
-        logger.error(json.dumps({"task": task, "error": "BEDROCK_ERROR", "awsCode": code, "ms": int((time.time() - started) * 1000)}))
+        error = e.response.get("Error", {})
+        code = error.get("Code", "ClientError")
+        # awsMessage: AWS가 보낸 오류 설명 (권한·구독·사용 사례 문제 구분용, 사용자 글은 들어 있지 않음). 로그에만, 최대 400자
+        logger.error(json.dumps({"task": task, "error": "BEDROCK_ERROR", "awsCode": code,
+                                 "awsMessage": str(error.get("Message", ""))[:400],
+                                 "ms": int((time.time() - started) * 1000)}, ensure_ascii=False))
         return response(502, {"error": "BEDROCK_ERROR", "awsCode": code})
     except BotoCoreError as e:
         logger.error(json.dumps({"task": task, "error": "BEDROCK_UNREACHABLE", "type": type(e).__name__}))

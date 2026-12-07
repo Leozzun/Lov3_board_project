@@ -84,7 +84,7 @@ IAM 콘솔 → **역할** → **역할 생성**
 
 Lambda 콘솔 → **함수 생성**
 1. **새로 작성**, 함수 이름 `lov3-ai-prod` (두 번째는 `lov3-ai-dev`)
-2. 런타임 **Python 3.13**, 아키텍처 **arm64**
+2. 런타임 **Python 3.15** (3.13도 가능), 아키텍처 **arm64**
 3. **기본 실행 역할 변경** → **기존 역할 사용** → `lov3-ai-lambda-role` → 함수 생성
 4. **코드** 탭: `lambda_function.py` 내용을 저장소의 `lambda/lov3_ai/lambda_function.py`로 전부 바꿔 붙여넣기 → **Deploy**
    (테스트 파일 `test_lambda_function.py`는 올리지 않음. boto3는 Lambda에 이미 있어서 따로 올릴 것 없음)
@@ -109,6 +109,7 @@ Lambda 콘솔 → **함수 생성**
    ```
    → `"statusCode": 200`, body의 `text`에 `{"overall_region":...,"places":[...]}` JSON, `inputTokens`·`outputTokens`
    - 로그(실행 결과 아래)에는 task·토큰 수·시간만 나오고 글 내용은 안 나와야 정상
+   - **모델을 처음 쓰면 오류가 날 수 있음** (정책 반영 지연, 사용 사례 미제출, Marketplace 구독) → ⑨의 "처음 호출할 때" 표
 
 ---
 
@@ -146,8 +147,9 @@ aws lambda invoke --function-name lov3-ai-dev --payload '{"task":"ping"}' --cli-
 
 앱: 로컬 백엔드를 실행한 뒤 관리자 토큰 받기 (비밀번호는 기록에 남지 않게 입력받음, `admin` 자리는 로컬 관리자 아이디)
 ```
-read -s -p "관리자 비밀번호: " PW; echo
+read -s "PW?관리자 비밀번호: "; echo
 ```
+(맥 기본 셸 zsh 기준. zsh의 `read -p`는 다른 뜻이라 안 됨. EC2 bash에서는 `read -s -p "관리자 비밀번호: " PW; echo` → `DEPLOY_ENV.md` 19-1)
 ```
 TOKEN=$(curl -s -D - -o /dev/null -X POST localhost:8087/login --data-urlencode "username=admin" --data-urlencode "password=$PW" | grep -i '^authorization:' | awk '{print $3}' | tr -d '\r') && unset PW && echo ${TOKEN:0:12}...
 ```
@@ -177,6 +179,7 @@ Lambda 콘솔 → `lov3-ai-prod` (그리고 `lov3-ai-dev`) → 구성 → 환경
 - Haiku 4.5 ↔ 5.5는 ②의 정책에 둘 다 있어서 IAM 수정 없음
 - 확인: ③-9의 `ping` 테스트 또는 `/admin/ai/ping`에서 모델 ID 확인
 - 5.5가 풀리면: 값을 `global.anthropic.claude-haiku-5-5`로 (①에서 추론 라우팅 탭의 정확한 ID 확인 후)
+- **새 모델(5.5, Sonnet 등)은 모델마다 처음 한 번 Marketplace 구독이 필요** → 바꾸기 전에 dev에서 ⑨ "Marketplace 구독" 순서대로 한 번 호출해 두고, 그다음 prod 환경변수 변경
 
 ---
 
@@ -186,14 +189,18 @@ global 프로필, 100만 토큰당 입력 / 출력:
 - Haiku 4.5: **$1 / $5** (지금 임시 운영)
 - Haiku 5.5: **$0.10 / $0.50** (목표, 10만 토큰 이하 요청 기준)
 
-| 호출 | 토큰(입력 / 출력, 예상) | Haiku 4.5 | Haiku 5.5 |
+**실측 (2026-12-07, Haiku 4.5, ③-9의 `place` 테스트 글)**: 입력 약 700 / 출력 약 120 토큰, 약 2초, **약 $0.0013**
+
+| 호출 | 토큰(입력 / 출력) | Haiku 4.5 | Haiku 5.5 |
 |---|---|---|---|
-| 장소 추출 1번 | 1,500 / 500 | 약 $0.004 | 약 $0.0004 |
-| 장소 추출 하루 한도 50번 | | 약 $0.20 | 약 $0.02 |
-| 전체 하루 한도 1000번을 모두 장소 추출 크기로 쓴 최악의 경우 | | 약 $4 / 일 (월 약 $120) | 약 $0.40 / 일 (월 약 $12) |
+| 장소 추출 1번 (짧은 글, 실측) | 700 / 120 | 약 $0.0013 | 약 $0.00013 |
+| 장소 추출 1번 (긴 글, 예상) | 1,500 / 500 | 약 $0.004 | 약 $0.0004 |
+| 장소 추출 하루 한도 50번 (긴 글 기준) | | 약 $0.20 | 약 $0.02 |
+| 전체 하루 한도 1000번을 모두 긴 장소 추출 크기로 쓴 최악의 경우 | | 약 $4 / 일 (월 약 $120) | 약 $0.40 / 일 (월 약 $12) |
 
 - 실제로는 한도까지 쓰는 날이 거의 없겠지만, **4.5로 운영하는 동안 최악의 경우는 월 $10 알림을 넘을 수 있다.** 한도에 자주 닿으면 `ai.limit.*`를 낮출 것.
 - Lambda 실행 요금(256MB, 1회 수 초)과 CloudWatch 로그는 이 규모에서 무료 한도 안.
+- Marketplace 구독(⑨)은 **월정액 없음**. 쓴 토큰만 청구된다.
 
 ---
 
@@ -202,10 +209,66 @@ global 프로필, 100만 토큰당 입력 / 출력:
 | 증상 | 확인 |
 |---|---|
 | 워크벤치·Lambda에서 `403 ... is not available for this account` | 같은 리전에서 **다른 모델**(Claude Haiku 4.5, Amazon Nova Lite)을 워크벤치로 호출 → 다른 모델은 되면 **계정 단위 제한** → 지원 센터 → 케이스 생성 → **계정 및 결제** (모델 이름·리전·오류 문구 첨부). 그동안 ⑦로 4.5 사용 |
-| 워크벤치는 되는데 Lambda 로그에 `BEDROCK_ERROR`, `awsCode: AccessDeniedException` | ②의 인라인 정책: 프로필 ARN의 `<계정ID>`·리전, 기반 모델 ARN 4줄 확인 |
+| 워크벤치는 되는데 Lambda 로그에 `BEDROCK_ERROR`, `awsCode: AccessDeniedException` | 로그의 `awsMessage`(AWS 오류 설명)부터 확인. 아래 "처음 호출할 때" 표에 해당하지 않으면 ②의 인라인 정책: 프로필 ARN의 `<계정ID>`·리전, 기반 모델 ARN 4줄 확인 |
 | `awsCode: ValidationException` (model identifier is invalid) | 환경변수에 기반 모델 ID를 넣었는지 → `global.`로 시작하는 프로필 ID로 (①-3) |
 | `MODEL_NOT_CONFIGURED` | ③-6 환경 변수 이름 오타 |
 | Lambda `Task timed out after 30 seconds` / Spring `TIMEOUT` | ③-5 제한 시간 30초인지. 반복되면 입력 글 길이 확인 (최대 6000자) |
 | Spring `AI 호출 실패: ... AccessDeniedException` (Lambda 호출 단계) | ④의 호출 권한: 운영은 `lov3-ec2-role`→`lov3-ai-prod`, 로컬은 `lov3-dev-local`→`lov3-ai-dev` |
 | 예약 동시성 저장 시 "예약되지 않은 동시성이 최솟값보다 작아짐" | 서비스 할당량 콘솔 → AWS Lambda → **동시 실행**이 10이면(새 계정) 예약을 할 수 없음 → 예약 없이 진행(Spring이 동시 3개로 제한)하고 할당량 증가 요청 |
 | `/admin/ai/ping`이 `DAILY_LIMIT` 없이 `ok:true`인데 기능은 한도 안내 | 오늘 호출 수 `todayCounts`가 `limits`에 닿음 → 다음 날 자정(서울) 초기화 |
+
+### 처음 호출할 때 (실제로 겪은 순서)
+
+Lambda 로그의 `awsMessage`로 구분한다.
+
+**1. 정책을 막 저장한 직후 `AccessDeniedException`**
+IAM 정책은 반영까지 몇 분 걸릴 수 있다 → 몇 분 뒤 다시 테스트.
+
+**2. `Model use case details have not been submitted for this account`** (Anthropic 모델 첫 사용 양식, FTU)
+- 콘솔(모델 카탈로그·워크벤치)에 사용 사례 제출 버튼이 보이면 거기서 제출
+- 버튼이 없으면 **CloudShell**(콘솔 위쪽 `>_` 아이콘, 리전 서울)에서:
+  ```
+  aws bedrock get-use-case-for-model-access
+  ```
+  → 제출한 적이 없으면 오류나 빈 값. 아래 `form.json`을 만들고 제출 (계정 ID 넣지 않음, 회사·URL은 개인 프로젝트 정보로)
+  ```
+  cat > form.json <<'JSON'
+  {
+    "companyName": "LOV3 (personal project)",
+    "companyWebsite": "https://<서비스 도메인>",
+    "intendedUsers": "0",
+    "industryOption": "Education",
+    "otherIndustryOption": "",
+    "useCases": "Extracting place names from Korean social media posts for an admin-only tool in a student dating-course project."
+  }
+  JSON
+  ```
+  ```
+  aws bedrock put-use-case-for-model-access --form-data fileb://form.json
+  ```
+  ```
+  aws bedrock get-use-case-for-model-access
+  ```
+  → 제출한 내용이 보이면 완료
+- 반영까지 **15~20분** → 그 뒤 다시 테스트. 계정당 한 번이면 됨
+
+**3. `AccessDeniedException` + 메시지에 `aws-marketplace:ViewSubscriptions` / `aws-marketplace:Subscribe`** (모델 첫 사용 시 Marketplace 구독)
+Bedrock은 모델을 처음 호출할 때 **호출한 역할 권한으로** Marketplace 구독을 만든다. 실행 역할에는 이 권한을 평소에 두지 않으므로 잠깐만 준다.
+1. IAM → 역할 → `lov3-ai-lambda-role` → 인라인 정책 생성 → JSON → 이름 `lov3-ai-marketplace-temp`
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": ["aws-marketplace:ViewSubscriptions", "aws-marketplace:Subscribe"],
+         "Resource": "*"
+       }
+     ]
+   }
+   ```
+2. ③-9의 `place` 테스트 → 성공 (계정 메일로 Marketplace 구독 안내 메일이 옴)
+3. **`lov3-ai-marketplace-temp` 정책 삭제**
+4. 다시 `place` 테스트 → 성공하면 끝 (구독은 계정에 남아 있어서 권한 없이도 호출됨)
+- **모델마다 한 번** 필요: Haiku 5.5로 바꿀 때, Sonnet을 추가할 때 같은 순서 반복 (⑦)
+- 구독은 월정액 없이 토큰 사용량만 청구 (⑧)
