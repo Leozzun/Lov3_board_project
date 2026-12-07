@@ -58,6 +58,8 @@ export const withdrawMyAccount = (pwd) => api.post('/members/my/withdraw', { pwd
 export const enterBirthDate   = (birthDate) => api.put('/members/my/birth-date', { birthDate })
 export const enterGender      = (gender) => api.put('/members/my/gender', { gender })
 export const updateMyRegions  = (regionIds) => api.put('/members/my/regions', { regionIds })
+export const getMyContact     = () => api.get('/members/my/contact')             // 본인만
+export const saveMyContact    = (data) => api.put('/members/my/contact', data)   // 보낸 항목만, "" = 지움
 export const saveMyTags       = (tagIds) => api.put('/members/my/tags', { tagIds })   // 최대 5개, 보낸 목록으로 교체
 
 // 활동 지역

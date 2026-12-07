@@ -10,6 +10,9 @@ import web.mvc.dto.member.BirthDateReqDto;
 import web.mvc.dto.member.GenderReqDto;
 import web.mvc.dto.member.PhotosReqDto;
 import web.mvc.dto.member.TagsReqDto;
+import web.mvc.dto.contact.ContactReqDto;
+import web.mvc.dto.contact.ContactResDto;
+import web.mvc.service.MemberContactService;
 import web.mvc.dto.member.RegionsReqDto;
 import web.mvc.dto.member.WithdrawReqDto;
 import web.mvc.dto.member.MemberReqDto;
@@ -24,6 +27,7 @@ import web.mvc.service.MemberService;
 public class MemberController {
 
     private final MemberService memberService;
+    private final MemberContactService memberContactService;
 
     @PostMapping
     public ResponseEntity<MemberResDto> signUp(@RequestBody MemberSignUpReqDto dto) {
@@ -73,6 +77,19 @@ public class MemberController {
     }
 
     // 온보딩: 활동 지역 (1~3개)
+    // 내 연락처 (본인만. 상대에게 공개는 5·6장)
+    @GetMapping("/my/contact")
+    public ResponseEntity<ContactResDto> getMyContact(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
+
+        return ResponseEntity.ok(memberContactService.getMyContact(memberDetails.getMember().getMemberNo()));
+    }
+
+    @PutMapping("/my/contact")
+    public ResponseEntity<ContactResDto> updateMyContact(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody ContactReqDto dto) {
+
+        return ResponseEntity.ok(memberContactService.updateMyContact(memberDetails.getMember().getMemberNo(), dto));
+    }
+
     @PutMapping("/my/tags")
     public ResponseEntity<MemberResDto> updateMyTags(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody TagsReqDto dto) {
 

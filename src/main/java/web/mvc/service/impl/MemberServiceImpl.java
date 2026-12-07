@@ -24,6 +24,7 @@ import web.mvc.repository.BoardRepository;
 import web.mvc.repository.DateRequestRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
+import web.mvc.repository.MemberContactRepository;
 import web.mvc.repository.MemberPhotoRepository;
 import web.mvc.repository.MemberRegionRepository;
 import web.mvc.repository.MemberTasteTagRepository;
@@ -86,6 +87,7 @@ public class MemberServiceImpl implements MemberService {
     private final BlockedEmailService blockedEmailService;
     private final MemberPhotoRepository memberPhotoRepository;
     private final MemberTasteTagRepository memberTasteTagRepository;
+    private final MemberContactRepository memberContactRepository;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
@@ -414,6 +416,7 @@ public class MemberServiceImpl implements MemberService {
         memberRegionRepository.deleteByMemberNo(memberNo);
         memberPhotoRepository.deleteByMemberNo(memberNo);
         memberTasteTagRepository.deleteByMemberNo(memberNo);
+        memberContactRepository.deleteByMemberNo(memberNo);
 
         if (email != null) {
             emailVerificationRepository.deleteByEmail(email.trim().toLowerCase(Locale.ROOT));

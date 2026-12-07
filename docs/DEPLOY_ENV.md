@@ -656,3 +656,45 @@ curl -s localhost:8087/tags | head -c 200; echo
 3. 프로필 미리보기·게시글 작성자 창: 로그아웃 상태에서도 한 줄 메시지는 보이고 태그·자기소개는 안 보임
 4. 관리자 페이지 아래 "취향 태그": 추가·이름 변경·숨김·순서 변경 → 숨긴 태그는 프로필에서 빠짐
 5. 새로 가입 → 필수 단계 뒤 선택 단계(한 줄 메시지 → 태그 → 사진), "나중에 하기"로 넘어가기
+
+---
+
+## 16. 4-3 배포 (연락처 암호화, V11)
+
+### 16-0. 순서: **Secret 먼저 → 머지**
+운영은 `CONTACT_ENCRYPTION_KEY`가 없으면 백엔드가 시작하지 않는다(`contact.encryption-key` 오류 → 재시작 반복 → 사이트 중단).
+GitHub Actions가 Secret 값을 EC2 `.env`에 쓰므로, **Secret을 넣은 뒤에** main에 머지한다.
+
+1. 키 만들기 (로컬 터미널, 한 번만):
+```
+openssl rand -base64 32
+```
+2. 출력된 값을 **비밀번호 관리자에 먼저 저장** (GitHub Secret은 나중에 값을 다시 볼 수 없음. 키를 잃으면 저장된 연락처를 풀 수 없음)
+3. GitHub 저장소 → Settings → Secrets and variables → Actions → **New repository secret**: 이름 `CONTACT_ENCRYPTION_KEY`, 값은 1)의 출력
+4. 그다음 main 머지 → 배포
+
+- 채팅·문서·커밋에 키를 붙여넣지 말 것.
+- 로컬(dev)과 테스트는 `application-dev.properties`의 고정 테스트 키를 쓰므로 환경변수가 필요 없음. 이 키는 공개 저장소에 있으므로 실제 연락처에 쓰면 안 됨(운영은 prod 프로필이라 쓰이지 않음).
+
+### 16-1. 배포 후 확인
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3|encryption-key"
+```
+→ `"11 - member contact"` 적용, `Started ...`, `encryption-key` 오류 없음
+```
+docker exec backend sh -c 'test -n "$CONTACT_ENCRYPTION_KEY" && echo "key set" || echo "key MISSING"'
+```
+→ `key set` (값은 출력하지 않음)
+
+사이트: MyPage → 내 프로필 → 연락처 카드에서 카카오톡 ID 저장 → 새로고침 후 그대로 보이는지. 그다음 DB에 암호문으로 저장됐는지:
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER" jpa -e "SELECT member_no, LEFT(kakao_id, 3), LEFT(instagram_id, 3), reveal_type FROM member_contact;"'
+```
+→ `v1:`로 시작 (평문이 보이면 안 됨)
+
+### 16-2. 백엔드가 시작하지 않을 때
+`docker logs backend`에 `contact.encryption-key`가 보이면 Secret이 없거나 값이 32바이트(base64 44자)가 아님 → Secret을 고치고 GitHub Actions에서 마지막 배포를 **Re-run**.
+
+### 16-3. 키 관리
+- 키를 바꾸면 기존 암호문을 풀 수 없다. 바꿔야 하면 새 버전(`v2:`)과 재암호화 작업이 필요 → 그때 따로 진행.
+- 운영 DB 덤프에도 연락처는 암호문이라 키 없이는 읽을 수 없다. 반대로 키와 덤프를 같은 곳에 두지 말 것.
