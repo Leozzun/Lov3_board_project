@@ -435,7 +435,6 @@ public class MemberServiceImpl implements MemberService {
         member.setGender(null);
         member.setAge(null);
         member.setBirthDate(null);
-        member.setProfileImg(null);
         member.setStatus(Member.STATUS_WITHDRAWN);
         member.setWithdrawDate(LocalDateTime.now(clock));
 

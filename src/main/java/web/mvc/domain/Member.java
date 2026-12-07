@@ -49,10 +49,6 @@ public class Member {
     @Column(name = "role", nullable = false)
     private String role;                    // ROLE_USER / ROLE_ADMIN
 
-    // ── 프로필 (기본 공개) ──────────────────────────
-    @Column(name = "profile_img")
-    private String profileImg;              // 더 이상 쓰지 않음 (사진은 member_photo, V9에서 옮김). 4단계 마지막에 컬럼 삭제
-
     // ── 프로필 (매칭 후 공개) ───────────────────────
     @Column(name = "gender", length = 10)
     private String gender;                  // MALE / FEMALE / OTHER

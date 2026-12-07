@@ -26,7 +26,6 @@ class MemberExposureTest {
         member.setName("홍길동" + memberNo);
         member.setEmail("user" + memberNo + "@example.com");
         member.setRole("ROLE_USER");
-        member.setProfileImg("profile/key.jpg");
         member.setGender("MALE");
         member.setAge(25);
         member.setIntroduce("자기소개");

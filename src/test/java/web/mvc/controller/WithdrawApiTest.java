@@ -236,7 +236,6 @@ class WithdrawApiTest {
         assertThat(saved.getIntroduce()).isNull();
         assertThat(saved.getGender()).isNull();
         assertThat(saved.getBirthDate()).isNull();
-        assertThat(saved.getProfileImg()).isNull();
         assertThat(saved.getStatus()).isEqualTo(Member.STATUS_WITHDRAWN);
         assertThat(saved.getWithdrawDate()).isNotNull();
         assertThat(passwordEncoder.matches("abcd1234", saved.getPwd())).isFalse();

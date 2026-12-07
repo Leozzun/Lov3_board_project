@@ -699,3 +699,20 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER
 - 운영(prod)에서 키가 dev 고정 키(`application-dev.properties`의 값)와 같으면 시작하지 않는다 (`dev 고정 키를 쓸 수 없어요` 로그). 실수로 dev 키를 Secret에 넣는 것을 막기 위함.
 - 키를 바꾸면 기존 암호문을 풀 수 없다. 바꿔야 하면 새 버전(`v2:`)과 재암호화 작업이 필요 → 그때 따로 진행.
 - 운영 DB 덤프에도 연락처는 암호문이라 키 없이는 읽을 수 없다. 반대로 키와 덤프를 같은 곳에 두지 말 것.
+
+---
+
+## 17. V12 배포 후 확인 (`member.profile_img` 삭제)
+
+사진은 V9부터 `member_photo`에 있고, 14-0에서 `profile_img` 수 = `member_photo` 수를 확인했다.
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"12 - drop member profile img"` 적용, `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER" jpa -e "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=\"jpa\" AND TABLE_NAME=\"member\" AND COLUMN_NAME=\"profile_img\"; SELECT COUNT(*) FROM member_photo;"'
+```
+→ `0` (컬럼 없음), 사진 행 수는 그대로
+사이트: 대표 사진·게시글 작성자 사진·신청 목록 사진이 그대로 보이는지
+
+- 이 배포 이후 V12 전 이미지로 되돌리면 예전 코드가 `profile_img` 컬럼을 찾다가 오류가 난다. 되돌려야 하면 먼저 `ALTER TABLE member ADD COLUMN profile_img varchar(255) DEFAULT NULL;` (값은 비어 있어도 됨, 사진은 member_photo에서 읽음).
