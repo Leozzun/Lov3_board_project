@@ -66,7 +66,7 @@
 - [x] 7-1 lab 단위 테스트 이식 후 통과 + 추출 파싱·Google 검색·흐름 테스트
 - [x] 7-2 `V16`: `place`에 `google_place_id`(unique)·`region_id`·`place_category`·`member_no`(ON DELETE SET NULL)·`reg_date`. `place_name`은 NOT NULL 유지, Google 장소도 관리자가 확인한 이름 저장. 기존 수동 장소는 그대로
 - [x] 7-2 관리자 API: `POST /admin/places/extract`, `GET /admin/places/google-search`, `POST /admin/places/confirm`(공개 장소 확인 true 아니면 400, 같은 place_id 재사용, 하나라도 틀리면 전부 저장 안 함), `GET /admin/places/google-status`. Google 하루 한도(호출 전 차감, 검색어 1개 = 1회, 모자라면 장소마다 첫 검색어부터 → 못 보낸 장소 LOW + `searchLimited`), AI 전체 한도는 AI 기능만 합산. Details 클라이언트(Essentials 필드만)·place_id 지도 링크 준비(사용은 7-4). `deploy.yml`·compose에 `GOOGLE_PLACES_API_KEY`
-- [ ] 관리자 화면: 신뢰도별 선택 UI, 공개 장소 확인, 숙박 유형 경고
+- [x] 7-3 관리자 화면 `PlaceExtractor`: AI·Google 상태와 오늘 사용량, 신뢰도별(HIGH 미리 선택 / MEDIUM 후보 선택 / LOW·NOT_FOUND 직접 검색), 후보마다 주소 + "지도에서 보기"(새 탭), 점수는 막대 + 높음/보통/낮음(숫자는 툴팁), "Google Maps" 출처 표시, 이름 기본값은 글에서 뽑은 이름, 공개 장소 확인 체크, 숙박 경고, AI를 못 써도 "직접 검색으로 추가"
 - [ ] 장소 탭: 수동 장소는 저장된 정보, Google 장소는 Details 조회 + Google 출처 표시. 장소 생성은 관리자만, 장소별 사용자 글(기존 게시판)은 유지
 
 ## 8. 코스 게시물 (SPEC 4) — 기존 사용자 게시판과 별도 피드
@@ -198,3 +198,5 @@
 - 2026-12-07 7-1 lab 이식: core 14개(패키지만 변경, QueryBuilder에 최대 개수 인자), PlaceResolver(검색어 2개 설정, 로그에 검색어 없음), LambdaPlaceExtractor(코드블록 처리), GooglePlaceSearchClient(RestClient, 연결 2초·응답 5초), GOOGLE_PLACES_SETUP 문서. 새 테스트 22개
 - 2026-12-07 7-2 V16·관리자 장소 API·Google 하루 한도·Details 클라이언트·배포 연결. 발견: Google 주소는 도로명이라 동 이름이 없어 지역 점수가 0이 됨 → `RegionAliases` 별칭에 구 이름 추가("성수" → 성동구 등). 또 `AiUsageLimiter` 전체 합계가 같은 표의 GOOGLE_* 키까지 더하던 것을 AI 기능만 합산하도록 수정. 문서: GOOGLE_PLACES_SETUP 필드별 등급 표·지도 링크 형식, DEPLOY_ENV 20장
 - 2026-12-08 Google 콘솔 설정 완료(사용자): 키 2개, 할당량(SearchTextRequest 200/일·30/분, GetPlaceRequest 400/일·60/분, Autocomplete·Nearby·PhotoMedia 하루 0~1), 예산 알림, 로컬 키 무료 확인 성공, GitHub Secret `GOOGLE_PLACES_API_KEY`(운영 키). GOOGLE_PLACES_SETUP ⑤를 실제 항목 이름으로 수정
+- 2026-12-08 7-2 로컬 확인(실제 Google·Lambda): "성수동 카페 어니언 … 서울숲 … 을지로 노가리골목" → 3곳 모두 1위 정답, 약 4초, Text Search 6회. 어니언 HIGH(0.98, 2위 안국점 0.70, 구 별칭 효과), 서울숲 MEDIUM(서울숲 1.0 vs 서울숲공원 0.94, Google에 사실상 같은 곳 2개), 노가리골목 MEDIUM(0.72, 후보 1개). 지역·카테고리 추천 정상
+- 2026-12-08 7-3 관리자 장소 추출 화면. 출처 표시는 Places 정책대로 "Google Maps" 텍스트(번역·변경 금지, `translate="no"`, 12px #5E5E5E) → 공용 `GoogleMapsAttribution`(7-4 장소 탭에서도 사용)

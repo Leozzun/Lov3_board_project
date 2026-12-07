@@ -83,6 +83,11 @@ export const adminGetTags         = () => api.get('/admin/tags')
 export const adminAddTag          = (name) => api.post('/admin/tags', { name })
 export const adminUpdateTag       = (tagId, data) => api.patch(`/admin/tags/${tagId}`, data)   // { name } 또는 { active }
 export const adminReorderTags     = (tagIds) => api.put('/admin/tags/order', { tagIds })
+export const adminPingAi          = () => api.post('/admin/ai/ping')                       // Lambda 연결·모델·오늘 호출 수 (Bedrock 호출 없음)
+export const adminGetGoogleStatus = () => api.get('/admin/places/google-status')            // Google 키 설정 여부, 오늘 호출 수 / 한도
+export const adminExtractPlaces   = (text) => api.post('/admin/places/extract', { text })   // AI 추출 → Google 검색 → 신뢰도 (저장 없음)
+export const adminSearchGooglePlaces = (query) => api.get('/admin/places/google-search', { params: { query } })
+export const adminConfirmPlaces   = (places) => api.post('/admin/places/confirm', { places })   // [{ googlePlaceId, placeName, regionId, placeCategory, publicConfirmed }]
 
 // 파일 업로드
 export const uploadImage     = (file) => { const f = new FormData(); f.append('file', file); return api.post('/admin/upload/image', f) }
