@@ -35,7 +35,7 @@ IAM 콘솔 → **역할** → **역할 생성**
 1. 신뢰할 수 있는 엔터티 유형: **AWS 서비스**, 사용 사례: **Lambda** → 다음
 2. 권한 정책: **AWSLambdaBasicExecutionRole** 체크 (CloudWatch 로그 쓰기만) → 다음
 3. 역할 이름: `lov3-ai-lambda-role` → 역할 생성
-4. 만든 역할 → **권한 추가** → **인라인 정책 생성** → JSON 탭 → 아래 붙여넣기(`<계정ID>` 2곳 바꾸기) → 이름 `lov3-ai-bedrock-invoke`
+4. 만든 역할 → **권한 추가** → **인라인 정책 생성** → JSON 탭 → 아래 붙여넣기(`<계정ID>` 3곳 바꾸기: Resource 2곳 + Condition 1곳) → 이름 `lov3-ai-bedrock-invoke`
 
 ```json
 {
@@ -61,7 +61,7 @@ IAM 콘솔 → **역할** → **역할 생성**
         "arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-5-5*"
       ],
       "Condition": {
-        "StringLike": {
+        "ArnLike": {
           "bedrock:InferenceProfileArn": "arn:aws:bedrock:ap-northeast-2:<계정ID>:inference-profile/global.anthropic.claude-haiku-*"
         }
       }
@@ -71,7 +71,7 @@ IAM 콘솔 → **역할** → **역할 생성**
 ```
 
 - 첫 문장: 서울의 global 추론 프로필 호출 허용. 두 번째 문장: 그 프로필이 요청을 보내는 **모든 리전의 기반 모델**(리전 와일드카드 `*`, global은 리전 없는 ARN도 사용) 허용.
-- 두 번째 문장의 `Condition` 때문에 기반 모델을 **프로필 없이 직접** 부르는 것은 막힌다.
+- 두 번째 문장의 `Condition` 때문에 기반 모델을 **프로필 없이 직접** 부르는 것은 막힌다. ARN 값이므로 `StringLike`가 아니라 `ArnLike` (정책 편집기 경고 방지).
 - Haiku 4.5와 5.5를 둘 다 넣어 두었으므로 **모델을 바꿀 때 IAM은 다시 건드리지 않음** (⑦).
 - Converse API도 권한은 `bedrock:InvokeModel`. 스트리밍은 쓰지 않으므로 `InvokeModelWithResponseStream`은 넣지 않음.
 - 그룹 소개(10단계)에 Sonnet을 쓰기로 하면 그때 Sonnet 프로필·모델을 이 정책에 추가.
