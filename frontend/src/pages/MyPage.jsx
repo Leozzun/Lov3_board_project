@@ -378,7 +378,7 @@ function ProfileTab({ showToast, onLogout }) {
                   onChange={e => setForm(p => ({ ...p, introduce: e.target.value }))} />
                 <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{(form.introduce || '').length}/500</p>
               </div>
-              <p style={{ fontSize: '12px', color: '#a0a0a0' }}>전화번호, 카카오톡·인스타그램 아이디, 링크는 적을 수 없어요.</p>
+              <p style={{ fontSize: '12px', color: '#a0a0a0' }}>전화번호, 이메일, 카카오톡·인스타그램 아이디, 링크는 적을 수 없어요.</p>
               <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
             </form>
           }

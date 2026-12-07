@@ -70,7 +70,6 @@ public class MemberServiceImpl implements MemberService {
     private static final int HEADLINE_MAX_LENGTH = 40;
     private static final int WANTED_DATE_MAX_LENGTH = 200;
     private static final int MAX_TAGS = 5;
-    private static final String CONTACT_MESSAGE = "연락처(전화번호, 카카오톡·인스타그램 아이디, 링크)는 적을 수 없어요. 연락처는 매칭이 확정된 상대에게만 공개돼요.";
 
     // 8~64자, 영문·숫자 각각 1개 이상, 공백·한글 제외(ASCII 출력 문자만)
     // 상한 64자: BCrypt는 72바이트까지만 사용하므로, ASCII로 제한해 1자 = 1바이트가 되게 함
@@ -451,10 +450,15 @@ public class MemberServiceImpl implements MemberService {
         if (text.codePointCount(0, text.length()) > maxLength) {
             throw new MemberException(label + "는 " + maxLength + "자 이하로 입력해 주세요.");
         }
-        if (contactPatternChecker.containsContact(text)) {
-            throw new MemberException(CONTACT_MESSAGE);
-        }
+        checkNoContact(text);
         return text.isEmpty() ? null : text;
+    }
+
+    // 연락처 형태가 있으면 걸린 부분을 보여주며 거부
+    private void checkNoContact(String text) {
+        contactPatternChecker.findContact(text).ifPresent(found -> {
+            throw new MemberException(ContactPatternChecker.rejectMessage(found));
+        });
     }
 
     // 탈퇴 회원용 예약 접두어 (대소문자 무시)
@@ -527,9 +531,7 @@ public class MemberServiceImpl implements MemberService {
         if (isReserved(trimmed)) {
             throw new MemberException("사용할 수 없는 닉네임이에요.");
         }
-        if (contactPatternChecker.containsContact(trimmed)) {
-            throw new MemberException(CONTACT_MESSAGE);
-        }
+        checkNoContact(trimmed);
         boolean duplicated = memberNo == null
                 ? memberRepository.existsByName(trimmed)
                 : memberRepository.existsByNameAndMemberNoNot(trimmed, memberNo);

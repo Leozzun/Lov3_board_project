@@ -43,8 +43,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class ProfileFieldsApiTest {
 
-    private static final String CONTACT_MESSAGE = "연락처(전화번호, 카카오톡·인스타그램 아이디, 링크)는 적을 수 없어요. 연락처는 매칭이 확정된 상대에게만 공개돼요.";
-
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private TestMembers testMembers;
@@ -129,11 +127,13 @@ class ProfileFieldsApiTest {
         String bearer = testMembers.bearer(me);
 
         update(bearer, "headline", "카톡 lov3_me 연락 주세요").andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(CONTACT_MESSAGE));
-        update(bearer, "introduce", "편하게 010-1234-5678로 문자 주세요").andExpect(status().isBadRequest());
-        update(bearer, "wantedDate", "open.kakao.com/o/abc 로 와요").andExpect(status().isBadRequest());
+                .andExpect(jsonPath("$.message").value("연락처로 보이는 부분이 있어요: '카톡 lov3_me'"));
+        update(bearer, "introduce", "편하게 010-1234-5678로 문자 주세요").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("연락처로 보이는 부분이 있어요: '010-1234-5678'"));
+        update(bearer, "wantedDate", "open.kakao.com/o/abc 로 와요").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("연락처로 보이는 부분이 있어요: 'open.kakao.com/o/abc'"));
         update(bearer, "name", "@lov3me").andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(CONTACT_MESSAGE));
+                .andExpect(jsonPath("$.message").value("연락처로 보이는 부분이 있어요: '@lov3me'"));
 
         Member saved = memberRepository.findById(me.getMemberNo()).orElseThrow();
         assertThat(saved.getHeadline()).isNull();
