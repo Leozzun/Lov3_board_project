@@ -696,5 +696,6 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER
 `docker logs backend`에 `contact.encryption-key`가 보이면 Secret이 없거나 값이 32바이트(base64 44자)가 아님 → Secret을 고치고 GitHub Actions에서 마지막 배포를 **Re-run**.
 
 ### 16-3. 키 관리
+- 운영(prod)에서 키가 dev 고정 키(`application-dev.properties`의 값)와 같으면 시작하지 않는다 (`dev 고정 키를 쓸 수 없어요` 로그). 실수로 dev 키를 Secret에 넣는 것을 막기 위함.
 - 키를 바꾸면 기존 암호문을 풀 수 없다. 바꿔야 하면 새 버전(`v2:`)과 재암호화 작업이 필요 → 그때 따로 진행.
 - 운영 DB 덤프에도 연락처는 암호문이라 키 없이는 읽을 수 없다. 반대로 키와 덤프를 같은 곳에 두지 말 것.

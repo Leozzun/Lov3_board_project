@@ -45,6 +45,16 @@ class ContactCipherTest {
         assertThatThrownBy(() -> cipher.decrypt("plain-text")).isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void 운영에서_dev_고정_키면_시작_실패_dev에서는_사용_가능() {
+        assertThatThrownBy(() -> new ContactCipher(ContactCipher.DEV_ONLY_KEY, true))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("dev 고정 키");
+        assertThat(new ContactCipher(ContactCipher.DEV_ONLY_KEY, false).decrypt(
+                new ContactCipher(ContactCipher.DEV_ONLY_KEY).encrypt("x"))).isEqualTo("x");
+        // 운영에서 다른 키는 정상
+        assertThat(new ContactCipher(key("0123456789abcdef0123456789abcdef"), true).encrypt("x")).startsWith("v1:");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "   ", "not-base64!!", "c2hvcnQ="})
     void 키가_없거나_32바이트가_아니면_시작_실패(String badKey) {
