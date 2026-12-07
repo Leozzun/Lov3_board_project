@@ -76,6 +76,9 @@ export const adminUpdateMember    = (memberNo, data) => api.patch(`/admin/member
 export const adminGetVerifications  = () => api.get('/admin/verifications')
 export const adminApproveVerification = (id) => api.post(`/admin/verifications/${id}/approve`)
 export const adminRejectVerification  = (id, reason) => api.post(`/admin/verifications/${id}/reject`, { reason })
+export const adminGetPhotoReviews   = () => api.get('/admin/photo-reviews')
+export const adminApprovePhotoReview = (id) => api.post(`/admin/photo-reviews/${id}/approve`)
+export const adminRejectPhotoReview  = (id, reason) => api.post(`/admin/photo-reviews/${id}/reject`, { reason })
 export const adminGetTags         = () => api.get('/admin/tags')
 export const adminAddTag          = (name) => api.post('/admin/tags', { name })
 export const adminUpdateTag       = (tagId, data) => api.patch(`/admin/tags/${tagId}`, data)   // { name } 또는 { active }

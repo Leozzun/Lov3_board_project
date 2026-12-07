@@ -728,7 +728,7 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER
 ```
 docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 ```
-→ `"13 - identity verification"` 적용, `Started ...`
+→ `"13 - identity verification"`, `"14 - photo change review"` 적용, `Started ...` (V14는 5단계 정책 변경 배포 때)
 ```
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER" jpa -e "SELECT COUNT(*) FROM identity_verification; SELECT COUNT(*) FROM member WHERE verified_date IS NOT NULL;"'
 ```
@@ -738,7 +738,7 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER
 1. 내 프로필 → 본인확인 카드 → 신청 → 포즈 표시 → 셀카 올리기 → "검수 중"
 2. 관리자 페이지 → 본인확인 검수: 셀카와 프로필 사진이 나란히 보임 → 승인
 3. 일반 계정 새로고침 → 이름 옆 "✓ 본인확인", 로그아웃 상태 게시글 작성자 창에도 배지
-4. 새 사진을 올려 대표로 → 확인창 → 저장하면 배지 해제
+4. 새 사진을 올려 대표로 → 배지 그대로 + 본인확인 카드에 "관리자가 확인하고 있어요" → 관리자 페이지 "사진 변경 확인"에서 같은 사람(유지) 또는 배지 해제(사유가 본인확인 카드에 표시)
 5. S3 콘솔 `prod/verify/<회원번호>/`에 셀카가 남아 있지 않은지 (승인·거절 후 삭제)
 
 ### 18-2. 만료 작업

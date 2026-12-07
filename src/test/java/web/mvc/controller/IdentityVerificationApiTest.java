@@ -25,11 +25,13 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequ
 import web.mvc.domain.Board;
 import web.mvc.domain.IdentityVerification;
 import web.mvc.domain.Member;
+import web.mvc.domain.PhotoChangeReview;
 import web.mvc.domain.Place;
 import web.mvc.domain.VerificationPose;
 import web.mvc.repository.BoardRepository;
 import web.mvc.repository.IdentityVerificationRepository;
 import web.mvc.repository.MemberRepository;
+import web.mvc.repository.PhotoChangeReviewRepository;
 import web.mvc.repository.PlaceRepository;
 import web.mvc.service.IdentityVerificationService;
 import web.mvc.support.TestImages;
@@ -70,6 +72,7 @@ class IdentityVerificationApiTest {
     @Autowired private IdentityVerificationRepository verificationRepository;
     @Autowired private IdentityVerificationService verificationService;
     @Autowired private MemberRepository memberRepository;
+    @Autowired private PhotoChangeReviewRepository photoChangeReviewRepository;
     @Autowired private PlaceRepository placeRepository;
     @Autowired private BoardRepository boardRepository;
     @Autowired private PasswordEncoder passwordEncoder;
@@ -300,25 +303,109 @@ class IdentityVerificationApiTest {
 
     // ---------- 대표 사진 변경 ----------
 
+    // 승인까지 마친 회원, 사진 키 반환
+    private List<String> verifiedWithPhotos(Member me, String bearer, int count) throws Exception {
+        List<String> photos = withPhotos(bearer, count);
+        submitted(me, bearer);
+        mockMvc.perform(post("/admin/verifications/" + latest(me).getVerificationId() + "/approve").header("Authorization", admin()))
+                .andExpect(status().isNoContent());
+        return photos;
+    }
+
+    private PhotoChangeReview pendingReview(Member me) {
+        List<PhotoChangeReview> pending = photoChangeReviewRepository.findByMember_MemberNoAndStatus(me.getMemberNo(), PhotoChangeReview.STATUS_PENDING);
+        assertThat(pending).hasSize(1);
+        return pending.get(0);
+    }
+
     @Test
-    void 승인_때_있던_사진이_대표가_되면_배지_유지_새_사진이_대표가_되면_해제() throws Exception {
+    void 승인_때_사진을_대표로_바꾸면_확인_없이_유지_새_사진이_대표면_배지_유지하고_확인_대기열() throws Exception {
         Member me = testMembers.create("ROLE_USER");
         String bearer = testMembers.bearer(me);
-        List<String> photos = withPhotos(bearer, 2);
-        submitted(me, bearer);
-        mockMvc.perform(post("/admin/verifications/" + latest(me).getVerificationId() + "/approve").header("Authorization", admin()));
+        List<String> photos = verifiedWithPhotos(me, bearer, 2);
 
-        // 승인 때 있던 두 번째 사진을 대표로 → 유지
+        // 승인 때 있던 사진끼리 순서 변경 → 대기열 없음
         assertThat(savePhotos(bearer, List.of(photos.get(1), photos.get(0))).get("verified").asBoolean()).isTrue();
-        // 새 사진 추가(대표 아님) → 유지
-        String added = uploadTemp(bearer);
-        JsonNode after = savePhotos(bearer, List.of(photos.get(1), photos.get(0), added));
+        assertThat(photoChangeReviewRepository.findByMember_MemberNoAndStatus(me.getMemberNo(), PhotoChangeReview.STATUS_PENDING)).isEmpty();
+
+        // 새 사진을 대표로 → 배지 유지 + 대기열
+        String temp = uploadTemp(bearer);
+        JsonNode after = savePhotos(bearer, List.of(temp, photos.get(0)));
         assertThat(after.get("verified").asBoolean()).isTrue();
-        assertThat(after.get("photos").get(2).get("verified").asBoolean()).isFalse();
-        // 새 사진을 대표로 → 해제
-        String newKey = after.get("photos").get(2).get("key").asText();
-        assertThat(savePhotos(bearer, List.of(newKey, photos.get(1))).get("verified").asBoolean()).isFalse();
-        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getVerifiedPhotoKeys()).isNull();
+        String newKey = after.get("photos").get(0).get("key").asText();
+        PhotoChangeReview review = pendingReview(me);
+        assertThat(review.getNewPhotoKey()).isEqualTo(newKey);
+        mockMvc.perform(get("/members/my/verification").header("Authorization", bearer))
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.photoReviewPending").value(true));
+
+        // 관리자 화면: 새 대표 + 지금도 남아 있는 승인 사진(photos[0])만
+        mockMvc.perform(get("/admin/photo-reviews").header("Authorization", admin()))
+                .andExpect(jsonPath("$[?(@.reviewId == " + review.getReviewId() + ")].newPhotoUrl").exists())
+                .andExpect(jsonPath("$[?(@.reviewId == " + review.getReviewId() + ")].verifiedPhotoUrls.length()").value(1));
+
+        // 같은 사람 → 새 사진이 승인 사진에 추가
+        mockMvc.perform(post("/admin/photo-reviews/" + review.getReviewId() + "/approve").header("Authorization", admin()))
+                .andExpect(status().isNoContent());
+        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getVerifiedPhotoKeyList()).contains(newKey);
+        mockMvc.perform(get("/members/my").header("Authorization", bearer))
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.photos[0].verified").value(true));
+        mockMvc.perform(post("/admin/photo-reviews/" + review.getReviewId() + "/approve").header("Authorization", admin()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 다른_사람이면_배지를_해제하고_사유를_본인확인_카드에_보여준다() throws Exception {
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        List<String> photos = verifiedWithPhotos(me, bearer, 1);
+        savePhotos(bearer, List.of(uploadTemp(bearer), photos.get(0)));
+        Long reviewId = pendingReview(me).getReviewId();
+
+        mockMvc.perform(post("/admin/photo-reviews/" + reviewId + "/reject").header("Authorization", admin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"POSE_MISMATCH\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/admin/photo-reviews/" + reviewId + "/reject").header("Authorization", admin())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"NOT_SAME_PERSON\"}")).andExpect(status().isNoContent());
+
+        Member saved = memberRepository.findById(me.getMemberNo()).orElseThrow();
+        assertThat(saved.getVerifiedDate()).isNull();
+        assertThat(saved.getVerifiedPhotoKeys()).isNull();
+        mockMvc.perform(get("/members/my/verification").header("Authorization", bearer))
+                .andExpect(jsonPath("$.verified").value(false))
+                .andExpect(jsonPath("$.revokedReason").value("승인 때 사진과 같은 사람으로 보기 어려워요"));
+
+        // 다시 신청하면 해제 사유는 더 안 보임
+        request(bearer).andExpect(status().isOk()).andExpect(jsonPath("$.revokedReason").doesNotExist());
+    }
+
+    @Test
+    void 확인_전에_대표_사진이_다시_바뀌면_이전_확인은_취소된다() throws Exception {
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        List<String> photos = verifiedWithPhotos(me, bearer, 1);
+
+        JsonNode first = savePhotos(bearer, List.of(uploadTemp(bearer), photos.get(0)));
+        Long firstReview = pendingReview(me).getReviewId();
+        // 다른 새 사진으로 → 이전 건 취소, 새 건 1개
+        savePhotos(bearer, List.of(uploadTemp(bearer), photos.get(0)));
+        assertThat(photoChangeReviewRepository.findById(firstReview).orElseThrow().getStatus()).isEqualTo(PhotoChangeReview.STATUS_CANCELED);
+        Long secondReview = pendingReview(me).getReviewId();
+        // 승인 때 사진으로 되돌림 → 대기 없음
+        savePhotos(bearer, List.of(photos.get(0)));
+        assertThat(photoChangeReviewRepository.findById(secondReview).orElseThrow().getStatus()).isEqualTo(PhotoChangeReview.STATUS_CANCELED);
+        assertThat(photoChangeReviewRepository.findByMember_MemberNoAndStatus(me.getMemberNo(), PhotoChangeReview.STATUS_PENDING)).isEmpty();
+        assertThat(first.get("verified").asBoolean()).isTrue();
+    }
+
+    @Test
+    void 사진_변경_확인도_관리자만() throws Exception {
+        String user = testMembers.bearer("ROLE_USER");
+        mockMvc.perform(get("/admin/photo-reviews").header("Authorization", user)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/photo-reviews/1/approve").header("Authorization", user)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/photo-reviews/1/reject").header("Authorization", user)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"OTHER\"}")).andExpect(status().isForbidden());
     }
 
     @Test

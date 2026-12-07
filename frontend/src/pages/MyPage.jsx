@@ -277,16 +277,12 @@ function ProfileTab({ showToast, onLogout }) {
     loadVerification()   // 대표 사진이 바뀌면 배지·검수 중 신청이 바뀔 수 있음
   }
 
-  // 대표 사진이 바뀔 때: 배지가 해제되거나 검수 중 신청이 취소되면 먼저 확인
+  // 대표 사진이 바뀔 때: 검수 중인 본인확인 신청이 취소되면 먼저 확인
+  // (배지가 있으면 배지는 유지되고, 새 대표 사진은 관리자가 확인 — 사용자에게 묻지 않음)
   const confirmMainChange = (nextKeys) => {
-    const photos = info.photos || []
-    const oldMain = photos[0]?.key
-    const newMain = nextKeys[0]
-    if (oldMain === newMain) return true
-    const messages = []
-    if (info.verified && !photos.find(p => p.key === newMain)?.verified) messages.push('대표 사진을 바꾸면 본인확인 배지가 해제돼요.')
-    if (verification?.status === 'SUBMITTED') messages.push('검수 중인 본인확인 신청이 취소돼요.')
-    return messages.length === 0 || window.confirm(`${messages.join('\n')}\n계속할까요?`)
+    const oldMain = (info.photos || [])[0]?.key
+    if (oldMain === nextKeys[0] || verification?.status !== 'SUBMITTED') return true
+    return window.confirm('대표 사진을 바꾸면 검수 중인 본인확인 신청이 취소돼요.\n계속할까요?')
   }
 
   // 탈퇴: 비밀번호 재확인 → 익명화 (게시글은 "탈퇴한 사용자"로 남고 개인정보는 삭제)

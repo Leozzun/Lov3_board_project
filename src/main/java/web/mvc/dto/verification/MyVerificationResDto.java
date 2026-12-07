@@ -18,8 +18,11 @@ public class MyVerificationResDto {
     private final LocalDateTime poseExpireDate;  // REQUESTED일 때 셀카 마감 시각
     private final String rejectReason;           // REJECTED일 때 사유 문구
     private final long remainingToday;           // 오늘 남은 신청 횟수
+    private final boolean photoReviewPending;    // 새 대표 사진을 관리자가 확인 중 (배지는 유지)
+    private final String revokedReason;          // 대표 사진 확인 결과 배지가 해제됐을 때 사유 (그 뒤 새 신청이 없을 때만)
 
-    public MyVerificationResDto(LocalDateTime verifiedDate, IdentityVerification latest, LocalDateTime poseExpireDate, long remainingToday) {
+    public MyVerificationResDto(LocalDateTime verifiedDate, IdentityVerification latest, LocalDateTime poseExpireDate, long remainingToday,
+                                boolean photoReviewPending, String revokedReason) {
         this.verified = verifiedDate != null;
         this.verifiedDate = verifiedDate;
         this.status = latest == null ? null : latest.getStatus();
@@ -29,5 +32,7 @@ public class MyVerificationResDto {
         this.rejectReason = latest != null && latest.getRejectReason() != null
                 ? VerificationRejectReason.valueOf(latest.getRejectReason()).getLabel() : null;
         this.remainingToday = remainingToday;
+        this.photoReviewPending = photoReviewPending;
+        this.revokedReason = revokedReason;
     }
 }

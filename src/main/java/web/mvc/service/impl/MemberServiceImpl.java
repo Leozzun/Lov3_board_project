@@ -352,7 +352,7 @@ public class MemberServiceImpl implements MemberService {
             member.getPhotos().add(memberPhotoRepository.save(photo));
         }
 
-        // 대표 사진이 바뀌면 본인확인 처리 (검수 중 신청 취소, 승인 때 없던 사진이 대표면 배지 해제)
+        // 대표 사진이 바뀌면 본인확인 처리 (검수 중 신청 취소, 승인 때 없던 사진이 대표면 관리자 확인 대기열, 배지는 유지)
         String oldMain = currentKeys.isEmpty() ? null : currentKeys.get(0);
         String newMain = finalKeys.isEmpty() ? null : finalKeys.get(0);
         if (!Objects.equals(oldMain, newMain)) {

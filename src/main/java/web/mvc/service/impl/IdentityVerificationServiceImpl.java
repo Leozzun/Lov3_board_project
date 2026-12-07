@@ -8,13 +8,17 @@ import org.springframework.web.multipart.MultipartFile;
 import web.mvc.domain.IdentityVerification;
 import web.mvc.domain.Member;
 import web.mvc.domain.MemberPhoto;
+import web.mvc.domain.PhotoChangeRejectReason;
+import web.mvc.domain.PhotoChangeReview;
 import web.mvc.domain.VerificationPose;
 import web.mvc.domain.VerificationRejectReason;
+import web.mvc.dto.verification.AdminPhotoReviewResDto;
 import web.mvc.dto.verification.AdminVerificationResDto;
 import web.mvc.dto.verification.MyVerificationResDto;
 import web.mvc.exception.VerificationException;
 import web.mvc.repository.IdentityVerificationRepository;
 import web.mvc.repository.MemberRepository;
+import web.mvc.repository.PhotoChangeReviewRepository;
 import web.mvc.service.IdentityVerificationService;
 import web.mvc.service.S3FileService;
 import web.mvc.util.AgeUtil;
@@ -24,6 +28,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -32,6 +37,7 @@ import java.util.Objects;
  * - 셀카는 verify/{회원번호}/에 비공개로 저장, 관리자에게만 10분 서명 URL
  * - 승인·거절·만료·취소되면 셀카는 커밋 후 S3에서 삭제하고 결과만 남김
  * - AI 얼굴 비교는 하지 않음 (관리자가 눈으로 비교)
+ * - 배지 회원의 대표 사진이 새 사진으로 바뀌면 배지는 유지하고 관리자가 같은 사람인지 확인 (사용자는 다시 인증하지 않음)
  */
 @Service
 @RequiredArgsConstructor
@@ -46,6 +52,7 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
 
     private final IdentityVerificationRepository verificationRepository;
     private final MemberRepository memberRepository;
+    private final PhotoChangeReviewRepository photoChangeReviewRepository;
     private final S3FileService s3FileService;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
@@ -153,14 +160,66 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<AdminPhotoReviewResDto> getPendingPhotoReviews() {
+        return photoChangeReviewRepository.findByStatusOrderByRequestDateAsc(PhotoChangeReview.STATUS_PENDING).stream()
+                .map(r -> {
+                    Member m = r.getMember();
+                    // 승인 때 사진 중 지금도 남아 있는 것만 (지운 사진은 S3에서도 삭제됨)
+                    List<String> verifiedUrls = m.getPhotos().stream()
+                            .map(MemberPhoto::getImageKey)
+                            .filter(m.getVerifiedPhotoKeyList()::contains)
+                            .map(s3FileService::getUrl)
+                            .toList();
+                    return new AdminPhotoReviewResDto(r.getReviewId(), m.getMemberNo(), m.getName(), s3FileService.getUrl(r.getNewPhotoKey()),
+                            verifiedUrls, m.getVerifiedDate(), r.getRequestDate());
+                })
+                .toList();
+    }
+
+    @Override
+    public void approvePhotoChange(Long adminNo, Long reviewId) {
+        PhotoChangeReview review = findPendingReview(reviewId);
+        Member member = review.getMember();
+        List<String> keys = new ArrayList<>(member.getVerifiedPhotoKeyList());
+        if (!keys.contains(review.getNewPhotoKey())) {
+            keys.add(review.getNewPhotoKey());
+        }
+        member.setVerifiedPhotoKeys(String.join(",", keys));
+        finishReview(review, PhotoChangeReview.STATUS_APPROVED, null, adminNo);
+    }
+
+    @Override
+    public void rejectPhotoChange(Long adminNo, Long reviewId, String reason) {
+        PhotoChangeRejectReason rejectReason;
+        try {
+            rejectReason = PhotoChangeRejectReason.valueOf(reason == null ? "" : reason);
+        } catch (IllegalArgumentException e) {
+            throw new VerificationException("거절 사유를 골라 주세요.");
+        }
+        PhotoChangeReview review = findPendingReview(reviewId);
+        Member member = review.getMember();
+        member.setVerifiedDate(null);
+        member.setVerifiedPhotoKeys(null);
+        finishReview(review, PhotoChangeReview.STATUS_REJECTED, rejectReason.name(), adminNo);
+    }
+
+    @Override
     public void onMainPhotoChanged(Member member, String newMainKey) {
         for (IdentityVerification v : verificationRepository.findByMember_MemberNoAndStatusIn(member.getMemberNo(),
                 List.of(IdentityVerification.STATUS_SUBMITTED))) {
             finish(v, IdentityVerification.STATUS_CANCELED, null, null);
         }
-        if (member.getVerifiedDate() != null && (newMainKey == null || !member.getVerifiedPhotoKeyList().contains(newMainKey))) {
-            member.setVerifiedDate(null);
-            member.setVerifiedPhotoKeys(null);
+        // 대기 중인 확인은 대표 사진이 다시 바뀌었으니 취소
+        cancelPendingReviews(member);
+        // 배지가 있고 승인 때 없던 사진이 대표가 되면 확인 대기열 (배지 유지). 사진을 모두 지운 경우는 비교할 사진이 없어 올리지 않음
+        if (member.getVerifiedDate() != null && newMainKey != null && !member.getVerifiedPhotoKeyList().contains(newMainKey)) {
+            PhotoChangeReview review = new PhotoChangeReview();
+            review.setMember(member);
+            review.setNewPhotoKey(newMainKey);
+            review.setStatus(PhotoChangeReview.STATUS_PENDING);
+            review.setRequestDate(now());
+            photoChangeReviewRepository.save(review);
         }
     }
 
@@ -169,6 +228,7 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
         for (IdentityVerification v : verificationRepository.findByMember_MemberNoAndStatusIn(member.getMemberNo(), ACTIVE)) {
             finish(v, IdentityVerification.STATUS_CANCELED, null, null);
         }
+        cancelPendingReviews(member);
         member.setVerifiedDate(null);
         member.setVerifiedPhotoKeys(null);
     }
@@ -197,6 +257,27 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
         }
     }
 
+    private void cancelPendingReviews(Member member) {
+        photoChangeReviewRepository.findByMember_MemberNoAndStatus(member.getMemberNo(), PhotoChangeReview.STATUS_PENDING)
+                .forEach(r -> finishReview(r, PhotoChangeReview.STATUS_CANCELED, null, null));
+    }
+
+    private void finishReview(PhotoChangeReview review, String status, String rejectReason, Long reviewerNo) {
+        review.setStatus(status);
+        review.setRejectReason(rejectReason);
+        review.setReviewDate(now());
+        review.setReviewerNo(reviewerNo);
+    }
+
+    private PhotoChangeReview findPendingReview(Long reviewId) {
+        PhotoChangeReview review = photoChangeReviewRepository.findById(reviewId)
+                .orElseThrow(() -> new VerificationException("확인 요청을 찾을 수 없어요.", HttpStatus.NOT_FOUND));
+        if (!PhotoChangeReview.STATUS_PENDING.equals(review.getStatus())) {
+            throw new VerificationException("확인 대기 중인 요청이 아니에요.");
+        }
+        return review;
+    }
+
     // 포즈 30분이 지난 REQUESTED면 EXPIRED로 바꾸고 true
     private boolean expireIfPoseTimedOut(IdentityVerification v) {
         if (v != null && IdentityVerification.STATUS_REQUESTED.equals(v.getStatus())
@@ -210,7 +291,15 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
     private MyVerificationResDto toMyResDto(Member member, IdentityVerification latest) {
         long remaining = Math.max(0, DAILY_LIMIT - todayCount(member.getMemberNo()));
         LocalDateTime poseExpire = latest == null ? null : latest.getRequestDate().plus(POSE_VALID);
-        return new MyVerificationResDto(member.getVerifiedDate(), latest, poseExpire, remaining);
+        PhotoChangeReview review = photoChangeReviewRepository.findFirstByMember_MemberNoOrderByReviewIdDesc(member.getMemberNo()).orElse(null);
+        boolean reviewPending = review != null && PhotoChangeReview.STATUS_PENDING.equals(review.getStatus());
+        // 사진 확인으로 배지가 해제됐고, 그 뒤 새 본인확인 신청이 없을 때만 사유 표시
+        String revokedReason = null;
+        if (member.getVerifiedDate() == null && review != null && PhotoChangeReview.STATUS_REJECTED.equals(review.getStatus())
+                && (latest == null || latest.getRequestDate().isBefore(review.getReviewDate()))) {
+            revokedReason = PhotoChangeRejectReason.valueOf(review.getRejectReason()).getLabel();
+        }
+        return new MyVerificationResDto(member.getVerifiedDate(), latest, poseExpire, remaining, reviewPending, revokedReason);
     }
 
     private IdentityVerification findSubmitted(Long verificationId) {

@@ -4,6 +4,7 @@ import { adminGetMembers, adminDeleteMember, adminUpdateMember } from '../api/ax
 import { useAuth } from '../contexts/AuthContext'
 import TagManager from '../components/admin/TagManager'
 import VerificationReview from '../components/admin/VerificationReview'
+import PhotoChangeReview from '../components/admin/PhotoChangeReview'
 
 export default function Admin() {
   const { isAdmin, member: me } = useAuth()
@@ -239,6 +240,7 @@ export default function Admin() {
         )}
 
         <VerificationReview showToast={showToast} />
+        <PhotoChangeReview showToast={showToast} />
         <TagManager showToast={showToast} />
       </div>
 

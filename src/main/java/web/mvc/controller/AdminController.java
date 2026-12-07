@@ -16,6 +16,7 @@ import web.mvc.service.ImageReprocessService;
 import web.mvc.service.MemberService;
 import web.mvc.service.TasteTagService;
 import web.mvc.service.IdentityVerificationService;
+import web.mvc.dto.verification.AdminPhotoReviewResDto;
 import web.mvc.dto.verification.AdminVerificationResDto;
 import web.mvc.dto.verification.RejectReqDto;
 
@@ -48,6 +49,26 @@ public class AdminController {
     public ResponseEntity<Void> rejectVerification(@AuthenticationPrincipal CustomMemberDetails memberDetails, @PathVariable Long verificationId,
                                                    @RequestBody RejectReqDto dto) {
         identityVerificationService.reject(memberDetails.getMember().getMemberNo(), verificationId, dto.getReason());
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---------- 본인확인 회원의 대표 사진 변경 확인 ----------
+
+    @GetMapping("/photo-reviews")
+    public ResponseEntity<List<AdminPhotoReviewResDto>> getPendingPhotoReviews() {
+        return ResponseEntity.ok(identityVerificationService.getPendingPhotoReviews());
+    }
+
+    @PostMapping("/photo-reviews/{reviewId}/approve")
+    public ResponseEntity<Void> approvePhotoChange(@AuthenticationPrincipal CustomMemberDetails memberDetails, @PathVariable Long reviewId) {
+        identityVerificationService.approvePhotoChange(memberDetails.getMember().getMemberNo(), reviewId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/photo-reviews/{reviewId}/reject")
+    public ResponseEntity<Void> rejectPhotoChange(@AuthenticationPrincipal CustomMemberDetails memberDetails, @PathVariable Long reviewId,
+                                                  @RequestBody RejectReqDto dto) {
+        identityVerificationService.rejectPhotoChange(memberDetails.getMember().getMemberNo(), reviewId, dto.getReason());
         return ResponseEntity.noContent().build();
     }
 

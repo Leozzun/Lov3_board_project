@@ -45,7 +45,14 @@ export default function VerificationCard({ verification, hasPhoto, onChange, sho
 
   let body
   if (v.verified) {
-    body = <p style={{ fontSize: '14px' }}><strong>본인확인 완료</strong><VerifiedBadge size={14} /> <span style={{ color: '#a0a0a0' }}>{date(v.verifiedDate)}</span></p>
+    body = (
+      <>
+        <p style={{ fontSize: '14px' }}><strong>본인확인 완료</strong><VerifiedBadge size={14} /> <span style={{ color: '#a0a0a0' }}>{date(v.verifiedDate)}</span></p>
+        {v.photoReviewPending && (
+          <p style={{ fontSize: '13px', color: '#5a5a5a', marginTop: '8px' }}>새 대표 사진을 관리자가 확인하고 있어요. 확인하는 동안에도 배지는 그대로예요.</p>
+        )}
+      </>
+    )
   } else if (v.status === 'REQUESTED') {
     body = (
       <>
@@ -63,13 +70,14 @@ export default function VerificationCard({ verification, hasPhoto, onChange, sho
   } else {
     body = (
       <>
-        {v.status === 'REJECTED' && <p style={{ fontSize: '14px', marginBottom: '12px' }}>거절됐어요: <strong>{v.rejectReason}</strong></p>}
+        {v.revokedReason && <p style={{ fontSize: '14px', marginBottom: '12px' }}>대표 사진 확인 결과 배지가 해제됐어요: <strong>{v.revokedReason}</strong></p>}
+        {!v.revokedReason && v.status === 'REJECTED' && <p style={{ fontSize: '14px', marginBottom: '12px' }}>거절됐어요: <strong>{v.rejectReason}</strong></p>}
         {v.status === 'EXPIRED' && <p style={{ fontSize: '14px', marginBottom: '12px' }}>시간이 지나 신청이 만료됐어요.</p>}
-        {v.status === 'CANCELED' && <p style={{ fontSize: '14px', marginBottom: '12px' }}>대표 사진이 바뀌어 신청이 취소됐어요.</p>}
+        {!v.revokedReason && v.status === 'CANCELED' && <p style={{ fontSize: '14px', marginBottom: '12px' }}>대표 사진이 바뀌어 신청이 취소됐어요.</p>}
         <p style={{ fontSize: '13px', color: '#5a5a5a' }}>관리자가 포즈 셀카와 프로필 사진을 비교해서 확인하면 프로필에 배지가 붙어요.</p>
         <button type="button" className="btn btn-dark" disabled={busy || !hasPhoto || v.remainingToday === 0}
           onClick={() => run(requestVerification)} style={{ fontSize: '12px', marginTop: '12px' }}>
-          {v.status === 'REJECTED' || v.status === 'EXPIRED' || v.status === 'CANCELED' ? '다시 신청' : '본인확인 신청'}
+          {v.revokedReason || v.status === 'REJECTED' || v.status === 'EXPIRED' || v.status === 'CANCELED' ? '다시 신청' : '본인확인 신청'}
         </button>
         {!hasPhoto && <p style={{ ...note, color: '#c8102e' }}>대표 사진을 먼저 올려 주세요.</p>}
         {hasPhoto && v.remainingToday === 0 && <p style={{ ...note, color: '#c8102e' }}>오늘은 더 신청할 수 없어요 (하루 3번).</p>}
@@ -85,7 +93,7 @@ export default function VerificationCard({ verification, hasPhoto, onChange, sho
       {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e', marginTop: '12px' }}>{error}</p>}
       <p style={note}>
         셀카는 관리자 확인용으로만 쓰고, 확인이 끝나면 바로 삭제돼요 (최대 7일 보관). AI로 얼굴을 비교하지 않아요.
-        승인 뒤 새로 올린 사진을 대표로 바꾸면 배지가 해제돼요.
+        승인 뒤 새 사진을 대표로 바꾸면 관리자가 같은 사람인지 확인해요 (배지는 유지, 다른 사람이면 해제).
       </p>
     </section>
   )
