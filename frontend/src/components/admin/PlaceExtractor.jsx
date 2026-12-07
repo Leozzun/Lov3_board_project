@@ -40,7 +40,7 @@ const newCard = (item, candidate = null) => {
   const card = {
     uid: nextUid++,
     item,
-    pick: { candidate: null, name: item.name, regionId: '', category: 'ETC', publicConfirmed: false, done: null },
+    pick: { candidate: null, name: item.name, regionId: '', category: 'ETC', publicConfirmed: false },
     search: { open: item.confidence === 'LOW' || item.confidence === 'NOT_FOUND', query: [item.region, item.name].filter(Boolean).join(' '), results: null, loading: false },
     touched: { region: false, category: false },
   }
@@ -76,6 +76,8 @@ export default function PlaceExtractor({ showToast }) {
   const [manual, setManual] = useState({ open: false, query: '', results: null, loading: false })
   const [confirming, setConfirming] = useState(false)
   const [scrollTo, setScrollTo] = useState(null)  // 직접 추가한 카드 uid → 그쪽으로 스크롤
+  const [notice, setNotice] = useState(null)      // 확정 성공 안내 { total, created } (닫기 전까지)
+  const [confirmError, setConfirmError] = useState('')
   const cardRefs = useRef({})
 
   const loadStatus = async () => {
@@ -104,8 +106,10 @@ export default function PlaceExtractor({ showToast }) {
   const extract = async (e) => {
     e.preventDefault()
     if (!text.trim()) return
-    if (cards.some(c => c.pick.candidate && !c.pick.done) && !window.confirm('아직 확정하지 않은 선택이 있어요. 새로 뽑으면 지금 결과가 사라져요. 계속할까요?')) return
+    if (cards.some(c => c.pick.candidate) && !window.confirm('아직 확정하지 않은 선택이 있어요. 새로 뽑으면 지금 결과가 사라져요. 계속할까요?')) return
     setExtracting(true)
+    setNotice(null)
+    setConfirmError('')
     try {
       const { data } = await adminExtractPlaces(text)
       setCards(data.items.map(item => newCard(item, item.confidence === 'HIGH' && item.candidates.length > 0 ? item.candidates[0] : null)))
@@ -145,7 +149,16 @@ export default function PlaceExtractor({ showToast }) {
     setScrollTo(card.uid)
   }
 
-  const selected = cards.filter(c => c.pick.candidate && !c.pick.done)
+  const selected = cards.filter(c => c.pick.candidate)
+
+  // 확정 성공 → 처음 상태로 (입력 글, 카드, 직접 검색 패널·검색어)
+  const reset = () => {
+    setText('')
+    setCards([])
+    setSummary(null)
+    setManual({ open: false, query: '', results: null, loading: false })
+    setConfirmError('')
+  }
 
   const confirm = async () => {
     const missing = selected.find(c => !c.pick.name.trim() || !c.pick.regionId || !c.pick.publicConfirmed)
@@ -156,6 +169,7 @@ export default function PlaceExtractor({ showToast }) {
     }
     if (!window.confirm(`${selected.length}곳을 장소 탭에 등록할까요?`)) return
     setConfirming(true)
+    setConfirmError('')
     try {
       const { data } = await adminConfirmPlaces(selected.map(c => ({
         googlePlaceId: c.pick.candidate.googlePlaceId,
@@ -164,15 +178,15 @@ export default function PlaceExtractor({ showToast }) {
         placeCategory: c.pick.category,
         publicConfirmed: c.pick.publicConfirmed,
       })))
-      const byId = Object.fromEntries(data.map(r => [r.googlePlaceId, r]))
-      setCards(cs => cs.map(c => c.pick.candidate && !c.pick.done && byId[c.pick.candidate.googlePlaceId]
-        ? { ...c, pick: { ...c.pick, done: byId[c.pick.candidate.googlePlaceId] } } : c))
-      const created = data.filter(r => r.created).length
-      showToast(`${data.length}곳 등록 (새로 ${created}곳, 이미 있던 장소 ${data.length - created}곳)`)
+      setNotice({ total: data.length, created: data.filter(r => r.created).length })
+      reset()
+      window.scrollTo?.({ top: 0, behavior: 'smooth' })
     } catch (err) {
-      showToast(err.response?.data?.message || '확정에 실패했어요')
+      // 서버는 하나라도 틀리면 전부 저장하지 않음 → 카드는 그대로 두고 이유를 버튼 옆에 계속 표시
+      setConfirmError(err.response?.data?.message || '확정에 실패했어요. 아무 장소도 저장되지 않았어요.')
     } finally {
       setConfirming(false)
+      loadStatus()
     }
   }
 
@@ -229,6 +243,14 @@ export default function PlaceExtractor({ showToast }) {
       <p style={{ fontSize: '13px', color: '#a0a0a0', marginBottom: '16px' }}>
         인스타 캡션·블로그 글·메모를 붙여넣으면 AI가 장소를 뽑고 Google에서 찾아요. 확정한 장소는 장소 탭에 바로 추가돼요.
       </p>
+
+      {notice && (
+        <div role="status" style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', padding: '12px', marginBottom: '16px', background: '#dafbe1', color: '#1a7f37', fontSize: '13px' }}>
+          <span style={{ fontWeight: 700 }}>{notice.total}곳 추가했어요 (새로 등록 {notice.created}곳 / 이미 있던 장소 {notice.total - notice.created}곳)</span>
+          <Link to="/places">장소 탭에서 보기</Link>
+          <button type="button" className="btn btn-outline-dark" style={{ ...small, marginLeft: 'auto' }} onClick={() => setNotice(null)}>닫기</button>
+        </div>
+      )}
 
       {/* 상태: AI 연결, 오늘 사용량 */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center', fontSize: '12px', padding: '10px 12px', background: '#f6f8fa', marginBottom: '16px' }}>
@@ -310,12 +332,7 @@ export default function PlaceExtractor({ showToast }) {
               <p style={{ fontSize: '12px', color: '#cf222e', margin: '0 0 8px' }}>오늘 Google 검색 한도 때문에 일부만 검색했어요.</p>
             )}
 
-            {pick.done ? (
-              <p style={{ fontSize: '13px', color: '#1a7f37' }}>
-                등록됨: {pick.done.placeName} ({pick.done.created ? '새로 등록' : '이미 있던 장소'}) · <Link to="/places">장소 탭에서 보기</Link>
-              </p>
-            ) : (
-              <>
+            <>
                 {item.candidates.length > 0 && candidateList(item.candidates, item.confidence === 'MANUAL' ? '고른 장소' : '후보',
                   cand => choose(uid, cand), c?.googlePlaceId, `pick-${uid}`)}
                 {search.results?.length > 0 && candidateList(search.results, '검색 결과', cand => choose(uid, cand), c?.googlePlaceId, `pick-${uid}`)}
@@ -407,8 +424,7 @@ export default function PlaceExtractor({ showToast }) {
                     </div>
                   </div>
                 )}
-              </>
-            )}
+            </>
           </div>
         )
       })}
@@ -418,7 +434,9 @@ export default function PlaceExtractor({ showToast }) {
           <button type="button" className="btn btn-dark" disabled={confirming || selected.length === 0} onClick={confirm} style={{ fontSize: '12px' }}>
             {confirming ? '등록 중…' : `선택한 ${selected.length}곳 확정`}
           </button>
-          <span style={{ fontSize: '12px', color: '#a0a0a0' }}>확정하면 장소 탭에 추가돼요. Google 이름·주소는 저장하지 않아요.</span>
+          {confirmError
+            ? <span role="alert" style={{ fontSize: '12px', color: '#cf222e' }}>{confirmError}</span>
+            : <span style={{ fontSize: '12px', color: '#a0a0a0' }}>확정하면 장소 탭에 추가돼요. Google 이름·주소는 저장하지 않아요.</span>}
         </div>
       )}
     </section>
