@@ -1,14 +1,5 @@
 import { useState } from 'react'
-
-// 본인확인 배지 (관리자가 포즈 셀카와 프로필 사진을 비교해 승인)
-export function VerifiedBadge() {
-  return (
-    <span title="관리자가 셀카로 본인임을 확인했어요"
-      style={{ marginLeft: '8px', fontSize: '11px', fontWeight: '700', padding: '3px 8px', background: '#0a0a0a', color: '#fff', verticalAlign: 'middle', letterSpacing: 0 }}>
-      ✓ 본인확인
-    </span>
-  )
-}
+import VerifiedBadge from './VerifiedBadge'
 
 export const genderLabel = (g) => g === 'MALE' ? '남성' : g === 'FEMALE' ? '여성' : g === 'OTHER' ? '기타' : null
 
@@ -58,7 +49,7 @@ export default function ProfileCard({ profile }) {
       <div style={{ textAlign: 'center', marginTop: '20px' }}>
         <h2 style={{ fontSize: '22px', fontWeight: '800', letterSpacing: '-0.5px' }}>
           {profile?.name}
-          {profile?.verified && <VerifiedBadge />}
+          {profile?.verified && <VerifiedBadge size={18} />}
         </h2>
         {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
         {profile?.headline && <p style={{ fontSize: '14px', marginTop: '10px' }}>{profile.headline}</p>}

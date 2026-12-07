@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { requestVerification, submitSelfie } from '../../api/axios'
 import { checkImageFile, uploadErrorMessage } from '../../utils/imageFile'
+import VerifiedBadge from './VerifiedBadge'
 
 const box = { border: '1px solid #e8e8e8', padding: '24px', minWidth: 0 }
 const note = { fontSize: '12px', color: '#a0a0a0', lineHeight: 1.6, marginTop: '12px' }
@@ -44,7 +45,7 @@ export default function VerificationCard({ verification, hasPhoto, onChange, sho
 
   let body
   if (v.verified) {
-    body = <p style={{ fontSize: '14px' }}><strong>✓ 본인확인 완료</strong> <span style={{ color: '#a0a0a0' }}>{date(v.verifiedDate)}</span></p>
+    body = <p style={{ fontSize: '14px' }}><strong>본인확인 완료</strong><VerifiedBadge size={14} /> <span style={{ color: '#a0a0a0' }}>{date(v.verifiedDate)}</span></p>
   } else if (v.status === 'REQUESTED') {
     body = (
       <>

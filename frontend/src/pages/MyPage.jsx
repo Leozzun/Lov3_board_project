@@ -11,7 +11,8 @@ import TagSelector from '../components/TagSelector'
 import PhotoGrid from '../components/profile/PhotoGrid'
 import ProfileModal from '../components/profile/ProfileModal'
 import ProfileSection, { Field, EditActions } from '../components/profile/ProfileSection'
-import { genderLabel, VerifiedBadge } from '../components/profile/ProfileCard'
+import { genderLabel } from '../components/profile/ProfileCard'
+import VerifiedBadge from '../components/profile/VerifiedBadge'
 import VerificationCard from '../components/profile/VerificationCard'
 
 const REVEAL_LABELS = { KAKAO: '카카오톡', INSTAGRAM: '인스타그램' }
@@ -335,7 +336,7 @@ function ProfileTab({ showToast, onLogout }) {
           )}
         </div>
         <div>
-          <p style={{ fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>{info.name}{info.verified && <VerifiedBadge />}</p>
+          <p style={{ fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>{info.name}{info.verified && <VerifiedBadge size={22} />}</p>
           {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
           <button onClick={() => setPreviewOpen(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', marginTop: '16px' }}>
             프로필 미리보기
