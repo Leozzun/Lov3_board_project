@@ -103,7 +103,8 @@ curl -s -X POST https://places.googleapis.com/v1/places:searchText -H "Content-T
 로컬 백엔드: 같은 터미널에서 실행하거나, IntelliJ 실행 구성 → Environment variables에 `GOOGLE_PLACES_API_KEY` 추가.
 (키가 없으면 앱은 정상으로 뜨고 장소 검색만 "사용할 수 없어요" — 7-2부터 관리자 API로 확인)
 
-운영: GitHub Secret `GOOGLE_PLACES_API_KEY` → `deploy.yml`이 `.env`에 씀 → compose 환경변수 (연결은 7-2에서 추가, `DEPLOY_ENV.md`에 순서 기록). **Secret 먼저 → 머지.**
+운영: GitHub Secret `GOOGLE_PLACES_API_KEY` → `deploy.yml`이 `.env`에 씀 → compose 환경변수 `GOOGLE_PLACES_API_KEY` (`DEPLOY_ENV.md` 20장). **Secret 먼저 → 머지.**
+Secret이 없으면 빈 값으로 들어가고 앱은 정상 기동, 관리자 장소 추출·검색만 "Google 장소 검색이 설정되지 않아 지금은 사용할 수 없어요".
 
 ---
 
@@ -120,7 +121,22 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 | Place Details Pro | 5,000 | $17 | 쓰지 않음 (이름 등. 이름은 관리자가 확인한 값을 저장) |
 | Place Details Photos | 1,000 | $7 | 8단계 |
 
-- **요청한 필드 중 가장 높은 등급으로 청구**된다. 그래서 필드 마스크를 꼭 필요한 것만 (`GooglePlaceSearchClient.FIELD_MASK`).
+- **요청한 필드 중 가장 높은 등급으로 청구**된다. 그래서 필드 마스크를 꼭 필요한 것만 (`GooglePlaceSearchClient.FIELD_MASK`, `GooglePlaceDetailsClient.FIELD_MASK`).
+
+**LOV3가 요청하는 필드와 등급** (공식 문서 Text Search / Place Details의 필드별 SKU, 2026-12-07 확인)
+
+| 호출 | 필드 | 필드 등급 | 청구 SKU |
+|---|---|---|---|
+| Text Search (관리자 장소 추출·직접 검색) | `places.id` | IDs Only | **Text Search Pro** (가장 높은 등급) |
+| | `places.displayName`, `places.formattedAddress`, `places.location`, `places.types`, `places.primaryType` | Pro | |
+| Place Details (장소 탭 상세, 7-4) | `id` | IDs Only | **Place Details Essentials** |
+| | `formattedAddress`, `location`, `types` | Essentials | |
+
+- Details에서 **요청하지 않는 필드**: `displayName`·`googleMapsUri`·`primaryType`(Pro), `rating`·전화·영업시간(Enterprise), 사진(`photos`는 필드 자체는 IDs Only지만 사진을 받으려면 Photos SKU 별도, 8단계)
+  - 이름은 관리자가 확정할 때 저장한 `place_name`을 씀 (Google 이름 저장 안 함)
+  - **Google 지도 링크는 Details 없이** 공식 Maps URLs 형식으로 만듦 (요금 없음, `GoogleMapsLinks`):
+    `https://www.google.com/maps/search/?api=1&query=<이름>&query_place_id=<place_id>`
+    (`query`는 필수, `query_place_id`가 있으면 그 장소로 열리고 못 찾을 때만 `query`로 검색. developers.google.com/maps/documentation/urls/get-started)
 - 앱 하루 한도 기준 최악의 경우: Text Search 150 × 30일 = 4,500건 → 무료 범위 안. Details 300 × 30일 = 9,000건 → 무료 범위 안.
 - 글 하나 추출 = 장소 최대 8곳 × 검색어 2개 = Text Search 최대 16번 → 하루 150이면 글 약 10개.
 

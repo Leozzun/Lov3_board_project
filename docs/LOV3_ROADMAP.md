@@ -64,8 +64,8 @@
 - [x] 7-1 `LambdaPlaceExtractor`(앞뒤 ``` 코드블록 표시를 벗기고 파싱, 예외 메시지에 모델 출력 없음), `GooglePlaceSearchClient`(Text Search Pro 필드만, Google types → 내부 카테고리 코드, 키 없음·403·429는 `SearchAuthException`)
 - [x] 7-1 `docs/GOOGLE_PLACES_SETUP.md`: 프로젝트·결제·API 사용·키 2개(운영 Elastic IP 제한)·할당량·예산 알림·무료 확인 명령·가격(공식 가격표 2026-12-07)
 - [x] 7-1 lab 단위 테스트 이식 후 통과 + 추출 파싱·Google 검색·흐름 테스트
-- [ ] 기존 `place` 테이블에 `google_place_id`(nullable, unique) 추가. 기존 컬럼과 관리자 수동 입력 장소는 그대로 유지. AI로 확정한 장소는 `google_place_id`만 저장(`place_name` NOT NULL 처리 방법 확인). 지역·카테고리 컬럼은 기존 네이밍으로 제안
-- [ ] 관리자 API: 장소 추출·확정, 장소 Details 조회(저장 없이), 하루 호출 제한
+- [x] 7-2 `V16`: `place`에 `google_place_id`(unique)·`region_id`·`place_category`·`member_no`(ON DELETE SET NULL)·`reg_date`. `place_name`은 NOT NULL 유지, Google 장소도 관리자가 확인한 이름 저장. 기존 수동 장소는 그대로
+- [x] 7-2 관리자 API: `POST /admin/places/extract`, `GET /admin/places/google-search`, `POST /admin/places/confirm`(공개 장소 확인 true 아니면 400, 같은 place_id 재사용, 하나라도 틀리면 전부 저장 안 함), `GET /admin/places/google-status`. Google 하루 한도(호출 전 차감, 검색어 1개 = 1회, 모자라면 장소마다 첫 검색어부터 → 못 보낸 장소 LOW + `searchLimited`), AI 전체 한도는 AI 기능만 합산. Details 클라이언트(Essentials 필드만)·place_id 지도 링크 준비(사용은 7-4). `deploy.yml`·compose에 `GOOGLE_PLACES_API_KEY`
 - [ ] 관리자 화면: 신뢰도별 선택 UI, 공개 장소 확인, 숙박 유형 경고
 - [ ] 장소 탭: 수동 장소는 저장된 정보, Google 장소는 Details 조회 + Google 출처 표시. 장소 생성은 관리자만, 장소별 사용자 글(기존 게시판)은 유지
 
@@ -196,3 +196,4 @@
 - 2026-12-07 6단계 운영 확인: main 배포, V15 적용, EC2 `/admin/ai/ping` ok(`lov3-ai-prod`, Haiku 4.5, 1169ms 콜드 스타트 포함), Lambda 콘솔 코드 dev·prod 저장소 최신으로 재배포 후 `place` 테스트 200. Haiku 5.5는 지원 케이스 대기(FTU 제출 후에도 403) → 풀리면 AWS_AI_SETUP ⑦. 6단계 완료(5.5 전환만 남음)
 - 2026-12-07 7단계 결정: place_name은 관리자가 확인한 이름(NOT NULL 유지, Google 이름 저장 안 함), V16 컬럼 `google_place_id`·`region_id`·`place_category`·`member_no`·`reg_date`, Google 하루 한도 Text Search 150 / Details 300(`ai_daily_usage`에 따로, AI 전체 한도와 별개, Details 소진 시 저장된 이름 + place_id 지도 링크), 장소 추출 전체 50 유지, Google 키 운영(Elastic IP 제한)·로컬 2개, 7-4는 Details Essentials만(사진·지도 임베드는 8단계), 장소 목록 기본은 내 활동 지역
 - 2026-12-07 7-1 lab 이식: core 14개(패키지만 변경, QueryBuilder에 최대 개수 인자), PlaceResolver(검색어 2개 설정, 로그에 검색어 없음), LambdaPlaceExtractor(코드블록 처리), GooglePlaceSearchClient(RestClient, 연결 2초·응답 5초), GOOGLE_PLACES_SETUP 문서. 새 테스트 22개
+- 2026-12-07 7-2 V16·관리자 장소 API·Google 하루 한도·Details 클라이언트·배포 연결. 발견: Google 주소는 도로명이라 동 이름이 없어 지역 점수가 0이 됨 → `RegionAliases` 별칭에 구 이름 추가("성수" → 성동구 등). 또 `AiUsageLimiter` 전체 합계가 같은 표의 GOOGLE_* 키까지 더하던 것을 AI 기능만 합산하도록 수정. 문서: GOOGLE_PLACES_SETUP 필드별 등급 표·지도 링크 형식, DEPLOY_ENV 20장

@@ -10,6 +10,7 @@ import web.mvc.place.resolver.core.Scorer;
 import web.mvc.place.resolver.core.ScoringConfig;
 import web.mvc.place.resolver.extract.ExtractionResult;
 import web.mvc.place.resolver.search.SearchAuthException;
+import web.mvc.place.resolver.search.SearchQuota;
 
 import java.util.Collections;
 import java.util.List;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,7 +45,7 @@ class PlaceResolverTest {
                     }
                     return results.getOrDefault(query, List.of());
                 },
-                new Scorer(cfg), new ClusterAdjuster(cfg), cfg, executor, 2);
+                new Scorer(cfg), new ClusterAdjuster(cfg), cfg, executor, 2, SearchQuota.UNLIMITED);
     }
 
     private static PlaceCandidate place(String id, String name, String code, String addr) {
@@ -74,11 +76,38 @@ class PlaceResolverTest {
     }
 
     @Test
+    void 검색_한도가_모자라면_장소마다_첫_검색어부터_보내고_못_보낸_장소는_LOW() {
+        PlaceCandidate onion = place("g-onion", "어니언 성수", "CE7", "대한민국 서울특별시 성동구 성수동2가");
+        AtomicInteger left = new AtomicInteger(2);
+        PlaceResolver resolver = new PlaceResolver(
+                text -> new ExtractionResult(List.of(
+                        new Mention("어니언", "성수동", "카페", ""),
+                        new Mention("서울숲", "성수동", "관광", ""),
+                        new Mention("대림창고", "성수동", "카페", "")), "성수"),
+                query -> {
+                    queries.add(query);
+                    return query.contains("어니언") ? List.of(onion) : List.of();
+                },
+                new Scorer(cfg), new ClusterAdjuster(cfg), cfg, executor, 2, () -> left.getAndDecrement() > 0);
+
+        ResolveResult result = resolver.resolve("글", 3);
+
+        // 한도 2: 1·2번째 장소의 첫 검색어만 보냄 (3번째 장소와 두 번째 검색어들은 못 보냄)
+        assertThat(queries).containsExactlyInAnyOrder("성수동 어니언", "성수동 서울숲");
+        assertThat(result.items()).extracting(ResolvedMention::searchLimited).containsExactly(true, true, true);
+        assertThat(result.items().get(0).candidates()).hasSize(1);
+        // 결과가 없는데 검색어를 다 보내지 못했으면 NOT_FOUND가 아니라 LOW (직접 검색)
+        assertThat(result.items().get(1).confidence()).isEqualTo(Confidence.LOW);
+        assertThat(result.items().get(2).confidence()).isEqualTo(Confidence.LOW);
+        assertThat(result.items().get(2).candidates()).isEmpty();
+    }
+
+    @Test
     void 키_문제는_전체를_멈추고_그대로_알린다() {
         PlaceResolver resolver = new PlaceResolver(
                 text -> new ExtractionResult(List.of(new Mention("어니언", "", "", "")), ""),
                 query -> { throw new SearchAuthException("키 없음"); },
-                new Scorer(cfg), new ClusterAdjuster(cfg), cfg, executor, 2);
+                new Scorer(cfg), new ClusterAdjuster(cfg), cfg, executor, 2, SearchQuota.UNLIMITED);
         assertThatThrownBy(() -> resolver.resolve("글", 3)).isInstanceOf(SearchAuthException.class);
     }
 }

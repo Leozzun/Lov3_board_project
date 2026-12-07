@@ -44,7 +44,7 @@ public class AiUsageLimiter {
     public boolean tryAcquire(AiFeature feature) {
         LocalDate today = LocalDate.now(clock);
         usageRepository.ensureRow(today, feature.name());
-        if (usageRepository.sumForDate(today) >= totalLimit) {
+        if (usageRepository.sumForDate(today, limits.keySet().stream().map(Enum::name).toList()) >= totalLimit) {
             return false;
         }
         return usageRepository.incrementIfBelow(today, feature.name(), limits.get(feature));

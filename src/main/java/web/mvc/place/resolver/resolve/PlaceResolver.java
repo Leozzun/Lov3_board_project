@@ -2,6 +2,7 @@ package web.mvc.place.resolver.resolve;
 
 import web.mvc.place.resolver.core.ClusterAdjuster;
 import web.mvc.place.resolver.core.Classifier;
+import web.mvc.place.resolver.core.Confidence;
 import web.mvc.place.resolver.core.Mention;
 import web.mvc.place.resolver.core.PlaceCandidate;
 import web.mvc.place.resolver.core.QueryBuilder;
@@ -12,6 +13,7 @@ import web.mvc.place.resolver.extract.ExtractionResult;
 import web.mvc.place.resolver.extract.PlaceExtractor;
 import web.mvc.place.resolver.search.PlaceSearchClient;
 import web.mvc.place.resolver.search.SearchAuthException;
+import web.mvc.place.resolver.search.SearchQuota;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,7 +29,9 @@ import org.springframework.stereotype.Service;
 
 /**
  * 글 → (AI 추출) → 검색어 변형으로 후보 검색(병렬) → 점수 계산 → 코스 거리 보정 → 신뢰도 분류.
- * place-resolver-lab에서 가져옴. 바뀐 점: 검색어 수·후보 수를 설정으로(place-resolver.*), 로그에 검색어(글에서 뽑은 이름)를 남기지 않음
+ * place-resolver-lab에서 가져옴. 바뀐 점: 검색어 수를 설정으로(place-resolver.max-queries), 로그에 검색어(글에서 뽑은 이름)를 남기지 않음,
+ * 하루 검색 한도(SearchQuota): 검색어마다 보내기 전에 1회 차감. 모자라면 장소마다 첫 검색어부터 돌아가며 보낼 수 있는 만큼만
+ * → 검색어를 다 보내지 못했는데 후보가 없으면 NOT_FOUND가 아니라 LOW + searchLimited (직접 검색)
  */
 @Service
 public class PlaceResolver {
@@ -43,11 +47,12 @@ public class PlaceResolver {
     private final ScoringConfig cfg;
     private final ExecutorService executor;
     private final int maxQueries;
+    private final SearchQuota quota;
 
     public PlaceResolver(PlaceExtractor extractor, PlaceSearchClient searchClient, Scorer scorer,
                          ClusterAdjuster adjuster, ScoringConfig cfg,
                          @Qualifier("placeSearchExecutor") ExecutorService executor,
-                         @Value("${place-resolver.max-queries}") int maxQueries) {
+                         @Value("${place-resolver.max-queries}") int maxQueries, SearchQuota quota) {
         this.extractor = extractor;
         this.searchClient = searchClient;
         this.scorer = scorer;
@@ -55,6 +60,7 @@ public class PlaceResolver {
         this.cfg = cfg;
         this.executor = executor;
         this.maxQueries = maxQueries;
+        this.quota = quota;
     }
 
     public ResolveResult resolve(String text, int topN) {
@@ -65,14 +71,35 @@ public class PlaceResolver {
         long t1 = System.nanoTime();
 
         // 2) 검색: 장소마다 검색어 변형을 모두 동시에 보냄
+        //    한도는 1번째 검색어를 모든 장소에, 그다음 2번째 … 순서로 차감 (한도가 모자라도 최대한 많은 장소를 검색)
         List<Mention> mentions = extraction.mentions();
+        List<List<String>> queriesPerMention = new ArrayList<>();
         List<List<CompletableFuture<List<PlaceCandidate>>>> futures = new ArrayList<>();
+        boolean[] limited = new boolean[mentions.size()];
+        int rounds = 0;
         for (Mention m : mentions) {
-            List<CompletableFuture<List<PlaceCandidate>>> perMention = new ArrayList<>();
-            for (String query : QueryBuilder.build(m, maxQueries)) {
-                perMention.add(CompletableFuture.supplyAsync(() -> safeSearch(query), executor));
+            List<String> queries = QueryBuilder.build(m, maxQueries);
+            queriesPerMention.add(queries);
+            futures.add(new ArrayList<>());
+            rounds = Math.max(rounds, queries.size());
+        }
+        boolean quotaLeft = true;
+        for (int round = 0; round < rounds; round++) {
+            for (int i = 0; i < mentions.size(); i++) {
+                List<String> queries = queriesPerMention.get(i);
+                if (round >= queries.size()) {
+                    continue;
+                }
+                if (quotaLeft && !quota.tryAcquire()) {
+                    quotaLeft = false;
+                }
+                if (!quotaLeft) {
+                    limited[i] = true;
+                    continue;
+                }
+                String query = queries.get(round);
+                futures.get(i).add(CompletableFuture.supplyAsync(() -> safeSearch(query), executor));
             }
-            futures.add(perMention);
         }
         List<Map<String, PlaceCandidate>> merged = new ArrayList<>();
         try {
@@ -109,10 +136,12 @@ public class PlaceResolver {
         List<ResolvedMention> items = new ArrayList<>();
         for (int i = 0; i < mentions.size(); i++) {
             List<ScoredCandidate> list = adjusted.get(i);
+            Confidence confidence = limited[i] && list.isEmpty() ? Confidence.LOW : Classifier.classify(list, cfg);
             items.add(new ResolvedMention(
                     mentions.get(i),
-                    Classifier.classify(list, cfg),
-                    list.size() > topN ? new ArrayList<>(list.subList(0, topN)) : list));
+                    confidence,
+                    list.size() > topN ? new ArrayList<>(list.subList(0, topN)) : list,
+                    limited[i]));
         }
         long t3 = System.nanoTime();
 

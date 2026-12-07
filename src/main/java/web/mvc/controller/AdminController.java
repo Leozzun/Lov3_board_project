@@ -21,6 +21,13 @@ import web.mvc.service.IdentityVerificationService;
 import web.mvc.dto.verification.AdminPhotoReviewResDto;
 import web.mvc.dto.verification.AdminVerificationResDto;
 import web.mvc.dto.verification.RejectReqDto;
+import web.mvc.dto.place.GoogleCandidateResDto;
+import web.mvc.dto.place.GooglePlacesStatusResDto;
+import web.mvc.dto.place.PlaceConfirmReqDto;
+import web.mvc.dto.place.PlaceConfirmResDto;
+import web.mvc.dto.place.PlaceExtractReqDto;
+import web.mvc.dto.place.PlaceExtractResDto;
+import web.mvc.service.AdminPlaceService;
 
 import java.util.List;
 
@@ -34,12 +41,39 @@ public class AdminController {
     private final TasteTagService tasteTagService;
     private final AiAdminService aiAdminService;
     private final IdentityVerificationService identityVerificationService;
+    private final AdminPlaceService adminPlaceService;
 
     // ---------- AI 연결 확인 (Lambda 왕복, Bedrock 호출 없음) ----------
 
     @PostMapping("/ai/ping")
     public ResponseEntity<AiStatusResDto> pingAi() {
         return ResponseEntity.ok(aiAdminService.ping());
+    }
+
+    // ---------- AI 장소 추출·확정 (7단계) ----------
+
+    // 글 → AI 추출 → Google 검색 → 신뢰도 (저장 없음)
+    @PostMapping("/places/extract")
+    public ResponseEntity<PlaceExtractResDto> extractPlaces(@RequestBody PlaceExtractReqDto dto) {
+        return ResponseEntity.ok(adminPlaceService.extract(dto.getText()));
+    }
+
+    // LOW/NOT_FOUND용 Google 직접 검색
+    @GetMapping("/places/google-search")
+    public ResponseEntity<List<GoogleCandidateResDto>> searchGooglePlaces(@RequestParam String query) {
+        return ResponseEntity.ok(adminPlaceService.searchGoogle(query));
+    }
+
+    // 확정 → 장소 탭에 추가 (이미 있는 place_id면 재사용). "공개 장소 확인"이 true가 아니면 400
+    @PostMapping("/places/confirm")
+    public ResponseEntity<List<PlaceConfirmResDto>> confirmPlaces(@AuthenticationPrincipal CustomMemberDetails memberDetails,
+                                                                  @RequestBody PlaceConfirmReqDto dto) {
+        return ResponseEntity.ok(adminPlaceService.confirm(memberDetails.getMember().getMemberNo(), dto));
+    }
+
+    @GetMapping("/places/google-status")
+    public ResponseEntity<GooglePlacesStatusResDto> getGooglePlacesStatus() {
+        return ResponseEntity.ok(adminPlaceService.googleStatus());
     }
 
     // ---------- 본인확인 검수 (셀카 URL 10분) ----------

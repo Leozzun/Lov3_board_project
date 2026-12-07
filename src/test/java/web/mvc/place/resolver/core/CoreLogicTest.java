@@ -30,6 +30,9 @@ class CoreLogicTest {
         assertThat(RegionAliases.matchFraction("성수동", "서울 성동구 성수동2가")).isEqualTo(1.0);
         assertThat(RegionAliases.matchFraction("홍대", "서울 마포구 서교동")).isEqualTo(1.0);
         assertThat(RegionAliases.matchFraction("", "서울 성동구")).isNull();
+        // Google 도로명 주소(동 이름 없음)도 구 이름으로 맞춤
+        assertThat(RegionAliases.matchFraction("성수동", "대한민국 서울특별시 성동구 아차산로9길 8")).isEqualTo(1.0);
+        assertThat(RegionAliases.matchFraction("성수동", "대한민국 서울특별시 종로구 계동길 5")).isEqualTo(0.0);
     }
 
     @Test

@@ -781,3 +781,27 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" localhost:8087/admin/ai/ping; 
 - EC2 `/admin/ai/ping` → `ok:true`, `functionName` `lov3-ai-prod`, `place_extract` 모델 `global.anthropic.claude-haiku-4-5-20251001-v1:0`, 1169ms(콜드 스타트 포함)
 - Lambda 콘솔 코드: dev·prod 모두 저장소 최신 `lambda_function.py`(awsMessage 로그 포함)로 다시 Deploy, `place` 테스트 200
 - Haiku 5.5: AWS 지원 케이스 대기 중 (FTU 제출 후에도 403). 풀리면 `AWS_AI_SETUP.md` ⑦ 순서로 전환
+
+## 20. 7단계 배포 (장소 확정, V16)
+
+### 20-0. 배포 전
+1. **Google 콘솔 설정** (`docs/GOOGLE_PLACES_SETUP.md` ①~⑥) → GitHub Secret `GOOGLE_PLACES_API_KEY`에 **운영 키**(Elastic IP 제한)
+   - **Secret 먼저 → 머지.** Secret 없이 배포해도 앱은 정상, 장소 추출·검색만 "사용할 수 없어요"
+   - `deploy.yml`이 `.env`에 쓰고 compose가 `GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}`로 넘김
+2. DB 백업 (V16이 `place`에 컬럼·FK 추가): 14장과 같은 방법으로 덤프
+
+### 20-1. 배포 후 확인
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"16 - place google"` 적용, `Started ...`
+```
+docker exec backend printenv GOOGLE_PLACES_API_KEY | wc -c
+```
+→ 1보다 크면 키가 들어감 (값은 출력하지 않음)
+
+관리자 토큰(19-1과 같은 방법) → Google 상태:
+```
+curl -s -H "Authorization: Bearer $TOKEN" localhost:8087/admin/places/google-status; echo
+```
+→ `"configured":true`, `textSearchLimit` 150, `detailsLimit` 300

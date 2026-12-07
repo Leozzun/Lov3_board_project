@@ -26,6 +26,8 @@ services:
       MAIL_USERNAME: ${MAIL_USERNAME}
       MAIL_PASSWORD: ${MAIL_PASSWORD}
       CONTACT_ENCRYPTION_KEY: ${CONTACT_ENCRYPTION_KEY}
+      # Google Places 운영 키 (Secret이 없으면 빈 값 → 앱은 정상, 장소 검색만 "사용할 수 없어요")
+      GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
       # 최대 힙 512MB (서버 1.9GB에 MySQL·Nginx 같이 실행), 메모리 부족 시 바로 종료 → restart 정책으로 재시작
       JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Seoul -Dfile.encoding=UTF-8 -Xmx512m -XX:+ExitOnOutOfMemoryError"
       SPRING_PROFILES_ACTIVE: prod

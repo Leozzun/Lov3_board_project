@@ -33,6 +33,7 @@ public class GooglePlaceSearchClient implements PlaceSearchClient {
         this.pageSize = Math.min(Math.max(pageSize, 1), 20);
     }
 
+    @Override
     public boolean isConfigured() {
         return !apiKey.isEmpty();
     }
