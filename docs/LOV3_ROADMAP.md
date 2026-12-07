@@ -67,7 +67,7 @@
 - [x] 7-2 `V16`: `place`에 `google_place_id`(unique)·`region_id`·`place_category`·`member_no`(ON DELETE SET NULL)·`reg_date`. `place_name`은 NOT NULL 유지, Google 장소도 관리자가 확인한 이름 저장. 기존 수동 장소는 그대로 — 운영 반영 2026-12-08
 - [x] 7-2 관리자 API: `POST /admin/places/extract`, `GET /admin/places/google-search`, `POST /admin/places/confirm`(공개 장소 확인 true 아니면 400, 같은 place_id 재사용, 하나라도 틀리면 전부 저장 안 함), `GET /admin/places/google-status`. Google 하루 한도(호출 전 차감, 검색어 1개 = 1회, 모자라면 장소마다 첫 검색어부터 → 못 보낸 장소 LOW + `searchLimited`), AI 전체 한도는 AI 기능만 합산. Details 클라이언트(Essentials 필드만)·place_id 지도 링크 준비(사용은 7-4). `deploy.yml`·compose에 `GOOGLE_PLACES_API_KEY` — 운영 반영 2026-12-08
 - [x] 7-3 관리자 화면 `PlaceExtractor`: AI·Google 상태와 오늘 사용량, 신뢰도별(HIGH 미리 선택 / MEDIUM 후보 선택 / LOW·NOT_FOUND 직접 검색), 후보마다 주소 + "지도에서 보기"(새 탭), 점수는 막대 + 높음/보통/낮음(숫자는 툴팁), "Google Maps" 출처 표시, 이름 기본값은 글에서 뽑은 이름, 공개 장소 확인 체크, 숙박 경고, AI를 못 써도 "직접 검색으로 추가" — 운영 반영 2026-12-08
-- [x] 7-4 장소 탭: 목록(저장된 이름·사진·지역·카테고리, 기본 내 활동 지역, 지역·카테고리 필터, 최근 등록순), 상세 `/places/{id}`(저장된 정보 + Google 장소는 로그인 회원만 Details Essentials 주소 + "Google Maps" + 지도 링크, 한도·오류 시 대체 표시, 탭 메모리 10분 재사용) + 이 장소의 글. Details 하루 전체 300 + 회원별 50(`V17` member_daily_usage). 확정 폼 설명, 장소 관리 지역·카테고리. 수동 장소는 저장된 정보만
+- [x] 7-4 장소 탭: 목록(저장된 이름·사진·지역·카테고리, 기본 내 활동 지역, 지역·카테고리 필터, 최근 등록순), 상세 `/places/{id}`(저장된 정보 + Google 장소는 로그인 회원만 Details Essentials 주소 + "Google Maps" + 지도 링크, 한도·오류 시 대체 표시, 탭 메모리 10분 재사용) + 이 장소의 글. Details 하루 전체 300 + 회원별 50(`V17` member_daily_usage). 확정 폼 설명, 장소 관리 지역·카테고리. 수동 장소는 저장된 정보만 — 운영 반영 2026-12-08
   - 7-4 할 것(7-3 로컬 확인 때 정함): Google 장소는 주소·위치를 Details(Essentials)로 조회해서 표시 + "Google Maps" 출처(`GoogleMapsAttribution`) + 지도 링크(`GoogleMapsLinks`), 저장된 지역·카테고리 표시, 목록 기본은 내 활동 지역
   - 설명: `place.place_info`(varchar 500, 관리자 작성)가 이미 있음 → 새 컬럼 없이 그대로 사용. 관리자 확정 폼에 "설명" 칸 추가할지 7-4 계획에서 확인 (장소 관리 탭 수정에서는 지금도 입력 가능)
   - 사진: 8단계(Google 사진 + 작성자 표시) 전까지는 관리자 페이지 "장소 관리" 탭에서 직접 올리는 방식으로 안내
@@ -213,3 +213,4 @@
 - 2026-12-08 7단계(7-1~7-3) 운영 확인: 배포 전 DB 덤프, V16 적용, 키 주입·google-status configured, EC2 google-search 성공(Elastic IP 제한 정상), 관리자 탭·AI 장소 추출·확정·장소 관리·본인확인·사진 변경·취향 태그 정상 (DEPLOY_ENV 20-2)
 - 2026-12-08 7-4 결정: 상세 Google 이름 안 보여줌(Essentials만), Google 정보는 로그인 회원만, 탭 메모리 10분 재사용, 확정 폼 설명, 장소 관리 지역·카테고리, 목록 최근 등록순. 추가: 회원별 Details 상한 50 → 새 표 `member_daily_usage`(V17, ai_daily_usage에 회원 키를 넣으면 관리자 AI 상태 사용량에 섞이므로)
 - 2026-12-08 7-4 구현: `GET /places?regionIds&category`, `GET /places/{id}/google`(로그인, 회원 상한 → 전체 한도 → Details, 못 가져오면 200 + available:false), 장소 탭·상세 페이지, 확정 설명, 장소 관리 지역·카테고리. 기존 `/boards?placeId=` 링크 유지
+- 2026-12-08 7-4 운영 확인: V17 적용, 장소 탭 필터·Google 장소 상세(로그인/비로그인)·수동 장소 상세·확정 설명 정상. 기존 장소는 지역 없음(관리자가 지정 예정) (DEPLOY_ENV 21-2)
