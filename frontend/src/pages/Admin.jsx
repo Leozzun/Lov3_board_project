@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { adminGetMembers, adminDeleteMember, adminUpdateMember } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import TagManager from '../components/admin/TagManager'
+import VerificationReview from '../components/admin/VerificationReview'
 
 export default function Admin() {
   const { isAdmin, member: me } = useAuth()
@@ -237,6 +238,7 @@ export default function Admin() {
           </div>
         )}
 
+        <VerificationReview showToast={showToast} />
         <TagManager showToast={showToast} />
       </div>
 

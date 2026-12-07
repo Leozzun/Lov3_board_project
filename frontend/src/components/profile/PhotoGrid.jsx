@@ -9,8 +9,9 @@ const MAX_PHOTOS = 6
  * - photos: [{ key, url }]
  * - onSave(keys): 저장 요청. 성공하면 부모가 새 사진 목록을 내려줌
  * - 저장(업로드 포함) 중에는 모든 사진 버튼을 막음 (연속으로 눌러 순서가 꼬이지 않게)
+ * - confirmChange(nextKeys): 저장 전 확인 (예: 대표 사진이 바뀌어 본인확인 배지가 해제될 때). false면 저장 안 함
  */
-export default function PhotoGrid({ photos, onSave, showToast }) {
+export default function PhotoGrid({ photos, onSave, showToast, confirmChange }) {
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState('')
   const inputRef = useRef(null)
@@ -18,6 +19,7 @@ export default function PhotoGrid({ photos, onSave, showToast }) {
   const emptySlots = MAX_PHOTOS - photos.length
 
   const save = async (nextKeys, doneMessage) => {
+    if (confirmChange && !confirmChange(nextKeys)) return
     setBusy(true)
     try {
       await onSave(nextKeys)
@@ -66,6 +68,7 @@ export default function PhotoGrid({ photos, onSave, showToast }) {
       }
       setProgress('')
       if (uploaded.length > 0) {
+        if (confirmChange && !confirmChange([...keys, ...uploaded])) return
         await onSave([...keys, ...uploaded])
       }
       if (reasons.length > 0) {

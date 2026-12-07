@@ -716,3 +716,34 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER
 사이트: 대표 사진·게시글 작성자 사진·신청 목록 사진이 그대로 보이는지
 
 - 이 배포 이후 V12 전 이미지로 되돌리면 예전 코드가 `profile_img` 컬럼을 찾다가 오류가 난다. 되돌려야 하면 먼저 `ALTER TABLE member ADD COLUMN profile_img varchar(255) DEFAULT NULL;` (값은 비어 있어도 됨, 사진은 member_photo에서 읽음).
+
+---
+
+## 18. 5단계 배포 (본인확인 배지, V13)
+
+### 18-0. 배포 전
+- S3 수명 주기 규칙 `prod/verify/`·`dev/verify/` 8일 (`docs/AWS_S3_SETUP.md` ⑧)
+
+### 18-1. 배포 후 확인
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"13 - identity verification"` 적용, `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER" jpa -e "SELECT COUNT(*) FROM identity_verification; SELECT COUNT(*) FROM member WHERE verified_date IS NOT NULL;"'
+```
+→ `0`, `0` (새 기능이라 비어 있음)
+
+사이트 (일반 계정 + 관리자 계정):
+1. 내 프로필 → 본인확인 카드 → 신청 → 포즈 표시 → 셀카 올리기 → "검수 중"
+2. 관리자 페이지 → 본인확인 검수: 셀카와 프로필 사진이 나란히 보임 → 승인
+3. 일반 계정 새로고침 → 이름 옆 "✓ 본인확인", 로그아웃 상태 게시글 작성자 창에도 배지
+4. 새 사진을 올려 대표로 → 확인창 → 저장하면 배지 해제
+5. S3 콘솔 `prod/verify/<회원번호>/`에 셀카가 남아 있지 않은지 (승인·거절 후 삭제)
+
+### 18-2. 만료 작업
+매일 새벽 4시(서울)에 실행. 다음 날 로그 확인:
+```
+docker logs backend 2>&1 | grep "본인확인 만료 처리" | tail -3
+```
+→ `본인확인 만료 처리 N건` (0건도 정상)

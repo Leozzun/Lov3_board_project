@@ -2,6 +2,8 @@ package web.mvc.service;
 
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Duration;
+
 public interface S3FileService {
 
     // 키(key): DB에 저장하는 값. dev/·prod/ 경로는 빼고 저장 (예: place/3f2a...e1.jpg, legacy/피크닉.jpg)
@@ -13,6 +15,9 @@ public interface S3FileService {
 
     // 1시간 유효한 서명 URL (key가 없으면 null)
     String getUrl(String key);
+
+    // 유효 시간을 정한 서명 URL (본인확인 셀카는 10분)
+    String getUrl(String key, Duration expiration);
 
     // S3에서 삭제 (key가 없으면 아무것도 안 함)
     void delete(String key);

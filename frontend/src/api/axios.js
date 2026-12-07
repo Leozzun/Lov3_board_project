@@ -58,6 +58,9 @@ export const withdrawMyAccount = (pwd) => api.post('/members/my/withdraw', { pwd
 export const enterBirthDate   = (birthDate) => api.put('/members/my/birth-date', { birthDate })
 export const enterGender      = (gender) => api.put('/members/my/gender', { gender })
 export const updateMyRegions  = (regionIds) => api.put('/members/my/regions', { regionIds })
+export const getMyVerification   = () => api.get('/members/my/verification')
+export const requestVerification = () => api.post('/members/my/verification')           // 포즈 받기 (30분)
+export const submitSelfie        = (file) => { const f = new FormData(); f.append('file', file); return api.post('/members/my/verification/selfie', f) }
 export const getMyContact     = () => api.get('/members/my/contact')             // 본인만
 export const saveMyContact    = (data) => api.put('/members/my/contact', data)   // 보낸 항목만, "" = 지움
 export const saveMyTags       = (tagIds) => api.put('/members/my/tags', { tagIds })   // 최대 5개, 보낸 목록으로 교체
@@ -70,6 +73,9 @@ export const getTags           = () => api.get('/tags')
 export const adminGetMembers      = () => api.get('/admin/members')
 export const adminDeleteMember    = (memberNo) => api.delete(`/admin/members/${memberNo}`)
 export const adminUpdateMember    = (memberNo, data) => api.patch(`/admin/members/${memberNo}`, data)
+export const adminGetVerifications  = () => api.get('/admin/verifications')
+export const adminApproveVerification = (id) => api.post(`/admin/verifications/${id}/approve`)
+export const adminRejectVerification  = (id, reason) => api.post(`/admin/verifications/${id}/reject`, { reason })
 export const adminGetTags         = () => api.get('/admin/tags')
 export const adminAddTag          = (name) => api.post('/admin/tags', { name })
 export const adminUpdateTag       = (tagId, data) => api.patch(`/admin/tags/${tagId}`, data)   // { name } 또는 { active }

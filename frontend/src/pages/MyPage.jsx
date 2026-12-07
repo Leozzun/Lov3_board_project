@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   getReceivedRequests, getSentRequests,
   acceptRequest, rejectRequest, cancelRequest,
-  getMyInfo, updateMyInfo, saveMyPhotos, saveMyTags, getMyContact, saveMyContact, withdrawMyAccount, getMyBoards,
+  getMyInfo, updateMyInfo, saveMyPhotos, saveMyTags, getMyContact, saveMyContact, getMyVerification, withdrawMyAccount, getMyBoards,
 } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import RegionSelector from '../components/RegionSelector'
@@ -11,7 +11,8 @@ import TagSelector from '../components/TagSelector'
 import PhotoGrid from '../components/profile/PhotoGrid'
 import ProfileModal from '../components/profile/ProfileModal'
 import ProfileSection, { Field, EditActions } from '../components/profile/ProfileSection'
-import { genderLabel } from '../components/profile/ProfileCard'
+import { genderLabel, VerifiedBadge } from '../components/profile/ProfileCard'
+import VerificationCard from '../components/profile/VerificationCard'
 
 const REVEAL_LABELS = { KAKAO: '카카오톡', INSTAGRAM: '인스타그램' }
 
@@ -215,6 +216,9 @@ function ProfileTab({ showToast, onLogout }) {
 
   useEffect(() => { getMyInfo().then(r => setInfo(r.data)) }, [])
   useEffect(() => { getMyContact().then(r => setContact(r.data)).catch(() => {}) }, [])
+  const [verification, setVerification] = useState(null)
+  const loadVerification = () => getMyVerification().then(r => setVerification(r.data)).catch(() => {})
+  useEffect(() => { loadVerification() }, [])
 
   const startEdit = (card) => {
     setCardError('')
@@ -269,6 +273,19 @@ function ProfileTab({ showToast, onLogout }) {
   const handleSavePhotos = async (keys) => {
     const res = await saveMyPhotos(keys)
     setInfo(res.data)
+    loadVerification()   // 대표 사진이 바뀌면 배지·검수 중 신청이 바뀔 수 있음
+  }
+
+  // 대표 사진이 바뀔 때: 배지가 해제되거나 검수 중 신청이 취소되면 먼저 확인
+  const confirmMainChange = (nextKeys) => {
+    const photos = info.photos || []
+    const oldMain = photos[0]?.key
+    const newMain = nextKeys[0]
+    if (oldMain === newMain) return true
+    const messages = []
+    if (info.verified && !photos.find(p => p.key === newMain)?.verified) messages.push('대표 사진을 바꾸면 본인확인 배지가 해제돼요.')
+    if (verification?.status === 'SUBMITTED') messages.push('검수 중인 본인확인 신청이 취소돼요.')
+    return messages.length === 0 || window.confirm(`${messages.join('\n')}\n계속할까요?`)
   }
 
   // 탈퇴: 비밀번호 재확인 → 익명화 (게시글은 "탈퇴한 사용자"로 남고 개인정보는 삭제)
@@ -298,6 +315,7 @@ function ProfileTab({ showToast, onLogout }) {
     headline: info.headline,
     photos: (info.photos || []).map(p => p.url),
     introduce: info.introduce,
+    verified: info.verified,
     tags: (info.tags || []).map(t => t.name),
   }
   const meta = [genderLabel(info.gender), info.age != null ? `${info.age}세` : null].filter(Boolean).join(' · ')
@@ -317,7 +335,7 @@ function ProfileTab({ showToast, onLogout }) {
           )}
         </div>
         <div>
-          <p style={{ fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>{info.name}</p>
+          <p style={{ fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>{info.name}{info.verified && <VerifiedBadge />}</p>
           {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
           <button onClick={() => setPreviewOpen(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', marginTop: '16px' }}>
             프로필 미리보기
@@ -328,7 +346,7 @@ function ProfileTab({ showToast, onLogout }) {
       {/* 사진 */}
       <section style={{ marginBottom: '48px' }}>
         <h3 style={{ fontSize: '15px', fontWeight: '700', marginBottom: '16px' }}>사진</h3>
-        <PhotoGrid photos={info.photos || []} onSave={handleSavePhotos} showToast={showToast} />
+        <PhotoGrid photos={info.photos || []} onSave={handleSavePhotos} showToast={showToast} confirmChange={confirmMainChange} />
       </section>
 
       {/* 정보 카드: PC 2열 / 모바일 1열 */}
@@ -442,6 +460,9 @@ function ProfileTab({ showToast, onLogout }) {
             </form>
           }
         />
+
+        <VerificationCard verification={verification} hasPhoto={(info.photos || []).length > 0}
+          onChange={setVerification} showToast={showToast} />
 
         <ProfileSection title="연락처" note="나만 볼 수 있어요 · 신청이 수락되거나 매칭이 확정되면, 공개 전에 한 번 더 확인해요"
           editing={editingCard === 'contact'} onEdit={() => startEdit('contact')}

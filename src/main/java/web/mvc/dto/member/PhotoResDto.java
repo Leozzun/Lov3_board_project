@@ -8,9 +8,11 @@ public class PhotoResDto {
 
     private String key;     // S3 키
     private String url;     // 서명 URL (1시간 유효)
+    private boolean verified;   // 본인확인 승인 때 있던 사진 (대표로 바꿔도 배지 유지)
 
-    public PhotoResDto(String key, String url) {
+    public PhotoResDto(String key, String url, boolean verified) {
         this.key = key;
         this.url = url;
+        this.verified = verified;
     }
 }

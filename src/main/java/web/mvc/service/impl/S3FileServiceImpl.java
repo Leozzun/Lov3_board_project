@@ -107,13 +107,18 @@ public class S3FileServiceImpl implements S3FileService {
 
     @Override
     public String getUrl(String key) {
+        return getUrl(key, urlExpiration);
+    }
+
+    @Override
+    public String getUrl(String key, Duration expiration) {
 
         if (key == null || key.isBlank()) {
             return null;
         }
 
         GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
-                .signatureDuration(urlExpiration)
+                .signatureDuration(expiration)
                 .getObjectRequest(GetObjectRequest.builder().bucket(bucket).key(s3Key(key)).build())
                 .build();
 

@@ -1,0 +1,379 @@
+package web.mvc.controller;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
+import web.mvc.domain.Board;
+import web.mvc.domain.IdentityVerification;
+import web.mvc.domain.Member;
+import web.mvc.domain.Place;
+import web.mvc.domain.VerificationPose;
+import web.mvc.repository.BoardRepository;
+import web.mvc.repository.IdentityVerificationRepository;
+import web.mvc.repository.MemberRepository;
+import web.mvc.repository.PlaceRepository;
+import web.mvc.service.IdentityVerificationService;
+import web.mvc.support.TestImages;
+import web.mvc.support.TestMembers;
+
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 5단계: 본인확인 배지 (로컬 MySQL, S3 통신만 Mock)
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class IdentityVerificationApiTest {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private TestMembers testMembers;
+    @Autowired private IdentityVerificationRepository verificationRepository;
+    @Autowired private IdentityVerificationService verificationService;
+    @Autowired private MemberRepository memberRepository;
+    @Autowired private PlaceRepository placeRepository;
+    @Autowired private BoardRepository boardRepository;
+    @Autowired private PasswordEncoder passwordEncoder;
+
+    @MockBean private S3Client s3Client;
+    @MockBean private S3Presigner s3Presigner;
+
+    private Board board;
+    private Place place;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        PresignedGetObjectRequest presigned = mock(PresignedGetObjectRequest.class);
+        given(presigned.url()).willReturn(new URL("https://signed.example.com/x.jpg"));
+        given(s3Presigner.presignGetObject(any(GetObjectPresignRequest.class))).willReturn(presigned);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        if (board != null) boardRepository.deleteById(board.getBoardId());
+        if (place != null) placeRepository.deleteById(place.getPlaceId());
+        testMembers.cleanUp();
+    }
+
+    // ---------- 도우미 ----------
+
+    private String uploadTemp(String bearer) throws Exception {
+        String body = mockMvc.perform(multipart("/upload/image")
+                        .file(new MockMultipartFile("file", "a.png", "image/png", TestImages.png(60, 40)))
+                        .header("Authorization", bearer))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body).get("imageKey").asText();
+    }
+
+    private JsonNode savePhotos(String bearer, List<String> keys) throws Exception {
+        String body = mockMvc.perform(put("/members/my/photos").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(Map.of("keys", keys))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return objectMapper.readTree(body);
+    }
+
+    // 사진 n장을 가진 회원, 저장된 사진 키 반환
+    private List<String> withPhotos(String bearer, int count) throws Exception {
+        List<String> temps = new ArrayList<>();
+        for (int i = 0; i < count; i++) temps.add(uploadTemp(bearer));
+        List<String> keys = new ArrayList<>();
+        savePhotos(bearer, temps).get("photos").forEach(p -> keys.add(p.get("key").asText()));
+        return keys;
+    }
+
+    private ResultActions request(String bearer) throws Exception {
+        return mockMvc.perform(post("/members/my/verification").header("Authorization", bearer));
+    }
+
+    private ResultActions submit(String bearer) throws Exception {
+        return mockMvc.perform(multipart("/members/my/verification/selfie")
+                .file(new MockMultipartFile("file", "selfie.jpg", "image/jpeg", TestImages.jpeg(80, 100)))
+                .header("Authorization", bearer));
+    }
+
+    private IdentityVerification latest(Member member) {
+        return verificationRepository.findFirstByMember_MemberNoOrderByVerificationIdDesc(member.getMemberNo()).orElseThrow();
+    }
+
+    private void shiftRequestDate(Member member, long minutes) {
+        IdentityVerification v = latest(member);
+        v.setRequestDate(v.getRequestDate().minusMinutes(minutes));
+        verificationRepository.save(v);
+    }
+
+    // 신청 → 셀카까지, 저장된 셀카 키(dev/ 포함) 반환
+    private String submitted(Member member, String bearer) throws Exception {
+        request(bearer).andExpect(status().isOk());
+        clearInvocations(s3Client);
+        submit(bearer).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUBMITTED"));
+        ArgumentCaptor<PutObjectRequest> put = ArgumentCaptor.forClass(PutObjectRequest.class);
+        verify(s3Client).putObject(put.capture(), any(RequestBody.class));
+        clearInvocations(s3Client);
+        return put.getValue().key();
+    }
+
+    private List<String> deletedKeys() {
+        ArgumentCaptor<DeleteObjectRequest> captor = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(s3Client, atLeast(0)).deleteObject(captor.capture());
+        return captor.getAllValues().stream().map(DeleteObjectRequest::key).toList();
+    }
+
+    private String admin() {
+        return testMembers.bearer("ROLE_ADMIN");
+    }
+
+    // ---------- 신청 ----------
+
+    @Test
+    void 대표_사진이_없으면_신청할_수_없다() throws Exception {
+        String bearer = testMembers.bearer(testMembers.create("ROLE_USER"));
+
+        request(bearer).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("대표 사진을 먼저 올려 주세요."));
+    }
+
+    @Test
+    void 신청하면_포즈를_주고_유효한_동안은_같은_포즈_하루_3번까지() throws Exception {
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        withPhotos(bearer, 1);
+        List<String> labels = Arrays.stream(VerificationPose.values()).map(VerificationPose::getLabel).toList();
+
+        String pose = objectMapper.readTree(request(bearer).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REQUESTED"))
+                .andExpect(jsonPath("$.poseExpireDate").exists())
+                .andExpect(jsonPath("$.remainingToday").value(2))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).get("pose").asText();
+        assertThat(labels).contains(pose);
+        request(bearer).andExpect(jsonPath("$.pose").value(pose)).andExpect(jsonPath("$.remainingToday").value(2));
+
+        shiftRequestDate(me, 31);
+        request(bearer).andExpect(status().isOk()).andExpect(jsonPath("$.remainingToday").value(1));
+        shiftRequestDate(me, 31);
+        request(bearer).andExpect(status().isOk()).andExpect(jsonPath("$.remainingToday").value(0));
+        shiftRequestDate(me, 31);
+        request(bearer).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("본인확인 신청은 하루 3번까지 할 수 있어요. 내일 다시 신청해 주세요."));
+    }
+
+    @Test
+    void 포즈_30분이_지나면_셀카를_올릴_수_없고_만료로_남는다() throws Exception {
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        withPhotos(bearer, 1);
+        request(bearer).andExpect(status().isOk());
+        shiftRequestDate(me, 30);
+        clearInvocations(s3Client);
+
+        submit(bearer).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("포즈 유효 시간(30분)이 지났어요. 다시 신청해 주세요."));
+        assertThat(latest(me).getStatus()).isEqualTo(IdentityVerification.STATUS_EXPIRED);
+        verify(s3Client, org.mockito.Mockito.never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
+    void 셀카는_verify_경로에_저장되고_사용자_응답에는_셀카가_없다() throws Exception {
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        withPhotos(bearer, 1);
+
+        String selfie = submitted(me, bearer);
+
+        assertThat(selfie).matches("dev/verify/" + me.getMemberNo() + "/[0-9a-f\\-]{36}\\.jpg");
+        String my = mockMvc.perform(get("/members/my/verification").header("Authorization", bearer))
+                .andExpect(jsonPath("$.status").value("SUBMITTED"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String info = mockMvc.perform(get("/members/my").header("Authorization", bearer)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(my + info).doesNotContain("verify/", "selfie");
+        request(bearer).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("검수 중인 신청이 있어요."));
+    }
+
+    // ---------- 관리자 ----------
+
+    @Test
+    void 관리자만_검수할_수_있다() throws Exception {
+        String user = testMembers.bearer("ROLE_USER");
+        mockMvc.perform(get("/admin/verifications").header("Authorization", user)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/verifications/1/approve").header("Authorization", user)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/verifications/1/reject").header("Authorization", user)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"OTHER\"}")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 승인하면_배지가_붙어_모두에게_보이고_셀카는_커밋_후_삭제() throws Exception {
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        List<String> photos = withPhotos(bearer, 2);
+        String selfie = submitted(me, bearer);
+        Long id = latest(me).getVerificationId();
+
+        mockMvc.perform(get("/admin/verifications").header("Authorization", admin()))
+                .andExpect(jsonPath("$[?(@.verificationId == " + id + ")].selfieUrl").exists())
+                .andExpect(jsonPath("$[?(@.verificationId == " + id + ")].photoUrls[1]").exists());
+        mockMvc.perform(post("/admin/verifications/" + id + "/approve").header("Authorization", admin())).andExpect(status().isNoContent());
+
+        assertThat(deletedKeys()).containsExactly(selfie);
+        IdentityVerification done = latest(me);
+        assertThat(done.getStatus()).isEqualTo(IdentityVerification.STATUS_APPROVED);
+        assertThat(done.getSelfieKey()).isNull();
+        assertThat(done.getReviewerNo()).isNotNull();
+        mockMvc.perform(get("/members/my").header("Authorization", bearer))
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.photos[0].verified").value(true))
+                .andExpect(jsonPath("$.photos[1].verified").value(true));
+        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getVerifiedPhotoKeyList()).containsExactlyElementsOf(photos);
+
+        place = new Place();
+        place.setPlaceName("테스트장소");
+        place = placeRepository.save(place);
+        board = new Board();
+        board.setTitle("t");
+        board.setContent("c");
+        board.setMember(me);
+        board.setPlace(place);
+        board = boardRepository.save(board);
+        mockMvc.perform(get("/boards/" + board.getBoardId())).andExpect(jsonPath("$.member.verified").value(true));
+
+        request(bearer).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("이미 본인확인 배지가 있어요."));
+        mockMvc.perform(post("/admin/verifications/" + id + "/approve").header("Authorization", admin())).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 거절은_사유가_필요하고_셀카를_지운다() throws Exception {
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        withPhotos(bearer, 1);
+        String selfie = submitted(me, bearer);
+        Long id = latest(me).getVerificationId();
+
+        mockMvc.perform(post("/admin/verifications/" + id + "/reject").header("Authorization", admin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"BAD\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("거절 사유를 골라 주세요."));
+        mockMvc.perform(post("/admin/verifications/" + id + "/reject").header("Authorization", admin())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"POSE_MISMATCH\"}")).andExpect(status().isNoContent());
+
+        assertThat(deletedKeys()).containsExactly(selfie);
+        mockMvc.perform(get("/members/my/verification").header("Authorization", bearer))
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.rejectReason").value("포즈가 달라요"))
+                .andExpect(jsonPath("$.verified").value(false));
+        request(bearer).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REQUESTED"));   // 다시 신청 가능
+    }
+
+    // ---------- 대표 사진 변경 ----------
+
+    @Test
+    void 승인_때_있던_사진이_대표가_되면_배지_유지_새_사진이_대표가_되면_해제() throws Exception {
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        List<String> photos = withPhotos(bearer, 2);
+        submitted(me, bearer);
+        mockMvc.perform(post("/admin/verifications/" + latest(me).getVerificationId() + "/approve").header("Authorization", admin()));
+
+        // 승인 때 있던 두 번째 사진을 대표로 → 유지
+        assertThat(savePhotos(bearer, List.of(photos.get(1), photos.get(0))).get("verified").asBoolean()).isTrue();
+        // 새 사진 추가(대표 아님) → 유지
+        String added = uploadTemp(bearer);
+        JsonNode after = savePhotos(bearer, List.of(photos.get(1), photos.get(0), added));
+        assertThat(after.get("verified").asBoolean()).isTrue();
+        assertThat(after.get("photos").get(2).get("verified").asBoolean()).isFalse();
+        // 새 사진을 대표로 → 해제
+        String newKey = after.get("photos").get(2).get("key").asText();
+        assertThat(savePhotos(bearer, List.of(newKey, photos.get(1))).get("verified").asBoolean()).isFalse();
+        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getVerifiedPhotoKeys()).isNull();
+    }
+
+    @Test
+    void 검수_중에_대표_사진이_바뀌면_신청을_취소하고_셀카를_지운다() throws Exception {
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        List<String> photos = withPhotos(bearer, 2);
+        String selfie = submitted(me, bearer);
+
+        savePhotos(bearer, List.of(photos.get(1), photos.get(0)));
+
+        assertThat(latest(me).getStatus()).isEqualTo(IdentityVerification.STATUS_CANCELED);
+        assertThat(latest(me).getSelfieKey()).isNull();
+        assertThat(deletedKeys()).contains(selfie);
+    }
+
+    // ---------- 만료, 탈퇴 ----------
+
+    @Test
+    void 일주일_동안_검수_안_된_셀카와_30분_지난_포즈는_만료() throws Exception {
+        Member submittedMember = testMembers.create("ROLE_USER");
+        String b1 = testMembers.bearer(submittedMember);
+        withPhotos(b1, 1);
+        String selfie = submitted(submittedMember, b1);
+        IdentityVerification v = latest(submittedMember);
+        v.setSubmitDate(v.getSubmitDate().minusDays(8));
+        verificationRepository.save(v);
+
+        Member requestedMember = testMembers.create("ROLE_USER");
+        String b2 = testMembers.bearer(requestedMember);
+        withPhotos(b2, 1);
+        request(b2);
+        shiftRequestDate(requestedMember, 40);
+        clearInvocations(s3Client);
+
+        assertThat(verificationService.expireStale()).isGreaterThanOrEqualTo(2);
+
+        assertThat(latest(submittedMember).getStatus()).isEqualTo(IdentityVerification.STATUS_EXPIRED);
+        assertThat(latest(submittedMember).getSelfieKey()).isNull();
+        assertThat(latest(requestedMember).getStatus()).isEqualTo(IdentityVerification.STATUS_EXPIRED);
+        assertThat(deletedKeys()).contains(selfie);
+    }
+
+    @Test
+    void 탈퇴하면_진행_중_신청을_취소하고_셀카를_지운다() throws Exception {
+        Member me = testMembers.create("ROLE_USER", LocalDate.of(2000, 1, 1), passwordEncoder.encode("abcd1234"));
+        String bearer = testMembers.bearer(me);
+        withPhotos(bearer, 1);
+        String selfie = submitted(me, bearer);
+
+        mockMvc.perform(post("/members/my/withdraw").header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"pwd\":\"abcd1234\"}")).andExpect(status().isNoContent());
+
+        assertThat(latest(me).getStatus()).isEqualTo(IdentityVerification.STATUS_CANCELED);
+        assertThat(deletedKeys()).contains(selfie);
+        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getVerifiedDate()).isNull();
+    }
+}

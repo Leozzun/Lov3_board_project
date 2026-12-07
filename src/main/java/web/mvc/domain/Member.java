@@ -68,6 +68,12 @@ public class Member {
     @Column(name = "wanted_date", length = 200)
     private String wantedDate;             // 원하는 데이트 (본인만. 오늘의 코스·그룹 조합 AI에 사용)
 
+    @Column(name = "verified_date")
+    private LocalDateTime verifiedDate;     // 본인확인 배지 승인 시각 (null = 배지 없음)
+
+    @Column(name = "verified_photo_keys", length = 2000)
+    private String verifiedPhotoKeys;       // 승인 시점의 사진 키(쉼표 구분). 이 중 하나가 대표면 배지 유지
+
     @Column(name = "status", nullable = false, length = 20)
     private String status = STATUS_ACTIVE;
 
@@ -93,6 +99,11 @@ public class Member {
     // 취향 태그 최대 5개 (읽기용. 저장·삭제는 MemberTasteTagRepository로)
     @OneToMany(mappedBy = "member")
     private List<MemberTasteTag> memberTasteTags = new ArrayList<>();
+
+    // 승인 시점의 사진 키 목록
+    public List<String> getVerifiedPhotoKeyList() {
+        return verifiedPhotoKeys == null || verifiedPhotoKeys.isBlank() ? List.of() : List.of(verifiedPhotoKeys.split(","));
+    }
 
     // 보이는(숨기지 않은) 취향 태그, 태그 순서대로
     public List<TasteTag> getActiveTags() {

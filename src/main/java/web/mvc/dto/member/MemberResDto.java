@@ -26,6 +26,8 @@ public class MemberResDto {
     private LocalDate birthDate;       // 본인·관리자 응답에만 있음
     private String introduce;
     private String headline;           // 한 줄 메시지
+    private boolean verified;          // 본인확인 배지
+    private LocalDateTime verifiedDate;
     private String wantedDate;         // 원하는 데이트 (본인·관리자 응답에만)
     private List<TagResDto> tags;  // 취향 태그 (숨긴 태그 제외)
     private String role;
@@ -48,6 +50,8 @@ public class MemberResDto {
         this.birthDate = member.getBirthDate();
         this.introduce = member.getIntroduce();
         this.headline = member.getHeadline();
+        this.verified = member.getVerifiedDate() != null;
+        this.verifiedDate = member.getVerifiedDate();
         this.wantedDate = member.getWantedDate();
         this.tags = member.getActiveTags().stream().map(TagResDto::new).toList();
         this.role = member.getRole();

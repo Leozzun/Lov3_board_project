@@ -15,6 +15,9 @@ import web.mvc.security.CustomMemberDetails;
 import web.mvc.service.ImageReprocessService;
 import web.mvc.service.MemberService;
 import web.mvc.service.TasteTagService;
+import web.mvc.service.IdentityVerificationService;
+import web.mvc.dto.verification.AdminVerificationResDto;
+import web.mvc.dto.verification.RejectReqDto;
 
 import java.util.List;
 
@@ -26,6 +29,27 @@ public class AdminController {
     private final MemberService memberService;
     private final ImageReprocessService imageReprocessService;
     private final TasteTagService tasteTagService;
+    private final IdentityVerificationService identityVerificationService;
+
+    // ---------- 본인확인 검수 (셀카 URL 10분) ----------
+
+    @GetMapping("/verifications")
+    public ResponseEntity<List<AdminVerificationResDto>> getPendingVerifications() {
+        return ResponseEntity.ok(identityVerificationService.getPending());
+    }
+
+    @PostMapping("/verifications/{verificationId}/approve")
+    public ResponseEntity<Void> approveVerification(@AuthenticationPrincipal CustomMemberDetails memberDetails, @PathVariable Long verificationId) {
+        identityVerificationService.approve(memberDetails.getMember().getMemberNo(), verificationId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/verifications/{verificationId}/reject")
+    public ResponseEntity<Void> rejectVerification(@AuthenticationPrincipal CustomMemberDetails memberDetails, @PathVariable Long verificationId,
+                                                   @RequestBody RejectReqDto dto) {
+        identityVerificationService.reject(memberDetails.getMember().getMemberNo(), verificationId, dto.getReason());
+        return ResponseEntity.noContent().build();
+    }
 
     // ---------- 취향 태그 (삭제 대신 숨김) ----------
 

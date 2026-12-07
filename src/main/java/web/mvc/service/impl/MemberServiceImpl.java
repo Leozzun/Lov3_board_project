@@ -34,6 +34,7 @@ import web.mvc.repository.MemberRepository;
 import web.mvc.repository.PlaceRepository;
 import web.mvc.service.BlockedEmailService;
 import web.mvc.service.EmailVerificationService;
+import web.mvc.service.IdentityVerificationService;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
 import web.mvc.text.ContactPatternChecker;
@@ -46,6 +47,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.Set;
@@ -88,6 +90,7 @@ public class MemberServiceImpl implements MemberService {
     private final MemberPhotoRepository memberPhotoRepository;
     private final MemberTasteTagRepository memberTasteTagRepository;
     private final MemberContactRepository memberContactRepository;
+    private final IdentityVerificationService identityVerificationService;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
@@ -349,6 +352,13 @@ public class MemberServiceImpl implements MemberService {
             member.getPhotos().add(memberPhotoRepository.save(photo));
         }
 
+        // 대표 사진이 바뀌면 본인확인 처리 (검수 중 신청 취소, 승인 때 없던 사진이 대표면 배지 해제)
+        String oldMain = currentKeys.isEmpty() ? null : currentKeys.get(0);
+        String newMain = finalKeys.isEmpty() ? null : finalKeys.get(0);
+        if (!Objects.equals(oldMain, newMain)) {
+            identityVerificationService.onMainPhotoChanged(member, newMain);
+        }
+
         // 빠진 사진, 복사 끝난 임시 원본은 커밋 후 삭제
         Set<String> kept = new HashSet<>(finalKeys);
         for (String removed : currentKeys) {
@@ -417,6 +427,7 @@ public class MemberServiceImpl implements MemberService {
         memberPhotoRepository.deleteByMemberNo(memberNo);
         memberTasteTagRepository.deleteByMemberNo(memberNo);
         memberContactRepository.deleteByMemberNo(memberNo);
+        identityVerificationService.onWithdraw(member);
 
         if (email != null) {
             emailVerificationRepository.deleteByEmail(email.trim().toLowerCase(Locale.ROOT));
@@ -600,8 +611,9 @@ public class MemberServiceImpl implements MemberService {
 
     // 회원 응답 DTO 생성 (사진 키 → 서명 URL)
     private MemberResDto toResDto(Member member) {
+        List<String> verifiedKeys = member.getVerifiedPhotoKeyList();
         List<PhotoResDto> photos = member.getPhotos().stream()
-                .map(p -> new PhotoResDto(p.getImageKey(), s3FileService.getUrl(p.getImageKey())))
+                .map(p -> new PhotoResDto(p.getImageKey(), s3FileService.getUrl(p.getImageKey()), verifiedKeys.contains(p.getImageKey())))
                 .toList();
         return new MemberResDto(member, photos);
     }
