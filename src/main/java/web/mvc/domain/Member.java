@@ -9,6 +9,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Entity
@@ -62,8 +63,14 @@ public class Member {
     @Column(name = "birth_date")
     private LocalDate birthDate;            // 가입 후 사용자가 수정할 수 없음 (관리자만)
 
-    @Column(name = "introduce", length = 300)
-    private String introduce;              // 자기소개
+    @Column(name = "introduce", length = 500)
+    private String introduce;              // 자기소개 (로그인 사용자에게 공개)
+
+    @Column(name = "headline", length = 40)
+    private String headline;               // 한 줄 메시지 (공개)
+
+    @Column(name = "wanted_date", length = 200)
+    private String wantedDate;             // 원하는 데이트 (본인만. 오늘의 코스·그룹 조합 AI에 사용)
 
     @Column(name = "status", nullable = false, length = 20)
     private String status = STATUS_ACTIVE;
@@ -86,6 +93,19 @@ public class Member {
     @OneToMany(mappedBy = "member")
     @OrderBy("sortOrder ASC")
     private List<MemberPhoto> photos = new ArrayList<>();
+
+    // 취향 태그 최대 5개 (읽기용. 저장·삭제는 MemberTasteTagRepository로)
+    @OneToMany(mappedBy = "member")
+    private List<MemberTasteTag> memberTasteTags = new ArrayList<>();
+
+    // 보이는(숨기지 않은) 취향 태그, 태그 순서대로
+    public List<TasteTag> getActiveTags() {
+        return memberTasteTags.stream()
+                .map(MemberTasteTag::getTag)
+                .filter(TasteTag::isActive)
+                .sorted(Comparator.comparingInt(TasteTag::getSortOrder))
+                .toList();
+    }
 
     // 온보딩 필수 단계 값
     public static final String STEP_BIRTH_DATE = "BIRTH_DATE";

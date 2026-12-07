@@ -4,6 +4,7 @@ import lombok.Getter;
 import web.mvc.domain.Member;
 import web.mvc.domain.MemberRegion;
 import web.mvc.dto.region.RegionResDto;
+import web.mvc.dto.tag.TagResDto;
 import web.mvc.util.AgeUtil;
 
 import java.time.LocalDate;
@@ -24,6 +25,9 @@ public class MemberResDto {
     private Integer age;               // 생년월일로 계산한 만 나이 (생년월일 입력 전이면 null)
     private LocalDate birthDate;       // 본인·관리자 응답에만 있음
     private String introduce;
+    private String headline;           // 한 줄 메시지
+    private String wantedDate;         // 원하는 데이트 (본인·관리자 응답에만)
+    private List<TagResDto> tags;  // 취향 태그 (숨긴 태그 제외)
     private String role;
     private String status;             // ACTIVE / SUSPENDED / WITHDRAWN (본인·관리자 응답)
     private String statusReason;
@@ -43,6 +47,9 @@ public class MemberResDto {
         this.age = AgeUtil.age(member.getBirthDate());
         this.birthDate = member.getBirthDate();
         this.introduce = member.getIntroduce();
+        this.headline = member.getHeadline();
+        this.wantedDate = member.getWantedDate();
+        this.tags = member.getActiveTags().stream().map(TagResDto::new).toList();
         this.role = member.getRole();
         this.status = member.getStatus();
         this.statusReason = member.getStatusReason();

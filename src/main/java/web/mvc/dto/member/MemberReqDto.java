@@ -13,7 +13,9 @@ import java.util.List;
 public class MemberReqDto {
 
     private String name;            // 닉네임 2~10자, 중복 불가
-    private String introduce;
+    private String introduce;       // 자기소개 500자
+    private String headline;        // 한 줄 메시지 40자
+    private String wantedDate;      // 원하는 데이트 200자 (본인만)
     private List<Long> regionIds;   // 활동 지역 1~3개. 보내지 않으면(null) 그대로
 
     // 비밀번호 변경 (바꿀 때만 보냄). 현재 비밀번호가 맞아야 변경됨

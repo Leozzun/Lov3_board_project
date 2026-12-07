@@ -11,7 +11,9 @@ import web.mvc.domain.Member;
 import web.mvc.domain.MemberAgreement;
 import web.mvc.domain.MemberPhoto;
 import web.mvc.domain.MemberRegion;
+import web.mvc.domain.MemberTasteTag;
 import web.mvc.domain.Region;
+import web.mvc.domain.TasteTag;
 import web.mvc.dto.member.MemberAdminUpdateReqDto;
 import web.mvc.dto.member.PhotoResDto;
 import web.mvc.dto.member.MemberReqDto;
@@ -24,6 +26,8 @@ import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
 import web.mvc.repository.MemberPhotoRepository;
 import web.mvc.repository.MemberRegionRepository;
+import web.mvc.repository.MemberTasteTagRepository;
+import web.mvc.repository.TasteTagRepository;
 import web.mvc.repository.RegionRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.repository.PlaceRepository;
@@ -31,6 +35,7 @@ import web.mvc.service.BlockedEmailService;
 import web.mvc.service.EmailVerificationService;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
+import web.mvc.text.ContactPatternChecker;
 import web.mvc.util.AgeUtil;
 
 import java.time.Clock;
@@ -61,7 +66,11 @@ public class MemberServiceImpl implements MemberService {
     private static final int STATUS_REASON_MAX_LENGTH = 50;
     private static final int MAX_REGIONS = 3;
     private static final int MAX_PHOTOS = 6;
-    private static final int INTRODUCE_MAX_LENGTH = 300;     // member.introduce 컬럼 길이 (4-2에서 500으로)
+    private static final int INTRODUCE_MAX_LENGTH = 500;
+    private static final int HEADLINE_MAX_LENGTH = 40;
+    private static final int WANTED_DATE_MAX_LENGTH = 200;
+    private static final int MAX_TAGS = 5;
+    private static final String CONTACT_MESSAGE = "연락처(전화번호, 카카오톡·인스타그램 아이디, 링크)는 적을 수 없어요. 연락처는 매칭이 확정된 상대에게만 공개돼요.";
 
     // 8~64자, 영문·숫자 각각 1개 이상, 공백·한글 제외(ASCII 출력 문자만)
     // 상한 64자: BCrypt는 72바이트까지만 사용하므로, ASCII로 제한해 1자 = 1바이트가 되게 함
@@ -77,6 +86,9 @@ public class MemberServiceImpl implements MemberService {
     private final EmailVerificationRepository emailVerificationRepository;
     private final BlockedEmailService blockedEmailService;
     private final MemberPhotoRepository memberPhotoRepository;
+    private final MemberTasteTagRepository memberTasteTagRepository;
+    private final TasteTagRepository tasteTagRepository;
+    private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
     private final RegionRepository regionRepository;
     private final MemberRegionRepository memberRegionRepository;
@@ -187,13 +199,15 @@ public class MemberServiceImpl implements MemberService {
             member.setName(checkName(dto.getName(), memberNo));
         }
 
-        // 자기소개: 보냈을 때만 변경, ""(공백만)이면 비움
+        // 선택 항목: 보냈을 때만 변경, ""(공백만)이면 비움
         if (dto.getIntroduce() != null) {
-            String introduce = dto.getIntroduce().strip();
-            if (introduce.codePointCount(0, introduce.length()) > INTRODUCE_MAX_LENGTH) {
-                throw new MemberException("자기소개는 " + INTRODUCE_MAX_LENGTH + "자 이하로 입력해 주세요.");
-            }
-            member.setIntroduce(introduce.isEmpty() ? null : introduce);
+            member.setIntroduce(checkOptionalText(dto.getIntroduce(), INTRODUCE_MAX_LENGTH, "자기소개"));
+        }
+        if (dto.getHeadline() != null) {
+            member.setHeadline(checkOptionalText(dto.getHeadline(), HEADLINE_MAX_LENGTH, "한 줄 메시지"));
+        }
+        if (dto.getWantedDate() != null) {
+            member.setWantedDate(checkOptionalText(dto.getWantedDate(), WANTED_DATE_MAX_LENGTH, "원하는 데이트"));
         }
 
         // 활동 지역: 보냈을 때만 변경
@@ -244,6 +258,34 @@ public class MemberServiceImpl implements MemberService {
             throw new MemberException("성별을 선택해 주세요.");
         }
         member.setGender(gender);
+
+        return toResDto(member);
+    }
+
+    // 내 취향 태그: 보낸 목록으로 교체 (최대 5개, 보이는 태그만 고를 수 있음, 숨긴 태그는 그대로 둠)
+    @Override
+    public MemberResDto updateMyTags(Long memberNo, List<Long> tagIds) {
+        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
+
+        if (tagIds == null || tagIds.size() > MAX_TAGS) {
+            throw new MemberException("취향 태그는 최대 " + MAX_TAGS + "개까지 고를 수 있어요.");
+        }
+        if (tagIds.contains(null) || new HashSet<>(tagIds).size() != tagIds.size()) {
+            throw new MemberException("같은 태그가 두 번 들어 있어요.");
+        }
+        List<TasteTag> tags = tasteTagRepository.findAllById(tagIds);
+        if (tags.size() != tagIds.size() || tags.stream().anyMatch(t -> !t.isActive())) {
+            throw new MemberException("고를 수 없는 태그가 있어요.");
+        }
+
+        memberTasteTagRepository.deleteActiveByMemberNo(memberNo);
+        member.getMemberTasteTags().removeIf(mt -> mt.getTag().isActive());
+        for (TasteTag tag : tags) {
+            MemberTasteTag memberTag = new MemberTasteTag();
+            memberTag.setMember(member);
+            memberTag.setTag(tag);
+            member.getMemberTasteTags().add(memberTasteTagRepository.save(memberTag));
+        }
 
         return toResDto(member);
     }
@@ -372,6 +414,7 @@ public class MemberServiceImpl implements MemberService {
         boardRepository.deleteByMemberMemberNo(memberNo);
         memberRegionRepository.deleteByMemberNo(memberNo);
         memberPhotoRepository.deleteByMemberNo(memberNo);
+        memberTasteTagRepository.deleteByMemberNo(memberNo);
 
         if (email != null) {
             emailVerificationRepository.deleteByEmail(email.trim().toLowerCase(Locale.ROOT));
@@ -385,6 +428,8 @@ public class MemberServiceImpl implements MemberService {
         member.setEmail(null);
         member.setPwd(passwordEncoder.encode(UUID.randomUUID().toString()));
         member.setIntroduce(null);
+        member.setHeadline(null);
+        member.setWantedDate(null);
         member.setGender(null);
         member.setAge(null);
         member.setBirthDate(null);
@@ -398,6 +443,18 @@ public class MemberServiceImpl implements MemberService {
                 s3FileService.deleteAfterCommit(key);
             }
         }
+    }
+
+    // 선택 글 항목 검사: 앞뒤 공백 제거, 글자 수, 연락처 형태. 비면 null
+    private String checkOptionalText(String value, int maxLength, String label) {
+        String text = value.strip();
+        if (text.codePointCount(0, text.length()) > maxLength) {
+            throw new MemberException(label + "는 " + maxLength + "자 이하로 입력해 주세요.");
+        }
+        if (contactPatternChecker.containsContact(text)) {
+            throw new MemberException(CONTACT_MESSAGE);
+        }
+        return text.isEmpty() ? null : text;
     }
 
     // 탈퇴 회원용 예약 접두어 (대소문자 무시)
@@ -469,6 +526,9 @@ public class MemberServiceImpl implements MemberService {
         }
         if (isReserved(trimmed)) {
             throw new MemberException("사용할 수 없는 닉네임이에요.");
+        }
+        if (contactPatternChecker.containsContact(trimmed)) {
+            throw new MemberException(CONTACT_MESSAGE);
         }
         boolean duplicated = memberNo == null
                 ? memberRepository.existsByName(trimmed)

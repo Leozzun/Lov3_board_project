@@ -3,26 +3,27 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   getReceivedRequests, getSentRequests,
   acceptRequest, rejectRequest, cancelRequest,
-  getMyInfo, updateMyInfo, saveMyPhotos, withdrawMyAccount, getMyBoards,
+  getMyInfo, updateMyInfo, saveMyPhotos, saveMyTags, withdrawMyAccount, getMyBoards,
 } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import RegionSelector from '../components/RegionSelector'
+import TagSelector from '../components/TagSelector'
 import PhotoGrid from '../components/profile/PhotoGrid'
 import ProfileModal from '../components/profile/ProfileModal'
 import ProfileSection, { Field, EditActions } from '../components/profile/ProfileSection'
 import { genderLabel } from '../components/profile/ProfileCard'
 
 const tabs = [
+  { key: 'profile',  label: '내 프로필' },
   { key: 'received', label: '받은 신청' },
   { key: 'sent',     label: '보낸 신청' },
   { key: 'boards',   label: '내 게시글' },
-  { key: 'profile',  label: '내 프로필' },
 ]
 
 export default function MyPage() {
   const { member, logout } = useAuth()
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState('received')
+  const [activeTab, setActiveTab] = useState('profile')
   const [received, setReceived] = useState([])
   const [sent, setSent] = useState([])
   const [loading, setLoading] = useState(true)
@@ -201,7 +202,7 @@ function MyBoardsTab() {
 // 카드마다 톱니로 자기 항목만 수정 (PUT /members/my는 보낸 항목만 바꿈), 사진은 누를 때마다 바로 저장
 function ProfileTab({ showToast, onLogout }) {
   const [info, setInfo] = useState(null)
-  const [editingCard, setEditingCard] = useState(null)   // 'account' | 'public' | 'intro' | null (한 번에 하나)
+  const [editingCard, setEditingCard] = useState(null)   // 'account' | 'public' | 'intro' | 'tags' | 'wanted' | null (한 번에 하나)
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
   const [cardError, setCardError] = useState('')
@@ -215,17 +216,19 @@ function ProfileTab({ showToast, onLogout }) {
     setEditingCard(card)
     if (card === 'account') setForm({ currentPwd: '', pwd: '' })
     if (card === 'public') setForm({ name: info.name || '', regionIds: (info.regions || []).map(r => r.regionId) })
-    if (card === 'intro') setForm({ introduce: info.introduce || '' })
+    if (card === 'intro') setForm({ headline: info.headline || '', introduce: info.introduce || '' })
+    if (card === 'tags') setForm({ tagIds: (info.tags || []).map(t => t.tagId) })
+    if (card === 'wanted') setForm({ wantedDate: info.wantedDate || '' })
   }
   const cancelEdit = () => { setEditingCard(null); setCardError('') }
 
-  // 카드 저장: 그 카드의 항목만 보냄
-  const saveCard = async (e, body, doneMessage) => {
+  // 카드 저장: 그 카드의 항목만 보냄 (태그는 saveMyTags)
+  const saveCard = async (e, body, doneMessage, request = updateMyInfo) => {
     e.preventDefault()
     setSaving(true)
     setCardError('')
     try {
-      const res = await updateMyInfo(body)
+      const res = await request(body)
       setInfo(res.data)
       setEditingCard(null)
       showToast(doneMessage)
@@ -265,8 +268,10 @@ function ProfileTab({ showToast, onLogout }) {
     gender: info.gender,
     age: info.age,
     regions: (info.regions || []).map(r => r.name),
+    headline: info.headline,
     photos: (info.photos || []).map(p => p.url),
     introduce: info.introduce,
+    tags: (info.tags || []).map(t => t.name),
   }
   const meta = [genderLabel(info.gender), info.age != null ? `${info.age}세` : null].filter(Boolean).join(' · ')
   const inputStyle = { marginTop: '6px' }
@@ -288,7 +293,7 @@ function ProfileTab({ showToast, onLogout }) {
           <p style={{ fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>{info.name}</p>
           {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
           <button onClick={() => setPreviewOpen(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', marginTop: '16px' }}>
-            다른 사람에게 보이는 모습
+            프로필 미리보기
           </button>
         </div>
       </div>
@@ -327,7 +332,7 @@ function ProfileTab({ showToast, onLogout }) {
           }
         />
 
-        <ProfileSection title="공개 프로필" note="로그인한 사람에게 보여요"
+        <ProfileSection title="공개 프로필" note="모두에게 보여요"
           editing={editingCard === 'public'} onEdit={() => startEdit('public')}
           view={<>
             <Field label="닉네임" value={info.name} />
@@ -352,21 +357,59 @@ function ProfileTab({ showToast, onLogout }) {
           }
         />
 
-        <ProfileSection title="소개" note="로그인한 사람에게 보여요"
+        <ProfileSection title="소개" note="한 줄 메시지는 모두에게, 자기소개는 로그인한 사람에게 보여요"
           editing={editingCard === 'intro'} onEdit={() => startEdit('intro')}
           view={<>
-            <Field label="한 줄 메시지" value="준비 중" />
+            <Field label="한 줄 메시지" value={info.headline} />
             <Field label="자기소개" value={info.introduce} />
-            <Field label="취향 태그" value="준비 중" />
           </>}
           edit={
-            <form onSubmit={e => saveCard(e, { introduce: form.introduce }, '소개를 수정했습니다')}>
+            <form onSubmit={e => saveCard(e, { headline: form.headline, introduce: form.introduce }, '소개를 수정했습니다')}>
               <div className="form-group">
+                <label>한 줄 메시지 <span style={{ fontWeight: 400, color: '#a0a0a0' }}>(로그인하지 않은 사람에게도 보여요)</span></label>
+                <input value={form.headline || ''} maxLength={40} placeholder="예: 주말엔 전시 보러 가요" style={inputStyle}
+                  onChange={e => setForm(p => ({ ...p, headline: e.target.value }))} />
+                <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{(form.headline || '').length}/40</p>
+              </div>
+              <div className="form-group" style={{ marginTop: '8px' }}>
                 <label>자기소개</label>
-                <textarea value={form.introduce || ''} maxLength={300} placeholder="간단한 자기소개를 입력하세요"
+                <textarea value={form.introduce || ''} maxLength={500} placeholder="간단한 자기소개를 입력하세요"
                   style={{ minHeight: '120px', marginTop: '6px' }}
                   onChange={e => setForm(p => ({ ...p, introduce: e.target.value }))} />
-                <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{(form.introduce || '').length}/300</p>
+                <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{(form.introduce || '').length}/500</p>
+              </div>
+              <p style={{ fontSize: '12px', color: '#a0a0a0' }}>전화번호, 카카오톡·인스타그램 아이디, 링크는 적을 수 없어요.</p>
+              <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
+            </form>
+          }
+        />
+
+        <ProfileSection title="취향 태그" note="로그인한 사람에게 보여요"
+          editing={editingCard === 'tags'} onEdit={() => startEdit('tags')}
+          view={info.tags?.length ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {info.tags.map(t => <span key={t.tagId} style={{ fontSize: '13px', padding: '4px 10px', border: '1px solid #e0e0e0' }}>{t.name}</span>)}
+            </div>
+          ) : <Field label="태그" value={null} />}
+          edit={
+            <form onSubmit={e => saveCard(e, form.tagIds, '취향 태그를 저장했습니다', saveMyTags)}>
+              <TagSelector value={form.tagIds || []} onChange={ids => setForm(p => ({ ...p, tagIds: ids }))} disabled={saving} />
+              <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
+            </form>
+          }
+        />
+
+        <ProfileSection title="원하는 데이트" note="나만 볼 수 있어요 · 코스 추천과 그룹 조합에 쓰여요"
+          editing={editingCard === 'wanted'} onEdit={() => startEdit('wanted')}
+          view={<Field label="원하는 데이트" value={info.wantedDate} />}
+          edit={
+            <form onSubmit={e => saveCard(e, { wantedDate: form.wantedDate }, '원하는 데이트를 저장했습니다')}>
+              <div className="form-group">
+                <label>원하는 데이트</label>
+                <textarea value={form.wantedDate || ''} maxLength={200} placeholder="예: 조용한 카페에서 이야기 많이 하고, 저녁엔 한강 산책"
+                  style={{ minHeight: '100px', marginTop: '6px' }}
+                  onChange={e => setForm(p => ({ ...p, wantedDate: e.target.value }))} />
+                <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{(form.wantedDate || '').length}/200</p>
               </div>
               <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
             </form>
@@ -403,7 +446,7 @@ function ProfileTab({ showToast, onLogout }) {
       </div>
 
       {previewOpen && (
-        <ProfileModal profile={publicView} title="다른 사람에게 보이는 모습" onClose={() => setPreviewOpen(false)} />
+        <ProfileModal profile={publicView} title="프로필 미리보기" onClose={() => setPreviewOpen(false)} />
       )}
     </div>
   )

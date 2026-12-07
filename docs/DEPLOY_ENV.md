@@ -633,3 +633,26 @@ while IFS= read -r k; do aws s3 rm "s3://lov3-uploads-47/prod/$k"; done < orphan
 ```
 - `tmp/`는 수명 주기 규칙이 지우므로 제외. `backup/`은 14-5에서 정리.
 - 비교는 바이트 단위라 한글 파일명(NFC/NFD)도 DB 값과 정확히 같은 키만 "사용 중"으로 본다. 2-6 보정 때 DB 값 그대로 올렸으므로 사용 중인 사진은 목록에 나오지 않아야 함 → 사용 중인 사진이 보이면 삭제하지 말고 확인.
+
+---
+
+## 15. 4-2 배포 후 확인 (프로필 항목·취향 태그, V10)
+
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"10 - profile fields taste tag"` 적용, `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa -e "SELECT COUNT(*) FROM taste_tag; SELECT COLUMN_NAME, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=\"jpa\" AND TABLE_NAME=\"member\" AND COLUMN_NAME IN (\"introduce\",\"headline\",\"wanted_date\");"'
+```
+→ 태그 18, introduce 500, headline 40, wanted_date 200
+```
+curl -s localhost:8087/tags | head -c 200; echo
+```
+→ `[{"tagId":1,"name":"카페","sortOrder":1,"active":true}, ...`
+사이트:
+1. MyPage가 "내 프로필" 탭으로 열림 → 소개(한 줄 메시지·자기소개), 취향 태그, 원하는 데이트 카드 저장
+2. 연락처 형태(예: `카톡 abc123`, `010-1234-5678`)는 거부, `인스타 감성 카페`는 저장됨
+3. 프로필 미리보기·게시글 작성자 창: 로그아웃 상태에서도 한 줄 메시지는 보이고 태그·자기소개는 안 보임
+4. 관리자 페이지 아래 "취향 태그": 추가·이름 변경·숨김·순서 변경 → 숨긴 태그는 프로필에서 빠짐
+5. 새로 가입 → 필수 단계 뒤 선택 단계(한 줄 메시지 → 태그 → 사진), "나중에 하기"로 넘어가기

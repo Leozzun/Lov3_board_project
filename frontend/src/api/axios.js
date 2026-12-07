@@ -58,14 +58,20 @@ export const withdrawMyAccount = (pwd) => api.post('/members/my/withdraw', { pwd
 export const enterBirthDate   = (birthDate) => api.put('/members/my/birth-date', { birthDate })
 export const enterGender      = (gender) => api.put('/members/my/gender', { gender })
 export const updateMyRegions  = (regionIds) => api.put('/members/my/regions', { regionIds })
+export const saveMyTags       = (tagIds) => api.put('/members/my/tags', { tagIds })   // 최대 5개, 보낸 목록으로 교체
 
 // 활동 지역
 export const getRegions        = () => api.get('/regions')
+export const getTags           = () => api.get('/tags')
 
 // 관리자
 export const adminGetMembers      = () => api.get('/admin/members')
 export const adminDeleteMember    = (memberNo) => api.delete(`/admin/members/${memberNo}`)
 export const adminUpdateMember    = (memberNo, data) => api.patch(`/admin/members/${memberNo}`, data)
+export const adminGetTags         = () => api.get('/admin/tags')
+export const adminAddTag          = (name) => api.post('/admin/tags', { name })
+export const adminUpdateTag       = (tagId, data) => api.patch(`/admin/tags/${tagId}`, data)   // { name } 또는 { active }
+export const adminReorderTags     = (tagIds) => api.put('/admin/tags/order', { tagIds })
 
 // 파일 업로드
 export const uploadImage     = (file) => { const f = new FormData(); f.append('file', file); return api.post('/admin/upload/image', f) }

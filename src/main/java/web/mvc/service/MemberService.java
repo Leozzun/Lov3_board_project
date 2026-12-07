@@ -30,6 +30,9 @@ public interface MemberService {
     // 내 사진 저장 (최대 6장, 순서 = 표시 순서)
     MemberResDto updateMyPhotos(Long memberNo, List<String> keys);
 
+    // 내 취향 태그 저장 (최대 5개, 보낸 목록으로 교체. 숨긴 태그는 그대로 둠)
+    MemberResDto updateMyTags(Long memberNo, List<Long> tagIds);
+
     // 본인 탈퇴 (비밀번호 재확인) → 익명화
     void withdrawMyAccount(Long memberNo, String pwd);
 

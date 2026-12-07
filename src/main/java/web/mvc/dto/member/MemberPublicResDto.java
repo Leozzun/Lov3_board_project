@@ -21,6 +21,7 @@ public class MemberPublicResDto {
     private String gender;
     private Integer age;           // 생년월일로 계산한 만 나이 (생년월일 입력 전이면 null)
     private List<String> regions;  // 활동 지역 이름 ("서울 성동구"), 공개
+    private String headline;       // 한 줄 메시지, 공개
     private boolean withdrawn;     // 탈퇴한 회원이면 true (탈퇴 시 게시글은 삭제되므로 앞으로 만들 댓글 작성자 표시용)
 
     public MemberPublicResDto(Member member) {
@@ -34,5 +35,6 @@ public class MemberPublicResDto {
                 .sorted(Comparator.comparingInt(r -> r.getSortOrder()))
                 .map(r -> r.getDisplayName())
                 .toList();
+        this.headline = withdrawn ? null : member.getHeadline();
     }
 }

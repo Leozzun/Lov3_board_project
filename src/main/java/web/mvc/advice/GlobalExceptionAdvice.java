@@ -18,6 +18,7 @@ import web.mvc.exception.EmailVerificationException;
 import web.mvc.exception.FileException;
 import web.mvc.exception.MemberException;
 import web.mvc.exception.PlaceException;
+import web.mvc.exception.TagException;
 
 /**
  * 전역 예외 처리 - 모든 오류 응답을 ErrorResDto 형식으로 통일
@@ -51,6 +52,12 @@ public class GlobalExceptionAdvice extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(DateRequestException.class)
     public ResponseEntity<ErrorResDto> handleDateRequestException(DateRequestException e, HttpServletRequest request) {
+
+        return ResponseEntity.status(e.getStatus()).body(new ErrorResDto(e.getStatus(), e.getMessage(), request));
+    }
+
+    @ExceptionHandler(TagException.class)
+    public ResponseEntity<ErrorResDto> handleTagException(TagException e, HttpServletRequest request) {
 
         return ResponseEntity.status(e.getStatus()).body(new ErrorResDto(e.getStatus(), e.getMessage(), request));
     }

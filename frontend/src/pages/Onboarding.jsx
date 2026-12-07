@@ -1,20 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { enterBirthDate, enterGender, updateMyRegions, withdrawMyAccount } from '../api/axios'
+import { enterBirthDate, enterGender, updateMyRegions, withdrawMyAccount, getMyInfo, updateMyInfo, saveMyTags, saveMyPhotos } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import RegionSelector from '../components/RegionSelector'
+import TagSelector from '../components/TagSelector'
+import PhotoGrid from '../components/profile/PhotoGrid'
 
 /**
  * 가입 후 온보딩
  * - 필수 단계: 서버가 알려준 남은 단계(member.onboardingSteps)만 순서대로 (생년월일 → 성별 → 활동 지역)
  *   필수 단계를 마치기 전에는 다른 화면으로 갈 수 없음 (App.jsx의 OnboardingGate)
- * - 선택 단계: OPTIONAL_STEPS에 추가하면 필수 단계 뒤에 "나중에 하기"와 함께 나옴 (4-2 한 줄 메시지·태그, 4-4 사진)
+ * - 선택 단계: 필수 단계 뒤에 "나중에 하기"와 함께 나옴 (한 줄 메시지 → 취향 태그 → 사진)
  */
 
 const SUSPENDED_MESSAGE = '이용이 정지된 계정이에요. 관리자에게 문의해 주세요.'
 
 // 선택 단계: { key, title, Component } — Component는 onDone()을 받아 저장 후 호출
-const OPTIONAL_STEPS = []
+// (아래 함수 선언은 호이스팅되므로 여기서 참조 가능)
+const OPTIONAL_STEPS = [
+  { key: 'HEADLINE', title: '한 줄 메시지를 적어 주세요', Component: HeadlineStep },
+  { key: 'TAGS', title: '취향 태그를 골라 주세요', Component: TagsStep },
+  { key: 'PHOTOS', title: '사진을 올려 주세요', Component: PhotosStep },
+]
 
 const STEP_TITLES = { BIRTH_DATE: '생년월일', GENDER: '성별', REGION: '활동 지역' }
 
@@ -146,6 +153,100 @@ function RegionStep({ onDone }) {
 }
 
 const REQUIRED_STEP_COMPONENTS = { BIRTH_DATE: BirthDateStep, GENDER: GenderStep, REGION: RegionStep }
+
+// ---------- 선택 단계 ----------
+
+function HeadlineStep({ onDone }) {
+  const [headline, setHeadline] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      await updateMyInfo({ headline })
+      onDone()
+    } catch (err) {
+      setError(err.response?.data?.message || '저장하지 못했어요.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '12px' }}>프로필에서 모두에게 보여요. 연락처는 적을 수 없어요.</p>
+      <input value={headline} onChange={e => setHeadline(e.target.value)} maxLength={40} required placeholder="예: 주말엔 전시 보러 가요" aria-label="한 줄 메시지" />
+      <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{headline.length}/40</p>
+      {error && <p role="alert" style={{ ...errorText, marginTop: '8px' }}>{error}</p>}
+      <button type="submit" className="btn btn-dark" disabled={saving} style={{ fontSize: '12px', marginTop: '16px' }}>
+        {saving ? '저장 중...' : '다음'}
+      </button>
+    </form>
+  )
+}
+
+function TagsStep({ onDone }) {
+  const [tagIds, setTagIds] = useState([])
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (tagIds.length === 0) { setError('태그를 1개 이상 골라 주세요.'); return }
+    setSaving(true)
+    setError('')
+    try {
+      await saveMyTags(tagIds)
+      onDone()
+    } catch (err) {
+      setError(err.response?.data?.message || '저장하지 못했어요.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '12px' }}>최대 5개. 로그인한 사람에게 보이고, 코스 추천과 그룹 조합에 쓰여요.</p>
+      <TagSelector value={tagIds} onChange={setTagIds} disabled={saving} />
+      {error && <p role="alert" style={{ ...errorText, marginTop: '8px' }}>{error}</p>}
+      <button type="submit" className="btn btn-dark" disabled={saving} style={{ fontSize: '12px', marginTop: '16px' }}>
+        {saving ? '저장 중...' : '다음'}
+      </button>
+    </form>
+  )
+}
+
+// 사진은 누를 때마다 바로 저장되므로 "다음"은 저장 없이 넘어감
+function PhotosStep({ onDone }) {
+  const [photos, setPhotos] = useState(null)
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    getMyInfo().then(r => setPhotos(r.data.photos || [])).catch(() => setMessage('사진 정보를 불러오지 못했어요.'))
+  }, [])
+
+  const handleSave = async (keys) => {
+    const res = await saveMyPhotos(keys)
+    setPhotos(res.data.photos || [])
+  }
+
+  if (!photos) return <p style={{ fontSize: '13px', color: '#a0a0a0' }}>{message || '불러오는 중'}</p>
+
+  return (
+    <div>
+      <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '12px' }}>최대 6장, 첫 번째 사진이 대표 사진이에요. 로그인한 사람에게 보여요.</p>
+      <PhotoGrid photos={photos} onSave={handleSave} showToast={setMessage} />
+      {message && <p role="status" style={{ fontSize: '13px', color: '#5a5a5a', marginTop: '8px' }}>{message}</p>}
+      <button type="button" onClick={onDone} className="btn btn-dark" style={{ fontSize: '12px', marginTop: '16px' }}>
+        {photos.length > 0 ? '완료' : '다음'}
+      </button>
+    </div>
+  )
+}
 
 // ---------- 화면 ----------
 

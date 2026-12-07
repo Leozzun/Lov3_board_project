@@ -95,6 +95,7 @@ public class SecurityConfig {
 
                 // 활동 지역 목록 - 누구나 가능 (가입 화면)
                 .requestMatchers(HttpMethod.GET, "/regions").permitAll()
+                .requestMatchers(HttpMethod.GET, "/tags").permitAll()
 
                 // 이메일 인증 코드 발송·확인 - 누구나 가능 (가입 전 단계)
                 .requestMatchers(HttpMethod.POST, "/members/email-verifications", "/members/email-verifications/verify").permitAll()

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { adminGetMembers, adminDeleteMember, adminUpdateMember } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
+import TagManager from '../components/admin/TagManager'
 
 export default function Admin() {
   const { isAdmin, member: me } = useAuth()
@@ -235,6 +236,8 @@ export default function Admin() {
             ))}
           </div>
         )}
+
+        <TagManager showToast={showToast} />
       </div>
 
       {toast && <div className="toast">{toast}</div>}

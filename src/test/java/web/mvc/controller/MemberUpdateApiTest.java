@@ -199,10 +199,10 @@ class MemberUpdateApiTest {
     }
 
     @Test
-    void 자기소개는_300자까지() throws Exception {
-        update(only("introduce", "가".repeat(301)))
+    void 자기소개는_500자까지() throws Exception {
+        update(only("introduce", "가".repeat(501)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("자기소개는 300자 이하로 입력해 주세요."));
-        update(only("introduce", "가".repeat(300))).andExpect(status().isOk());
+                .andExpect(jsonPath("$.message").value("자기소개는 500자 이하로 입력해 주세요."));
+        update(only("introduce", "가".repeat(500))).andExpect(status().isOk());
     }
 }

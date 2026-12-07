@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import web.mvc.dto.member.BirthDateReqDto;
 import web.mvc.dto.member.GenderReqDto;
 import web.mvc.dto.member.PhotosReqDto;
+import web.mvc.dto.member.TagsReqDto;
 import web.mvc.dto.member.RegionsReqDto;
 import web.mvc.dto.member.WithdrawReqDto;
 import web.mvc.dto.member.MemberReqDto;
@@ -72,6 +73,12 @@ public class MemberController {
     }
 
     // 온보딩: 활동 지역 (1~3개)
+    @PutMapping("/my/tags")
+    public ResponseEntity<MemberResDto> updateMyTags(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody TagsReqDto dto) {
+
+        return ResponseEntity.ok(memberService.updateMyTags(memberDetails.getMember().getMemberNo(), dto.getTagIds()));
+    }
+
     @PutMapping("/my/regions")
     public ResponseEntity<MemberResDto> updateMyRegions(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody RegionsReqDto dto) {
 

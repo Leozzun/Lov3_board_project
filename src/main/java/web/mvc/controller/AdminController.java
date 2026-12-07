@@ -1,15 +1,20 @@
 package web.mvc.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import web.mvc.dto.admin.ImageReprocessResDto;
 import web.mvc.dto.member.MemberAdminUpdateReqDto;
 import web.mvc.dto.member.MemberResDto;
+import web.mvc.dto.tag.TagOrderReqDto;
+import web.mvc.dto.tag.TagReqDto;
+import web.mvc.dto.tag.TagResDto;
 import web.mvc.security.CustomMemberDetails;
 import web.mvc.service.ImageReprocessService;
 import web.mvc.service.MemberService;
+import web.mvc.service.TasteTagService;
 
 import java.util.List;
 
@@ -20,6 +25,29 @@ public class AdminController {
 
     private final MemberService memberService;
     private final ImageReprocessService imageReprocessService;
+    private final TasteTagService tasteTagService;
+
+    // ---------- 취향 태그 (삭제 대신 숨김) ----------
+
+    @GetMapping("/tags")
+    public ResponseEntity<List<TagResDto>> getAllTags() {
+        return ResponseEntity.ok(tasteTagService.getAllTags());
+    }
+
+    @PostMapping("/tags")
+    public ResponseEntity<TagResDto> addTag(@RequestBody TagReqDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(tasteTagService.addTag(dto));
+    }
+
+    @PatchMapping("/tags/{tagId}")
+    public ResponseEntity<TagResDto> updateTag(@PathVariable Long tagId, @RequestBody TagReqDto dto) {
+        return ResponseEntity.ok(tasteTagService.updateTag(tagId, dto));
+    }
+
+    @PutMapping("/tags/order")
+    public ResponseEntity<List<TagResDto>> reorderTags(@RequestBody TagOrderReqDto dto) {
+        return ResponseEntity.ok(tasteTagService.reorderTags(dto.getTagIds()));
+    }
 
     // 기존 사진 재처리 (배포 후 1회). dryRun=true면 대상만 확인 (docs/DEPLOY_ENV.md 14장)
     @PostMapping("/images/reprocess")
