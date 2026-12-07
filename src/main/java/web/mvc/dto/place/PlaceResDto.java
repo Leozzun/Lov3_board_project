@@ -17,6 +17,7 @@ public class PlaceResDto {
     private String regionName;         // "서울 성동구"
     private String placeCategory;      // CAFE/FOOD/BAR/CULTURE/ATTRACTION/ETC (없으면 null)
     private boolean google;            // AI로 확정한 Google 장소인지
+    private String googlePlaceId;      // Google 장소면 place_id (상세의 지도 Embed용, 공개 값), 아니면 null
     private String mapsUrl;            // Google 장소면 place_id 지도 링크 (요금 없음), 아니면 null
 
     public PlaceResDto(Place place, String placeImgUrl) {
@@ -31,6 +32,7 @@ public class PlaceResDto {
         }
         this.placeCategory = place.getPlaceCategory();
         this.google = place.getGooglePlaceId() != null;
+        this.googlePlaceId = place.getGooglePlaceId();
         this.mapsUrl = google ? GoogleMapsLinks.place(place.getPlaceName(), place.getGooglePlaceId()) : null;
     }
 }

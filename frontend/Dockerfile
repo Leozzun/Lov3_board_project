@@ -3,6 +3,9 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+# 브라우저용 Google Maps Embed 키 (공개되는 값, HTTP 리퍼러로 제한). 없으면 지도 칸 없이 빌드
+ARG VITE_GOOGLE_MAPS_EMBED_KEY=
+ENV VITE_GOOGLE_MAPS_EMBED_KEY=$VITE_GOOGLE_MAPS_EMBED_KEY
 RUN npm run build
 
 FROM nginx:alpine

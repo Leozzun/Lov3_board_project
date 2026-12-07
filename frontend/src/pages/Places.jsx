@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getPlaces, searchPlaces, getMyInfo, getRegions } from '../api/axios'
+import { sidoShortName, regionOptionLabel } from '../utils/regionLabel'
 import { useAuth } from '../contexts/AuthContext'
 import { PLACE_CATEGORIES, placeCategoryLabel } from '../utils/placeCategory'
 
@@ -83,12 +84,12 @@ export default function Places() {
           <select value={regionFilter ?? ''} onChange={e => setRegionFilter(e.target.value)} aria-label="지역"
             style={{ padding: '8px', fontSize: '13px', border: '1px solid #0a0a0a', background: '#fff' }}>
             {myRegions?.length > 0 && (
-              <option value="mine">내 활동 지역 ({myRegions.map(r => r.sigungu).join(', ')})</option>
+              <option value="mine">내 활동 지역 ({myRegions.map(r => r.name).join(', ')})</option>
             )}
             <option value="all">전체 지역</option>
             {sidoList.map(sido => (
-              <optgroup key={sido} label={sido}>
-                {regions.filter(r => r.sido === sido).map(r => <option key={r.regionId} value={r.regionId}>{r.sigungu}</option>)}
+              <optgroup key={sido} label={sidoShortName(regions, sido)}>
+                {regions.filter(r => r.sido === sido).map(r => <option key={r.regionId} value={r.regionId}>{regionOptionLabel(r)}</option>)}
               </optgroup>
             ))}
           </select>

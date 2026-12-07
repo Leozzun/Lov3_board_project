@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getPlaces, searchPlaces, addPlace, updatePlace, deletePlace, uploadImage, getRegions } from '../../api/axios'
+import { sidoShortName, regionOptionLabel } from '../../utils/regionLabel'
 import ImageUploader from '../ImageUploader'
 import { PLACE_CATEGORIES, placeCategoryLabel } from '../../utils/placeCategory'
 
@@ -92,8 +93,8 @@ export default function PlaceManager({ showToast }) {
         <select value={form.regionId} onChange={e => setForm(p => ({ ...p, regionId: e.target.value }))}>
           <option value="">지정 안 함 (지역 필터에서 안 보임)</option>
           {sidoList.map(sido => (
-            <optgroup key={sido} label={sido}>
-              {regions.filter(r => r.sido === sido).map(r => <option key={r.regionId} value={r.regionId}>{r.sigungu}</option>)}
+            <optgroup key={sido} label={sidoShortName(regions, sido)}>
+              {regions.filter(r => r.sido === sido).map(r => <option key={r.regionId} value={r.regionId}>{regionOptionLabel(r)}</option>)}
             </optgroup>
           ))}
         </select>

@@ -5,6 +5,14 @@ import { useAuth } from '../contexts/AuthContext'
 import { placeCategoryLabel } from '../utils/placeCategory'
 import { recallPlaceGoogle, rememberPlaceGoogle } from '../utils/placeGoogleMemory'
 import GoogleMapsAttribution from '../components/place/GoogleMapsAttribution'
+import { kakaoMapSearchUrl, naverMapSearchUrl } from '../utils/externalMaps'
+
+// 브라우저용 Maps Embed 키 (빌드 때 주입, HTTP 리퍼러 제한). 없으면 지도 칸 없음
+const EMBED_KEY = import.meta.env.VITE_GOOGLE_MAPS_EMBED_KEY
+// 지도(Embed)는 비로그인에게도 보여줌: Embed API는 무료·한도 없음이고 서버 Details 한도와 무관 (주소 글자는 로그인 회원만)
+const MAP_FOR_GUESTS = true
+const embedUrl = (googlePlaceId) =>
+  `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(EMBED_KEY)}&q=place_id:${encodeURIComponent(googlePlaceId)}&language=ko&region=KR`
 
 const UNAVAILABLE_MESSAGE = {
   MEMBER_LIMIT: '오늘 볼 수 있는 장소 정보를 다 봤어요. 내일 다시 볼 수 있어요.',
@@ -17,6 +25,7 @@ const UNAVAILABLE_MESSAGE = {
  * - 저장된 정보(관리자가 확인한 이름·사진·지역·카테고리·설명)는 누구나
  * - Google 장소의 주소는 로그인 회원만, 볼 때마다 조회 (이 탭 메모리에서만 10분 재사용, 저장 안 함)
  *   못 가져오면 저장된 이름 + 지도 링크
+ * - Google 장소는 지도(Maps Embed, place_id)도. 네이버·카카오 지도 검색 링크는 모든 장소 (저장된 이름+지역으로만 검색)
  * - 아래는 이 장소의 사용자 글 목록 (기존 게시판)
  */
 export default function PlaceDetail() {
@@ -82,11 +91,25 @@ export default function PlaceDetail() {
             ) : google ? (
               <p style={{ fontSize: '14px', color: '#57606a' }}>{UNAVAILABLE_MESSAGE[google.reason] || '지금은 주소를 불러올 수 없어요.'}</p>
             ) : null}
-            {mapsUrl && (
-              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', display: 'inline-block', marginTop: '8px' }}>
-                Google 지도에서 보기 ↗
-              </a>
+            {EMBED_KEY && place.googlePlaceId && (member || MAP_FOR_GUESTS) && (
+              <iframe title={`${place.placeName} 지도`} src={embedUrl(place.googlePlaceId)} loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin" allowFullScreen
+                style={{ display: 'block', width: '100%', height: '280px', border: 0, marginTop: '12px' }} />
             )}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: '10px', fontSize: '13px' }}>
+              {mapsUrl && <a href={mapsUrl} target="_blank" rel="noopener noreferrer">Google 지도에서 보기 ↗</a>}
+              <a href={naverMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a>
+              <a href={kakaoMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">카카오맵에서 보기 ↗</a>
+            </div>
+          </div>
+        )}
+
+        {/* 수동 장소: 지도 앱에서 이름으로 찾기 */}
+        {!place.google && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: '13px', marginBottom: '48px' }}>
+            <span style={{ color: '#57606a' }}>지도 앱에서 찾기</span>
+            <a href={naverMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a>
+            <a href={kakaoMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">카카오맵에서 보기 ↗</a>
           </div>
         )}
 

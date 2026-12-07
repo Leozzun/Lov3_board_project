@@ -219,14 +219,24 @@ public class AdminPlaceServiceImpl implements AdminPlaceService {
         return new Lookup(registered, regionRepository.findAllByOrderBySortOrderAsc());
     }
 
-    /** 주소 "대한민국 서울특별시 성동구 …"의 단어 중 시/도와 시/군/구가 모두 있는 지역. 수도권 밖이면 null */
+    /**
+     * 주소 "대한민국 서울특별시 성동구 …"로 지역 추천
+     * 1) 시/도와 시/군/구가 모두 있는 지역 (수도권)  2) 없으면 시/도 단위 지역 ("부산광역시 해운대구" → 부산, 예전 이름 "전라북도"도)
+     * 둘 다 없으면 null
+     */
     static Long suggestRegion(String address, List<Region> regions) {
         if (address == null || address.isBlank()) {
             return null;
         }
         Set<String> words = new HashSet<>(Arrays.asList(address.split("\\s+")));
         for (Region r : regions) {
-            if (words.contains(r.getSido()) && words.contains(r.getSigungu())) {
+            if (!r.isWholeSido() && words.contains(r.getSido()) && words.contains(r.getSigungu())) {
+                return r.getRegionId();
+            }
+        }
+        for (Region r : regions) {
+            if (r.isWholeSido() && (words.contains(r.getSido())
+                    || Region.SIDO_OLD_NAMES.getOrDefault(r.getSido(), List.of()).stream().anyMatch(words::contains))) {
                 return r.getRegionId();
             }
         }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { getRegions } from '../api/axios'
+import { sidoShortName, regionOptionLabel } from '../utils/regionLabel'
 
-// 활동 지역 선택 (시/도 → 시/군/구, 최대 3개)
+// 활동 지역 선택 (시/도 → 시/군/구, 최대 3개). 비수도권은 시/도 단위 한 줄 ("부산 전체")
 // value: 선택한 regionId 배열, onChange: 새 배열을 넘겨줌
 export default function RegionSelector({ value, onChange, max = 3 }) {
   const [regions, setRegions] = useState([])
@@ -31,11 +32,11 @@ export default function RegionSelector({ value, onChange, max = 3 }) {
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
         {sidoList.map(s => (
-          <button key={s} type="button" onClick={() => setSido(s)}
+          <button key={s} type="button" onClick={() => setSido(s)} title={s}
             style={{ ...chip(s === sido), fontWeight: s === sido ? 700 : 400 }}>
-            {s}
+            {sidoShortName(regions, s)}
           </button>
         ))}
       </div>
@@ -46,7 +47,7 @@ export default function RegionSelector({ value, onChange, max = 3 }) {
           return (
             <button key={r.regionId} type="button" onClick={() => toggle(r.regionId)} disabled={disabled}
               style={{ ...chip(active), opacity: disabled ? 0.4 : 1, cursor: disabled ? 'default' : 'pointer' }}>
-              {r.sigungu}
+              {regionOptionLabel(r)}
             </button>
           )
         })}

@@ -831,3 +831,18 @@ docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 - main 배포, V17 `member daily usage` 적용, 앱 정상 기동
 - 장소 탭 필터, Google 장소 상세(로그인: 주소·"Google Maps"·지도 링크 / 비로그인: 로그인 안내), 수동 장소 상세, 확정 설명 정상
 - 기존 장소는 V16 이전이라 "지역 없음" (정상. 지역 데이터 확대 후 관리자가 지정 예정)
+
+## 22. 7-4 보완 배포 (상세 지도·외부 지도 링크·전국 지역, V18)
+
+### 22-0. 배포 전
+1. `GOOGLE_PLACES_SETUP.md` ④-2: 브라우저 키 `lov3-maps-embed` (Maps Embed API만, 웹사이트 제한) → GitHub Secret **`GOOGLE_MAPS_EMBED_KEY`**
+   - **Secret 먼저 → 머지** (프론트 이미지 빌드 때 들어가므로, 나중에 넣으면 다시 배포해야 지도가 보임)
+2. DB 백업 (V18은 `region`에 14줄 추가만. 기존 id·순서 그대로)
+
+### 22-1. 배포 후 확인
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"18 - region nationwide"` 적용, `Started ...`
+- 장소 상세(Google 장소): 지도가 보임(비로그인 포함), "네이버 지도에서 보기"·"카카오맵에서 보기"
+- 지역 선택(온보딩·내 프로필·장소 필터·장소 관리): 비수도권 시/도가 "부산 전체"처럼 한 줄씩

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import {
   adminPingAi, adminGetGoogleStatus, adminExtractPlaces, adminSearchGooglePlaces, adminConfirmPlaces, getRegions,
 } from '../../api/axios'
+import { sidoShortName, regionOptionLabel } from '../../utils/regionLabel'
 import GoogleMapsAttribution from '../place/GoogleMapsAttribution'
 import { PLACE_CATEGORIES, placeCategoryLabel } from '../../utils/placeCategory'
 
@@ -186,7 +187,7 @@ export default function PlaceExtractor({ showToast }) {
   const small = { fontSize: '11px', padding: '6px 10px' }
   const field = { display: 'block', width: '100%', boxSizing: 'border-box', marginTop: '4px', padding: '8px', fontSize: '14px', border: '1px solid #d0d7de', background: '#fff' }
   const sidoList = [...new Set(regions.map(r => r.sido))]
-  const regionName = (id) => regions.find(r => r.regionId === id)?.sigungu
+  const regionName = (id) => regions.find(r => r.regionId === id)?.name
   const aiCount = ai?.todayCounts?.PLACE_EXTRACT ?? 0
   const aiLimit = ai?.limits?.PLACE_EXTRACT
   const googleOff = google?.configured === false
@@ -368,8 +369,8 @@ export default function PlaceExtractor({ showToast }) {
                           onChange={e => updateCard(uid, cd => ({ ...cd, pick: { ...cd.pick, regionId: e.target.value }, touched: { ...cd.touched, region: true } }))}>
                           <option value="">골라 주세요</option>
                           {sidoList.map(sido => (
-                            <optgroup key={sido} label={sido}>
-                              {regions.filter(r => r.sido === sido).map(r => <option key={r.regionId} value={r.regionId}>{r.sigungu}</option>)}
+                            <optgroup key={sido} label={sidoShortName(regions, sido)}>
+                              {regions.filter(r => r.sido === sido).map(r => <option key={r.regionId} value={r.regionId}>{regionOptionLabel(r)}</option>)}
                             </optgroup>
                           ))}
                         </select>

@@ -3,7 +3,7 @@
 결정 사항 (2026-12-07, 7단계): 개인 Google Cloud 프로젝트 하나, **키 2개**(운영·로컬), Places API (New)만 사용.
 키는 환경변수 `GOOGLE_PLACES_API_KEY`로만 받음 (운영은 GitHub Secret, 로컬은 셸·IntelliJ). 저장소·문서·채팅에 키와 IP를 쓰지 않음.
 
-순서: ① 프로젝트 → ② 결제 연결 → ③ API 사용 설정 → ④ 키 2개 → ⑤ 할당량 → ⑥ 예산 알림 → ⑦ 로컬 확인
+순서: ① 프로젝트 → ② 결제 연결 → ③ API 사용 설정 → ④ 키 2개 (+ ④-2 지도 Embed용 브라우저 키) → ⑤ 할당량 → ⑥ 예산 알림 → ⑦ 로컬 확인
 (가격 ⑧, 지켜야 할 규칙 ⑨, 문제 해결 ⑩)
 
 - 아래 `<ElasticIP>`는 EC2 콘솔 → 탄력적 IP에서 확인해 직접 넣음. 문서·커밋에 실제 값을 쓰지 말 것.
@@ -55,6 +55,26 @@ Google Cloud 콘솔(console.cloud.google.com) → 위쪽 프로젝트 선택 메
 
 - 제한을 저장한 뒤 반영까지 최대 몇 분 걸릴 수 있다.
 - 키가 노출되면: 같은 화면에서 **키 다시 생성** → Secret·로컬 값 교체 → 예전 키 삭제.
+
+### ④-2 지도 Embed용 브라우저 키 `lov3-maps-embed` (7-4 보완)
+
+장소 상세의 지도(iframe)는 **브라우저가 직접** Google을 부르므로 키가 페이지에 그대로 보인다. 그래서 서버 키(①~④)와 따로 만들고 **사이트 주소와 Embed API로만** 제한한다.
+
+1. **API 및 서비스** → **라이브러리** → `Maps Embed API` 검색 → **사용**
+2. **사용자 인증 정보** → **사용자 인증 정보 만들기** → **API 키** → **키 수정**
+   - 이름: `lov3-maps-embed`
+   - **애플리케이션 제한사항**: **웹사이트** → 항목 추가 (하나씩)
+     - `https://lov3.n-e.kr/*`
+     - `http://localhost:3000/*` (로컬 Vite 개발 서버)
+     - (www 주소를 쓰면 `https://www.lov3.n-e.kr/*`도)
+   - **API 제한사항**: **키 제한** → `Maps Embed API`만 체크 → **저장**
+3. **운영**: GitHub → Settings → Secrets and variables → Actions → **New repository secret** → 이름 `GOOGLE_MAPS_EMBED_KEY`, 값: 이 키
+   - `deploy.yml`이 프론트 이미지 빌드 때 `--build-arg VITE_GOOGLE_MAPS_EMBED_KEY`로 넣음 (빌드 결과 JS에 들어가는 공개 값)
+   - **Secret 먼저 → 머지.** Secret이 없으면 지도 칸 없이 빌드됨 (나머지는 정상)
+4. **로컬**: `frontend/.env.example`을 `frontend/.env.local`로 복사 → `VITE_GOOGLE_MAPS_EMBED_KEY=키` → `npm run dev` 다시 시작
+   - `.env.local`은 `.gitignore`에 있어 커밋되지 않음 (`git status`로 한 번 확인)
+- 서버 키(Places API)와 섞지 말 것: 서버 키는 IP 제한이라 브라우저에서 쓰면 거부되고, 브라우저 키에 Places API를 열면 누구나 Places를 호출할 수 있게 됨
+- 확인: 장소 상세에서 지도가 보이면 끝. 회색 칸에 "This API project is not authorized…"·"RefererNotAllowedMapError"면 ⑩
 
 ---
 
@@ -126,6 +146,7 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 | **Place Details Essentials** | **10,000** | **$5** | 장소 탭 상세 (주소·좌표, 7-4) |
 | Place Details Pro | 5,000 | $17 | 쓰지 않음 (이름 등. 이름은 관리자가 확인한 값을 저장) |
 | Place Details Photos | 1,000 | $7 | 8단계 |
+| **Maps Embed** | 무제한 | **무료** | 장소 상세 지도 (iframe, 7-4 보완). 공식 문서: "available at no charge", 하루·초당 한도 없음 |
 
 - **요청한 필드 중 가장 높은 등급으로 청구**된다. 그래서 필드 마스크를 꼭 필요한 것만 (`GooglePlaceSearchClient.FIELD_MASK`, `GooglePlaceDetailsClient.FIELD_MASK`).
 
@@ -167,4 +188,7 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 | `400 API_KEY_INVALID` | 키 값 복사 오류(앞뒤 공백), Secret 값 확인 |
 | `403` "billing ... not enabled" | ② 결제 계정 연결 |
 | `429 RESOURCE_EXHAUSTED` | ⑤ 콘솔 한도(하루·분당). 분당이면 잠시 뒤 다시, 하루면 다음 날(태평양 시간 자정). 8단계 사진은 `GetPhotoMediaRequest per day`를 올렸는지 |
+| 상세 지도 칸에 `RefererNotAllowedMapError` | ④-2 웹사이트 제한에 지금 주소(로컬은 `http://localhost:3000/*`)가 있는지 |
+| 상세 지도 칸에 "API project is not authorized to use this API" | ④-2 `Maps Embed API` 사용 설정·API 제한 |
+| 상세에 지도 칸 자체가 없음 | 빌드 때 `VITE_GOOGLE_MAPS_EMBED_KEY`가 비었음 (운영: Secret `GOOGLE_MAPS_EMBED_KEY`, 로컬: `frontend/.env.local` 후 dev 서버 재시작) |
 | 앱에서 "Google Places API 키가 설정되지 않았어요" | 환경변수 `GOOGLE_PLACES_API_KEY`가 백엔드 프로세스에 전달됐는지 (로컬: 같은 터미널/IntelliJ 실행 구성, 운영: `.env`·compose) |

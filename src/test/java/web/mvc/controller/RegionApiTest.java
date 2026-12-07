@@ -72,10 +72,16 @@ class RegionApiTest {
     }
 
     @Test
-    void 지역_목록은_수도권_67개이고_인천은_개편_후_구() throws Exception {
+    void 지역_목록은_수도권_67개_비수도권_시도_14개이고_인천은_개편_후_구() throws Exception {
         mockMvc.perform(get("/regions"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(67))
+                .andExpect(jsonPath("$.length()").value(81))
+                .andExpect(jsonPath("$[67].name").value("부산"))           // 수도권 다음부터 (기존 id·순서 유지)
+                .andExpect(jsonPath("$[67].sigungu").value("전체"))
+                .andExpect(jsonPath("$[80].name").value("제주"))
+                .andExpect(jsonPath("$[*].name", hasItem("경남")))
+                .andExpect(jsonPath("$[*].sido", hasItem("강원특별자치도")))
+                .andExpect(jsonPath("$[*].sido", hasItem("전북특별자치도")))
                 .andExpect(jsonPath("$[0].name").value("서울 종로구"))
                 .andExpect(jsonPath("$[*].name", hasItem("인천 제물포구")))
                 .andExpect(jsonPath("$[*].name", hasItem("인천 영종구")))
