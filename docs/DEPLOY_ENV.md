@@ -747,3 +747,31 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER
 docker logs backend 2>&1 | grep "본인확인 만료 처리" | tail -3
 ```
 → `본인확인 만료 처리 N건` (0건도 정상)
+
+---
+
+## 19. 6단계 배포 (AI 호출 기반, V15)
+
+### 19-0. 배포 전 (콘솔, `docs/AWS_AI_SETUP.md`)
+- ② 실행 역할, ③ `lov3-ai-prod`(코드·환경변수·30초·예약 동시성 5), ④ `lov3-ec2-role`에 `lov3-ai-invoke-prod`, ⑥ Budgets
+- `AI_LAMBDA_FUNCTION` 환경변수는 **필요 없음** (기본값 `lov3-ai-prod`). 함수 이름을 바꿀 때만 compose에 추가
+- 콘솔 설정이 아직이어도 배포는 가능: AI 기능만 "지금은 사용할 수 없어요"로 대체되고 사이트는 정상
+
+### 19-1. 배포 후 확인
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"15 - ai daily usage"` 적용, `Started ...`
+
+AI 연결 (EC2에서, 14-3과 같은 방법으로 관리자 토큰 받기):
+```
+read -s -p "관리자 비밀번호: " PW; echo
+```
+```
+TOKEN=$(curl -s -D - -o /dev/null -X POST localhost:8087/login --data-urlencode "username=admin" --data-urlencode "password=$PW" | grep -i '^authorization:' | awk '{print $3}' | tr -d '\r') && unset PW && echo ${TOKEN:0:12}...
+```
+```
+curl -s -X POST -H "Authorization: Bearer $TOKEN" localhost:8087/admin/ai/ping; echo
+```
+→ `"ok":true`, `"functionName":"lov3-ai-prod"`, `models.place_extract`가 지금 쓰는 모델 ID
+→ `ok:false`면 `message`와 `docker logs backend 2>&1 | grep "AI 호출" | tail -5` → `AWS_AI_SETUP.md` ⑨

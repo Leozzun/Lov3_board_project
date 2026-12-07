@@ -50,12 +50,13 @@
 - [x] 대표 사진 변경 시 배지 처리 (배지 유지, 승인 때 없던 사진이 대표면 관리자 "사진 변경 확인" → 다른 사람이면 해제)
 - [x] 관리자 검수 화면
 
-## 6. 장소 추출 Lambda (수업 실습 구조)
-- 시작 전 확인: 학교 계정의 Lambda 생성 권한, 함수 이름 규칙, EC2의 Lambda 호출 자격 증명
-- [ ] `lambda/place_extract/lambda_function.py` (실습 1 구조). 입력 `{"text"}`, 출력 body에 `overall_region`, `places`, 토큰 수. 프롬프트는 lab의 `BedrockPlaceExtractor.SYSTEM_PROMPT`, temperature 0, maxTokens 1024, 모델 ID는 환경변수
-- [ ] 오류 시 statusCode 400/502와 메시지
-- [ ] `lambda/README.md`: 콘솔 생성 방법(런타임, 실행 역할, 타임아웃 30초, 환경변수, 테스트 이벤트)
-- [ ] 사용자가 콘솔 테스트 결과를 알려주면 다음 단계
+## 6. AI 호출 기반 (개인 계정 Lambda + Bedrock) — 2026-12-07 변경: 학교 계정 대신 개인 계정
+- [x] `lambda/lov3_ai/lambda_function.py`: 함수 하나 + task(`ping`, `place_extract`), 모델 ID는 task별 환경변수, 오류 400/500/502 + 코드, 로그에 글 내용 없음 + Python 단위 테스트
+- [x] Spring `AiClient`: 함수 이름으로 호출, body 이중 파싱, 동시 3개(대기 없이 거절), 35초·재시도 없음, 실패 시 `AiUnavailableException`(대체 동작)
+- [x] 하루 호출 제한 `V15` ai_daily_usage (장소 50 / 안전 500 / 셀카 50 / 그룹 소개 50 / 전체 1000), 관리자 `POST /admin/ai/ping`
+- [x] `docs/AWS_AI_SETUP.md`: 모델 동작 확인, 실행 역할(global 프로필 + 기반 모델, 4.5·5.5), 함수 2개(30초, 예약 동시성 prod 5 / dev 2, 로그 14일), 호출 권한, Budgets $5·$10, 모델 전환, 비용 예시, 문제 해결
+- [ ] 콘솔 설정(사용자) → 로컬 `lov3-ai-dev` ping·place_extract 성공 확인
+- [ ] Haiku 5.5 계정 제한 해제(지원 케이스) → Lambda 환경변수만 변경
 
 ## 7. 장소 확정 이식 + 장소 저장 (SPEC 3)
 - [ ] lab의 `core/ extract/ search/ resolve/` 이식, 의존성 맞추기(AWS SDK v2 lambda)
@@ -186,3 +187,4 @@
 - 2026-12-07 5단계 운영 확인: V13 적용, 신청 → 셀카 → 승인 → 배지, 대표 사진 규칙, 셀카 삭제 정상
 - 2026-12-07 5단계 정책 변경(대표 사진): 새 사진이 대표가 되어도 배지 유지, `V14` photo_change_review(PENDING → APPROVED/REJECTED, CANCELED)로 관리자 확인 — 같은 사람이면 새 키를 verified_photo_keys에 추가, 다른 사람이면 배지 해제 + 사유(본인확인 카드 `revokedReason`, 그 뒤 새 신청이 없을 때만). 확인 중 `photoReviewPending` 안내, 배지 표시 유지. 대표 사진이 다시 바뀌면 이전 확인 취소, 사진 전부 삭제 시 대기열 없음, 탈퇴 시 취소. 관리자 화면에는 지금도 남아 있는 승인 사진만(없으면 "비교할 사진 없음"). 배지 해제 경고창 제거(검수 중 신청 취소 경고는 유지). `/admin/photo-reviews`. 테스트 241/241
 - 2026-12-07 5단계 사진 변경 확인 운영 확인: V14 적용(첫 배포는 Actions의 Maven 다운로드 네트워크 오류로 빌드 전 실패 → 재실행 성공), 경고 없이 저장·배지 유지·대기열, 같은 사람 유지, 배지 해제 + 사유 정상. 5단계 완료
+- 2026-12-07 6단계 AI 호출 기반: 개인 계정·서울·global 추론 프로필로 변경(학교 계정 제외), CLAUDE.md 반영. Lambda `lov3_ai`(task 구분, ping은 Bedrock 미호출, 로그에 글·출력 없음, Python 테스트 6/6). Spring `AiClient`+`AiConfig`(apache-client 연결 2초·35초, 재시도 없음, 함수 이름만 설정: dev `lov3-ai-dev`, prod `${AI_LAMBDA_FUNCTION:lov3-ai-prod}`), `AiUsageLimiter`(V15, 별도 트랜잭션·조건부 UPDATE, 실패해도 차감), `AiUnavailableException`(503/429 안내), `/admin/ai/ping`. 모델: 목표 Haiku 5.5(계정 단위 403, 지원 케이스) / 현재 Haiku 4.5 `global.anthropic.claude-haiku-4-5-20251001-v1:0`. 문서 AWS_AI_SETUP·DEPLOY_ENV 19장. 테스트 250/250

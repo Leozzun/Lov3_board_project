@@ -12,6 +12,7 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import web.mvc.dto.common.ErrorResDto;
+import web.mvc.ai.AiUnavailableException;
 import web.mvc.exception.BoardException;
 import web.mvc.exception.DateRequestException;
 import web.mvc.exception.EmailVerificationException;
@@ -61,6 +62,14 @@ public class GlobalExceptionAdvice extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResDto> handleTagException(TagException e, HttpServletRequest request) {
 
         return ResponseEntity.status(e.getStatus()).body(new ErrorResDto(e.getStatus(), e.getMessage(), request));
+    }
+
+    // AI를 지금 쓸 수 없음 (시간 초과, 한도, 오류). 각 기능이 대체 동작을 못 하는 경우에만 여기까지 옴
+    @ExceptionHandler(AiUnavailableException.class)
+    public ResponseEntity<ErrorResDto> handleAiUnavailableException(AiUnavailableException e, HttpServletRequest request) {
+
+        HttpStatus status = e.getReason() == AiUnavailableException.Reason.DAILY_LIMIT ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.SERVICE_UNAVAILABLE;
+        return ResponseEntity.status(status).body(new ErrorResDto(status, e.getMessage(), request));
     }
 
     @ExceptionHandler(VerificationException.class)

@@ -1,0 +1,44 @@
+package web.mvc.repository;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * AI 하루 호출 횟수 (ai_daily_usage). 동시에 호출돼도 한도를 넘지 않게 조건부 UPDATE로 1씩 더함
+ * 엔티티 없이 SQL만 쓰는 이유: "한도 미만일 때만 +1"을 한 문장으로 처리해야 해서
+ */
+@Repository
+public class AiDailyUsageRepository {
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public AiDailyUsageRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public void ensureRow(LocalDate date, String feature) {
+        jdbcTemplate.update("INSERT IGNORE INTO ai_daily_usage (usage_date, feature, call_count) VALUES (?, ?, 0)", date, feature);
+    }
+
+    public int sumForDate(LocalDate date) {
+        Integer sum = jdbcTemplate.queryForObject("SELECT COALESCE(SUM(call_count), 0) FROM ai_daily_usage WHERE usage_date = ?", Integer.class, date);
+        return sum == null ? 0 : sum;
+    }
+
+    // 한도 미만이면 1 더하고 true
+    public boolean incrementIfBelow(LocalDate date, String feature, int limit) {
+        return jdbcTemplate.update("UPDATE ai_daily_usage SET call_count = call_count + 1 WHERE usage_date = ? AND feature = ? AND call_count < ?",
+                date, feature, limit) == 1;
+    }
+
+    public Map<String, Integer> countsForDate(LocalDate date) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        jdbcTemplate.query("SELECT feature, call_count FROM ai_daily_usage WHERE usage_date = ? ORDER BY feature",
+                rs -> { counts.put(rs.getString("feature"), rs.getInt("call_count")); }, date);
+        return counts;
+    }
+}

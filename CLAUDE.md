@@ -47,14 +47,21 @@ claude.ai 대화에서 정한 내용을 Claude Code로 넘기는 문서야.
   - DB에는 `place_id`만 영구 저장. 이름, 주소, 좌표, 사진 같은 Places 데이터는 캐시·저장 금지 → 보여줄 때 조회.
   - Google 출처 표시 필요. 사진을 쓰면 사진 작성자 표시(authorAttributions)도 필요.
   - 지도에 결과를 표시하면 Google Map 위에 표시.
-- **AWS Bedrock은 수업 실습과 같은 Lambda 구조 (확정)**
-  - Spring(EC2) → AWS SDK v2 `LambdaClient.invoke` → Lambda(Python, boto3) → Bedrock Converse API(us-east-1, `us.anthropic.claude-haiku-4-5-20251001-v1:0`)
-  - 실습 기준: 실행 역할 `SafeRole-계정`, 함수 이름 `sgu-202601-...` 형식, 응답 `{"statusCode":200,"body":"<JSON 문자열>"}` → Spring에서 body를 한 번 더 파싱
-  - **단발성 호출만.** 실습 2(history 멀티턴)와 DynamoDB는 쓰지 않음.
-  - Lambda는 AI 호출만. Google 검색, 점수, 매칭 규칙, DB 저장은 Spring.
-  - Lambda 타임아웃은 기본 3초 → 30초로 늘리기.
-  - EC2가 Lambda를 호출할 권한을 학교 계정에서 어떻게 받을지는 **미확인**. 사용자에게 물어봐.
-  - Bedrock으로 보내는 데이터는 최소화: 회원 ID 대신 임시 번호, 실명·연락처·사진은 절대 보내지 않음. 미국 리전으로 가므로 개인정보처리방침의 국외 이전 고지가 필요할 수 있음(사용자에게 알리기만).
+- **AWS Bedrock은 개인 계정 Lambda 구조 (2026-12-07 확정, 6단계)**
+  - 학교 계정은 쓰지 않음 (내년 2월 전에 닫힘, 사용자 데이터·로그가 학교 계정에 남지 않게). EC2·S3와 같은 **개인 계정, 서울(ap-northeast-2)**
+  - Spring(EC2) → AWS SDK v2 `LambdaClient.invoke`(함수 이름으로, ARN·계정 ID는 저장소에 남기지 않음) → Lambda(Python, boto3) → Bedrock Converse API
+  - **함수 하나 + `task`로 구분** (`place_extract`, 이후 `safety_check`, `selfie_screen`, `group_intro`). dev·prod 분리: `lov3-ai-dev`(로컬, `lov3-dev-local`만 호출), `lov3-ai-prod`(EC2, `lov3-ec2-role`만 호출). 키 저장 없음
+  - 응답 `{"statusCode":200,"body":"<JSON 문자열>"}` → Spring에서 body를 한 번 더 파싱 (수업 실습과 같은 모양)
+  - **모델 ID는 Lambda 환경변수**(task별 `MODEL_*`). 코드에 하드코딩 금지. 서울은 **global 추론 프로필만** 지원
+    - 목표 모델: Claude Haiku 5.5 `global.anthropic.claude-haiku-5-5` (계정 단위 403으로 지원 케이스 진행 중)
+    - **현재 임시 운영: Claude Haiku 4.5 `global.anthropic.claude-haiku-4-5-20251001-v1:0`** → 5.5가 풀리면 Lambda 환경변수만 변경
+    - 그룹 소개 글은 Sonnet 5.5 후보 (10단계에서 결정)
+  - 실행 역할 `lov3-ai-lambda-role`: `bedrock:InvokeModel`만, 대상은 global 프로필 ARN + 그 프로필이 라우팅하는 foundation-model ARN(리전 와일드카드), 4.5·5.5 모두 (`docs/AWS_AI_SETUP.md`)
+  - **단발성 호출만.** 멀티턴·DynamoDB는 쓰지 않음. Lambda는 AI 호출만. Google 검색, 점수, 매칭 규칙, DB 저장은 Spring.
+  - Lambda 타임아웃 30초, 예약 동시성 prod 5 / dev 2. Spring은 동시 호출 3개, 전체 35초 제한
+  - **비용 방어는 하루 호출 제한**(기능별 + 전체, `ai_daily_usage`). Budgets 알림은 늦게 오므로 보조
+  - **AI 실패·시간 초과·한도 초과 시 사이트가 멈추지 않게 대체 동작** (장소 추출은 "지금은 사용할 수 없어요", 매칭은 규칙 기반)
+  - Bedrock으로 보내는 데이터는 최소화: 회원 ID 대신 임시 번호, 실명·연락처·사진은 절대 보내지 않음. global 프로필은 해외 리전에서 처리될 수 있으므로 개인정보처리방침의 국외 이전 고지 필요(16단계). Lambda 로그에 사용자 글·프롬프트 원문을 남기지 않음
 - **AWS S3**: 프로필 사진, 본인확인 셀카, 게시물 썸네일 저장.
 - **이메일 발송**: 가입 인증 코드용. SMTP(예: Gmail 앱 비밀번호) 또는 SES 중 사용자와 결정.
 
@@ -66,5 +73,5 @@ claude.ai 대화에서 정한 내용을 Claude Code로 넘기는 문서야.
 - 신뢰도: HIGH(≥0.85 그리고 1·2위 차이 ≥0.10) / MEDIUM(≥0.60) / LOW(<0.60) / NOT_FOUND
 - 검증된 것: 순수 로직 단위 테스트 8개, 빌드, 앱 실행. **실제 Google/Bedrock 정확도·속도는 아직 측정 안 함.**
 - 이식: `core/ extract/ search/ resolve/`, `LabConfig`의 빈 정의, `LabProperties`.
-  - `BedrockPlaceExtractor`(직접 호출)는 가져오지 않고 `LambdaPlaceExtractor implements PlaceExtractor`를 새로 만듦. 시스템 프롬프트와 출력 형식(`{"overall_region":"","places":[{"name","region","category","evidence"}]}`)은 Lambda 코드로 옮기고, `parse` 로직은 Spring에서 재사용.
+  - `BedrockPlaceExtractor`(직접 호출)는 가져오지 않고 `LambdaPlaceExtractor implements PlaceExtractor`를 새로 만듦. 시스템 프롬프트와 출력 형식(`{"overall_region":"","places":[{"name","region","category","evidence"}]}`)은 Lambda 코드(`lambda/lov3_ai/`의 `place_extract` task)로 옮기고, `parse` 로직은 Spring에서 재사용.
   - `KakaoPlaceSearchClient`는 가져오지 않고 Google Places Text Search 구현체를 새로 만듦.

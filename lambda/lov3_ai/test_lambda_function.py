@@ -1,0 +1,99 @@
+"""
+python3 -m unittest discover -s lambda/lov3_ai -v
+Bedrock은 가짜 클라이언트로 바꿔서 입력 검사·출력 형식·로그 내용만 확인 (AWS 호출 없음)
+"""
+import json
+import os
+import unittest
+from unittest import mock
+
+from botocore.exceptions import ClientError, ReadTimeoutError
+
+import lambda_function as fn
+
+
+class FakeBedrock:
+    def __init__(self, text='{"overall_region":"성수","places":[]}', error=None):
+        self.text = text
+        self.error = error
+        self.calls = []
+
+    def converse(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.error:
+            raise self.error
+        return {"output": {"message": {"content": [{"text": self.text}]}}, "usage": {"inputTokens": 120, "outputTokens": 40}}
+
+
+def body(result):
+    return json.loads(result["body"])
+
+
+@mock.patch.dict(os.environ, {"MODEL_PLACE_EXTRACT": "test-model-id"}, clear=True)
+class LambdaTest(unittest.TestCase):
+
+    def use(self, fake):
+        patcher = mock.patch.object(fn, "bedrock", return_value=fake)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return fake
+
+    def test_place_extract_returns_model_text_and_usage(self):
+        fake = self.use(FakeBedrock())
+        result = fn.lambda_handler({"task": "place_extract", "text": "성수 카페 어니언 다녀옴"}, None)
+
+        self.assertEqual(result["statusCode"], 200)
+        self.assertEqual(body(result), {"text": '{"overall_region":"성수","places":[]}', "model": "test-model-id",
+                                        "inputTokens": 120, "outputTokens": 40})
+        call = fake.calls[0]
+        self.assertEqual(call["modelId"], "test-model-id")              # 환경변수의 모델
+        self.assertEqual(call["inferenceConfig"]["temperature"], 0)
+        self.assertIn("<글>\n성수 카페 어니언 다녀옴\n</글>", call["messages"][0]["content"][0]["text"])
+
+    def test_ping_returns_configured_models_without_bedrock(self):
+        fake = self.use(FakeBedrock())
+        result = fn.lambda_handler({"task": "ping"}, None)
+
+        self.assertEqual(result["statusCode"], 200)
+        self.assertEqual(body(result)["models"]["place_extract"], "test-model-id")
+        self.assertEqual(body(result)["models"]["group_intro"], "")
+        self.assertEqual(fake.calls, [])
+
+    def test_bad_requests(self):
+        self.use(FakeBedrock())
+        self.assertEqual(body(fn.lambda_handler({"task": "nope"}, None)), {"error": "UNKNOWN_TASK"})
+        self.assertEqual(body(fn.lambda_handler({"task": "place_extract"}, None)), {"error": "TEXT_REQUIRED"})
+        self.assertEqual(body(fn.lambda_handler({"task": "place_extract", "text": "   "}, None)), {"error": "TEXT_REQUIRED"})
+        too_long = fn.lambda_handler({"task": "place_extract", "text": "가" * 6001}, None)
+        self.assertEqual((too_long["statusCode"], body(too_long)), (400, {"error": "TEXT_TOO_LONG"}))
+        self.assertEqual(fn.lambda_handler("not a dict", None)["statusCode"], 400)
+
+    def test_missing_model_env(self):
+        self.use(FakeBedrock())
+        with mock.patch.dict(os.environ, {}, clear=True):
+            result = fn.lambda_handler({"task": "place_extract", "text": "글"}, None)
+        self.assertEqual((result["statusCode"], body(result)), (500, {"error": "MODEL_NOT_CONFIGURED"}))
+
+    def test_bedrock_errors_become_502(self):
+        denied = ClientError({"Error": {"Code": "AccessDeniedException", "Message": "not available"}}, "Converse")
+        self.use(FakeBedrock(error=denied))
+        result = fn.lambda_handler({"task": "place_extract", "text": "글"}, None)
+        self.assertEqual((result["statusCode"], body(result)), (502, {"error": "BEDROCK_ERROR", "awsCode": "AccessDeniedException"}))
+
+        self.use(FakeBedrock(error=ReadTimeoutError(endpoint_url="https://bedrock")))
+        result = fn.lambda_handler({"task": "place_extract", "text": "글"}, None)
+        self.assertEqual((result["statusCode"], body(result)), (502, {"error": "BEDROCK_UNREACHABLE"}))
+
+    def test_logs_do_not_contain_user_text_or_model_output(self):
+        self.use(FakeBedrock(text='{"secret_output":"모델출력"}'))
+        with self.assertLogs(level="INFO") as logs:
+            fn.lambda_handler({"task": "place_extract", "text": "비밀 장소 메모 010-1234-5678"}, None)
+        joined = "\n".join(logs.output)
+        self.assertNotIn("비밀 장소", joined)
+        self.assertNotIn("010-1234-5678", joined)
+        self.assertNotIn("모델출력", joined)
+        self.assertIn('"inputTokens": 120', joined)
+
+
+if __name__ == "__main__":
+    unittest.main()

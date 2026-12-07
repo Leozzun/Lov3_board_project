@@ -40,3 +40,7 @@ _reference/
 
 ### 예전 로컬 업로드 사진 (S3로 이전 완료, 2-7) ###
 src/main/resources/static/images/
+
+# Python (lambda/ 테스트 실행 시 생성)
+__pycache__/
+*.pyc

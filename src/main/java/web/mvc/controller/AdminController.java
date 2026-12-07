@@ -15,6 +15,8 @@ import web.mvc.security.CustomMemberDetails;
 import web.mvc.service.ImageReprocessService;
 import web.mvc.service.MemberService;
 import web.mvc.service.TasteTagService;
+import web.mvc.service.AiAdminService;
+import web.mvc.dto.ai.AiStatusResDto;
 import web.mvc.service.IdentityVerificationService;
 import web.mvc.dto.verification.AdminPhotoReviewResDto;
 import web.mvc.dto.verification.AdminVerificationResDto;
@@ -30,7 +32,15 @@ public class AdminController {
     private final MemberService memberService;
     private final ImageReprocessService imageReprocessService;
     private final TasteTagService tasteTagService;
+    private final AiAdminService aiAdminService;
     private final IdentityVerificationService identityVerificationService;
+
+    // ---------- AI 연결 확인 (Lambda 왕복, Bedrock 호출 없음) ----------
+
+    @PostMapping("/ai/ping")
+    public ResponseEntity<AiStatusResDto> pingAi() {
+        return ResponseEntity.ok(aiAdminService.ping());
+    }
 
     // ---------- 본인확인 검수 (셀카 URL 10분) ----------
 

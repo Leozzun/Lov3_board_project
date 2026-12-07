@@ -101,6 +101,16 @@
             <artifactId>s3</artifactId>
         </dependency>
 
+        <!-- AWS Lambda 호출 (AI: Spring → Lambda → Bedrock). 시간 제한 설정용 apache-client는 명시 -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>lambda</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>apache-client</artifactId>
+        </dependency>
+
         <!-- 사진 처리: 리사이즈(Thumbnailator), WebP·CMYK JPEG 읽기(TwelveMonkeys), 회전 정보 읽기(metadata-extractor) -->
         <dependency>
             <groupId>net.coobird</groupId>
