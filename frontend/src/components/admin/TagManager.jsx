@@ -57,7 +57,7 @@ export default function TagManager({ showToast }) {
   const small = { fontSize: '11px', padding: '6px 10px' }
 
   return (
-    <section style={{ marginTop: '80px' }}>
+    <section>
       <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>취향 태그</h2>
       <p style={{ fontSize: '13px', color: '#a0a0a0', marginBottom: '24px' }}>
         회원은 이 목록에서 최대 5개를 골라요. 삭제 대신 숨기면 목록·프로필에서 빠지고, 다시 보이게 하면 돌아와요.

@@ -9,12 +9,13 @@ const REJECT_REASONS = [
 ]
 
 // 관리자: 본인확인 회원의 대표 사진 변경 확인 (같은 사람 → 유지, 다른 사람 → 배지 해제). 확인 중에도 배지는 유지
-export default function PhotoChangeReview({ showToast }) {
+export default function PhotoChangeReview({ showToast, onCount }) {
   const [items, setItems] = useState([])
   const [reasons, setReasons] = useState({})
   const [busy, setBusy] = useState(false)
 
-  const load = () => adminGetPhotoReviews().then(r => setItems(r.data))
+  // onCount: 대기 건수를 관리자 탭 배지에 알려줌
+  const load = () => adminGetPhotoReviews().then(r => { setItems(r.data); onCount?.(r.data.length) })
   useEffect(() => { load() }, [])
 
   const run = async (action, message) => {
@@ -40,7 +41,7 @@ export default function PhotoChangeReview({ showToast }) {
   const img = { width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block', background: '#f5f5f5' }
 
   return (
-    <section style={{ marginTop: '80px' }}>
+    <section>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', marginBottom: '8px' }}>
         <h2 style={{ fontSize: '20px', fontWeight: '800' }}>사진 변경 확인</h2>
         <button type="button" onClick={load} className="btn btn-outline-dark" style={{ fontSize: '11px', padding: '6px 10px' }}>새로고침</button>

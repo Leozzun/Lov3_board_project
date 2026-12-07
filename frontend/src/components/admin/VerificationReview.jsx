@@ -11,12 +11,13 @@ const REJECT_REASONS = [
 ]
 
 // 관리자: 본인확인 검수 (셀카 URL은 10분 유효 → 오래 열어 뒀으면 새로고침)
-export default function VerificationReview({ showToast }) {
+export default function VerificationReview({ showToast, onCount }) {
   const [items, setItems] = useState([])
   const [reasons, setReasons] = useState({})    // verificationId → 거절 사유 코드
   const [busy, setBusy] = useState(false)
 
-  const load = () => adminGetVerifications().then(r => setItems(r.data))
+  // onCount: 대기 건수를 관리자 탭 배지에 알려줌
+  const load = () => adminGetVerifications().then(r => { setItems(r.data); onCount?.(r.data.length) })
   useEffect(() => { load() }, [])
 
   const run = async (action, message) => {
@@ -46,7 +47,7 @@ export default function VerificationReview({ showToast }) {
   const img = { width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block', background: '#f5f5f5' }
 
   return (
-    <section style={{ marginTop: '80px' }}>
+    <section>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', marginBottom: '8px' }}>
         <h2 style={{ fontSize: '20px', fontWeight: '800' }}>본인확인 검수</h2>
         <button type="button" onClick={load} className="btn btn-outline-dark" style={{ fontSize: '11px', padding: '6px 10px' }}>새로고침</button>
