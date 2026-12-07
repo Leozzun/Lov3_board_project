@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { getPlaces, searchPlaces, addPlace, updatePlace, deletePlace, uploadImage } from '../../api/axios'
+import { getPlaces, searchPlaces, addPlace, updatePlace, deletePlace, uploadImage, getRegions } from '../../api/axios'
 import ImageUploader from '../ImageUploader'
+import { PLACE_CATEGORIES, placeCategoryLabel } from '../../utils/placeCategory'
 
-const EMPTY_FORM = { placeName: '', placeImg: '', placeInfo: '' }
+const EMPTY_FORM = { placeName: '', placeImg: '', placeInfo: '', regionId: '', placeCategory: '' }
+
+// 폼 → 요청 (지역·카테고리 빈 값은 null = 지정 안 함)
+const toRequest = (form) => ({ ...form, regionId: form.regionId ? Number(form.regionId) : null, placeCategory: form.placeCategory || null })
 
 // 관리자: 장소 직접 등록·수정·삭제 (장소 탭 페이지에 있던 관리자 기능을 옮김)
-// AI로 확정한 Google 장소도 여기서 이름·사진·설명을 고칠 수 있음 (사진은 8단계 전까지 관리자가 직접 올림)
+// AI로 확정한 Google 장소도 여기서 이름·사진·설명·지역·카테고리를 고칠 수 있음 (사진은 8단계 전까지 관리자가 직접 올림)
 export default function PlaceManager({ showToast }) {
   const [places, setPlaces] = useState([])
   const [keyword, setKeyword] = useState('')
@@ -15,6 +19,7 @@ export default function PlaceManager({ showToast }) {
   const [editTarget, setEditTarget] = useState(null)
   const [editImgUrl, setEditImgUrl] = useState('')   // 수정 폼 미리보기용 서명 URL (폼의 placeImg에는 S3 키를 넣음)
   const [editForm, setEditForm] = useState(EMPTY_FORM)
+  const [regions, setRegions] = useState([])
 
   const fetchPlaces = async (kw = '') => {
     setLoading(true)
@@ -26,14 +31,17 @@ export default function PlaceManager({ showToast }) {
     }
   }
 
-  useEffect(() => { fetchPlaces() }, [])
+  useEffect(() => {
+    fetchPlaces()
+    getRegions().then(r => setRegions(r.data))
+  }, [])
 
   const handleSearch = (e) => { e.preventDefault(); fetchPlaces(keyword) }
 
   const handleAdd = async (e) => {
     e.preventDefault()
     try {
-      await addPlace(addForm)
+      await addPlace(toRequest(addForm))
       setShowAddForm(false)
       setAddForm(EMPTY_FORM)
       fetchPlaces()
@@ -45,19 +53,20 @@ export default function PlaceManager({ showToast }) {
 
   const startEdit = (place) => {
     setEditTarget(place.placeId)
-    setEditForm({ placeName: place.placeName, placeImg: place.placeImgKey || '', placeInfo: place.placeInfo || '' })
+    setEditForm({ placeName: place.placeName, placeImg: place.placeImgKey || '', placeInfo: place.placeInfo || '',
+      regionId: place.regionId ?? '', placeCategory: place.placeCategory || '' })
     setEditImgUrl(place.placeImg || '')
   }
 
   const handleUpdate = async (e, placeId) => {
     e.preventDefault()
     try {
-      await updatePlace(placeId, editForm)
+      await updatePlace(placeId, toRequest(editForm))
       setEditTarget(null)
       fetchPlaces()
       showToast('수정했습니다')
-    } catch {
-      showToast('수정에 실패했습니다')
+    } catch (err) {
+      showToast(err.response?.data?.message || '수정에 실패했습니다')
     }
   }
 
@@ -73,6 +82,31 @@ export default function PlaceManager({ showToast }) {
   }
 
   const small = { fontSize: '11px', padding: '6px 12px' }
+  const sidoList = [...new Set(regions.map(r => r.sido))]
+
+  // 지역·카테고리 선택 (등록·수정 폼 공용). 지역이 없으면 장소 탭의 지역 필터에서 안 보임
+  const regionCategoryFields = (form, setForm) => (
+    <>
+      <div className="form-group" style={{ marginBottom: 0 }}>
+        <label>지역</label>
+        <select value={form.regionId} onChange={e => setForm(p => ({ ...p, regionId: e.target.value }))}>
+          <option value="">지정 안 함 (지역 필터에서 안 보임)</option>
+          {sidoList.map(sido => (
+            <optgroup key={sido} label={sido}>
+              {regions.filter(r => r.sido === sido).map(r => <option key={r.regionId} value={r.regionId}>{r.sigungu}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+      <div className="form-group" style={{ marginBottom: 0 }}>
+        <label>카테고리</label>
+        <select value={form.placeCategory} onChange={e => setForm(p => ({ ...p, placeCategory: e.target.value }))}>
+          <option value="">지정 안 함</option>
+          {PLACE_CATEGORIES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
+        </select>
+      </div>
+    </>
+  )
 
   return (
     <section>
@@ -105,6 +139,7 @@ export default function PlaceManager({ showToast }) {
               <label>장소 사진</label>
               <ImageUploader onUploaded={(key) => setAddForm(p => ({ ...p, placeImg: key }))} uploadFn={uploadImage} />
             </div>
+            {regionCategoryFields(addForm, setAddForm)}
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
               <label>장소 설명</label>
               <textarea value={addForm.placeInfo} onChange={e => setAddForm(p => ({ ...p, placeInfo: e.target.value }))} />
@@ -135,6 +170,7 @@ export default function PlaceManager({ showToast }) {
                     <label>장소 사진</label>
                     <ImageUploader currentImg={editImgUrl} onUploaded={(key) => setEditForm(p => ({ ...p, placeImg: key }))} uploadFn={uploadImage} />
                   </div>
+                  {regionCategoryFields(editForm, setEditForm)}
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label>설명</label>
                     <textarea value={editForm.placeInfo} onChange={e => setEditForm(p => ({ ...p, placeInfo: e.target.value }))} style={{ minHeight: '80px' }} />
@@ -148,7 +184,13 @@ export default function PlaceManager({ showToast }) {
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <div style={{ width: '64px', height: '64px', flexShrink: 0, background: place.placeImg ? `url(${place.placeImg}) center/cover` : '#f0f0f0' }} />
                   <div style={{ flex: 1, minWidth: '160px' }}>
-                    <p style={{ fontSize: '15px', fontWeight: 600 }}>{place.placeName}</p>
+                    <p style={{ fontSize: '15px', fontWeight: 600 }}>
+                      {place.placeName}
+                      {place.google && <span style={{ marginLeft: '6px', fontSize: '10px', fontWeight: 700, padding: '1px 6px', border: '1px solid #d0d7de', color: '#57606a' }}>Google 장소</span>}
+                    </p>
+                    <p style={{ fontSize: '12px', color: place.regionName ? '#57606a' : '#c8102e', marginTop: '2px' }}>
+                      {[place.regionName || '지역 없음', placeCategoryLabel(place.placeCategory)].filter(Boolean).join(' · ')}
+                    </p>
                     {place.placeInfo && <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '2px' }}>{place.placeInfo.slice(0, 60)}{place.placeInfo.length > 60 ? '...' : ''}</p>}
                   </div>
                   <div style={{ display: 'flex', gap: '6px' }}>

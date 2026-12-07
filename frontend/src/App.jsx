@@ -5,6 +5,7 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Places from './pages/Places'
+import PlaceDetail from './pages/PlaceDetail'
 import Boards from './pages/Boards'
 import BoardDetail from './pages/BoardDetail'
 import MyPage from './pages/MyPage'
@@ -41,6 +42,7 @@ function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/places" element={<Places />} />
+        <Route path="/places/:placeId" element={<PlaceDetail />} />
         <Route path="/boards" element={<Boards />} />
         <Route path="/boards/:boardId" element={<BoardDetail />} />
         <Route path="/mypage" element={<PrivateRoute><MyPage /></PrivateRoute>} />

@@ -214,6 +214,7 @@ class AdminPlaceApiTest {
         item.put("regionId", regionId);
         item.put("placeCategory", category);
         item.put("publicConfirmed", publicConfirmed);
+        item.put("placeInfo", "  성수 대표 카페  ");
         return objectMapper.writeValueAsString(Map.of("places", List.of(item)));
     }
 
@@ -241,8 +242,8 @@ class AdminPlaceApiTest {
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 "SELECT place_name, place_img, place_info, region_id, place_category, member_no, reg_date FROM place WHERE google_place_id = ?", ID_PREFIX + "onion");
         assertThat(row.get("place_name")).isEqualTo("어니언");
-        assertThat(row.get("place_img")).isNull();       // Google 사진·주소는 저장하지 않음
-        assertThat(row.get("place_info")).isNull();
+        assertThat(row.get("place_img")).isNull();       // Google 사진은 저장하지 않음
+        assertThat(row.get("place_info")).isEqualTo("성수 대표 카페");   // 관리자가 쓴 설명 (Google 데이터 아님)
         assertThat(((Number) row.get("region_id")).longValue()).isEqualTo(seongdong);
         assertThat(row.get("place_category")).isEqualTo("CAFE");
         assertThat(row.get("member_no")).isNotNull();

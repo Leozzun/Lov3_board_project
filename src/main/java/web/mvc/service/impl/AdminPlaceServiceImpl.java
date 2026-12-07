@@ -156,6 +156,7 @@ public class AdminPlaceServiceImpl implements AdminPlaceService {
             place.setPlaceName(item.getPlaceName().strip());
             place.setRegion(regions.get(item.getRegionId()));
             place.setPlaceCategory(item.getPlaceCategory());
+            place.setPlaceInfo(item.getPlaceInfo() == null || item.getPlaceInfo().isBlank() ? null : item.getPlaceInfo().strip());
             place.setMember(memberRepository.getReferenceById(adminNo));
             Place saved = placeRepository.save(place);
             results.add(new PlaceConfirmResDto(saved.getPlaceId(), saved.getPlaceName(), saved.getGooglePlaceId(), true));
@@ -192,6 +193,9 @@ public class AdminPlaceServiceImpl implements AdminPlaceService {
         }
         if (item.getPlaceCategory() == null || !Place.CATEGORIES.contains(item.getPlaceCategory())) {
             throw new PlaceException("카테고리를 골라 주세요.");
+        }
+        if (item.getPlaceInfo() != null && item.getPlaceInfo().strip().length() > 500) {
+            throw new PlaceException("설명은 500자까지 쓸 수 있어요.");
         }
     }
 

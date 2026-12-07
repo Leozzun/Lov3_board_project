@@ -811,3 +811,18 @@ curl -s -H "Authorization: Bearer $TOKEN" localhost:8087/admin/places/google-sta
 - 컨테이너 `GOOGLE_PLACES_API_KEY` 들어감(길이만 확인), `google-status` → `configured:true`, 한도 150 / 300
 - EC2에서 `google-search` 실제 호출 성공(어니언 성수점) → 운영 키 Elastic IP 제한 정상
 - 운영 사이트: 관리자 탭, AI 장소 추출·확정, 장소 관리, 본인확인, 사진 변경, 취향 태그 정상
+
+## 21. 7-4 배포 (장소 탭, V17)
+
+### 21-0. 배포 전
+- DB 백업 (V17이 `member_daily_usage` 표를 새로 만듦, 기존 표 변경 없음)
+- 새 환경변수·Secret 없음 (회원별 Details 상한 기본 50은 `application.properties`)
+
+### 21-1. 배포 후 확인
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"17 - member daily usage"` 적용, `Started ...`
+- 장소 탭: 로그인하면 기본이 내 활동 지역, 지역·카테고리 필터, 카드 → `/places/{id}` 상세
+- Google 장소 상세: 로그인 → 주소 + "Google Maps" + 지도 링크 / 비로그인 → "로그인하면 주소를 볼 수 있어요" + 지도 링크
+- 관리자 장소 관리 탭: 예전 수동 장소에 지역·카테고리 지정 (지역이 없으면 지역 필터에서 안 보임)

@@ -108,6 +108,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/boards/**").permitAll()
 
                 // 장소 조회 - 누구나 가능
+                // 장소 상세 Google 정보는 로그인 회원만 (아래 /places/** permitAll보다 먼저)
+                .requestMatchers(HttpMethod.GET, "/places/*/google").authenticated()
                 .requestMatchers(HttpMethod.GET, "/places").permitAll()
                 .requestMatchers(HttpMethod.GET, "/places/**").permitAll()
 

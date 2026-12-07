@@ -75,6 +75,8 @@ Google Cloud 콘솔(console.cloud.google.com) → 위쪽 프로젝트 선택 메
 | `GetPhotoMediaRequest per day` | **0** (0이 안 되면 1) | 8단계에서 장소 사진을 쓸 때 올림 |
 
 - **실제 하루 방어선은 앱의 하루 호출 제한** (`ai_daily_usage`의 `GOOGLE_TEXT_SEARCH` 150, `GOOGLE_DETAILS` 300, 7-2). 콘솔 한도는 앱 버그나 키 유출 때의 보조.
+- Details는 **회원 1명당 하루 50**도 따로 셈 (`member_daily_usage`, `google.places.limit.details-per-member`, 7-4). 개인 상한에 걸리면 전체 한도는 깎지 않음.
+- 장소 상세의 Google 정보는 **로그인 회원만** 조회 (비로그인은 저장된 이름 + place_id 지도 링크). 같은 장소는 브라우저 탭 메모리에서만 10분 재사용(저장 없음).
 - 콘솔 한도를 넘으면 Google이 `429`를 돌려주고, 앱은 "Google Places API 할당량을 넘었어요"로 안내한다.
 - 하루 한도는 태평양 시간 자정에 초기화된다(Google 기준). 앱 한도는 서울 자정.
 

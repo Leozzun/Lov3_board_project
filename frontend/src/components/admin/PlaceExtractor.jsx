@@ -4,16 +4,8 @@ import {
   adminPingAi, adminGetGoogleStatus, adminExtractPlaces, adminSearchGooglePlaces, adminConfirmPlaces, getRegions,
 } from '../../api/axios'
 import GoogleMapsAttribution from '../place/GoogleMapsAttribution'
+import { PLACE_CATEGORIES, placeCategoryLabel } from '../../utils/placeCategory'
 
-const CATEGORIES = [
-  { code: 'CAFE', label: '카페' },
-  { code: 'FOOD', label: '식당' },
-  { code: 'BAR', label: '술집' },
-  { code: 'CULTURE', label: '전시·문화' },
-  { code: 'ATTRACTION', label: '관광·산책' },
-  { code: 'ETC', label: '기타' },
-]
-const categoryLabel = (code) => CATEGORIES.find(c => c.code === code)?.label || code
 
 const CONFIDENCE = {
   HIGH: { label: '확실', color: '#1a7f37', help: '1위 후보를 미리 골라 뒀어요. 확인만 하세요.' },
@@ -40,7 +32,7 @@ const newCard = (item, candidate = null) => {
   const card = {
     uid: nextUid++,
     item,
-    pick: { candidate: null, name: item.name, regionId: '', category: 'ETC', publicConfirmed: false },
+    pick: { candidate: null, name: item.name, regionId: '', category: 'ETC', info: '', publicConfirmed: false },
     search: { open: item.confidence === 'LOW' || item.confidence === 'NOT_FOUND', query: [item.region, item.name].filter(Boolean).join(' '), results: null, loading: false },
     touched: { region: false, category: false },
   }
@@ -176,6 +168,7 @@ export default function PlaceExtractor({ showToast }) {
         placeName: c.pick.name.trim(),
         regionId: Number(c.pick.regionId),
         placeCategory: c.pick.category,
+        placeInfo: c.pick.info.trim() || null,
         publicConfirmed: c.pick.publicConfirmed,
       })))
       setNotice({ total: data.length, created: data.filter(r => r.created).length })
@@ -385,15 +378,20 @@ export default function PlaceExtractor({ showToast }) {
                         카테고리
                         <select value={pick.category} style={field}
                           onChange={e => updateCard(uid, cd => ({ ...cd, pick: { ...cd.pick, category: e.target.value }, touched: { ...cd.touched, category: true } }))}>
-                          {CATEGORIES.map(cat => <option key={cat.code} value={cat.code}>{cat.label}</option>)}
+                          {PLACE_CATEGORIES.map(cat => <option key={cat.code} value={cat.code}>{cat.label}</option>)}
                         </select>
                       </label>
                     </div>
+                    <label style={{ fontSize: '12px' }}>
+                      설명 (선택, 장소 상세에 보임. 관리자가 직접 쓰는 글 · {pick.info.length}/500)
+                      <textarea value={pick.info} onChange={e => setPick(uid, { info: e.target.value })} maxLength={500} rows={2}
+                        placeholder="예) 창가 자리가 넓은 2층 카페" style={{ ...field, resize: 'vertical' }} />
+                    </label>
                     {(regionHint || categoryHint) && (
                       <p style={{ fontSize: '12px', color: '#9a6700', margin: 0 }}>
                         직접 고른 값을 유지했어요. 이 장소의 추천:
                         {regionHint && ` 지역 ${regionName(c.suggestedRegionId) || ''}`}
-                        {categoryHint && ` 카테고리 ${categoryLabel(c.suggestedCategory)}`}
+                        {categoryHint && ` 카테고리 ${placeCategoryLabel(c.suggestedCategory)}`}
                         {' '}
                         <button type="button" className="btn btn-outline-dark" style={{ ...small, padding: '2px 8px' }}
                           onClick={() => updateCard(uid, cd => applyCandidate({ ...cd, touched: { region: false, category: false } }, c))}>

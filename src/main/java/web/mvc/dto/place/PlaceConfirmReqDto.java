@@ -18,6 +18,7 @@ public class PlaceConfirmReqDto {
         private String placeName;           // 관리자가 확인한 이름 (Google 이름을 그대로 저장하지 않음). 1~100자
         private Long regionId;
         private String placeCategory;       // CAFE/FOOD/BAR/CULTURE/ATTRACTION/ETC
+        private String placeInfo;           // 설명 (선택, 관리자 작성, 500자까지)
         private Boolean publicConfirmed;    // "공개 장소 확인" (숙박업소·개인 공간 아님). true가 아니면 거부
     }
 }

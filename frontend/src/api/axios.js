@@ -87,16 +87,22 @@ export const adminPingAi          = () => api.post('/admin/ai/ping')            
 export const adminGetGoogleStatus = () => api.get('/admin/places/google-status')            // Google 키 설정 여부, 오늘 호출 수 / 한도
 export const adminExtractPlaces   = (text) => api.post('/admin/places/extract', { text })   // AI 추출 → Google 검색 → 신뢰도 (저장 없음)
 export const adminSearchGooglePlaces = (query) => api.get('/admin/places/google-search', { params: { query } })
-export const adminConfirmPlaces   = (places) => api.post('/admin/places/confirm', { places })   // [{ googlePlaceId, placeName, regionId, placeCategory, publicConfirmed }]
+export const adminConfirmPlaces   = (places) => api.post('/admin/places/confirm', { places })   // [{ googlePlaceId, placeName, regionId, placeCategory, placeInfo, publicConfirmed }]
 
 // 파일 업로드
 export const uploadImage     = (file) => { const f = new FormData(); f.append('file', file); return api.post('/admin/upload/image', f) }
 export const uploadUserImage = (file) => { const f = new FormData(); f.append('file', file); return api.post('/upload/image', f) }
 
 // 장소
-export const getPlaces     = () => api.get('/places')
-export const searchPlaces  = (keyword) => api.get(`/places/search?keyword=${keyword}`)
+// filters: { regionIds: [1, 4], category: 'CAFE' } (둘 다 선택, 지역이 없으면 전체), 최근 등록순
+const placeParams = ({ regionIds, category } = {}) => ({
+  ...(regionIds?.length ? { regionIds: regionIds.join(',') } : {}),
+  ...(category ? { category } : {}),
+})
+export const getPlaces     = (filters) => api.get('/places', { params: placeParams(filters) })
+export const searchPlaces  = (keyword, filters) => api.get('/places/search', { params: { keyword, ...placeParams(filters) } })
 export const getPlace      = (id) => api.get(`/places/${id}`)
+export const getPlaceGoogle = (id) => api.get(`/places/${id}/google`)   // 로그인 회원만. { available, reason, address, mapsUrl }
 export const addPlace      = (data) => api.post('/places', data)
 export const updatePlace   = (id, data) => api.put(`/places/${id}`, data)
 export const deletePlace   = (id) => api.delete(`/places/${id}`)
