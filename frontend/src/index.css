@@ -313,3 +313,27 @@ img { max-width: 100%; display: block; }
   .profile-grid { grid-template-columns: 1fr; }
   .photo-grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* 장소 상세: 지도 서비스 버튼 (넓은 화면은 가로로 나란히, 모바일은 한 줄에 하나) */
+.map-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.map-buttons a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 16px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--black);
+  border: 1.5px solid var(--black);
+  background: #fff;
+  text-decoration: none;
+}
+.map-buttons a:hover { background: var(--black); color: #fff; }
+@media (max-width: 768px) {
+  .map-buttons { grid-template-columns: 1fr; }
+}

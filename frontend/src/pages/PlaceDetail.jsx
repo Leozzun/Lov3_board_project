@@ -5,10 +5,12 @@ import { useAuth } from '../contexts/AuthContext'
 import { placeCategoryLabel } from '../utils/placeCategory'
 import { recallPlaceGoogle, rememberPlaceGoogle } from '../utils/placeGoogleMemory'
 import GoogleMapsAttribution from '../components/place/GoogleMapsAttribution'
-import { kakaoMapSearchUrl, naverMapSearchUrl } from '../utils/externalMaps'
+import { kakaoMapSearchUrl, naverMapSearchUrl, googleMapSearchUrl } from '../utils/externalMaps'
 
 // 브라우저용 Maps Embed 키 (빌드 때 주입, HTTP 리퍼러 제한). 없으면 지도 칸 없음
 const EMBED_KEY = import.meta.env.VITE_GOOGLE_MAPS_EMBED_KEY
+// 상세 지도(Embed)를 보여줄지. 지금은 지도가 화면을 크게 차지해서 숨김 (키·빌드 연결은 그대로). 8단계 사진 넣은 뒤 다시 결정
+const SHOW_EMBED_MAP = false
 // 지도(Embed)는 비로그인에게도 보여줌: Embed API는 무료·한도 없음이고 서버 Details 한도와 무관 (주소 글자는 로그인 회원만)
 const MAP_FOR_GUESTS = true
 const embedUrl = (googlePlaceId) =>
@@ -25,7 +27,8 @@ const UNAVAILABLE_MESSAGE = {
  * - 저장된 정보(관리자가 확인한 이름·사진·지역·카테고리·설명)는 누구나
  * - Google 장소의 주소는 로그인 회원만, 볼 때마다 조회 (이 탭 메모리에서만 10분 재사용, 저장 안 함)
  *   못 가져오면 저장된 이름 + 지도 링크
- * - Google 장소는 지도(Maps Embed, place_id)도. 네이버·카카오 지도 검색 링크는 모든 장소 (저장된 이름+지역으로만 검색)
+ * - 지도 서비스 버튼: Google 장소는 place_id 링크, 수동 장소는 이름 검색. 네이버·카카오는 저장된 이름+지역으로 검색
+ * - Embed 지도는 SHOW_EMBED_MAP으로 켜고 끔 (지금은 끔)
  * - 아래는 이 장소의 사용자 글 목록 (기존 게시판)
  */
 export default function PlaceDetail() {
@@ -75,43 +78,36 @@ export default function PlaceDetail() {
       </div>
 
       <div className="container" style={{ padding: '40px 40px 80px' }}>
-        {/* Google 정보 (Google 장소만) */}
-        {place.google && (
-          <div style={{ border: '1px solid #d0d7de', padding: '16px', marginBottom: '48px', maxWidth: '640px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#57606a' }}>위치</span>
-              <GoogleMapsAttribution />
+        {/* 위치: 주소(Google 장소, 로그인 회원) + 지도 서비스 버튼 */}
+        <section aria-label="위치" style={{ marginBottom: '56px', maxWidth: '720px' }}>
+          <h2 style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '1.5px', color: '#a0a0a0', marginBottom: '12px' }}>위치</h2>
+          {place.google && (
+            <div style={{ marginBottom: '20px' }}>
+              {!member ? (
+                <p style={{ fontSize: '17px', color: '#57606a' }}><Link to="/login" style={{ fontWeight: 700 }}>로그인</Link>하면 주소를 볼 수 있어요.</p>
+              ) : googleLoading ? (
+                <p style={{ fontSize: '17px', color: '#a0a0a0' }}>주소 불러오는 중…</p>
+              ) : google?.available ? (
+                <p style={{ fontSize: 'clamp(18px, 2.4vw, 22px)', fontWeight: 700, lineHeight: 1.4, color: '#0a0a0a' }}>{google.address}</p>
+              ) : google ? (
+                <p style={{ fontSize: '16px', color: '#57606a' }}>{UNAVAILABLE_MESSAGE[google.reason] || '지금은 주소를 불러올 수 없어요.'}</p>
+              ) : null}
+              {/* 주소(Google 데이터)와 같은 자리에 출처 표시 */}
+              {member && google?.available && <GoogleMapsAttribution style={{ display: 'inline-block', marginTop: '6px' }} />}
             </div>
-            {!member ? (
-              <p style={{ fontSize: '14px', color: '#57606a' }}><Link to="/login">로그인</Link>하면 주소를 볼 수 있어요.</p>
-            ) : googleLoading ? (
-              <p style={{ fontSize: '14px', color: '#a0a0a0' }}>주소 불러오는 중…</p>
-            ) : google?.available ? (
-              <p style={{ fontSize: '15px' }}>{google.address}</p>
-            ) : google ? (
-              <p style={{ fontSize: '14px', color: '#57606a' }}>{UNAVAILABLE_MESSAGE[google.reason] || '지금은 주소를 불러올 수 없어요.'}</p>
-            ) : null}
-            {EMBED_KEY && place.googlePlaceId && (member || MAP_FOR_GUESTS) && (
-              <iframe title={`${place.placeName} 지도`} src={embedUrl(place.googlePlaceId)} loading="lazy"
-                referrerPolicy="strict-origin-when-cross-origin" allowFullScreen
-                style={{ display: 'block', width: '100%', height: '280px', border: 0, marginTop: '12px' }} />
-            )}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: '10px', fontSize: '13px' }}>
-              {mapsUrl && <a href={mapsUrl} target="_blank" rel="noopener noreferrer">Google 지도에서 보기 ↗</a>}
-              <a href={naverMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a>
-              <a href={kakaoMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">카카오맵에서 보기 ↗</a>
-            </div>
+          )}
+          {SHOW_EMBED_MAP && EMBED_KEY && place.googlePlaceId && (member || MAP_FOR_GUESTS) && (
+            <iframe title={`${place.placeName} 지도`} src={embedUrl(place.googlePlaceId)} loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin" allowFullScreen
+              style={{ display: 'block', width: '100%', height: '280px', border: 0, marginBottom: '20px' }} />
+          )}
+          <div className="map-buttons">
+            <a href={place.google ? mapsUrl : googleMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">Google 지도에서 보기</a>
+            <a href={naverMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기</a>
+            <a href={kakaoMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">카카오맵에서 보기</a>
           </div>
-        )}
-
-        {/* 수동 장소: 지도 앱에서 이름으로 찾기 */}
-        {!place.google && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: '13px', marginBottom: '48px' }}>
-            <span style={{ color: '#57606a' }}>지도 앱에서 찾기</span>
-            <a href={naverMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a>
-            <a href={kakaoMapSearchUrl(place)} target="_blank" rel="noopener noreferrer">카카오맵에서 보기 ↗</a>
-          </div>
-        )}
+          <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '8px' }}>새 탭에서 열려요. {place.google ? '' : '이름으로 검색한 결과라 같은 이름의 다른 곳이 나올 수 있어요.'}</p>
+        </section>
 
         {/* 이 장소의 사용자 글 (기존 게시판) */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '16px' }}>

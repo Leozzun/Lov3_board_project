@@ -844,5 +844,5 @@ docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 ```
 → `"18 - region nationwide"` 적용, `Started ...`
-- 장소 상세(Google 장소): 지도가 보임(비로그인 포함), "네이버 지도에서 보기"·"카카오맵에서 보기"
+- 장소 상세: 위치(로그인 회원은 Google 장소 주소 + "Google Maps"), "Google 지도에서 보기"·"네이버 지도에서 보기"·"카카오맵에서 보기" 큰 버튼 (Embed 지도는 지금 숨김 `SHOW_EMBED_MAP = false`, Secret은 넣어 두면 나중에 켤 때 바로 사용)
 - 지역 선택(온보딩·내 프로필·장소 필터·장소 관리): 비수도권 시/도가 "부산 전체"처럼 한 줄씩
