@@ -775,3 +775,9 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" localhost:8087/admin/ai/ping; 
 ```
 → `"ok":true`, `"functionName":"lov3-ai-prod"`, `models.place_extract`가 지금 쓰는 모델 ID
 → `ok:false`면 `message`와 `docker logs backend 2>&1 | grep "AI 호출" | tail -5` → `AWS_AI_SETUP.md` ⑨
+
+### 19-2. 운영 확인 결과 (2026-12-07)
+- main 배포, V15 `ai daily usage` 적용, 앱 정상 기동
+- EC2 `/admin/ai/ping` → `ok:true`, `functionName` `lov3-ai-prod`, `place_extract` 모델 `global.anthropic.claude-haiku-4-5-20251001-v1:0`, 1169ms(콜드 스타트 포함)
+- Lambda 콘솔 코드: dev·prod 모두 저장소 최신 `lambda_function.py`(awsMessage 로그 포함)로 다시 Deploy, `place` 테스트 200
+- Haiku 5.5: AWS 지원 케이스 대기 중 (FTU 제출 후에도 403). 풀리면 `AWS_AI_SETUP.md` ⑦ 순서로 전환

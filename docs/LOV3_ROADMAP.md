@@ -56,7 +56,7 @@
 - [x] 하루 호출 제한 `V15` ai_daily_usage (장소 50 / 안전 500 / 셀카 50 / 그룹 소개 50 / 전체 1000), 관리자 `POST /admin/ai/ping`
 - [x] `docs/AWS_AI_SETUP.md`: 모델 동작 확인, 실행 역할(global 프로필 + 기반 모델, 4.5·5.5), 함수 2개(30초, 예약 동시성 prod 5 / dev 2, 로그 14일), 호출 권한, Budgets $5·$10, 모델 전환, 비용 예시, 문제 해결
 - [x] 콘솔 설정(사용자) → 로컬 `lov3-ai-dev` ping·place_extract 성공 확인 (첫 호출 문제: 정책 반영 지연, 사용 사례 제출, Marketplace 구독 → AWS_AI_SETUP ⑨)
-- [ ] 운영 배포 (`DEPLOY_ENV.md` 19장)
+- [x] 운영 배포 (`DEPLOY_ENV.md` 19장, 2026-12-07 확인: ping ok, prod 함수·Haiku 4.5, Lambda 코드 dev·prod 최신)
 - [ ] Haiku 5.5 계정 제한 해제(지원 케이스 대기) → Marketplace 구독 한 번 + Lambda 환경변수만 변경
 
 ## 7. 장소 확정 이식 + 장소 저장 (SPEC 3)
@@ -193,3 +193,4 @@
 - 2026-12-07 6단계 리뷰 반영: Lambda의 Bedrock 클라이언트 재시도 제거(`total_max_attempts=1`. botocore `max_attempts`는 재시도 횟수라 1이어도 총 2번 → 25초 대기 두 번이면 Lambda 30초에 먼저 걸림), 연결 3초 + 응답 25초 < 30초를 테스트로 확인(Python 7/7). AWS_AI_SETUP ⑤에 로컬 관리자 토큰 받는 명령 추가
 - 2026-12-07 AWS_AI_SETUP ② 수정: Condition `StringLike` → `ArnLike`(bedrock:InferenceProfileArn은 ARN 연산자, 정책 편집기 경고), `<계정ID>` 바꿀 곳 3곳(Condition 포함)
 - 2026-12-07 6단계 콘솔 설정·로컬 연결 확인 완료(사용자): 장소 추출 실측 700/120 토큰, 약 2초, Haiku 4.5 약 $0.0013. Lambda `ClientError` 로그에 `awsMessage`(최대 400자, 응답에는 안 넣음) 추가 + 테스트(Python 8/8). 모델 응답 코드블록 처리는 7단계 parse 이식 때. AWS_AI_SETUP: Python 3.15, 첫 호출 문제 해결 순서(정책 반영 지연, 사용 사례 FTU CloudShell 제출, Marketplace 임시 정책 → 구독 → 제거), ⑤ zsh `read`, ⑧ 실측
+- 2026-12-07 6단계 운영 확인: main 배포, V15 적용, EC2 `/admin/ai/ping` ok(`lov3-ai-prod`, Haiku 4.5, 1169ms 콜드 스타트 포함), Lambda 콘솔 코드 dev·prod 저장소 최신으로 재배포 후 `place` 테스트 200. Haiku 5.5는 지원 케이스 대기(FTU 제출 후에도 403) → 풀리면 AWS_AI_SETUP ⑦. 6단계 완료(5.5 전환만 남음)
