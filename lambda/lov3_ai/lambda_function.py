@@ -62,12 +62,14 @@ _bedrock = None
 
 
 def bedrock():
-    # Lambda 타임아웃(30초)보다 짧게. 재시도는 1번만 (총 시간이 길어지지 않게)
+    # 재시도 없음 (Spring도 재시도 없음): 응답 대기 25초 + 재시도면 Lambda 30초 제한에 먼저 걸려
+    # BEDROCK_UNREACHABLE 대신 "Task timed out"으로 끝나기 때문. 연결 3초 + 응답 25초 < Lambda 30초
+    # 주의: botocore의 max_attempts는 "재시도 횟수"(1이면 총 2번). 총 시도 횟수는 total_max_attempts
     global _bedrock
     if _bedrock is None:
         _bedrock = boto3.client(
             "bedrock-runtime",
-            config=Config(connect_timeout=3, read_timeout=25, retries={"max_attempts": 2, "mode": "standard"}),
+            config=Config(connect_timeout=3, read_timeout=25, retries={"total_max_attempts": 1, "mode": "standard"}),
         )
     return _bedrock
 

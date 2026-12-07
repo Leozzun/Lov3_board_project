@@ -95,5 +95,12 @@ class LambdaTest(unittest.TestCase):
         self.assertIn('"inputTokens": 120', joined)
 
 
+    def test_bedrock_client_has_no_retry_and_fits_lambda_timeout(self):
+        with mock.patch.object(fn, "_bedrock", None):
+            config = fn.bedrock().meta.config
+        self.assertEqual(config.retries["total_max_attempts"], 1)   # 첫 시도만, 재시도 없음
+        self.assertLess(config.connect_timeout + config.read_timeout, 30)   # Lambda 제한 시간 30초 안에서 끝나야 우리 오류 코드로 응답
+
+
 if __name__ == "__main__":
     unittest.main()

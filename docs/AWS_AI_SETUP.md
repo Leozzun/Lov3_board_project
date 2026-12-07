@@ -144,9 +144,15 @@ aws lambda invoke --function-name lov3-ai-dev --payload '{"task":"ping"}' --cli-
 ```
 → `{"statusCode": 200, "body": "{\"models\": ...}"}`
 
-앱(로컬 백엔드 실행 후, 관리자 로그인 토큰으로):
+앱: 로컬 백엔드를 실행한 뒤 관리자 토큰 받기 (비밀번호는 기록에 남지 않게 입력받음, `admin` 자리는 로컬 관리자 아이디)
 ```
-curl -s -X POST -H "Authorization: Bearer $TOKEN" localhost:8087/admin/ai/ping
+read -s -p "관리자 비밀번호: " PW; echo
+```
+```
+TOKEN=$(curl -s -D - -o /dev/null -X POST localhost:8087/login --data-urlencode "username=admin" --data-urlencode "password=$PW" | grep -i '^authorization:' | awk '{print $3}' | tr -d '\r') && unset PW && echo ${TOKEN:0:12}...
+```
+```
+curl -s -X POST -H "Authorization: Bearer $TOKEN" localhost:8087/admin/ai/ping; echo
 ```
 → `"ok":true`, `"functionName":"lov3-ai-dev"`, `models`, 오늘 호출 수 `todayCounts`, 한도 `limits`
 (`ok:false`면 `message`가 `NOT_CONFIGURED` / `FAILED` / `TIMEOUT` → 백엔드 로그의 `AI 호출 실패` 줄 확인)
