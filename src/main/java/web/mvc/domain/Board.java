@@ -62,6 +62,10 @@ public class Board {
     @Column(name = "delete_date")
     private LocalDateTime deleteDate;
 
+    // 보이는 댓글 수 (댓글을 달고 지울 때 같이 바꿈)
+    @Column(name = "comment_count", nullable = false)
+    private int commentCount;
+
     @CreationTimestamp
     @Column(name = "reg_date", updatable = false)
     private LocalDateTime regDate;

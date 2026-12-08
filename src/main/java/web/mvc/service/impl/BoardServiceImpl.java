@@ -62,6 +62,8 @@ public class BoardServiceImpl implements BoardService {
 
     private final Clock clock;
 
+    private final BoardAccess boardAccess;
+
     @Override
     @Transactional(readOnly = true)
     public Page<BoardResDto> getBoards(String scope, String boardType, Long schoolId, int page, int size, Long viewerNo) {
@@ -69,13 +71,13 @@ public class BoardServiceImpl implements BoardService {
         String type = boardType(scope, boardType);
         Long listSchoolId = listSchoolId(scope, schoolId, viewer);
         PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50), Sort.by(Sort.Direction.DESC, "boardId"));
-        return boardRepository.findList(listSchoolId, type, isAdmin(viewer), pageable).map(b -> toResDto(b, viewerNo));
+        return boardRepository.findList(listSchoolId, type, BoardAccess.isAdmin(viewer), pageable).map(b -> toResDto(b, viewerNo));
     }
 
     @Override
     public BoardResDto getBoard(Long boardId, Long viewerNo) {
         Member viewer = member(viewerNo);
-        Board board = readable(boardId, viewer);
+        Board board = boardAccess.readable(boardId, viewer, false);
 
         board.setViewCount(board.getViewCount() + 1);
 
@@ -97,7 +99,7 @@ public class BoardServiceImpl implements BoardService {
         Long listSchoolId = listSchoolId(scope, schoolId, viewer);
         String word = keyword == null ? "" : keyword.strip();
         if (word.isEmpty()) return List.of();
-        return boardRepository.search(listSchoolId, type, word, isAdmin(viewer), PageRequest.of(0, SEARCH_MAX)).stream()
+        return boardRepository.search(listSchoolId, type, word, BoardAccess.isAdmin(viewer), PageRequest.of(0, SEARCH_MAX)).stream()
                 .map(b -> toResDto(b, viewerNo)).toList();
     }
 
@@ -139,7 +141,7 @@ public class BoardServiceImpl implements BoardService {
             throw new BoardException("본인 게시글만 수정 가능");
         }
         schoolVerificationService.requireSchoolVerified(board.getMember());   // 수정도 학교 인증 후 (U2)
-        if (board.getSchool() != null && !sameSchool(board.getSchool(), board.getMember().getSchool())) {
+        if (board.getSchool() != null && !BoardAccess.sameSchool(board.getSchool(), board.getMember().getSchool())) {
             throw new BoardException("이전 학교 게시판 글은 삭제만 할 수 있어요.", HttpStatus.FORBIDDEN);
         }
 
@@ -173,24 +175,10 @@ public class BoardServiceImpl implements BoardService {
         return boardRepository.purgeDeletedBefore(LocalDateTime.now(clock).minusDays(DELETED_KEEP_DAYS));
     }
 
-    // 읽을 수 있는 글: 보이는 상태, 정지 회원 글 아님(관리자 제외), 학교 게시판이면 같은 학교·작성자 본인·관리자
-    private Board readable(Long boardId, Member viewer) {
-        boolean admin = isAdmin(viewer);
-        Board board = boardRepository.findById(boardId)
-                .filter(b -> Board.STATUS_ACTIVE.equals(b.getStatus()) || (admin && Board.STATUS_HIDDEN.equals(b.getStatus())))
-                .filter(b -> admin || !Member.STATUS_SUSPENDED.equals(b.getMember().getStatus()))
-                .orElseThrow(() -> new BoardException("글번호 없음", HttpStatus.NOT_FOUND));    // 없는 글·숨긴 글은 똑같이 404
-        boolean mine = board.getMember().getMemberNo().equals(viewer.getMemberNo());
-        if (board.getSchool() != null && !admin && !mine && !sameSchool(board.getSchool(), viewer.getSchool())) {
-            throw new BoardException("같은 학교 회원만 볼 수 있어요.", HttpStatus.FORBIDDEN);
-        }
-        return board;
-    }
-
     // 목록·검색의 학교: 전체면 null, 우리 학교면 내 학교 (관리자는 schoolId 필수)
     private Long listSchoolId(String scope, Long schoolId, Member viewer) {
         if (!SCOPE_SCHOOL.equals(scope(scope))) return null;
-        if (isAdmin(viewer)) {
+        if (BoardAccess.isAdmin(viewer)) {
             if (schoolId == null || !schoolRepository.existsById(schoolId)) {
                 throw new BoardException("학교를 골라 주세요.");
             }
@@ -228,14 +216,6 @@ public class BoardServiceImpl implements BoardService {
             throw new BoardException(ContactPatternChecker.rejectMessage(found));
         });
         return text;
-    }
-
-    private boolean sameSchool(School a, School b) {
-        return a != null && b != null && a.getSchoolId().equals(b.getSchoolId());
-    }
-
-    private boolean isAdmin(Member member) {
-        return "ROLE_ADMIN".equals(member.getRole());
     }
 
     private Member member(Long memberNo) {

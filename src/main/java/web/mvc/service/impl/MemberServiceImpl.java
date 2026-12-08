@@ -32,6 +32,7 @@ import web.mvc.service.BlockedEmailService;
 import web.mvc.service.EmailVerificationService;
 import web.mvc.service.IdentityVerificationService;
 import web.mvc.service.SchoolVerificationService;
+import web.mvc.service.BoardCommentService;
 import web.mvc.config.FeatureFlags;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
@@ -90,6 +91,7 @@ public class MemberServiceImpl implements MemberService {
     private final FeatureFlags featureFlags;
     private final SchoolDomainRequestRepository schoolDomainRequestRepository;
     private final SchoolVerificationService schoolVerificationService;
+    private final BoardCommentService boardCommentService;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
@@ -403,7 +405,8 @@ public class MemberServiceImpl implements MemberService {
         String email = member.getEmail();
         List<String> photoKeys = member.getPhotos().stream().map(MemberPhoto::getImageKey).toList();
 
-        boardRepository.deleteByMemberMemberNo(memberNo);
+        boardCommentService.onWithdraw(memberNo);          // 내 댓글 (답글 달린 건 "삭제된 댓글" 자리만, U3-2)
+        boardRepository.deleteByMemberMemberNo(memberNo);  // 내 글 (그 글의 댓글은 DB에서 같이 삭제)
         memberPhotoRepository.deleteByMemberNo(memberNo);
         memberTasteTagRepository.deleteByMemberNo(memberNo);
         memberContactRepository.deleteByMemberNo(memberNo);

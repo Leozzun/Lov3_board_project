@@ -2,7 +2,9 @@ package web.mvc.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -10,6 +12,7 @@ import web.mvc.domain.Board;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface BoardRepository extends JpaRepository<Board, Long> {
 
@@ -36,6 +39,17 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
            "AND (:includeSuspended = true OR m.status <> 'SUSPENDED') ORDER BY b.boardId DESC")
     List<Board> search(@Param("schoolId") Long schoolId, @Param("boardType") String boardType, @Param("keyword") String keyword,
                        @Param("includeSuspended") boolean includeSuspended, Pageable pageable);
+
+    // 댓글을 달 때 글 행 잠금 (댓글 수·익명 번호)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Board b WHERE b.boardId = :boardId")
+    Optional<Board> findByIdForUpdate(@Param("boardId") Long boardId);
+
+    // 탈퇴한 회원이 댓글을 달았던 글들의 댓글 수 다시 계산
+    @Modifying
+    @Query(value = "UPDATE board b SET b.comment_count = (SELECT COUNT(*) FROM board_comment c WHERE c.board_id = b.board_id AND c.status = 'ACTIVE') " +
+                   "WHERE b.board_id IN (:boardIds)", nativeQuery = true)
+    void recountComments(@Param("boardIds") List<Long> boardIds);
 
     // 특정 회원의 게시글 목록 (최신순, 삭제한 글 제외 — 숨겨진 글·이전 학교 글은 보임)
     List<Board> findByMember_MemberNoAndStatusNotOrderByBoardIdDesc(Long memberNo, String status);

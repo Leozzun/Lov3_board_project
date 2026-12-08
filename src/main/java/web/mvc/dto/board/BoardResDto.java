@@ -16,6 +16,7 @@ public class BoardResDto {
     private String title;
     private String content;
     private int viewCount;
+    private int commentCount;
     private String scope;              // SCHOOL / ALL
     private String boardType;
     private String schoolName;         // 우리 학교 게시판이면 그 학교
@@ -32,6 +33,7 @@ public class BoardResDto {
         this.title = board.getTitle();
         this.content = board.getContent();
         this.viewCount = board.getViewCount();
+        this.commentCount = board.getCommentCount();
         this.scope = board.getSchool() == null ? "ALL" : "SCHOOL";
         this.boardType = board.getBoardType();
         this.schoolName = board.getSchool() == null ? null : board.getSchool().getSchoolName();
