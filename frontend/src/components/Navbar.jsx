@@ -59,13 +59,13 @@ export default function Navbar() {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {member ? (
-              <button onClick={handleLogout} className="btn btn-outline-dark" style={{ padding: '8px 16px', fontSize: '12px' }}>
+              <button onClick={handleLogout} className="btn btn-outline-dark nav-auth-btn">
                 로그아웃
               </button>
             ) : (
               <>
-                <Link to="/login" style={{ fontSize: '13px', fontWeight: 600, opacity: 0.7 }}>로그인</Link>
-                <Link to="/register" className="btn btn-dark" style={{ padding: '8px 16px', fontSize: '12px' }}>회원가입</Link>
+                <Link to="/login" className="btn btn-outline-dark nav-auth-btn">로그인</Link>
+                <Link to="/register" className="btn btn-dark nav-auth-btn">회원가입</Link>
               </>
             )}
           </div>
