@@ -95,7 +95,7 @@ export default function Landing() {
               시간표 한 장으로<br /><span style={{ color: 'rgba(255,255,255,0.55)' }}>시작하는 학교 생활</span>
             </h1>
             <p style={{ fontSize: '16px', color: 'rgba(255,255,255,0.65)', lineHeight: 1.8, marginBottom: '32px', maxWidth: '440px' }}>
-              캡처 한 장으로 시간표는 간편하게, 공강이 겹치는 사람들과 과팅·학팅은 자연스럽게.
+              캡처 한 장으로 시간표는 간편하게, 시간이 맞는 사람들과 미팅은 자연스럽게.
             </p>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '40px' }}>
               <Link to="/register" className="btn btn-white" style={{ padding: '16px 32px', fontSize: '14px' }}>가입하기</Link>
