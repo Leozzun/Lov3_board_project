@@ -956,3 +956,9 @@ gunzip < $BK/jpa-full-pre-univ3.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PW
 4. 코드: 작업 브랜치에서 U1 커밋들을 `git revert`로 되돌린 커밋을 만들어 main에 올림 (강제 푸시 안 함) → GitHub Actions가 예전 코드로 배포. 태그 `lov3-final-before-univ3`와 같은 내용인지 `git diff lov3-final-before-univ3`로 확인
 5. 배포가 끝나면 `docker logs backend`에서 `Started` 확인 (백엔드는 배포 때 다시 뜸)
 
+### 23-6. 운영 확인 결과 (2026-12-09)
+- 배포 전 백업: `/root/backup/20261208-1558-pre-univ3` (전체 덤프·지워질 표 덤프·`counts.txt`: boards 4, date_requests 5, member_regions 2, wanted_dates 0, `gunzip -t` 통과)
+- 23-2: 마이그레이션 18~22 다섯 줄 + `Started`, `date_request`·`member_region` 표 없음, boards 0, regions 81, `age`·`wanted_date` 컬럼 없음
+- 23-3 사이트 항목 전부 정상
+- 23-4 `UNDER_AGE` 정지 회원 없음 → 할 일 없음
+
