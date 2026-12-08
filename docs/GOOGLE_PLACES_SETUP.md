@@ -94,7 +94,7 @@ Google Cloud 콘솔(console.cloud.google.com) → 위쪽 프로젝트 선택 메
 | `GetPlaceRequest per minute` | **60** | |
 | `AutocompletePlacesRequest per day` | **0** (0이 안 되면 1) | 쓰지 않음 |
 | `SearchNearbyRequest per day` | **0** (0이 안 되면 1) | 쓰지 않음 |
-| `GetPhotoMediaRequest per day` | **0** (0이 안 되면 1) | 8단계에서 장소 사진을 쓸 때 올림 |
+| `GetPhotoMediaRequest per day` | **0** (0이 안 되면 1) → 사진 기능(U1-a) 배포 전에 **앱 사진 전체 한도보다 조금 크게** (예: 앱 100 → 120, 앱 30 → 40) | 장소 대표 사진 (SPEC 19). 사진 1장 = 1회, Place Details Photos SKU 월 1,000건 무료 |
 
 - **실제 하루 방어선은 앱의 하루 호출 제한** (`ai_daily_usage`의 `GOOGLE_TEXT_SEARCH` 150, `GOOGLE_DETAILS` 300, 7-2). 콘솔 한도는 앱 버그나 키 유출 때의 보조.
 - Details는 **회원 1명당 하루 50**도 따로 셈 (`member_daily_usage`, `google.places.limit.details-per-member`, 7-4). 개인 상한에 걸리면 전체 한도는 깎지 않음.
@@ -147,7 +147,7 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 | Text Search Enterprise | 1,000 | $35 | 쓰지 않음 (평점·전화·영업시간) |
 | **Place Details Essentials** | **10,000** | **$5** | 장소 탭 상세 (주소·좌표, 7-4) |
 | Place Details Pro | 5,000 | $17 | 쓰지 않음 (이름 등. 이름은 관리자가 확인한 값을 저장) |
-| Place Details Photos | 1,000 | $7 | 8단계 |
+| Place Details Photos | 1,000 | $7 | 장소 대표 사진 (U1-a 관리자 미리보기, U5 사용자 화면). 사진 이름은 Details `photos`(IDs Only, 무료) 또는 Text Search `places.photos`(이미 Pro)로 받고 저장·캐시 금지 |
 | **Maps Embed** | 무제한 | **무료** | 장소 상세 지도 (iframe, 7-4 보완). 공식 문서: "available at no charge", 하루·초당 한도 없음 |
 
 - **요청한 필드 중 가장 높은 등급으로 청구**된다. 그래서 필드 마스크를 꼭 필요한 것만 (`GooglePlaceSearchClient.FIELD_MASK`, `GooglePlaceDetailsClient.FIELD_MASK`).
