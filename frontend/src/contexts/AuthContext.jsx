@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useCallback } from 'react'
-import { login as loginApi } from '../api/axios'
+import { createContext, useContext, useState, useCallback, useEffect } from 'react'
+import { login as loginApi, getMyInfo } from '../api/axios'
 
 const AuthContext = createContext(null)
 
@@ -31,6 +31,13 @@ export function AuthProvider({ children }) {
       return next
     })
   }, [])
+
+  // U2 전에 로그인해서 저장된 로그인 정보에는 학교 인증 여부가 없음 → 한 번 받아서 채움
+  const needsSchool = member != null && member.schoolVerified === undefined
+  useEffect(() => {
+    if (!needsSchool) return
+    getMyInfo().then(r => updateMember({ schoolVerified: r.data.schoolVerified, schoolName: r.data.schoolName })).catch(() => {})
+  }, [needsSchool, updateMember])
 
   const isAdmin = member?.role === 'ROLE_ADMIN'
 

@@ -126,13 +126,17 @@ export default function BoardDetail() {
 function EditModal({ board, onClose, onSaved }) {
   const [form, setForm] = useState({ title: board.title, content: board.content })
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setSaving(true)
+    setError('')
     try {
       const res = await updateBoard(board.boardId, form)
       onSaved(res.data)
+    } catch (err) {
+      setError(err.response?.data?.message || '수정하지 못했어요.')   // 예: 학교 인증 전 (U2)
     } finally {
       setSaving(false)
     }
@@ -152,6 +156,7 @@ function EditModal({ board, onClose, onSaved }) {
             <label>내용</label>
             <textarea value={form.content} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} required style={{ minHeight: '140px' }} />
           </div>
+          {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>}
           <div className="modal-actions">
             <button type="button" onClick={onClose} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>취소</button>
             <button type="submit" disabled={saving} className="btn btn-dark" style={{ fontSize: '12px' }}>

@@ -64,6 +64,12 @@ export const getMyContact     = () => api.get('/members/my/contact')            
 export const saveMyContact    = (data) => api.put('/members/my/contact', data)   // 보낸 항목만, "" = 지움
 export const saveMyTags       = (tagIds) => api.put('/members/my/tags', { tagIds })   // 최대 5개, 보낸 목록으로 교체
 
+// 학교 인증 (U2)
+export const getMySchool          = () => api.get('/members/my/school')   // { schoolId, schoolName, verifiedDate, nextChangeDate, signupEmailSchoolId, signupEmailSchoolName }
+export const sendSchoolCode       = (schoolEmail) => api.post('/members/my/school/code', { schoolEmail })
+export const verifySchoolCode     = (schoolEmail, code) => api.post('/members/my/school/verify', { schoolEmail, code })
+export const verifyWithSignupEmail = () => api.post('/members/my/school/signup-email')   // 가입 이메일이 학교 메일일 때
+
 // 활동 지역
 export const getRegions        = () => api.get('/regions')
 export const getTags           = () => api.get('/tags')
@@ -78,6 +84,11 @@ export const adminRejectVerification  = (id, reason) => api.post(`/admin/verific
 export const adminGetPhotoReviews   = () => api.get('/admin/photo-reviews')
 export const adminApprovePhotoReview = (id) => api.post(`/admin/photo-reviews/${id}/approve`)
 export const adminRejectPhotoReview  = (id, reason) => api.post(`/admin/photo-reviews/${id}/reject`, { reason })
+export const adminGetSchools      = () => api.get('/admin/schools')
+export const adminAddSchool       = (data) => api.post('/admin/schools', data)                 // { schoolName, regionId }
+export const adminUpdateSchool    = (schoolId, data) => api.patch(`/admin/schools/${schoolId}`, data)   // 보낸 항목만 { schoolName, regionId, active }
+export const adminAddSchoolDomain = (schoolId, data) => api.post(`/admin/schools/${schoolId}/domains`, data)   // { domain, includeSubdomains }
+export const adminDeleteSchoolDomain = (schoolId, domainId) => api.delete(`/admin/schools/${schoolId}/domains/${domainId}`)
 export const adminGetTags         = () => api.get('/admin/tags')
 export const adminAddTag          = (name) => api.post('/admin/tags', { name })
 export const adminUpdateTag       = (tagId, data) => api.patch(`/admin/tags/${tagId}`, data)   // { name } 또는 { active }

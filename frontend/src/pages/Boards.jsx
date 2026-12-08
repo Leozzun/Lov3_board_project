@@ -17,7 +17,10 @@ export default function Boards() {
   const [totalPages, setTotalPages] = useState(0)
   const [totalElements, setTotalElements] = useState(0)
   const [isFiltered, setIsFiltered] = useState(false)
-  const { member } = useAuth()
+  const { member, isAdmin } = useAuth()
+  const [formError, setFormError] = useState('')
+  // 글쓰기는 학교 인증 후 (관리자 예외, 서버도 403으로 막음, U2)
+  const canWrite = member && (isAdmin || member.schoolVerified !== false)
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
@@ -54,7 +57,13 @@ export default function Boards() {
 
   const handleAdd = async (e) => {
     e.preventDefault()
-    await addBoard(form)
+    setFormError('')
+    try {
+      await addBoard(form)
+    } catch (err) {
+      setFormError(err.response?.data?.message || '등록하지 못했어요.')
+      return
+    }
     setShowForm(false)
     setForm({ title: '', content: '' })
     fetchBoards(0)
@@ -110,11 +119,17 @@ export default function Boards() {
       </div>
 
       <div className="container" style={{ padding: '80px 40px' }}>
-        {member && (
+        {canWrite && (
           <div style={{ marginBottom: '48px', display: 'flex', justifyContent: 'flex-end' }}>
             <button onClick={() => setShowForm(!showForm)} className="btn btn-dark" style={{ fontSize: '12px' }}>
               + 글 쓰기
             </button>
+          </div>
+        )}
+        {member && !canWrite && (
+          <div style={{ marginBottom: '48px', padding: '20px 24px', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+            <p style={{ fontSize: '14px', color: '#0a0a0a' }}>학교 메일로 인증하면 글을 쓸 수 있어요. 지금은 읽기만 할 수 있어요.</p>
+            <Link to="/mypage" className="btn btn-dark" style={{ fontSize: '12px', padding: '8px 16px' }}>학교 인증하기</Link>
           </div>
         )}
 
@@ -130,6 +145,7 @@ export default function Boards() {
                 <label>내용</label>
                 <textarea value={form.content} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} required style={{ minHeight: '120px' }} />
               </div>
+              {formError && <p role="alert" style={{ fontSize: '13px', color: '#c8102e' }}>{formError}</p>}
               <div style={{ display: 'flex', gap: '12px' }}>
                 <button type="submit" className="btn btn-dark" style={{ fontSize: '12px' }}>등록</button>
                 <button type="button" onClick={() => setShowForm(false)} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>취소</button>

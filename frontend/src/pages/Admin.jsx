@@ -8,6 +8,7 @@ import PlaceManager from '../components/admin/PlaceManager'
 import VerificationReview from '../components/admin/VerificationReview'
 import PhotoChangeReview from '../components/admin/PhotoChangeReview'
 import TagManager from '../components/admin/TagManager'
+import SchoolManager from '../components/admin/SchoolManager'
 
 /**
  * 관리자 탭. 기능을 추가하려면 여기에 한 줄: { key(URL ?tab=), label, Component, countKey(대기 건수 배지, 선택) }
@@ -16,6 +17,7 @@ import TagManager from '../components/admin/TagManager'
  */
 const TABS = [
   { key: 'members', label: '회원 관리', Component: MemberManager },
+  { key: 'schools', label: '학교 관리', Component: SchoolManager },
   { key: 'place-ai', label: 'AI 장소 추출', Component: PlaceExtractor },
   { key: 'places', label: '장소 관리', Component: PlaceManager },
   { key: 'verifications', label: '본인확인 검수', Component: VerificationReview, countKey: 'verifications' },

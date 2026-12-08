@@ -1,0 +1,156 @@
+import { useEffect, useState } from 'react'
+import { adminGetSchools, adminAddSchool, adminUpdateSchool, adminAddSchoolDomain, adminDeleteSchoolDomain, getRegions } from '../../api/axios'
+import { sidoShortName, regionOptionLabel } from '../../utils/regionLabel'
+
+// 관리자: 학교 추가·이름/지역 수정·사용 안 함, 학교 메일 도메인 추가·삭제 (U2)
+// 학교는 지우지 않음 (인증한 회원이 있어서). 사용 안 함이면 그 학교 메일로 새로 인증할 수 없음
+export default function SchoolManager({ showToast }) {
+  const [schools, setSchools] = useState([])
+  const [regions, setRegions] = useState([])
+  const [newSchool, setNewSchool] = useState({ schoolName: '', regionId: '' })
+  const [editing, setEditing] = useState(null)          // { schoolId, schoolName, regionId }
+  const [domainForms, setDomainForms] = useState({})    // schoolId → { domain, includeSubdomains }
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    adminGetSchools().then(r => setSchools(r.data))
+    getRegions().then(r => setRegions(r.data))
+  }, [])
+
+  const sidoList = [...new Set(regions.map(r => r.sido))]
+  const replace = (updated) => setSchools(s => s.map(x => x.schoolId === updated.schoolId ? updated : x))
+
+  const run = async (action, doneMessage) => {
+    setBusy(true)
+    try {
+      await action()
+      if (doneMessage) showToast(doneMessage)
+    } catch (err) {
+      showToast(err.response?.data?.message || '처리에 실패했습니다')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const regionSelect = (value, onChange) => (
+    <select value={value} onChange={e => onChange(e.target.value)} required aria-label="학교 지역">
+      <option value="">지역 선택</option>
+      {sidoList.map(sido => (
+        <optgroup key={sido} label={sidoShortName(regions, sido)}>
+          {regions.filter(r => r.sido === sido).map(r => <option key={r.regionId} value={r.regionId}>{regionOptionLabel(r)}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  )
+
+  const handleAdd = (e) => {
+    e.preventDefault()
+    run(async () => {
+      const res = await adminAddSchool({ schoolName: newSchool.schoolName, regionId: Number(newSchool.regionId) })
+      setSchools(s => [...s, res.data].sort((a, b) => a.schoolName.localeCompare(b.schoolName)))
+      setNewSchool({ schoolName: '', regionId: '' })
+    }, '학교를 추가했습니다. 메일 도메인도 추가해 주세요')
+  }
+
+  const handleSaveEdit = (e) => {
+    e.preventDefault()
+    run(async () => {
+      replace((await adminUpdateSchool(editing.schoolId, { schoolName: editing.schoolName, regionId: Number(editing.regionId) })).data)
+      setEditing(null)
+    }, '학교 정보를 수정했습니다')
+  }
+
+  const toggleActive = (school) => {
+    if (school.active && !window.confirm(`'${school.schoolName}'을(를) 사용 안 함으로 바꿀까요?\n이 학교 메일로 새로 인증할 수 없고, 이미 인증한 회원은 그대로예요.`)) return
+    run(async () => replace((await adminUpdateSchool(school.schoolId, { active: !school.active })).data),
+      school.active ? '사용 안 함으로 바꿨습니다' : '다시 사용합니다')
+  }
+
+  const domainForm = (schoolId) => domainForms[schoolId] || { domain: '', includeSubdomains: false }
+  const setDomainForm = (schoolId, changes) => setDomainForms(f => ({ ...f, [schoolId]: { ...domainForm(schoolId), ...changes } }))
+
+  const handleAddDomain = (e, schoolId) => {
+    e.preventDefault()
+    run(async () => {
+      replace((await adminAddSchoolDomain(schoolId, domainForm(schoolId))).data)
+      setDomainForms(f => ({ ...f, [schoolId]: undefined }))
+    }, '도메인을 추가했습니다')
+  }
+
+  const handleDeleteDomain = (school, d) => {
+    if (!window.confirm(`'${d.domain}' 도메인을 삭제할까요?\n이 도메인 메일로는 새로 인증할 수 없고, 이미 인증한 회원은 그대로예요.`)) return
+    run(async () => replace((await adminDeleteSchoolDomain(school.schoolId, d.domainId)).data), '도메인을 삭제했습니다')
+  }
+
+  const small = { fontSize: '11px', padding: '6px 10px' }
+
+  return (
+    <section>
+      <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>학교 관리</h2>
+      <p style={{ fontSize: '13px', color: '#a0a0a0', lineHeight: 1.7, marginBottom: '24px' }}>
+        회원은 여기 등록된 도메인의 학교 메일로만 인증할 수 있어요. 도메인은 정확히 같아야 하고,
+        "하위 도메인 포함"을 켜면 <code>mail.학교.ac.kr</code> 같은 하위 도메인도 인정해요.
+        학교 메일 도메인은 학교 공식 안내로 확인한 뒤 넣어 주세요.
+      </p>
+
+      <form onSubmit={handleAdd} style={{ display: 'flex', gap: '8px', marginBottom: '32px', flexWrap: 'wrap', maxWidth: '640px' }}>
+        <input value={newSchool.schoolName} onChange={e => setNewSchool(p => ({ ...p, schoolName: e.target.value }))}
+          maxLength={50} placeholder="학교 이름 (예: 연세대학교)" required aria-label="새 학교 이름" style={{ flex: '1 1 200px' }} />
+        <div style={{ flex: '1 1 160px' }}>{regionSelect(newSchool.regionId, v => setNewSchool(p => ({ ...p, regionId: v })))}</div>
+        <button type="submit" className="btn btn-dark" disabled={busy} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>학교 추가</button>
+      </form>
+
+      <div style={{ borderTop: '2px solid #0a0a0a' }}>
+        {schools.map(school => (
+          <div key={school.schoolId} style={{ padding: '20px 0', borderBottom: '1px solid #e8e8e8', opacity: school.active ? 1 : 0.6 }}>
+            {editing?.schoolId === school.schoolId ? (
+              <form onSubmit={handleSaveEdit} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                <input value={editing.schoolName} onChange={e => setEditing(p => ({ ...p, schoolName: e.target.value }))}
+                  maxLength={50} required autoFocus aria-label="학교 이름" style={{ flex: '1 1 200px' }} />
+                <div style={{ flex: '1 1 160px' }}>{regionSelect(editing.regionId, v => setEditing(p => ({ ...p, regionId: v })))}</div>
+                <button type="submit" className="btn btn-dark" disabled={busy} style={small}>저장</button>
+                <button type="button" className="btn btn-outline-dark" onClick={() => setEditing(null)} style={small}>취소</button>
+              </form>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                <span style={{ fontSize: '16px', fontWeight: 700 }}>{school.schoolName}</span>
+                <span style={{ fontSize: '12px', color: '#5a5a5a' }}>{school.regionName}</span>
+                <span style={{ fontSize: '12px', color: '#a0a0a0' }}>인증 회원 {school.memberCount}명</span>
+                {!school.active && <span style={{ fontSize: '11px', fontWeight: 700, color: '#c8102e' }}>사용 안 함</span>}
+                <span style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
+                  <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
+                    onClick={() => setEditing({ schoolId: school.schoolId, schoolName: school.schoolName, regionId: String(school.regionId) })}>수정</button>
+                  <button type="button" className="btn btn-outline-dark" disabled={busy} style={small} onClick={() => toggleActive(school)}>
+                    {school.active ? '사용 안 함' : '다시 사용'}
+                  </button>
+                </span>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+              {school.domains.length === 0 && <span style={{ fontSize: '12px', color: '#c8102e' }}>도메인 없음 (이 학교로 인증할 수 없어요)</span>}
+              {school.domains.map(d => (
+                <span key={d.domainId} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', padding: '4px 4px 4px 10px', border: '1px solid #e0e0e0' }}>
+                  @{d.domain}{d.includeSubdomains && <span style={{ fontSize: '11px', color: '#a0a0a0' }}>(하위 포함)</span>}
+                  <button type="button" onClick={() => handleDeleteDomain(school, d)} disabled={busy} aria-label={`${d.domain} 삭제`}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#a0a0a0', fontSize: '14px', padding: '0 4px' }}>×</button>
+                </span>
+              ))}
+            </div>
+
+            <form onSubmit={e => handleAddDomain(e, school.schoolId)} style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <input value={domainForm(school.schoolId).domain} onChange={e => setDomainForm(school.schoolId, { domain: e.target.value })}
+                maxLength={100} placeholder="도메인 (예: snu.ac.kr, @ 없이)" required aria-label={`${school.schoolName} 도메인`} style={{ flex: '1 1 200px', maxWidth: '320px' }} />
+              <label style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <input type="checkbox" checked={domainForm(school.schoolId).includeSubdomains}
+                  onChange={e => setDomainForm(school.schoolId, { includeSubdomains: e.target.checked })} />
+                하위 도메인 포함
+              </label>
+              <button type="submit" className="btn btn-outline-dark" disabled={busy} style={small}>도메인 추가</button>
+            </form>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}

@@ -4,12 +4,14 @@ import { enterBirthDate, enterGender, withdrawMyAccount, getMyInfo, updateMyInfo
 import { useAuth } from '../contexts/AuthContext'
 import TagSelector from '../components/TagSelector'
 import PhotoGrid from '../components/profile/PhotoGrid'
+import SchoolVerificationForm from '../components/school/SchoolVerificationForm'
 
 /**
  * 가입 후 온보딩
  * - 필수 단계: 서버가 알려준 남은 단계(member.onboardingSteps)만 순서대로 (생년월일 → 성별)
  *   필수 단계를 마치기 전에는 다른 화면으로 갈 수 없음 (App.jsx의 OnboardingGate)
- * - 선택 단계: 필수 단계 뒤에 "나중에 하기"와 함께 나옴 (한 줄 메시지 → 취향 태그 → 사진)
+ * - 선택 단계: 필수 단계 뒤에 "나중에 하기"와 함께 나옴 (학교 인증 → 한 줄 메시지 → 취향 태그 → 사진)
+ *   학교 인증은 이미 인증한 회원·관리자에게는 건너뜀 (U2)
  */
 
 const SUSPENDED_MESSAGE = '이용이 정지된 계정이에요. 관리자에게 문의해 주세요.'
@@ -17,6 +19,7 @@ const SUSPENDED_MESSAGE = '이용이 정지된 계정이에요. 관리자에게 
 // 선택 단계: { key, title, Component } — Component는 onDone()을 받아 저장 후 호출
 // (아래 함수 선언은 호이스팅되므로 여기서 참조 가능)
 const OPTIONAL_STEPS = [
+  { key: 'SCHOOL', title: '학교 메일로 인증해 주세요', Component: SchoolStep, skip: (member) => member?.schoolVerified || member?.role === 'ROLE_ADMIN' },
   { key: 'HEADLINE', title: '한 줄 메시지를 적어 주세요', Component: HeadlineStep },
   { key: 'TAGS', title: '취향 태그를 골라 주세요', Component: TagsStep },
   { key: 'PHOTOS', title: '사진을 올려 주세요', Component: PhotosStep },
@@ -121,6 +124,18 @@ const REQUIRED_STEP_COMPONENTS = { BIRTH_DATE: BirthDateStep, GENDER: GenderStep
 
 // ---------- 선택 단계 ----------
 
+function SchoolStep({ onDone }) {
+  return (
+    <div>
+      <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '20px' }}>
+        인증하면 글쓰기, 우리 학교 게시판, 과팅·학팅 참여가 열려요. 인증 전에도 시간표·학점 계산기는 쓸 수 있고, 전체 게시판은 읽을 수 있어요.
+        나중에 마이페이지에서 해도 돼요.
+      </p>
+      <SchoolVerificationForm onVerified={onDone} />
+    </div>
+  )
+}
+
 function HeadlineStep({ onDone }) {
   const [headline, setHeadline] = useState('')
   const [error, setError] = useState('')
@@ -219,6 +234,8 @@ export default function Onboarding() {
   const { member, updateMember, logout } = useAuth()
   const navigate = useNavigate()
   const [suspended, setSuspended] = useState(false)
+  // 건너뛸 선택 단계(예: 이미 학교 인증)는 처음 들어왔을 때 한 번 정해서 뺌 (인증 직후 목록이 바뀌지 않게)
+  const [optionalSteps] = useState(() => OPTIONAL_STEPS.filter(s => !s.skip?.(member)))
   const [optionalIndex, setOptionalIndex] = useState(0)
   // 처음 들어왔을 때의 필수 단계 수 (진행 표시용)
   const [totalRequired] = useState(() => member?.onboardingSteps?.length || 0)
@@ -230,16 +247,16 @@ export default function Onboarding() {
 
   const remaining = member?.onboardingSteps || []
   const currentRequired = remaining[0]
-  const currentOptional = !currentRequired ? OPTIONAL_STEPS[optionalIndex] : null
+  const currentOptional = !currentRequired ? optionalSteps[optionalIndex] : null
 
   // 필수 단계 저장 후: 서버가 준 남은 단계로 갱신 → 다 끝나고 선택 단계도 없으면 홈으로
   const handleRequiredDone = (memberRes) => {
     updateMember({ onboardingSteps: memberRes.onboardingSteps })
-    if (memberRes.onboardingSteps.length === 0 && OPTIONAL_STEPS.length === 0) navigate('/')
+    if (memberRes.onboardingSteps.length === 0 && optionalSteps.length === 0) navigate('/')
   }
 
   const nextOptional = () => {
-    if (optionalIndex + 1 >= OPTIONAL_STEPS.length) navigate('/')
+    if (optionalIndex + 1 >= optionalSteps.length) navigate('/')
     else setOptionalIndex(i => i + 1)
   }
 
@@ -306,7 +323,7 @@ export default function Onboarding() {
       ) : (
         <>
           <p style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '2px', color: '#a0a0a0', marginBottom: '12px' }}>
-            선택 {optionalIndex + 1} / {OPTIONAL_STEPS.length}
+            선택 {optionalIndex + 1} / {optionalSteps.length}
           </p>
           <h2 style={{ fontSize: '22px', fontWeight: '700', marginBottom: '24px' }}>{currentOptional.title}</h2>
           <currentOptional.Component onDone={nextOptional} />

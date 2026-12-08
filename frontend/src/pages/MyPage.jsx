@@ -11,10 +11,11 @@ import ProfileSection, { Field, EditActions } from '../components/profile/Profil
 import { genderLabel } from '../components/profile/ProfileCard'
 import VerifiedBadge from '../components/profile/VerifiedBadge'
 import VerificationCard from '../components/profile/VerificationCard'
+import SchoolCard from '../components/profile/SchoolCard'
 
 const REVEAL_LABELS = { KAKAO: '카카오톡', INSTAGRAM: '인스타그램' }
 
-// 마이페이지 탭 (UNIV3: 하단 탭 "마이페이지". 학교 인증·차단·알림은 이후 단계에서 추가)
+// 마이페이지 탭 (UNIV3: 하단 탭 "마이페이지". 학교 인증은 내 프로필 탭의 카드(U2), 차단·알림은 이후 단계에서 추가)
 const tabs = [
   { key: 'profile',  label: '내 프로필' },
   { key: 'boards',   label: '내 게시글' },
@@ -297,6 +298,8 @@ function ProfileTab({ showToast, onLogout }) {
 
       {/* 정보 카드: PC 2열 / 모바일 1열 */}
       <div className="profile-grid">
+        <SchoolCard info={info} onInfoChange={changes => setInfo(p => ({ ...p, ...changes }))} showToast={showToast} />
+
         <ProfileSection title="계정" note="나만 볼 수 있어요"
           editing={editingCard === 'account'} onEdit={() => startEdit('account')}
           view={<>
