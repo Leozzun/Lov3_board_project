@@ -66,7 +66,7 @@ class ErrorResponseTest {
     void 도메인_예외는_예외의_상태코드와_메시지() throws Exception {
         given(boardService.getBoard(anyLong(), anyBoolean(), anyBoolean())).willThrow(new BoardException("글번호 없음"));
 
-        mockMvc.perform(get("/boards/999"))
+        mockMvc.perform(get("/boards/999").header("Authorization", bearer(60_000)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("BAD_REQUEST"))
                 .andExpect(jsonPath("$.message").value("글번호 없음"))
@@ -134,7 +134,7 @@ class ErrorResponseTest {
     void 예상하지_못한_예외는_500이고_내부_내용을_숨긴다() throws Exception {
         given(boardService.getBoard(anyLong(), anyBoolean(), anyBoolean())).willThrow(new IllegalStateException("DB 내부 정보"));
 
-        mockMvc.perform(get("/boards/1"))
+        mockMvc.perform(get("/boards/1").header("Authorization", bearer(60_000)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error").value("INTERNAL_SERVER_ERROR"))
                 .andExpect(jsonPath("$.message").value("서버 오류가 발생했습니다."))

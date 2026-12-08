@@ -107,7 +107,7 @@ class RegionApiTest {
         board.setContent("c");
         board.setMember(writer);
         board = boardRepository.save(board);
-        mockMvc.perform(get("/boards/" + board.getBoardId()))
+        mockMvc.perform(get("/boards/" + board.getBoardId()).header("Authorization", bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.member.regions").doesNotExist());
     }

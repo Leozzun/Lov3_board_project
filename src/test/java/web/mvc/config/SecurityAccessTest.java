@@ -99,8 +99,12 @@ class SecurityAccessTest {
     }
 
     @Test
-    void 게시글_목록은_비로그인도_200() throws Exception {
-        mockMvc.perform(get("/boards"))
+    void 게시글_조회는_로그인_필요_비로그인은_401() throws Exception {
+        // UNIV3 (2026-12-09): 비로그인은 시작 페이지만. 게시판 목록·검색·상세 모두 로그인 필요
+        mockMvc.perform(get("/boards")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/boards/search").param("keyword", "x")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/boards/1")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/boards").header("Authorization", testMembers.bearer("ROLE_USER")))
                 .andExpect(status().isOk());
     }
 }

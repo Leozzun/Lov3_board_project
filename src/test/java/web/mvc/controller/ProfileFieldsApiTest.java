@@ -223,10 +223,8 @@ class ProfileFieldsApiTest {
         board.setMember(writer);
         board = boardRepository.save(board);
 
-        mockMvc.perform(get("/boards/" + board.getBoardId()))
-                .andExpect(jsonPath("$.member.headline").value("전시 좋아해요"))
-                .andExpect(jsonPath("$.member.tags").doesNotExist())
-                .andExpect(jsonPath("$.member.introduce").doesNotExist());
+        // 비로그인은 게시판을 볼 수 없음 (UNIV3, 2026-12-09)
+        mockMvc.perform(get("/boards/" + board.getBoardId())).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/boards/" + board.getBoardId()).header("Authorization", testMembers.bearer("ROLE_USER")))
                 .andExpect(jsonPath("$.member.headline").value("전시 좋아해요"))
                 .andExpect(jsonPath("$.member.tags.length()").value(2))

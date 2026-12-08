@@ -285,7 +285,8 @@ class IdentityVerificationApiTest {
         board.setContent("c");
         board.setMember(me);
         board = boardRepository.save(board);
-        mockMvc.perform(get("/boards/" + board.getBoardId())).andExpect(jsonPath("$.member.verified").value(true));
+        mockMvc.perform(get("/boards/" + board.getBoardId()).header("Authorization", testMembers.bearer("ROLE_USER")))
+                .andExpect(jsonPath("$.member.verified").value(true));
 
         request(bearer).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("이미 본인확인 배지가 있어요."));
         mockMvc.perform(post("/admin/verifications/" + id + "/approve").header("Authorization", admin())).andExpect(status().isBadRequest());

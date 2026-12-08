@@ -100,12 +100,8 @@ public class SecurityConfig {
                 // 이메일 인증 코드 발송·확인 - 누구나 가능 (가입 전 단계)
                 .requestMatchers(HttpMethod.POST, "/members/email-verifications", "/members/email-verifications/verify").permitAll()
 
-                // 내 게시글 - 로그인 필요 (아래 /boards/** permitAll보다 먼저 와야 함)
-                .requestMatchers(HttpMethod.GET, "/boards/my").authenticated()
-
-                // 게시글 조회, 검색 - 누구나 가능
-                .requestMatchers(HttpMethod.GET, "/boards").permitAll()
-                .requestMatchers(HttpMethod.GET, "/boards/**").permitAll()
+                // 게시글 조회·검색·내 게시글 - 로그인 필요 (UNIV3: 비로그인은 시작 페이지만, 2026-12-09). 아래 anyRequest().authenticated()가 처리
+                .requestMatchers(HttpMethod.GET, "/boards", "/boards/**").authenticated()
 
                 // 장소 조회 - 누구나 가능
                 // 장소 상세 Google 정보는 로그인 회원만 (아래 /places/** permitAll보다 먼저)

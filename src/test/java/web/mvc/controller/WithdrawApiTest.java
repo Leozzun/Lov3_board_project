@@ -348,12 +348,13 @@ class WithdrawApiTest {
     void 탈퇴하면_그_회원의_글이_목록과_상세에서_사라진다() throws Exception {
         Member writer = member("ROLE_USER");
         Board board = board(writer);
-        mockMvc.perform(get("/boards/" + board.getBoardId())).andExpect(status().isOk());
+        String viewer = testMembers.bearer("ROLE_USER");    // 게시판은 로그인 필요 (UNIV3)
+        mockMvc.perform(get("/boards/" + board.getBoardId()).header("Authorization", viewer)).andExpect(status().isOk());
 
         withdraw(writer, "abcd1234").andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/boards/" + board.getBoardId())).andExpect(status().isNotFound());
-        mockMvc.perform(get("/boards").param("size", "100")).andExpect(jsonPath("$.content[?(@.boardId == " + board.getBoardId() + ")]").isEmpty());
+        mockMvc.perform(get("/boards/" + board.getBoardId()).header("Authorization", viewer)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/boards").param("size", "100").header("Authorization", viewer)).andExpect(jsonPath("$.content[?(@.boardId == " + board.getBoardId() + ")]").isEmpty());
     }
 
     // ---------- 생년월일 미입력 회원 ----------

@@ -8,12 +8,22 @@ import Boards from './pages/Boards'
 import BoardDetail from './pages/BoardDetail'
 import MyPage from './pages/MyPage'
 import ComingSoon from './pages/ComingSoon'
+import Landing from './pages/Landing'
+import { Terms, Privacy } from './pages/Policy'
 import Admin from './pages/Admin'
 import Onboarding from './pages/Onboarding'
 
+// 로그인 필요: 비로그인이면 로그인 화면으로, 로그인하면 원래 가려던 주소로 돌아옴 (Login이 state.from 사용)
 function PrivateRoute({ children }) {
   const { member } = useAuth()
-  return member ? children : <Navigate to="/login" replace />
+  const location = useLocation()
+  return member ? children : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+}
+
+// 홈: 비로그인은 시작 페이지, 로그인은 홈 (U1 임시 홈, U6에서 진짜 홈)
+function HomeOrLanding() {
+  const { member } = useAuth()
+  return member ? <Home /> : <Landing />
 }
 
 function AdminRoute({ children }) {
@@ -37,13 +47,15 @@ function AppRoutes() {
     <OnboardingGate>
       <Navbar />
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<HomeOrLanding />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/timetable" element={<ComingSoon title="시간표" description="학기별 시간표와 학점 계산기를 준비하고 있어요. 직접 입력, 글 붙여넣기, 시간표 사진으로 넣을 수 있게 만들 거예요." />} />
-        <Route path="/boards" element={<Boards />} />
-        <Route path="/boards/:boardId" element={<BoardDetail />} />
-        <Route path="/meetings" element={<ComingSoon title="과팅·학팅" description="빈 시간이 맞는 다른 과·다른 학교 사람들과 만나는 과팅·학팅을 준비하고 있어요. 학교 인증을 하면 참여할 수 있어요." />} />
+        <Route path="/timetable" element={<PrivateRoute><ComingSoon title="시간표" description="학기별 시간표와 학점 계산기를 준비하고 있어요. 직접 입력, 글 붙여넣기, 시간표 사진으로 넣을 수 있게 만들 거예요." /></PrivateRoute>} />
+        <Route path="/boards" element={<PrivateRoute><Boards /></PrivateRoute>} />
+        <Route path="/boards/:boardId" element={<PrivateRoute><BoardDetail /></PrivateRoute>} />
+        <Route path="/meetings" element={<PrivateRoute><ComingSoon title="과팅·학팅" description="빈 시간이 맞는 다른 과·다른 학교 사람들과 만나는 과팅·학팅을 준비하고 있어요. 학교 인증을 하면 참여할 수 있어요." /></PrivateRoute>} />
         <Route path="/mypage" element={<PrivateRoute><MyPage /></PrivateRoute>} />
         <Route path="/settings" element={<Navigate to="/mypage" replace />} />
         <Route path="/places/*" element={<Navigate to="/" replace />} />

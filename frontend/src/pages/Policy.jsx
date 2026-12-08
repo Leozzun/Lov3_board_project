@@ -1,0 +1,66 @@
+import { Link } from 'react-router-dom'
+
+// 이용약관·개인정보처리방침 (로그인 없이 볼 수 있음). 전문은 U8에서 초안 작성 — 지금은 요약만, 법률 검토 전
+function PolicyLayout({ title, children }) {
+  return (
+    <div className="page">
+      <div className="container" style={{ padding: '56px 20px 80px', maxWidth: '720px' }}>
+        <Link to="/" style={{ fontSize: '12px', color: '#a0a0a0' }}>← 처음으로</Link>
+        <h1 style={{ fontSize: 'clamp(26px, 5vw, 36px)', fontWeight: 800, letterSpacing: '-0.5px', margin: '16px 0 8px' }}>{title}</h1>
+        <p style={{ fontSize: '13px', color: '#9a6700', background: '#fff8c5', padding: '10px 12px', marginBottom: '28px' }}>
+          전문은 준비 중이에요. 아래는 지금 서비스가 지키는 내용의 요약이고, 법률 검토를 거친 문서가 아니에요.
+        </p>
+        <div style={{ fontSize: '15px', color: '#1a1a1a', lineHeight: 1.85 }}>{children}</div>
+      </div>
+    </div>
+  )
+}
+
+const h2 = { fontSize: '17px', fontWeight: 800, margin: '24px 0 8px' }
+const ul = { paddingLeft: '20px' }
+
+export function Terms() {
+  return (
+    <PolicyLayout title="이용약관">
+      <h2 style={h2}>가입</h2>
+      <ul style={ul}>
+        <li>만 14세 이상 가입할 수 있어요. 과팅·학팅은 학교 인증을 한 만 19세 이상만 참여할 수 있어요.</li>
+        <li>생년월일·성별은 가입 후 바꿀 수 없어요. 생년월일을 거짓으로 적으면 이용이 제한될 수 있어요.</li>
+      </ul>
+      <h2 style={h2}>지켜 주세요</h2>
+      <ul style={ul}>
+        <li>게시판에 전화번호·이메일·메신저 ID·오픈채팅 링크 같은 개인 연락처를 쓰면 저장되지 않아요. 연락처는 과팅·학팅 매칭이 확정된 상대에게만 공개돼요.</li>
+        <li>욕설·혐오·성희롱·사칭·금전 요구는 신고되면 글 삭제, 이용 정지가 될 수 있어요.</li>
+      </ul>
+      <h2 style={h2}>탈퇴</h2>
+      <ul style={ul}>
+        <li>탈퇴하면 개인정보와 작성한 글·댓글이 모두 삭제돼요. 이용 정지 중에는 관리자에게 문의해 주세요.</li>
+      </ul>
+    </PolicyLayout>
+  )
+}
+
+export function Privacy() {
+  return (
+    <PolicyLayout title="개인정보처리방침">
+      <h2 style={h2}>모으는 정보</h2>
+      <ul style={ul}>
+        <li>가입: 아이디, 비밀번호(암호화), 닉네임, 이메일, 생년월일, 성별, 약관 동의 기록</li>
+        <li>선택: 프로필 사진, 자기소개, 한 줄 메시지, 취향 태그, 학과, 연락처(카카오톡·인스타그램 ID, 암호화 저장)</li>
+        <li>학교 인증: 학교와 인증 시각. 학교 메일 주소는 중복 확인용 해시만 보관해요</li>
+        <li>시간표·학점: 본인만 볼 수 있어요. 과팅 만남 시간 추천에는 과목 내용 없이 빈 시간만 쓰여요</li>
+      </ul>
+      <h2 style={h2}>AI 처리와 국외 이전</h2>
+      <ul style={ul}>
+        <li>일부 기능(시간표 정리 등)은 AWS Bedrock의 AI로 처리하고, 해외 리전에서 처리될 수 있어요.</li>
+        <li>회원 ID·실명·연락처·학교 메일은 보내지 않아요. 사진은 보내지 않고, 시간표 사진만 동의를 받은 뒤 과목을 읽는 데 쓰고 바로 삭제해요(저장하지 않음).</li>
+      </ul>
+      <h2 style={h2}>보관과 삭제</h2>
+      <ul style={ul}>
+        <li>본인확인 셀카는 관리자가 프로필 사진과 비교한 뒤 바로 삭제해요(최대 7일).</li>
+        <li>익명 글의 작성자는 신고된 글만 관리자가 확인하고, 확인 기록을 남겨요. 외부에는 법적 요청이 있을 때만 제공해요.</li>
+        <li>탈퇴하면 개인정보는 바로 삭제돼요. 이용 정지 후 탈퇴한 경우 부정 가입을 막으려고 이메일 해시만 보관해요.</li>
+      </ul>
+    </PolicyLayout>
+  )
+}

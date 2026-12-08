@@ -294,18 +294,18 @@ class MemberStatusApiTest {
         board = boardRepository.save(board);
         Long id = board.getBoardId();
 
+        String user = testMembers.bearer("ROLE_USER");     // 게시판은 로그인 필요 (UNIV3)
+
         // 정지 전: 보임
-        mockMvc.perform(get("/boards")).andExpect(jsonPath("$.content[*].boardId", hasItem(id.intValue())));
+        mockMvc.perform(get("/boards").header("Authorization", user)).andExpect(jsonPath("$.content[*].boardId", hasItem(id.intValue())));
 
         setStatus(writer, Member.STATUS_SUSPENDED);
 
-        // 정지 후: 비로그인·일반 회원에게 숨김
-        String user = testMembers.bearer("ROLE_USER");
-        mockMvc.perform(get("/boards")).andExpect(jsonPath("$.content[*].boardId", not(hasItem(id.intValue()))));
+        // 정지 후: 일반 회원에게 숨김
         mockMvc.perform(get("/boards").header("Authorization", user))
                 .andExpect(jsonPath("$.content[*].boardId", not(hasItem(id.intValue()))));
-        mockMvc.perform(get("/boards/search").param("keyword", title)).andExpect(jsonPath("$.length()").value(0));
-        mockMvc.perform(get("/boards/" + id))
+        mockMvc.perform(get("/boards/search").param("keyword", title).header("Authorization", user)).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/boards/" + id).header("Authorization", user))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("NOT_FOUND"));
 

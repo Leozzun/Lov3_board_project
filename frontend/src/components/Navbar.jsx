@@ -16,6 +16,7 @@ const TABS = [
  * - 넓은 화면: 위쪽 가로 바에 로고 + 메뉴 + 로그인/로그아웃
  * - 768px 이하: 위쪽은 로고 + 로그인/로그아웃만, 메뉴는 화면 아래 고정 탭
  * - 관리자에게만 "관리자" 탭
+ * - 비로그인: 메뉴·하단 탭 없이 로고 + 로그인·가입만 (시작 페이지)
  */
 export default function Navbar() {
   const { member, logout, isAdmin } = useAuth()
@@ -49,10 +50,12 @@ export default function Navbar() {
             UNIV3
           </Link>
 
-          {/* 넓은 화면: 메뉴 */}
-          <div className="nav-top-menu" style={{ display: 'flex', alignItems: 'center', gap: '28px', flex: 1, justifyContent: 'center' }}>
-            {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} style={topLink}>{t.label}</NavLink>)}
-          </div>
+          {/* 넓은 화면: 메뉴 (로그인했을 때만) */}
+          {member && (
+            <div className="nav-top-menu" style={{ display: 'flex', alignItems: 'center', gap: '28px', flex: 1, justifyContent: 'center' }}>
+              {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} style={topLink}>{t.label}</NavLink>)}
+            </div>
+          )}
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {member ? (
@@ -69,14 +72,16 @@ export default function Navbar() {
         </div>
       </nav>
 
-      {/* 768px 이하: 아래 고정 탭 */}
-      <nav aria-label="하단 메뉴" className="nav-bottom" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
-        {tabs.map(t => (
-          <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => isActive ? 'nav-bottom-tab active' : 'nav-bottom-tab'}>
-            {t.label}
-          </NavLink>
-        ))}
-      </nav>
+      {/* 768px 이하: 아래 고정 탭 (로그인했을 때만) */}
+      {member && (
+        <nav aria-label="하단 메뉴" className="nav-bottom" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+          {tabs.map(t => (
+            <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => isActive ? 'nav-bottom-tab active' : 'nav-bottom-tab'}>
+              {t.label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
       {toast && <div className="toast">{toast}</div>}
     </>
   )

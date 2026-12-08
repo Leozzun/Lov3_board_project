@@ -7,11 +7,11 @@ import { useAuth } from '../contexts/AuthContext'
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d)[\x21-\x7E]{8,64}$/
 const RESEND_SECONDS = 60
 
-// 필수 약관 (전문은 준비 중, 16단계에서 초안 작성)
+// 필수 약관 (전문은 U8에서 초안 작성. 지금은 /terms, /privacy에 요약)
 const AGREEMENTS = [
-  { key: 'agreeTermsOfService', title: '서비스 이용약관 동의 (필수)', summary: 'UNIV3 서비스 이용 조건과 회원의 권리·의무에 동의합니다.' },
-  { key: 'agreePrivacyCollection', title: '개인정보 수집·이용 동의 (필수)', summary: '아이디, 이메일, 닉네임, 성별, 생년월일을 회원 관리와 매칭에 사용합니다.' },
-  { key: 'agreeOverseasTransfer', title: '개인정보 국외 이전 동의 (필수)', summary: 'AI 기능 이용 시 자기소개 등 일부 정보가 미국 소재 서버(AWS)에서 처리될 수 있습니다.' },
+  { key: 'agreeTermsOfService', title: '서비스 이용약관 동의 (필수)', summary: 'UNIV3 서비스 이용 조건과 회원의 권리·의무에 동의합니다.', link: '/terms' },
+  { key: 'agreePrivacyCollection', title: '개인정보 수집·이용 동의 (필수)', summary: '아이디, 이메일, 닉네임, 성별, 생년월일을 회원 관리와 매칭에 사용합니다.', link: '/privacy' },
+  { key: 'agreeOverseasTransfer', title: '개인정보 국외 이전 동의 (필수)', summary: 'AI 기능 이용 시 자기소개 등 일부 정보가 미국 소재 서버(AWS)에서 처리될 수 있습니다.', link: '/privacy' },
 ]
 
 // 만 14세가 되는 생년월일의 최대값 (yyyy-MM-dd, 사용자 PC의 로컬 날짜 기준)
@@ -354,7 +354,7 @@ export default function Register() {
                 <input ref={el => { stepRefs.current[5] = el }} type="checkbox" checked={allAgreed} onChange={toggleAll} />
                 전체 동의
               </label>
-              {AGREEMENTS.map(({ key, title, summary }) => (
+              {AGREEMENTS.map(({ key, title, summary, link }) => (
                 <div key={key} style={{ paddingLeft: '4px', marginTop: '10px' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', textTransform: 'none', letterSpacing: 0, cursor: 'pointer' }}>
                     <input type="checkbox" checked={agreements[key]}
@@ -362,7 +362,7 @@ export default function Register() {
                     {title}
                   </label>
                   <p style={{ fontSize: '12px', color: '#a0a0a0', margin: '4px 0 0 24px', lineHeight: 1.5 }}>
-                    {summary} (전문은 준비 중)
+                    {summary} <Link to={link} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>요약 보기</Link>
                   </p>
                 </div>
               ))}

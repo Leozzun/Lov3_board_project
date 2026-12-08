@@ -351,3 +351,14 @@ img { max-width: 100%; display: block; }
 @media (max-width: 768px) {
   .map-buttons { grid-template-columns: 1fr; }
 }
+
+/* 시작 페이지 (모바일 먼저: 1열 → 넓으면 2~3열) */
+.landing-hero { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: center; }
+.landing-features { display: grid; grid-template-columns: 1fr; gap: 2px; }
+.landing-school { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+@media (min-width: 900px) {
+  .landing-hero { grid-template-columns: 1.2fr 1fr; gap: 48px; }
+  .landing-features { grid-template-columns: repeat(3, 1fr); }
+  .landing-school { grid-template-columns: 80px 1fr; gap: 32px; }
+}
+

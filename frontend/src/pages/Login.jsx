@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function Login() {
@@ -17,6 +17,9 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  // 로그인이 필요한 화면에서 넘어왔으면 로그인 후 그 주소로 (App의 PrivateRoute가 state.from에 담음)
+  const from = typeof location.state?.from === 'string' && location.state.from.startsWith('/') ? location.state.from : '/'
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -24,7 +27,7 @@ export default function Login() {
     setLoading(true)
     try {
       await login(form.username, form.password)
-      navigate('/')
+      navigate(from, { replace: true })
     } catch (err) {
       setError(err.response?.data?.message || '아이디 또는 비밀번호가 올바르지 않습니다.')
     } finally {
