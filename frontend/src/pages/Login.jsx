@@ -45,7 +45,7 @@ export default function Login() {
         justifyContent: 'space-between',
         padding: '48px',
       }}>
-        <Link to="/" style={{ fontSize: '16px', fontWeight: '800', letterSpacing: '4px', color: '#fff' }}>UNIV3</Link>
+        <span aria-hidden="true" />   {/* 로고는 위쪽 헤더에 있음 */}
         <div>
           <p style={{ fontSize: '11px', letterSpacing: '3px', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', marginBottom: '24px' }}>
             Welcome Back

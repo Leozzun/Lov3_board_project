@@ -214,12 +214,12 @@ export default function Register() {
         justifyContent: 'space-between',
         padding: '48px',
         position: 'sticky',
-        top: 0,
-        height: '100vh',
+        top: '64px',                          // 고정 헤더 아래
+        height: 'calc(100vh - 64px)',
         boxSizing: 'border-box',
         alignSelf: 'start',
       }}>
-        <Link to="/" style={{ fontSize: '16px', fontWeight: '800', letterSpacing: '4px', color: '#fff' }}>UNIV3</Link>
+        <span aria-hidden="true" />   {/* 로고는 위쪽 헤더에 있음 */}
         <div>
           <p style={{ fontSize: '11px', letterSpacing: '3px', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', marginBottom: '24px' }}>
             Get Started
