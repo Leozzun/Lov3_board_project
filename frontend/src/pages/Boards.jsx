@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { getBoards, searchBoards, getBoardsByPlace, addBoard, getPlaces } from '../api/axios'
+import { Link } from 'react-router-dom'
+import { getBoards, searchBoards, addBoard } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 
 const PAGE_SIZE = 10
@@ -8,19 +8,16 @@ const PAGE_SIZE = 10
 export default function Boards() {
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768)
   const [boards, setBoards] = useState([])
-  const [places, setPlaces] = useState([])
   const [keyword, setKeyword] = useState('')
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState({ title: '', content: '', placeId: '' })
+  const [form, setForm] = useState({ title: '', content: '' })
   const [toast, setToast] = useState('')
   const [currentPage, setCurrentPage] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   const [totalElements, setTotalElements] = useState(0)
   const [isFiltered, setIsFiltered] = useState(false)
   const { member } = useAuth()
-  const [searchParams] = useSearchParams()
-  const placeId = searchParams.get('placeId')
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
@@ -38,26 +35,8 @@ export default function Boards() {
     }
   }
 
-  const fetchByPlace = async () => {
-    setLoading(true)
-    setIsFiltered(true)
-    try {
-      const res = await getBoardsByPlace(placeId)
-      setBoards(res.data)
-      setTotalPages(0)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    if (placeId) {
-      fetchByPlace()
-    } else {
-      fetchBoards(0)
-    }
-    getPlaces().then(r => setPlaces(r.data)).catch(() => {})
-  }, [placeId])
+  // U1: 장소별 게시판을 없애고 하나의 게시판으로 (U3에서 우리 학교 게시판·전체 게시판으로 나눔)
+  useEffect(() => { fetchBoards(0) }, [])
 
   const handleSearch = async (e) => {
     e.preventDefault()
@@ -75,9 +54,9 @@ export default function Boards() {
 
   const handleAdd = async (e) => {
     e.preventDefault()
-    await addBoard({ ...form, placeId: Number(form.placeId) })
+    await addBoard(form)
     setShowForm(false)
-    setForm({ title: '', content: '', placeId: '' })
+    setForm({ title: '', content: '' })
     fetchBoards(0)
     showToast('등록되었습니다')
   }
@@ -110,7 +89,7 @@ export default function Boards() {
           </p>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '32px' }}>
             <h1 style={{ fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: '800', color: '#fff', letterSpacing: '-1.5px', lineHeight: 1.05 }}>
-              {placeId ? '장소 게시글' : '데이트 게시판'}
+              게시판
             </h1>
             <form onSubmit={handleSearch} style={{ display: 'flex', alignItems: 'center', borderBottom: '1.5px solid rgba(255,255,255,0.3)' }}>
               <input
@@ -141,15 +120,8 @@ export default function Boards() {
 
         {showForm && (
           <div style={{ borderTop: '2px solid #0a0a0a', borderBottom: '1px solid #e8e8e8', padding: '48px 0', marginBottom: '64px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: '700', letterSpacing: '-0.3px', marginBottom: '40px' }}>데이트 신청글 작성</h3>
+            <h3 style={{ fontSize: '18px', fontWeight: '700', letterSpacing: '-0.3px', marginBottom: '40px' }}>글 쓰기</h3>
             <form onSubmit={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: '32px', maxWidth: '600px' }}>
-              <div className="form-group">
-                <label>장소 선택</label>
-                <select value={form.placeId} onChange={e => setForm(p => ({ ...p, placeId: e.target.value }))} required>
-                  <option value="">선택하세요</option>
-                  {places.map(p => <option key={p.placeId} value={p.placeId}>{p.placeName}</option>)}
-                </select>
-              </div>
               <div className="form-group">
                 <label>제목</label>
                 <input type="text" value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} required />
@@ -188,7 +160,7 @@ export default function Boards() {
                         <span style={{ fontSize: '11px', color: '#c0c0c0', fontWeight: '600' }}>
                           {String(num).padStart(2, '0')}
                         </span>
-                        <span style={{ fontSize: '11px', color: '#a0a0a0' }}>{board.place?.placeName || '—'}</span>
+                        <span style={{ fontSize: '11px', color: '#a0a0a0' }}>{board.regDate?.slice(0, 10)}</span>
                       </div>
                       <p style={{ fontSize: '16px', fontWeight: '700', letterSpacing: '-0.3px', marginBottom: '6px', color: '#0a0a0a' }}>
                         {board.title}
@@ -209,15 +181,15 @@ export default function Boards() {
               /* 데스크탑 테이블 뷰 */
               <>
                 <div style={{
-                  display: 'grid', gridTemplateColumns: '60px 1fr 140px 80px 80px',
+                  display: 'grid', gridTemplateColumns: '60px 1fr 120px 100px 80px',
                   padding: '12px 0', borderBottom: '2px solid #0a0a0a',
                   fontSize: '11px', fontWeight: '700', letterSpacing: '1.5px',
                   textTransform: 'uppercase', color: '#a0a0a0',
                 }}>
                   <span>No</span>
                   <span>제목</span>
-                  <span>장소</span>
                   <span>작성자</span>
+                  <span>작성일</span>
                   <span style={{ textAlign: 'right' }}>조회</span>
                 </div>
 
@@ -229,7 +201,7 @@ export default function Boards() {
                     <div key={board.boardId}>
                       <Link to={`/boards/${board.boardId}`} style={{
                         display: 'grid',
-                        gridTemplateColumns: '60px 1fr 140px 80px 80px',
+                        gridTemplateColumns: '60px 1fr 120px 100px 80px',
                         alignItems: 'center',
                         padding: '24px 0',
                         transition: 'opacity 0.2s',
@@ -248,11 +220,11 @@ export default function Boards() {
                             {board.content?.slice(0, 60)}{board.content?.length > 60 ? '...' : ''}
                           </p>
                         </div>
-                        <span style={{ fontSize: '12px', color: '#a0a0a0', letterSpacing: '0.3px' }}>
-                          {board.place?.placeName || '—'}
-                        </span>
                         <span style={{ fontSize: '13px', color: '#5a5a5a' }}>
                           {board.member?.name || '—'}
+                        </span>
+                        <span style={{ fontSize: '12px', color: '#a0a0a0', letterSpacing: '0.3px' }}>
+                          {board.regDate?.slice(0, 10)}
                         </span>
                         <span style={{ fontSize: '13px', color: '#a0a0a0', textAlign: 'right' }}>
                           {board.viewCount || 0}

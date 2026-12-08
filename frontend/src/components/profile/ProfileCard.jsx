@@ -5,7 +5,7 @@ export const genderLabel = (g) => g === 'MALE' ? '남성' : g === 'FEMALE' ? '�
 
 /**
  * 다른 사람에게 보이는 프로필 (게시글 작성자, 신청한 사람, 내 프로필 미리보기 공통)
- * - profile: 서버의 회원 공개 응답 (name, gender, age, regions, photos(URL 목록), introduce)
+ * - profile: 서버의 회원 공개 응답 (name, gender, age, photos(URL 목록), introduce)
  *   비로그인이면 photos·introduce가 없음 → 사진 대신 이름 첫 글자 + 로그인 안내
  * - 위 큰 사진은 보기 전용, 아래 사진을 누르면 위 사진이 바뀜
  * - 4-2: 한 줄 메시지(headline), 취향 태그(tags)가 오면 표시
@@ -53,13 +53,6 @@ export default function ProfileCard({ profile }) {
         </h2>
         {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
         {profile?.headline && <p style={{ fontSize: '14px', marginTop: '10px' }}>{profile.headline}</p>}
-        {profile?.regions?.length > 0 && (
-          <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '12px' }}>
-            {profile.regions.map(r => (
-              <span key={r} style={{ fontSize: '12px', padding: '4px 10px', background: '#f0f0f0', color: '#5a5a5a' }}>{r}</span>
-            ))}
-          </div>
-        )}
       </div>
 
       {loggedInView && (

@@ -42,7 +42,7 @@ export default function Login() {
         justifyContent: 'space-between',
         padding: '48px',
       }}>
-        <Link to="/" style={{ fontSize: '16px', fontWeight: '800', letterSpacing: '4px', color: '#fff' }}>LOV3</Link>
+        <Link to="/" style={{ fontSize: '16px', fontWeight: '800', letterSpacing: '4px', color: '#fff' }}>UNIV3</Link>
         <div>
           <p style={{ fontSize: '11px', letterSpacing: '3px', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', marginBottom: '24px' }}>
             Welcome Back
@@ -52,7 +52,7 @@ export default function Login() {
           </h1>
         </div>
         <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.2)', letterSpacing: '0.5px' }}>
-          © 2026 LOV3
+          © 2026 UNIV3
         </p>
       </div>
 

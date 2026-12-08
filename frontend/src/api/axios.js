@@ -57,7 +57,6 @@ export const saveMyPhotos     = (keys) => api.put('/members/my/photos', { keys }
 export const withdrawMyAccount = (pwd) => api.post('/members/my/withdraw', { pwd })
 export const enterBirthDate   = (birthDate) => api.put('/members/my/birth-date', { birthDate })
 export const enterGender      = (gender) => api.put('/members/my/gender', { gender })
-export const updateMyRegions  = (regionIds) => api.put('/members/my/regions', { regionIds })
 export const getMyVerification   = () => api.get('/members/my/verification')
 export const requestVerification = () => api.post('/members/my/verification')           // 포즈 받기 (30분)
 export const submitSelfie        = (file) => { const f = new FormData(); f.append('file', file); return api.post('/members/my/verification/selfie', f) }
@@ -102,7 +101,7 @@ const placeParams = ({ regionIds, category } = {}) => ({
 export const getPlaces     = (filters) => api.get('/places', { params: placeParams(filters) })
 export const searchPlaces  = (keyword, filters) => api.get('/places/search', { params: { keyword, ...placeParams(filters) } })
 export const getPlace      = (id) => api.get(`/places/${id}`)
-export const getPlaceGoogle = (id) => api.get(`/places/${id}/google`)   // 로그인 회원만. { available, reason, address, mapsUrl }
+export const getPlaceGoogle = (id) => api.get(`/places/${id}/google`)   // 로그인 회원만. { available, reason, address, mapsUrl } — U5 과팅 모임 장소 표시에서 사용 예정
 export const addPlace      = (data) => api.post('/places', data)
 export const updatePlace   = (id, data) => api.put(`/places/${id}`, data)
 export const deletePlace   = (id) => api.delete(`/places/${id}`)
@@ -112,18 +111,8 @@ export const getBoards     = (page = 0, size = 10) => api.get(`/boards?page=${pa
 export const getMyBoards   = () => api.get('/boards/my')
 export const getBoard      = (id) => api.get(`/boards/${id}`)
 export const searchBoards  = (keyword) => api.get(`/boards/search?keyword=${keyword}`)
-export const getBoardsByPlace = (placeId) => api.get(`/boards/place/${placeId}`)
 export const addBoard      = (data) => api.post('/boards', data)
 export const updateBoard   = (id, data) => api.put(`/boards/${id}`, data)
 export const deleteBoard   = (id) => api.delete(`/boards/${id}`)
-
-// 데이트 신청
-export const sendRequest   = (boardId, data) => api.post(`/boards/${boardId}/date-requests`, data)
-export const getRequestsByBoard = (boardId) => api.get(`/boards/${boardId}/date-requests`)
-export const getReceivedRequests = () => api.get('/date-requests/received')
-export const getSentRequests     = () => api.get('/date-requests/sent')
-export const acceptRequest = (id) => api.put(`/date-requests/${id}/accept`)
-export const rejectRequest = (id) => api.put(`/date-requests/${id}/reject`)
-export const cancelRequest = (id) => api.delete(`/date-requests/${id}`)
 
 export default api

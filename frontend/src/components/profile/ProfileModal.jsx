@@ -1,6 +1,6 @@
 import ProfileCard from './ProfileCard'
 
-// 프로필 카드를 창으로 띄움. actions: 아래 버튼 자리 (예: 데이트 신청하기)
+// 프로필 카드를 창으로 띄움. actions: 아래 버튼 자리 (예: 과팅 참여)
 export default function ProfileModal({ profile, onClose, actions, title }) {
   return (
     <div className="modal-overlay" onClick={onClose}>

@@ -54,7 +54,7 @@ function applyCandidate(card, candidate) {
 }
 
 /**
- * 관리자: AI 장소 추출 → 후보 확인 → 확정 (확정한 장소는 장소 탭에 바로 추가)
+ * 관리자: AI 장소 추출 → 후보 확인 → 확정 (확정한 장소는 장소 관리에 바로 추가, 과팅 모임 장소로 사용)
  * - 후보 이름·주소는 Google 데이터 → 같은 상자 안에 "Google Maps" 출처 표시
  * - AI를 못 써도 "직접 검색으로 추가"는 사용 가능 (Google 키가 있으면)
  */
@@ -160,7 +160,7 @@ export default function PlaceExtractor({ showToast }) {
       setScrollTo(missing.uid)
       return
     }
-    if (!window.confirm(`${selected.length}곳을 장소 탭에 등록할까요?`)) return
+    if (!window.confirm(`${selected.length}곳을 장소로 등록할까요?`)) return
     setConfirming(true)
     setConfirmError('')
     try {
@@ -235,13 +235,13 @@ export default function PlaceExtractor({ showToast }) {
     <section>
       <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>AI 장소 추출</h2>
       <p style={{ fontSize: '13px', color: '#a0a0a0', marginBottom: '16px' }}>
-        인스타 캡션·블로그 글·메모를 붙여넣으면 AI가 장소를 뽑고 Google에서 찾아요. 확정한 장소는 장소 탭에 바로 추가돼요.
+        인스타 캡션·블로그 글·메모를 붙여넣으면 AI가 장소를 뽑고 Google에서 찾아요. 확정한 장소는 장소 관리에 바로 추가돼요.
       </p>
 
       {notice && (
         <div role="status" style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', padding: '12px', marginBottom: '16px', background: '#dafbe1', color: '#1a7f37', fontSize: '13px' }}>
           <span style={{ fontWeight: 700 }}>{notice.total}곳 추가했어요 (새로 등록 {notice.created}곳 / 이미 있던 장소 {notice.total - notice.created}곳)</span>
-          <Link to="/places">장소 탭에서 보기</Link>
+          <Link to="/admin?tab=places">장소 관리에서 보기</Link>
           <button type="button" className="btn btn-outline-dark" style={{ ...small, marginLeft: 'auto' }} onClick={() => setNotice(null)}>닫기</button>
         </div>
       )}
@@ -359,7 +359,7 @@ export default function PlaceExtractor({ showToast }) {
                       <div>{c.address} · <a href={c.mapsUrl} target="_blank" rel="noopener noreferrer">지도에서 보기</a></div>
                     </div>
                     <label style={{ fontSize: '12px' }}>
-                      장소 이름 (장소 탭에 보이는 이름. 기본값은 {item.confidence === 'MANUAL' ? '검색어' : '글에서 뽑은 이름'}, 위 Google 이름을 보고 직접 고치세요)
+                      장소 이름 (과팅 모임에 보이는 이름. 기본값은 {item.confidence === 'MANUAL' ? '검색어' : '글에서 뽑은 이름'}, 위 Google 이름을 보고 직접 고치세요)
                       <input value={pick.name} onChange={e => setPick(uid, { name: e.target.value })} maxLength={100} style={field} />
                     </label>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -435,7 +435,7 @@ export default function PlaceExtractor({ showToast }) {
           </button>
           {confirmError
             ? <span role="alert" style={{ fontSize: '12px', color: '#cf222e' }}>{confirmError}</span>
-            : <span style={{ fontSize: '12px', color: '#a0a0a0' }}>확정하면 장소 탭에 추가돼요. Google 이름·주소는 저장하지 않아요.</span>}
+            : <span style={{ fontSize: '12px', color: '#a0a0a0' }}>확정하면 장소 관리에 추가돼요. Google 이름·주소는 저장하지 않아요.</span>}
         </div>
       )}
     </section>

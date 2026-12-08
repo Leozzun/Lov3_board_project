@@ -9,17 +9,17 @@ const RESEND_SECONDS = 60
 
 // 필수 약관 (전문은 준비 중, 16단계에서 초안 작성)
 const AGREEMENTS = [
-  { key: 'agreeTermsOfService', title: '서비스 이용약관 동의 (필수)', summary: 'LOV3 서비스 이용 조건과 회원의 권리·의무에 동의합니다.' },
+  { key: 'agreeTermsOfService', title: '서비스 이용약관 동의 (필수)', summary: 'UNIV3 서비스 이용 조건과 회원의 권리·의무에 동의합니다.' },
   { key: 'agreePrivacyCollection', title: '개인정보 수집·이용 동의 (필수)', summary: '아이디, 이메일, 닉네임, 성별, 생년월일을 회원 관리와 매칭에 사용합니다.' },
   { key: 'agreeOverseasTransfer', title: '개인정보 국외 이전 동의 (필수)', summary: 'AI 기능 이용 시 자기소개 등 일부 정보가 미국 소재 서버(AWS)에서 처리될 수 있습니다.' },
 ]
 
-// 만 19세가 되는 생년월일의 최대값 (yyyy-MM-dd, 사용자 PC의 로컬 날짜 기준)
+// 만 14세가 되는 생년월일의 최대값 (yyyy-MM-dd, 사용자 PC의 로컬 날짜 기준)
 // toISOString()은 UTC라 한국 새벽(00~09시)에 하루 어긋나므로 쓰지 않음
-// 2월 29일 → 19년 전 2월 28일 (서버 LocalDate.minusYears와 같게 말일로 맞춤)
+// 2월 29일 → 14년 전 2월 28일 (서버 LocalDate.minusYears와 같게 말일로 맞춤)
 function maxBirthDate() {
   const today = new Date()
-  const year = today.getFullYear() - 19
+  const year = today.getFullYear() - 14
   const month = today.getMonth()
   const lastDay = new Date(year, month + 1, 0).getDate()
   const day = Math.min(today.getDate(), lastDay)
@@ -42,7 +42,7 @@ const linkButtonStyle = {
 }
 
 export default function Register() {
-  // 가입은 최소 항목만. 성별·활동 지역은 가입 후 온보딩에서 받음
+  // 가입은 최소 항목만. 성별은 가입 후 온보딩에서 받음
   const [form, setForm] = useState({ id: '', pwd: '', name: '', email: '', birthDate: '' })
   const [pwdConfirm, setPwdConfirm] = useState('')   // 비밀번호 확인 (프론트에서만 비교, 서버로 안 보냄)
   const [revealed, setRevealed] = useState(1)        // 지금까지 나타난 단계 수
@@ -156,7 +156,7 @@ export default function Register() {
     else if (emailStep === 'idle') problems.push('이메일 인증 코드를 받아 주세요.')
     else if (emailStep === 'sent') problems.push('메일로 받은 인증 코드를 입력하고 확인을 눌러 주세요.')
     if (!form.birthDate) problems.push('생년월일을 입력해 주세요.')
-    else if (form.birthDate > maxBirthDate()) problems.push('만 19세 이상만 가입할 수 있어요.')
+    else if (form.birthDate > maxBirthDate()) problems.push('만 14세 이상만 가입할 수 있어요.')
     else if (!birthOk) problems.push('생년월일이 올바르지 않아요.')
     if (!allAgreed) problems.push('필수 약관에 모두 동의해 주세요.')
     return problems
@@ -219,16 +219,16 @@ export default function Register() {
         boxSizing: 'border-box',
         alignSelf: 'start',
       }}>
-        <Link to="/" style={{ fontSize: '16px', fontWeight: '800', letterSpacing: '4px', color: '#fff' }}>LOV3</Link>
+        <Link to="/" style={{ fontSize: '16px', fontWeight: '800', letterSpacing: '4px', color: '#fff' }}>UNIV3</Link>
         <div>
           <p style={{ fontSize: '11px', letterSpacing: '3px', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', marginBottom: '24px' }}>
             Get Started
           </p>
           <h1 style={{ fontSize: 'clamp(36px, 4vw, 56px)', fontWeight: '800', color: '#fff', letterSpacing: '-1px', lineHeight: 1.1 }}>
-            새로운 만남을<br />시작하세요
+            우리 학교 생활을<br />시작하세요
           </h1>
         </div>
-        <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.2)' }}>© 2026 LOV3</p>
+        <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.2)' }}>© 2026 UNIV3</p>
       </div>
 
       {/* Right */}
@@ -339,9 +339,9 @@ export default function Register() {
               <div className="form-group reveal-step">
                 <label>생년월일</label>
                 <input ref={el => { stepRefs.current[4] = el }} type="date" value={form.birthDate} onChange={set('birthDate')} max={maxBirthDate()} min="1900-01-01" required />
-                <span style={{ fontSize: '12px', color: '#a0a0a0' }}>만 19세 이상만 가입할 수 있어요. 가입 후에는 바꿀 수 없어요.</span>
+                <span style={{ fontSize: '12px', color: '#a0a0a0' }}>만 14세 이상만 가입할 수 있어요(과팅·학팅은 만 19세 이상). 가입 후에는 바꿀 수 없어요.</span>
                 {form.birthDate && !birthOk && (
-                  <span style={warnStyle}>{form.birthDate > maxBirthDate() ? '만 19세 이상만 가입할 수 있어요.' : '생년월일이 올바르지 않아요.'}</span>
+                  <span style={warnStyle}>{form.birthDate > maxBirthDate() ? '만 14세 이상만 가입할 수 있어요.' : '생년월일이 올바르지 않아요.'}</span>
                 )}
               </div>
             )}

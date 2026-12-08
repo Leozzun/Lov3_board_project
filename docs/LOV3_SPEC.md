@@ -98,7 +98,7 @@
 
 | 학교 | 학생 메일 도메인 | 지역 | 출처 | 상태 |
 |---|---|---|---|---|
-| **신구대학교** (사용자 학교) | `shingu.ac.kr` (추정) | 경기 성남시 | 학교 웹 도메인 `shingu.ac.kr`는 공식 하위 사이트(입학처 `enter.shingu.ac.kr`, 통합로그인 `login.shingu.ac.kr`)로 확인. **학생 메일 주소 형식은 공식 자료에서 못 찾음** | **미확인** — 사용자가 본인 학교 메일 주소 형식 확인 (U2) |
+| **신구대학교** (사용자 학교) | `shingu.ac.kr` (추정) | 경기 성남시 | 학교 웹 도메인 `shingu.ac.kr`는 공식 하위 사이트(입학처 `enter.shingu.ac.kr`, 통합로그인 `login.shingu.ac.kr`)로 확인. **학생 메일 주소 형식은 공식 자료에서 못 찾음** | **사용자 확인 대기** — 사용자가 학교 메일 도메인을 알려주기로 함 (2026-12-09), 받으면 "사용자 확인"으로 기록 |
 | 서울대학교 | `snu.ac.kr` | 서울 관악구 | [서울대 캠퍼스생활 IT 안내](https://www.snu.ac.kr/campuslife/aid/it) — 학생은 Google 메일, 주소 `SNU_ID@snu.ac.kr` | 확인 (2026-12-09) |
 | 고려대학교 | `korea.ac.kr` | 서울 성북구 | [고려대 정보통신 매뉴얼(PDF)](https://cpp.korea.ac.kr/sites/itc/files/download_itc_03.pdf) — 하이웍스 메일, `ID@korea.ac.kr` | 확인 (문서가 오래됐을 수 있음) |
 | 연세대학교 | `yonsei.ac.kr` | 서울 서대문구 | [연세대 정보통신처 연세메일](https://devcms.yonsei.ac.kr/testyis/service/yonseiMail.do) — 구성원 전용 메일 안내, 주소 형식은 페이지에 직접 없음 | **추정** (U2에서 재확인) |

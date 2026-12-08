@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { getBoard, updateBoard, deleteBoard, sendRequest, getPlaces } from '../api/axios'
+import { getBoard, updateBoard, deleteBoard } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import ProfileModal from '../components/profile/ProfileModal'
 
@@ -8,11 +8,8 @@ export default function BoardDetail() {
   const { boardId } = useParams()
   const [board, setBoard] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [showRequestModal, setShowRequestModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [showProfileModal, setShowProfileModal] = useState(false)
-  const [message, setMessage] = useState('')
-  const [sending, setSending] = useState(false)
   const [toast, setToast] = useState('')
   const { member, isAdmin } = useAuth()
   const navigate = useNavigate()
@@ -34,25 +31,8 @@ export default function BoardDetail() {
     setTimeout(() => navigate('/boards'), 1200)
   }
 
-  const handleSendRequest = async (e) => {
-    e.preventDefault()
-    if (!member) { navigate('/login'); return }
-    setSending(true)
-    try {
-      await sendRequest(boardId, { message })
-      setShowRequestModal(false)
-      setMessage('')
-      showToast('데이트 신청을 보냈어요')
-    } catch (err) {
-      showToast(err.response?.data?.message || '신청에 실패했어요')
-    } finally {
-      setSending(false)
-    }
-  }
-
   const isOwner = member && board && member.memberNo === board.member?.memberNo
   const canDelete = isOwner || isAdmin
-  const place = board?.place
   const author = board?.member
 
   if (loading) return <div className="page loading">불러오는 중</div>
@@ -61,41 +41,11 @@ export default function BoardDetail() {
   return (
     <div className="page" style={{ background: '#fff' }}>
 
-      {/* 장소 히어로 배너 */}
-      {place && (
-        <div style={{
-          position: 'relative', height: '320px',
-          background: place.placeImg ? `url(${place.placeImg}) center/cover no-repeat` : '#0a0a0a',
-          overflow: 'hidden',
-        }}>
-          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 60%, transparent 100%)' }} />
-          <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '40px' }}>
-            <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-              <p style={{ fontSize: '10px', fontWeight: '700', letterSpacing: '3px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: '10px' }}>
-                Destination
-              </p>
-              <h2 style={{ fontSize: 'clamp(24px, 4vw, 40px)', fontWeight: '800', color: '#fff', letterSpacing: '-0.5px', marginBottom: '8px' }}>
-                {place.placeName}
-              </h2>
-              {place.placeInfo && (
-                <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.6)', lineHeight: 1.6 }}>{place.placeInfo}</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="container" style={{ maxWidth: '800px', padding: '64px 40px' }}>
         {/* Breadcrumb */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#a0a0a0', marginBottom: '48px' }}>
           <Link to="/boards" style={{ color: '#a0a0a0' }}>게시판</Link>
           <span>/</span>
-          {place && (
-            <>
-              <Link to={`/boards?placeId=${place.placeId}`} style={{ color: '#a0a0a0' }}>{place.placeName}</Link>
-              <span>/</span>
-            </>
-          )}
           <span style={{ color: '#0a0a0a' }}>상세</span>
         </div>
 
@@ -149,48 +99,14 @@ export default function BoardDetail() {
             </>
           ) : canDelete ? (
             <button onClick={handleDelete} className="btn btn-outline-dark" style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }}>삭제 (관리자)</button>
-          ) : member ? (
-            <button onClick={() => setShowRequestModal(true)} className="btn btn-dark" style={{ fontSize: '12px' }}>데이트 신청하기</button>
-          ) : (
-            <Link to="/login" className="btn btn-dark" style={{ fontSize: '12px' }}>로그인 후 신청하기</Link>
-          )}
+          ) : null}
           <Link to="/boards" className="btn btn-outline-dark" style={{ fontSize: '12px' }}>목록</Link>
         </div>
       </div>
 
       {/* 작성자 프로필 모달 (비로그인이면 사진·자기소개 없이 로그인 안내) */}
       {showProfileModal && (
-        <ProfileModal profile={author} onClose={() => setShowProfileModal(false)}
-          actions={member && !isOwner && (
-            <button onClick={() => { setShowProfileModal(false); setShowRequestModal(true) }} className="btn btn-dark" style={{ fontSize: '12px' }}>
-              데이트 신청하기
-            </button>
-          )}
-        />
-      )}
-
-      {/* 데이트 신청 모달 */}
-      {showRequestModal && (
-        <div className="modal-overlay" onClick={() => setShowRequestModal(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <p style={{ fontSize: '11px', letterSpacing: '2px', color: '#a0a0a0', textTransform: 'uppercase', marginBottom: '16px' }}>Date Request</p>
-            <h2 className="modal-title">{author?.name}님께 신청</h2>
-            <p style={{ fontSize: '14px', color: '#5a5a5a', marginBottom: '32px', lineHeight: 1.7 }}>간단한 소개와 함께 데이트를 신청해보세요</p>
-            <form onSubmit={handleSendRequest}>
-              <div className="form-group">
-                <label>메시지</label>
-                <textarea value={message} onChange={e => setMessage(e.target.value)}
-                  placeholder="안녕하세요! 같이 가보고 싶어요 :)" required style={{ minHeight: '120px' }} />
-              </div>
-              <div className="modal-actions">
-                <button type="button" onClick={() => setShowRequestModal(false)} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>취소</button>
-                <button type="submit" disabled={sending} className="btn btn-dark" style={{ fontSize: '12px' }}>
-                  {sending ? '전송 중...' : '신청 보내기'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <ProfileModal profile={author} onClose={() => setShowProfileModal(false)} />
       )}
 
       {/* 게시글 수정 모달 */}
@@ -208,17 +124,14 @@ export default function BoardDetail() {
 }
 
 function EditModal({ board, onClose, onSaved }) {
-  const [places, setPlaces] = useState([])
-  const [form, setForm] = useState({ title: board.title, content: board.content, placeId: board.place?.placeId || '' })
+  const [form, setForm] = useState({ title: board.title, content: board.content })
   const [saving, setSaving] = useState(false)
-
-  useEffect(() => { getPlaces().then(r => setPlaces(r.data)).catch(() => {}) }, [])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setSaving(true)
     try {
-      const res = await updateBoard(board.boardId, { ...form, placeId: Number(form.placeId) })
+      const res = await updateBoard(board.boardId, form)
       onSaved(res.data)
     } finally {
       setSaving(false)
@@ -231,13 +144,6 @@ function EditModal({ board, onClose, onSaved }) {
         <p style={{ fontSize: '11px', letterSpacing: '2px', color: '#a0a0a0', textTransform: 'uppercase', marginBottom: '16px' }}>Edit Post</p>
         <h2 className="modal-title" style={{ marginBottom: '32px' }}>게시글 수정</h2>
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          <div className="form-group">
-            <label>장소</label>
-            <select value={form.placeId} onChange={e => setForm(p => ({ ...p, placeId: e.target.value }))} required>
-              <option value="">선택하세요</option>
-              {places.map(pl => <option key={pl.placeId} value={pl.placeId}>{pl.placeName}</option>)}
-            </select>
-          </div>
           <div className="form-group">
             <label>제목</label>
             <input value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} required />

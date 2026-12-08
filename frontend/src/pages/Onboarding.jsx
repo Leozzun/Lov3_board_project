@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { enterBirthDate, enterGender, updateMyRegions, withdrawMyAccount, getMyInfo, updateMyInfo, saveMyTags, saveMyPhotos } from '../api/axios'
+import { enterBirthDate, enterGender, withdrawMyAccount, getMyInfo, updateMyInfo, saveMyTags, saveMyPhotos } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
-import RegionSelector from '../components/RegionSelector'
 import TagSelector from '../components/TagSelector'
 import PhotoGrid from '../components/profile/PhotoGrid'
 
 /**
  * 가입 후 온보딩
- * - 필수 단계: 서버가 알려준 남은 단계(member.onboardingSteps)만 순서대로 (생년월일 → 성별 → 활동 지역)
+ * - 필수 단계: 서버가 알려준 남은 단계(member.onboardingSteps)만 순서대로 (생년월일 → 성별)
  *   필수 단계를 마치기 전에는 다른 화면으로 갈 수 없음 (App.jsx의 OnboardingGate)
  * - 선택 단계: 필수 단계 뒤에 "나중에 하기"와 함께 나옴 (한 줄 메시지 → 취향 태그 → 사진)
  */
@@ -23,7 +22,7 @@ const OPTIONAL_STEPS = [
   { key: 'PHOTOS', title: '사진을 올려 주세요', Component: PhotosStep },
 ]
 
-const STEP_TITLES = { BIRTH_DATE: '생년월일', GENDER: '성별', REGION: '활동 지역' }
+const STEP_TITLES = { BIRTH_DATE: '생년월일', GENDER: '성별' }
 
 // "2008-03-05" → "2008년 3월 5일"
 function toKoreanDate(value) {
@@ -61,7 +60,7 @@ function BirthDateStep({ onDone, onSuspended }) {
   return (
     <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7 }}>
-        LOV3는 만 19세 이상만 이용할 수 있어요. <b>저장 후에는 바꿀 수 없어요.</b>
+        UNIV3는 만 14세 이상만 가입할 수 있어요. 과팅·학팅은 만 19세 이상부터 참여할 수 있어요. <b>저장 후에는 바꿀 수 없어요.</b>
       </p>
       <div className="form-group">
         <label>생년월일</label>
@@ -100,7 +99,7 @@ function GenderStep({ onDone }) {
   return (
     <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7 }}>
-        코스 매칭은 남녀 기준으로 이뤄져요. <b>저장 후에는 바꿀 수 없어요.</b>
+        과팅·학팅 매칭은 남녀 기준으로 이뤄져요. <b>저장 후에는 바꿀 수 없어요.</b>
       </p>
       <div style={{ display: 'flex', gap: '24px' }}>
         {[{ value: 'MALE', label: '남성' }, { value: 'FEMALE', label: '여성' }].map(({ value, label }) => (
@@ -118,41 +117,7 @@ function GenderStep({ onDone }) {
   )
 }
 
-function RegionStep({ onDone }) {
-  const [regionIds, setRegionIds] = useState([])
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (regionIds.length < 1) { setError('활동 지역을 1~3개 선택해 주세요.'); return }
-    setError('')
-    setSaving(true)
-    try {
-      const res = await updateMyRegions(regionIds)
-      onDone(res.data)
-    } catch (err) {
-      setError(err.response?.data?.message || '저장에 실패했어요.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7 }}>
-        주로 만나는 지역을 골라 주세요. 피드와 코스 추천의 기준이 돼요. 나중에 MyPage에서 바꿀 수 있어요.
-      </p>
-      <RegionSelector value={regionIds} onChange={setRegionIds} />
-      {error && <p role="alert" style={errorText}>{error}</p>}
-      <button type="submit" className="btn btn-dark" disabled={saving} style={{ fontSize: '12px', alignSelf: 'flex-start' }}>
-        {saving ? '저장 중...' : '저장'}
-      </button>
-    </form>
-  )
-}
-
-const REQUIRED_STEP_COMPONENTS = { BIRTH_DATE: BirthDateStep, GENDER: GenderStep, REGION: RegionStep }
+const REQUIRED_STEP_COMPONENTS = { BIRTH_DATE: BirthDateStep, GENDER: GenderStep }
 
 // ---------- 선택 단계 ----------
 
@@ -210,7 +175,7 @@ function TagsStep({ onDone }) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '12px' }}>최대 5개. 로그인한 사람에게 보이고, 코스 추천과 그룹 조합에 쓰여요.</p>
+      <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '12px' }}>최대 5개. 로그인한 사람에게 보이고, 과팅·학팅 상대에게도 보여요.</p>
       <TagSelector value={tagIds} onChange={setTagIds} disabled={saving} />
       {error && <p role="alert" style={{ ...errorText, marginTop: '8px' }}>{error}</p>}
       <button type="submit" className="btn btn-dark" disabled={saving} style={{ fontSize: '12px', marginTop: '16px' }}>
@@ -305,8 +270,8 @@ export default function Onboarding() {
       <div className="page" style={page}>
         <h2 style={{ fontSize: '22px', fontWeight: '700', marginBottom: '16px' }}>이용이 정지됐어요</h2>
         <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '32px' }}>
-          LOV3는 만 19세 이상만 이용할 수 있어요.<br />
-          만 19세 미만이라 이용이 정지됐어요. 관리자에게 문의해 주세요.
+          UNIV3는 만 14세 이상만 이용할 수 있어요.<br />
+          만 14세 미만이라 이용이 정지됐어요. 관리자에게 문의해 주세요.
         </p>
         <button onClick={handleSuspendedConfirm} className="btn btn-dark" style={{ fontSize: '12px' }}>확인</button>
       </div>
@@ -365,7 +330,7 @@ export default function Onboarding() {
       {withdrawOpen && (
         <div style={{ marginTop: '16px' }}>
           <p style={{ fontSize: '12px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '12px' }}>
-            탈퇴하면 개인정보와 작성한 게시글·데이트 신청이 모두 삭제돼요. 되돌릴 수 없어요.
+            탈퇴하면 개인정보와 작성한 글·댓글이 모두 삭제돼요. 되돌릴 수 없어요.
           </p>
           <div className="form-group">
             <label>비밀번호 확인</label>
