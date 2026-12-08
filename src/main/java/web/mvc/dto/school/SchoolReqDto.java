@@ -1,0 +1,14 @@
+package web.mvc.dto.school;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+// 관리자 학교 추가(이름·지역 필수) / 수정(보낸 항목만, null = 그대로)
+@Getter @Setter @NoArgsConstructor
+public class SchoolReqDto {
+
+    private String schoolName;     // 2~50자
+    private Long regionId;
+    private Boolean active;        // false = 사용 안 함 (지우지 않음)
+}

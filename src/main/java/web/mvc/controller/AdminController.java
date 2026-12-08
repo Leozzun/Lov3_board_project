@@ -28,6 +28,10 @@ import web.mvc.dto.place.PlaceConfirmResDto;
 import web.mvc.dto.place.PlaceExtractReqDto;
 import web.mvc.dto.place.PlaceExtractResDto;
 import web.mvc.service.AdminPlaceService;
+import web.mvc.service.AdminSchoolService;
+import web.mvc.dto.school.SchoolAdminResDto;
+import web.mvc.dto.school.SchoolDomainReqDto;
+import web.mvc.dto.school.SchoolReqDto;
 
 import java.util.List;
 
@@ -42,12 +46,40 @@ public class AdminController {
     private final AiAdminService aiAdminService;
     private final IdentityVerificationService identityVerificationService;
     private final AdminPlaceService adminPlaceService;
+    private final AdminSchoolService adminSchoolService;
 
     // ---------- AI 연결 확인 (Lambda 왕복, Bedrock 호출 없음) ----------
 
     @PostMapping("/ai/ping")
     public ResponseEntity<AiStatusResDto> pingAi() {
         return ResponseEntity.ok(aiAdminService.ping());
+    }
+
+    // ---------- 학교 관리 (UNIV3 U2) ----------
+
+    @GetMapping("/schools")
+    public ResponseEntity<List<SchoolAdminResDto>> getSchools() {
+        return ResponseEntity.ok(adminSchoolService.getSchools());
+    }
+
+    @PostMapping("/schools")
+    public ResponseEntity<SchoolAdminResDto> addSchool(@RequestBody SchoolReqDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(adminSchoolService.addSchool(dto));
+    }
+
+    @PatchMapping("/schools/{schoolId}")
+    public ResponseEntity<SchoolAdminResDto> updateSchool(@PathVariable Long schoolId, @RequestBody SchoolReqDto dto) {
+        return ResponseEntity.ok(adminSchoolService.updateSchool(schoolId, dto));
+    }
+
+    @PostMapping("/schools/{schoolId}/domains")
+    public ResponseEntity<SchoolAdminResDto> addSchoolDomain(@PathVariable Long schoolId, @RequestBody SchoolDomainReqDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(adminSchoolService.addDomain(schoolId, dto));
+    }
+
+    @DeleteMapping("/schools/{schoolId}/domains/{domainId}")
+    public ResponseEntity<SchoolAdminResDto> deleteSchoolDomain(@PathVariable Long schoolId, @PathVariable Long domainId) {
+        return ResponseEntity.ok(adminSchoolService.deleteDomain(schoolId, domainId));
     }
 
     // ---------- AI 장소 추출·확정 (7단계) ----------

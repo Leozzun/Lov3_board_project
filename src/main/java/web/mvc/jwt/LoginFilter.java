@@ -100,6 +100,8 @@ public class LoginFilter extends UsernamePasswordAuthenticationFilter {
         result.put("name", member.getName());
         result.put("role", role);
         result.put("onboardingSteps", member.getOnboardingSteps());   // 남아 있으면 프론트가 온보딩 화면으로 보냄
+        result.put("schoolVerified", member.isSchoolVerified());       // 학교 인증 전이면 화면에서 인증 안내 (U2)
+        result.put("schoolName", member.getSchool() == null ? null : member.getSchool().getSchoolName());
         result.put("message", "로그인 성공");
 
         response.getWriter().write(new Gson().toJson(result));

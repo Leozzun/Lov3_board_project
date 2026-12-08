@@ -1,0 +1,172 @@
+package web.mvc.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import web.mvc.crypto.EmailHasher;
+import web.mvc.domain.Member;
+import web.mvc.domain.School;
+import web.mvc.domain.SchoolDomain;
+import web.mvc.dto.school.MySchoolResDto;
+import web.mvc.exception.MemberException;
+import web.mvc.repository.MemberRepository;
+import web.mvc.repository.SchoolDomainRepository;
+import web.mvc.service.BlockedEmailService;
+import web.mvc.service.EmailVerificationService;
+import web.mvc.service.SchoolVerificationService;
+import web.mvc.util.SchoolDomainMatcher;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/**
+ * 학교 인증 (UNIV3 U2, SPEC 2장)
+ * - 학교 메일 도메인으로 학교 판별 → 코드 메일(가입 인증 코드와 같은 표·같은 제한) → 성공하면 학교·인증 시각·학교 메일 해시 저장
+ * - 학교 메일은 원문 대신 EmailHasher(HMAC) 해시만 회원에 저장, 인증 성공 후 코드 기록도 삭제
+ * - 같은 학교 메일은 한 계정만, 정지 상태로 탈퇴한 회원의 학교 메일은 차단 목록
+ * - 다른 학교로 바꾸기는 30일에 한 번 (같은 학교의 다른 메일로 다시 인증하는 건 제한 없음, 메일 해시만 바뀜)
+ * - 학교를 바꿀 때 진행 중인 과팅이 있으면 막기 (U5에서 추가), 이전 학교 게시판 글은 남김 (U3)
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class SchoolVerificationServiceImpl implements SchoolVerificationService {
+
+    static final int CHANGE_INTERVAL_DAYS = 30;
+    private static final int EMAIL_MAX_LENGTH = 50;
+    private static final Pattern EMAIL_FORMAT = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+
+    private final MemberRepository memberRepository;
+    private final SchoolDomainRepository schoolDomainRepository;
+    private final EmailVerificationService emailVerificationService;
+    private final BlockedEmailService blockedEmailService;
+    private final EmailHasher emailHasher;
+    private final Clock clock;
+
+    @Override
+    @Transactional(readOnly = true)
+    public MySchoolResDto getMySchool(Long memberNo) {
+        return toResDto(member(memberNo));
+    }
+
+    @Override
+    public String sendCode(Long memberNo, String schoolEmail, String requestIp) {
+        Member member = member(memberNo);
+        String email = normalize(schoolEmail);
+        School school = checkAllowed(member, email);
+        emailVerificationService.sendSchoolCode(memberNo, email, requestIp);
+        return school.getSchoolName();
+    }
+
+    @Override
+    public MySchoolResDto verify(Long memberNo, String schoolEmail, String code) {
+        Member member = member(memberNo);
+        String email = normalize(schoolEmail);
+        School school = checkAllowed(member, email);          // 코드를 받은 뒤 상태가 바뀌었을 수 있어서 다시 확인
+        emailVerificationService.verifySchoolCode(memberNo, email, code);
+        apply(member, school, email);
+        emailVerificationService.deleteSchoolCodes(email);
+        return toResDto(member);
+    }
+
+    @Override
+    public MySchoolResDto verifyWithSignupEmail(Long memberNo) {
+        Member member = member(memberNo);
+        if (member.getEmail() == null || signupEmailDomain(member) == null) {
+            throw new MemberException("가입 이메일이 학교 메일이 아니에요. 학교 메일로 코드를 받아 인증해 주세요.");
+        }
+        String email = normalize(member.getEmail());
+        School school = checkAllowed(member, email);
+        apply(member, school, email);
+        return toResDto(member);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requireSchoolVerified(Member member) {
+        if ("ROLE_ADMIN".equals(member.getRole())) {
+            return;
+        }
+        if (!member.isSchoolVerified()) {
+            throw new MemberException("학교 인증을 하면 쓸 수 있어요. 마이페이지에서 학교 메일로 인증해 주세요.", HttpStatus.FORBIDDEN);
+        }
+    }
+
+    // 학교 판별 + 차단·중복·30일 제한 확인
+    private School checkAllowed(Member member, String email) {
+        String domain = SchoolDomainMatcher.domainOf(email);
+        School school = SchoolDomainMatcher.match(domain, schoolDomainRepository.findAllOfActiveSchools())
+                .map(SchoolDomain::getSchool)
+                .orElseThrow(() -> new MemberException("아직 지원하지 않는 학교예요 (" + domain + "). 학교 메일이 맞는지 확인해 주세요."));
+        String hash = emailHasher.hash(EmailHasher.SCHOOL_EMAIL, email);
+        if (blockedEmailService.isSchoolEmailBlocked(hash)) {
+            throw new MemberException("인증할 수 없는 학교 메일이에요.");
+        }
+        if (memberRepository.existsBySchoolEmailHashAndMemberNoNot(hash, member.getMemberNo())) {
+            throw new MemberException("이미 다른 계정에서 인증한 학교 메일이에요.", HttpStatus.CONFLICT);
+        }
+        LocalDate next = nextChangeDate(member);
+        if (member.isSchoolVerified() && !member.getSchool().getSchoolId().equals(school.getSchoolId()) && next != null) {
+            throw new MemberException("학교는 " + CHANGE_INTERVAL_DAYS + "일에 한 번 바꿀 수 있어요. " + next + "부터 바꿀 수 있어요.");
+        }
+        return school;
+    }
+
+    // 같은 학교면 메일 해시만, 다른 학교(또는 처음)면 학교·인증 시각까지
+    private void apply(Member member, School school, String email) {
+        boolean sameSchool = member.isSchoolVerified() && member.getSchool().getSchoolId().equals(school.getSchoolId());
+        member.setSchoolEmailHash(emailHasher.hash(EmailHasher.SCHOOL_EMAIL, email));
+        if (!sameSchool) {
+            member.setSchool(school);
+            member.setSchoolVerifiedDate(LocalDateTime.now(clock));
+        }
+        try {
+            memberRepository.flush();
+        } catch (DataIntegrityViolationException e) {      // 동시에 같은 메일로 인증한 경우 (유니크 제약)
+            throw new MemberException("이미 다른 계정에서 인증한 학교 메일이에요.", HttpStatus.CONFLICT);
+        }
+    }
+
+    private LocalDate nextChangeDate(Member member) {
+        if (!member.isSchoolVerified() || member.getSchoolVerifiedDate() == null) return null;
+        LocalDate next = member.getSchoolVerifiedDate().toLocalDate().plusDays(CHANGE_INTERVAL_DAYS);
+        return next.isAfter(LocalDate.now(clock)) ? next : null;
+    }
+
+    // 가입 이메일의 학교 도메인 (학교 메일이 아니면 null)
+    private SchoolDomain signupEmailDomain(Member member) {
+        return SchoolDomainMatcher.match(SchoolDomainMatcher.domainOf(member.getEmail()), schoolDomainRepository.findAllOfActiveSchools()).orElse(null);
+    }
+
+    private MySchoolResDto toResDto(Member member) {
+        // 가입 이메일이 학교 메일이고, 아직 그 메일로 인증하지 않았을 때만 "이 메일로 학교 인증" 버튼
+        SchoolDomain signup = member.getEmail() == null ? null : signupEmailDomain(member);
+        boolean signupAlreadyUsed = signup != null && emailHasher.hash(EmailHasher.SCHOOL_EMAIL, member.getEmail()).equals(member.getSchoolEmailHash());
+        School offer = signup == null || signupAlreadyUsed ? null : signup.getSchool();
+        School school = member.getSchool();
+        return new MySchoolResDto(
+                school == null ? null : school.getSchoolId(),
+                school == null ? null : school.getSchoolName(),
+                school == null ? null : member.getSchoolVerifiedDate(),
+                nextChangeDate(member),
+                offer == null ? null : offer.getSchoolId(),
+                offer == null ? null : offer.getSchoolName());
+    }
+
+    private String normalize(String email) {
+        String e = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
+        if (e.length() > EMAIL_MAX_LENGTH || !EMAIL_FORMAT.matcher(e).matches()) {
+            throw new MemberException("학교 메일 형식이 올바르지 않아요.");
+        }
+        return e;
+    }
+
+    private Member member(Long memberNo) {
+        return memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
+    }
+}

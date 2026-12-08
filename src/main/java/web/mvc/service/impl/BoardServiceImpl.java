@@ -17,6 +17,7 @@ import web.mvc.repository.BoardRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.service.BoardService;
 import web.mvc.service.S3FileService;
+import web.mvc.service.SchoolVerificationService;
 
 import java.util.List;
 
@@ -30,6 +31,8 @@ public class BoardServiceImpl implements BoardService {
     private final BoardRepository boardRepository;
 
     private final S3FileService s3FileService;
+
+    private final SchoolVerificationService schoolVerificationService;
 
     @Override
     public Page<BoardResDto> getAllBoards(int page, int size, boolean loggedIn, boolean admin) {
@@ -67,6 +70,7 @@ public class BoardServiceImpl implements BoardService {
     public BoardResDto addBoard(BoardReqDto boardReqDto, Long memberNo) {
 
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원 번호 없음"));
+        schoolVerificationService.requireSchoolVerified(member);      // 글쓰기는 학교 인증 후 (관리자 예외, U2)
 
         Board board = new Board();
 
@@ -87,6 +91,7 @@ public class BoardServiceImpl implements BoardService {
         if(!board.getMember().getMemberNo().equals(memberNo)) {
             throw new BoardException("본인 게시글만 수정 가능");
         }
+        schoolVerificationService.requireSchoolVerified(board.getMember());   // 수정도 학교 인증 후 (U2)
 
         board.setTitle(boardReqDto.getTitle());
         board.setContent(boardReqDto.getContent());

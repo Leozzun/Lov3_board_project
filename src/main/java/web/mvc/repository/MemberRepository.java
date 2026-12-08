@@ -24,6 +24,12 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // 닉네임 중복 확인 (내 정보 수정: 나 자신은 제외)
     boolean existsByNameAndMemberNoNot(String name, Long memberNo);
 
+    // 같은 학교 메일을 다른 계정이 인증했는지 (학교 메일 HMAC 해시)
+    boolean existsBySchoolEmailHashAndMemberNoNot(String schoolEmailHash, Long memberNo);
+
+    // 학교별 인증 회원 수 (관리자 학교 관리)
+    long countBySchool_SchoolId(Long schoolId);
+
     // 이메일 중복 확인 (가입 완료 단계에서만 사용)
     boolean existsByEmail(String email);
 

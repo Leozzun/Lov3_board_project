@@ -43,6 +43,16 @@ public class EmailVerification {
     @Column(name = "token_used_date")
     private LocalDateTime tokenUsedDate;   // 가입에 사용한 시각 (null이면 아직 안 씀)
 
+    // purpose 값: 가입(SIGNUP) / 학교 인증(SCHOOL, U2)
+    public static final String PURPOSE_SIGNUP = "SIGNUP";
+    public static final String PURPOSE_SCHOOL = "SCHOOL";
+
+    @Column(name = "purpose", nullable = false, length = 20)
+    private String purpose = PURPOSE_SIGNUP;
+
+    @Column(name = "member_no")
+    private Long memberNo;                 // 학교 인증을 요청한 회원 (가입 코드는 null)
+
     // 발송 제한 계산에 쓰므로 서비스에서 Clock 기준으로 직접 넣음 (@CreationTimestamp 대신)
     @Column(name = "reg_date", nullable = false, updatable = false)
     private LocalDateTime regDate;

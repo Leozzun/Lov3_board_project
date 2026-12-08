@@ -6,8 +6,10 @@ import web.mvc.domain.Member;
 import web.mvc.jwt.JWTUtil;
 import web.mvc.repository.MemberAgreementRepository;
 import web.mvc.repository.MemberRepository;
+import web.mvc.repository.SchoolRepository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -26,6 +28,7 @@ public class TestMembers {
     private final MemberRepository memberRepository;
     private final MemberAgreementRepository memberAgreementRepository;
     private final JWTUtil jwtUtil;
+    private final SchoolRepository schoolRepository;
 
     private final List<Long> created = new ArrayList<>();
 
@@ -63,6 +66,14 @@ public class TestMembers {
     // 회원을 만들고 바로 그 회원의 토큰
     public String bearer(String role) {
         return bearer(create(role));
+    }
+
+    // 학교 인증한 회원으로 만들기 (U2: 글쓰기 등 학교 인증이 필요한 기능 테스트). 학교 메일 해시는 임의 값
+    public Member verifySchool(Member member, String schoolName) {
+        member.setSchool(schoolRepository.findBySchoolName(schoolName).orElseThrow());
+        member.setSchoolVerifiedDate(LocalDateTime.now());
+        member.setSchoolEmailHash(UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", ""));
+        return memberRepository.save(member);
     }
 
     // 다른 곳(가입 API 등)에서 만든 회원도 같이 지우도록 등록

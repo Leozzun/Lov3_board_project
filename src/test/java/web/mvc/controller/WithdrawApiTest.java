@@ -25,7 +25,7 @@ import web.mvc.repository.MemberRepository;
 import web.mvc.service.EmailSender;
 import web.mvc.service.S3FileService;
 import web.mvc.support.TestMembers;
-import web.mvc.util.HashUtil;
+import web.mvc.crypto.EmailHasher;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -70,6 +70,8 @@ class WithdrawApiTest {
     @Autowired private BoardRepository boardRepository;
     @Autowired private MemberPhotoRepository memberPhotoRepository;
 
+    @Autowired private EmailHasher emailHasher;
+
     @MockBean private EmailSender emailSender;
     @MockBean private S3FileService s3FileService;
 
@@ -81,7 +83,7 @@ class WithdrawApiTest {
         boards.forEach(id -> boardRepository.findById(id).ifPresent(boardRepository::delete));
         for (String email : blockedEmails) {
             blockedEmailRepository.findAll().stream()
-                    .filter(b -> b.getEmailHash().equals(HashUtil.emailHash(email)))
+                    .filter(b -> b.getEmailHash().equals(blockedHash(email)))
                     .forEach(blockedEmailRepository::delete);
         }
         emailVerificationRepository.deleteAll(emailVerificationRepository.findAll().stream()
@@ -89,6 +91,11 @@ class WithdrawApiTest {
         testMembers.cleanUp();
         boards.clear();
         blockedEmails.clear();
+    }
+
+    // 가입 차단 이메일 해시 (EmailHasher HMAC, blocked-email 용도)
+    private String blockedHash(String email) {
+        return emailHasher.hash(EmailHasher.BLOCKED_EMAIL, email);
     }
 
     private String random(int length) {
@@ -215,7 +222,7 @@ class WithdrawApiTest {
         verify(s3FileService).deleteAfterCommit("profile/22222222-2222-3333-4444-555555555555.jpg");
         assertThat(memberPhotoRepository.findAll()).noneMatch(p -> p.getMember().getMemberNo().equals(me.getMemberNo()));
         // 일반 탈퇴는 가입 차단 대상 아님
-        assertThat(blockedEmailRepository.existsByEmailHash(HashUtil.emailHash(me.getEmail()))).isFalse();
+        assertThat(blockedEmailRepository.existsByEmailHash(blockedHash(me.getEmail()))).isFalse();
     }
 
     @Test
@@ -289,7 +296,7 @@ class WithdrawApiTest {
                 .andExpect(status().isNoContent());
 
         assertThat(blockedEmailRepository.findAll()).anySatisfy(b -> {
-            assertThat(b.getEmailHash()).isEqualTo(HashUtil.emailHash(email));
+            assertThat(b.getEmailHash()).isEqualTo(blockedHash(email));
             assertThat(b.getBlockReason()).isEqualTo(Member.REASON_UNDER_AGE);
         });
 
@@ -314,7 +321,7 @@ class WithdrawApiTest {
 
     private web.mvc.domain.BlockedEmail blocked(String email) {
         web.mvc.domain.BlockedEmail b = new web.mvc.domain.BlockedEmail();
-        b.setEmailHash(HashUtil.emailHash(email));
+        b.setEmailHash(blockedHash(email));
         b.setBlockReason(Member.REASON_UNDER_AGE);
         b.setRegDate(LocalDateTime.now());
         return b;

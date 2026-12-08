@@ -68,6 +68,20 @@ public class Member {
     @Column(name = "verified_photo_keys", length = 2000)
     private String verifiedPhotoKeys;       // 승인 시점의 사진 키(쉼표 구분). 이 중 하나가 대표면 배지 유지
 
+    // ── 학교 인증 (UNIV3 U2) ──
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "school_id")
+    private School school;                  // 인증한 학교 (null = 학교 인증 전). 로그인 응답에도 쓰여서 함께 조회
+
+    @Column(name = "school_verified_date")
+    private LocalDateTime schoolVerifiedDate;   // 이 학교로 처음 인증한(학교를 바꾼) 시각. 학교 변경은 이 시각부터 30일 뒤
+
+    @Column(name = "school_email_hash", unique = true, length = 64)
+    private String schoolEmailHash;         // 학교 메일 HMAC-SHA256 (원문 저장 안 함). 같은 학교 메일로 여러 계정 인증 방지
+
+    @Column(name = "department", length = 30)
+    private String department;              // 학과 (선택. 비어 있으면 과팅 "같은 과 제외" 미적용)
+
     @Column(name = "status", nullable = false, length = 20)
     private String status = STATUS_ACTIVE;
 
@@ -89,6 +103,10 @@ public class Member {
     // 취향 태그 최대 5개 (읽기용. 저장·삭제는 MemberTasteTagRepository로)
     @OneToMany(mappedBy = "member")
     private List<MemberTasteTag> memberTasteTags = new ArrayList<>();
+
+    public boolean isSchoolVerified() {
+        return school != null;
+    }
 
     // 승인 시점의 사진 키 목록
     public List<String> getVerifiedPhotoKeyList() {

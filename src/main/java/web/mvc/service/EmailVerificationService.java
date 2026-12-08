@@ -11,4 +11,11 @@ public interface EmailVerificationService {
     // 가입 시 토큰 확인·사용 처리. 이 이메일의 토큰인지, 인증 후 30분 안인지, 아직 안 썼는지 확인
     // 정규화한 이메일(소문자, 공백 제거)을 반환 → 가입에 이 값을 사용
     String consumeSignupToken(String email, String signupToken);
+
+    // 학교 인증 (U2): 코드 발송 / 확인 / 성공 후 코드 기록 삭제
+    void sendSchoolCode(Long memberNo, String schoolEmail, String requestIp);
+
+    void verifySchoolCode(Long memberNo, String schoolEmail, String code);
+
+    void deleteSchoolCodes(String schoolEmail);
 }

@@ -65,6 +65,7 @@ public class MemberServiceImpl implements MemberService {
     private static final int MAX_PHOTOS = 6;
     private static final int INTRODUCE_MAX_LENGTH = 500;
     private static final int HEADLINE_MAX_LENGTH = 40;
+    private static final int DEPARTMENT_MAX_LENGTH = 30;
     private static final int MAX_TAGS = 5;
 
     // 8~64자, 영문·숫자 각각 1개 이상, 공백·한글 제외(ASCII 출력 문자만)
@@ -199,6 +200,9 @@ public class MemberServiceImpl implements MemberService {
         }
         if (dto.getHeadline() != null) {
             member.setHeadline(checkOptionalText(dto.getHeadline(), HEADLINE_MAX_LENGTH, "한 줄 메시지"));
+        }
+        if (dto.getDepartment() != null) {
+            member.setDepartment(checkOptionalText(dto.getDepartment(), DEPARTMENT_MAX_LENGTH, "학과"));
         }
 
         // 비밀번호는 새 비밀번호를 보냈을 때만 변경, 현재 비밀번호 확인 필수
@@ -402,6 +406,15 @@ public class MemberServiceImpl implements MemberService {
                 blockedEmailService.block(email, member.getStatusReason());
             }
         }
+        // 학교: 정지 상태로 탈퇴하면 학교 메일 해시도 차단 목록에 (같은 학교 메일로 다시 인증 불가), 학교 정보·학교 인증 코드 기록 삭제
+        if (Member.STATUS_SUSPENDED.equals(member.getStatus())) {
+            blockedEmailService.blockSchoolEmail(member.getSchoolEmailHash(), member.getStatusReason());
+        }
+        emailVerificationRepository.deleteByMemberNo(memberNo);
+        member.setSchool(null);
+        member.setSchoolVerifiedDate(null);
+        member.setSchoolEmailHash(null);
+        member.setDepartment(null);
 
         member.setId(Member.WITHDRAWN_PREFIX + memberNo);
         member.setName(Member.WITHDRAWN_PREFIX + memberNo);

@@ -23,6 +23,10 @@ public class MemberResDto {
     private LocalDate birthDate;       // 본인·관리자 응답에만 있음
     private String introduce;
     private String headline;           // 한 줄 메시지
+    private Long schoolId;             // 인증한 학교 (학교 인증 전이면 null, U2)
+    private String schoolName;
+    private boolean schoolVerified;
+    private String department;         // 학과 (선택)
     private boolean verified;          // 본인확인 배지
     private LocalDateTime verifiedDate;
     private List<TagResDto> tags;  // 취향 태그 (숨긴 태그 제외)
@@ -45,6 +49,10 @@ public class MemberResDto {
         this.birthDate = member.getBirthDate();
         this.introduce = member.getIntroduce();
         this.headline = member.getHeadline();
+        this.schoolId = member.getSchool() == null ? null : member.getSchool().getSchoolId();
+        this.schoolName = member.getSchool() == null ? null : member.getSchool().getSchoolName();
+        this.schoolVerified = member.isSchoolVerified();
+        this.department = member.getDepartment();
         this.verified = member.getVerifiedDate() != null;
         this.verifiedDate = member.getVerifiedDate();
         this.tags = member.getActiveTags().stream().map(TagResDto::new).toList();

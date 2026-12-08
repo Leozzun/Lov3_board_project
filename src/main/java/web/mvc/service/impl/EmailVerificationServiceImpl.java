@@ -66,8 +66,23 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
 
     @Override
     public void sendCode(String email, String requestIp) {
-
         String normalized = normalize(email);
+        issue(normalized, requestIp, EmailVerification.PURPOSE_SIGNUP, null, "[UNIV3] 회원가입 이메일 인증 코드", "회원가입", "가입 화면");
+    }
+
+    // 학교 인증 코드 (U2): 가입 코드와 같은 제한(같은 메일 1분·하루 5회, IP) + 회원당 하루 5회
+    @Override
+    public void sendSchoolCode(Long memberNo, String schoolEmail, String requestIp) {
+        String normalized = normalize(schoolEmail);
+        if (emailVerificationRepository.countByMemberNoAndPurposeAndRegDateAfter(memberNo, EmailVerification.PURPOSE_SCHOOL,
+                LocalDateTime.now(clock).minusDays(1)) >= EMAIL_DAILY_LIMIT) {
+            throw new EmailVerificationException("오늘은 학교 인증 코드를 더 받을 수 없어요. 내일 다시 시도해 주세요.", HttpStatus.TOO_MANY_REQUESTS);
+        }
+        issue(normalized, requestIp, EmailVerification.PURPOSE_SCHOOL, memberNo, "[UNIV3] 학교 인증 코드", "학교 인증", "마이페이지 학교 인증 화면");
+    }
+
+    // 코드 발급·저장·발송 (가입·학교 인증 공통)
+    private void issue(String normalized, String requestIp, String purpose, Long memberNo, String subject, String what, String where) {
         LocalDateTime now = LocalDateTime.now(clock);
 
         // 1. 같은 이메일 재발송 간격 (1분)
@@ -99,6 +114,8 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         String code = String.format("%06d", random.nextInt(1_000_000));
 
         EmailVerification verification = new EmailVerification();
+        verification.setPurpose(purpose);
+        verification.setMemberNo(memberNo);
         verification.setEmail(normalized);
         verification.setCodeHash(hash(normalized, code));
         verification.setRequestIp(requestIp);
@@ -107,7 +124,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         emailVerificationRepository.save(verification);
 
         try {
-            emailSender.send(normalized, "[UNIV3] 회원가입 이메일 인증 코드", mailText(code), mailHtml(code));
+            emailSender.send(normalized, subject, mailText(code, what, where), mailHtml(code, what, where));
         } catch (MailException e) {
             log.error("인증 메일 발송 실패: {}", normalized, e);
             throw new EmailVerificationException("메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.",
@@ -122,10 +139,43 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
 
         String normalized = normalize(email);
         LocalDateTime now = LocalDateTime.now(clock);
+        EmailVerification verification = checkCode(normalized, code, EmailVerification.PURPOSE_SIGNUP, null);
 
-        // 가장 최근 코드만 확인 (예전 코드는 새 코드를 받는 순간 무효)
-        EmailVerification verification = emailVerificationRepository.findTopByEmailOrderByVerificationIdDesc(normalized)
+        // 가입 차단 이메일 (정지 상태로 탈퇴한 회원). 코드가 맞은 뒤에 확인해서, 메일함 주인만 알 수 있게 함
+        if (blockedEmailService.isBlocked(normalized)) {
+            throw new EmailVerificationException("가입할 수 없는 이메일이에요.");
+        }
+
+        // 일회용 가입 토큰 (32바이트 랜덤). 원문은 응답으로만 주고 DB에는 해시만 저장
+        byte[] tokenBytes = new byte[32];
+        random.nextBytes(tokenBytes);
+        String signupToken = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
+
+        verification.setVerifiedDate(now);
+        verification.setSignupTokenHash(sha256(signupToken));
+        return signupToken;
+    }
+
+    // 학교 인증 코드 확인 (U2). 이 회원이 받은 가장 최근 학교 인증 코드만
+    @Override
+    @Transactional(noRollbackFor = EmailVerificationException.class)
+    public void verifySchoolCode(Long memberNo, String schoolEmail, String code) {
+        EmailVerification verification = checkCode(normalize(schoolEmail), code, EmailVerification.PURPOSE_SCHOOL, memberNo);
+        verification.setVerifiedDate(LocalDateTime.now(clock));
+    }
+
+    // 인증 성공 후 그 학교 메일의 코드 기록 삭제 (학교 메일 원문을 남기지 않음, SPEC 17장)
+    @Override
+    public void deleteSchoolCodes(String schoolEmail) {
+        emailVerificationRepository.deleteByEmailAndPurpose(normalize(schoolEmail), EmailVerification.PURPOSE_SCHOOL);
+    }
+
+    // 가장 최근 코드만 확인 (예전 코드는 새 코드를 받는 순간 무효). 틀리면 시도 횟수를 올리고 예외
+    private EmailVerification checkCode(String normalized, String code, String purpose, Long memberNo) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        EmailVerification verification = emailVerificationRepository.findTopByEmailAndPurposeOrderByVerificationIdDesc(normalized, purpose)
                 .filter(v -> v.getVerifiedDate() == null && v.getExpireDate().isAfter(now))
+                .filter(v -> memberNo == null || memberNo.equals(v.getMemberNo()))
                 .orElseThrow(() -> new EmailVerificationException("인증 코드가 만료되었거나 없어요. 코드를 다시 받아 주세요."));
 
         if (verification.getAttemptCount() >= MAX_ATTEMPTS) {
@@ -141,20 +191,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
                     ? "인증 코드가 올바르지 않아요. (남은 횟수 " + left + "번)"
                     : "입력 횟수를 넘었어요. 코드를 다시 받아 주세요.");
         }
-
-        // 가입 차단 이메일 (정지 상태로 탈퇴한 회원). 코드가 맞은 뒤에 확인해서, 메일함 주인만 알 수 있게 함
-        if (blockedEmailService.isBlocked(normalized)) {
-            throw new EmailVerificationException("가입할 수 없는 이메일이에요.");
-        }
-
-        // 일회용 가입 토큰 (32바이트 랜덤). 원문은 응답으로만 주고 DB에는 해시만 저장
-        byte[] tokenBytes = new byte[32];
-        random.nextBytes(tokenBytes);
-        String signupToken = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
-
-        verification.setVerifiedDate(now);
-        verification.setSignupTokenHash(sha256(signupToken));
-        return signupToken;
+        return verification;
     }
 
     @Override
@@ -183,23 +220,23 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         return normalized;
     }
 
-    // 메일 본문 (외부 링크·이미지 없이: 스팸 분류 방지)
-    private String mailText(String code) {
-        return "UNIV3 회원가입 이메일 인증\n\n"
+    // 메일 본문 (외부 링크·이미지 없이: 스팸 분류 방지). what: "회원가입"/"학교 인증", where: 코드를 넣을 화면
+    private String mailText(String code, String what, String where) {
+        return "UNIV3 " + what + " 인증 코드\n\n"
                 + "인증 코드: " + code + "\n"
-                + "가입 화면에 이 코드를 " + CODE_VALID_MINUTES + "분 안에 입력해 주세요.\n\n"
-                + "UNIV3에서 회원가입을 요청하지 않았다면 이 메일을 무시해 주세요. 아무 일도 일어나지 않습니다.\n"
+                + where + "에 이 코드를 " + CODE_VALID_MINUTES + "분 안에 입력해 주세요.\n\n"
+                + "UNIV3에서 " + what + "을 요청하지 않았다면 이 메일을 무시해 주세요. 아무 일도 일어나지 않습니다.\n"
                 + "- UNIV3";
     }
 
-    private String mailHtml(String code) {
+    private String mailHtml(String code, String what, String where) {
         return "<div style=\"font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0a0a0a\">"
                 + "<p style=\"font-size:14px;font-weight:800;letter-spacing:4px;margin:0 0 24px\">UNIV3</p>"
-                + "<p style=\"font-size:16px;margin:0 0 16px\">회원가입 이메일 인증 코드입니다.</p>"
+                + "<p style=\"font-size:16px;margin:0 0 16px\">" + what + " 인증 코드입니다.</p>"
                 + "<p style=\"font-size:32px;font-weight:700;letter-spacing:8px;margin:0 0 16px\">" + code + "</p>"
-                + "<p style=\"font-size:14px;color:#5a5a5a;margin:0 0 24px\">가입 화면에 이 코드를 "
+                + "<p style=\"font-size:14px;color:#5a5a5a;margin:0 0 24px\">" + where + "에 이 코드를 "
                 + CODE_VALID_MINUTES + "분 안에 입력해 주세요.</p>"
-                + "<p style=\"font-size:12px;color:#a0a0a0;margin:0\">UNIV3에서 회원가입을 요청하지 않았다면 이 메일을 무시해 주세요. "
+                + "<p style=\"font-size:12px;color:#a0a0a0;margin:0\">UNIV3에서 " + what + "을 요청하지 않았다면 이 메일을 무시해 주세요. "
                 + "아무 일도 일어나지 않습니다.</p>"
                 + "</div>";
     }

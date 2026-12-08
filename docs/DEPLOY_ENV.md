@@ -962,3 +962,16 @@ gunzip < $BK/jpa-full-pre-univ3.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PW
 - 23-3 사이트 항목 전부 정상
 - 23-4 `UNDER_AGE` 정지 회원 없음 → 할 일 없음
 
+## 24. U2 배포 (학교 인증, V23~V25) — 작성 중 (U2-3에서 확인 항목 추가)
+
+### 24-0. 배포 전: Secret 먼저 → 머지
+**`EMAIL_HASH_KEY`가 없으면 운영 앱이 시작되지 않는다** (dev 고정 키여도 시작 실패). 반드시 Secret을 먼저 넣고 머지.
+1. 키 만들기 (로컬 터미널, 화면에만 출력 — 파일·저장소·채팅에 남기지 않음):
+```
+openssl rand -base64 32
+```
+2. 나온 값을 **비밀번호 관리자에 먼저 저장** (키를 잃거나 바꾸면 저장된 학교 메일·차단 이메일 해시와 더 이상 맞지 않음 → 같은 학교 메일 중복 인증 방지·재가입 차단이 풀림)
+3. GitHub 저장소 → Settings → Secrets and variables → Actions → **New repository secret** → 이름 `EMAIL_HASH_KEY`, 값: 위 키
+4. 그다음 머지 (`deploy.yml`이 `.env`에 쓰고 compose가 컨테이너로 넘김)
+5. DB 백업 (V23은 표 2개 추가 + member·email_verification·blocked_email 변경, V25는 blocked_email을 비움 — 운영 0줄 확인됨)
+
