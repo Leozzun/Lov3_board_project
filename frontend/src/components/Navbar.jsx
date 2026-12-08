@@ -8,7 +8,7 @@ const TABS = [
   { to: '/timetable', label: '시간표' },
   { to: '/boards', label: '게시판' },
   { to: '/meetings', label: '과팅·학팅' },
-  { to: '/settings', label: '설정' },
+  { to: '/mypage', label: '마이페이지' },
 ]
 
 /**

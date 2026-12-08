@@ -14,7 +14,7 @@ import VerificationCard from '../components/profile/VerificationCard'
 
 const REVEAL_LABELS = { KAKAO: '카카오톡', INSTAGRAM: '인스타그램' }
 
-// 설정 탭 (UNIV3: 지금의 마이페이지를 /settings로 옮김. 학교 인증·차단·알림은 이후 단계에서 추가)
+// 마이페이지 탭 (UNIV3: 하단 탭 "마이페이지". 학교 인증·차단·알림은 이후 단계에서 추가)
 const tabs = [
   { key: 'profile',  label: '내 프로필' },
   { key: 'boards',   label: '내 게시글' },
@@ -38,7 +38,7 @@ export default function MyPage() {
             fontSize: '11px', fontWeight: '700', letterSpacing: '4px',
             color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', marginBottom: '20px',
           }}>
-            Settings
+            My Page
           </p>
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '24px' }}>
             <div>

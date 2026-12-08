@@ -44,8 +44,8 @@ function AppRoutes() {
         <Route path="/boards" element={<Boards />} />
         <Route path="/boards/:boardId" element={<BoardDetail />} />
         <Route path="/meetings" element={<ComingSoon title="과팅·학팅" description="빈 시간이 맞는 다른 과·다른 학교 사람들과 만나는 과팅·학팅을 준비하고 있어요. 학교 인증을 하면 참여할 수 있어요." />} />
-        <Route path="/settings" element={<PrivateRoute><MyPage /></PrivateRoute>} />
-        <Route path="/mypage" element={<Navigate to="/settings" replace />} />
+        <Route path="/mypage" element={<PrivateRoute><MyPage /></PrivateRoute>} />
+        <Route path="/settings" element={<Navigate to="/mypage" replace />} />
         <Route path="/places/*" element={<Navigate to="/" replace />} />
         <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
         <Route path="/onboarding" element={<PrivateRoute><Onboarding /></PrivateRoute>} />
