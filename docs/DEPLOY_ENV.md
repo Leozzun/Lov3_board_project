@@ -834,6 +834,8 @@ docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 
 ## 22. 7-4 보완 배포 (상세 지도·외부 지도 링크·전국 지역, V18)
 
+> 2026-12-09: 22장은 따로 배포하지 않고 **U1과 함께 배포(23장)**. 사용자 장소 상세 화면은 U1에서 삭제되므로 22-1의 장소 상세 확인은 하지 않음. V18만 23장에서 같이 확인.
+
 ### 22-0. 배포 전
 1. `GOOGLE_PLACES_SETUP.md` ④-2: 브라우저 키 `lov3-maps-embed` (Maps Embed API만, 웹사이트 제한) → GitHub Secret **`GOOGLE_MAPS_EMBED_KEY`**
    - **Secret 먼저 → 머지** (프론트 이미지 빌드 때 들어가므로, 나중에 넣으면 다시 배포해야 지도가 보임)
@@ -846,3 +848,111 @@ docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 → `"18 - region nationwide"` 적용, `Started ...`
 - 장소 상세: 위치(로그인 회원은 Google 장소 주소 + "Google Maps"), "Google 지도에서 보기"·"네이버 지도에서 보기"·"카카오맵에서 보기" 큰 버튼 (Embed 지도는 지금 숨김 `SHOW_EMBED_MAP = false`, Secret은 넣어 두면 나중에 켤 때 바로 사용)
 - 지역 선택(온보딩·내 프로필·장소 필터·장소 관리): 비수도권 시/도가 "부산 전체"처럼 한 줄씩
+
+## 23. U1 배포 (UNIV3 구조 정리, V18~V22) — 데이터가 지워지는 배포
+
+`docs/UNIV3_U1_CLEANUP.md`의 삭제를 운영에 반영한다. **게시글 전부, 데이트 신청, 회원 활동 지역이 지워지고 컬럼 2개가 삭제**되므로 백업을 먼저 하고, 되돌리기 순서(23-5)를 읽어 둔다.
+EC2에서 root로, **한 줄씩**.
+
+### 23-0. 전체 순서
+| 순서 | 할 일 | 어디서 |
+|---|---|---|
+| 1 | 배포 전 백업: 전체 덤프 + 지워질 표 덤프 + 행 수 (23-1) | EC2 |
+| 2 | 백업을 로컬 PC로 복사 (23-1) | 로컬 터미널 |
+| 3 | main 머지 → GitHub Actions 배포 | 사용자 요청 시 |
+| 4 | 배포 확인: V18~V22, 표·컬럼, API (23-2) | EC2 |
+| 5 | 사이트 확인 (23-3) | 브라우저 |
+| 6 | 정지 회원 조회 → 결과를 보고 해제할지 사용자 결정 (23-4) | EC2 |
+- 새 Secret·환경변수 없음. `GOOGLE_MAPS_EMBED_KEY`는 상세 지도가 꺼져 있고(장소 상세도 삭제) 지금은 안 써서 **없어도 됨**
+
+### 23-1. 배포 전 백업
+```
+BK=~/backup/$(date +%Y%m%d-%H%M)-pre-univ3 && mkdir -p $BK && echo $BK
+```
+전체 덤프 (되돌리기용, `flyway_schema_history` 포함):
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa' | gzip > $BK/jpa-full-pre-univ3.sql.gz
+```
+지워질 표만 따로 (일부만 되살릴 때):
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa date_request member_region board member' | gzip > $BK/jpa-dropped-tables.sql.gz
+```
+지워질 행 수 기록:
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM board) boards, (SELECT COUNT(*) FROM date_request) date_requests, (SELECT COUNT(*) FROM member_region) member_regions, (SELECT COUNT(*) FROM member WHERE wanted_date IS NOT NULL AND wanted_date <> \"\") wanted_dates;"' | tee $BK/counts.txt
+```
+확인:
+```
+gunzip -t $BK/jpa-full-pre-univ3.sql.gz && gunzip -t $BK/jpa-dropped-tables.sql.gz && ls -lh $BK
+```
+→ 오류 없이 파일 3개(`.sql.gz` 2개 + `counts.txt`)
+- 파일 이름이 `jpa-full.sql.gz`가 아니라서 14-5 자동 정리 대상이 아님. **U3 배포까지 지우지 않음**
+
+로컬 PC로 한 부 복사 (로컬 터미널에서, `<키>`·`<EC2>`는 평소 접속 값):
+```
+scp -i <키> -r ubuntu@<EC2>:~/backup/<위에서 나온 폴더 이름> ~/lov3-backup/
+```
+
+### 23-2. 배포 후 확인
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"18 - region nationwide"`, `"19 - drop date request"`, `"20 - drop member region"`, `"21 - board reset place optional"`, `"22 - drop member unused columns"` 다섯 줄 + `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SHOW TABLES LIKE \"date_request\"; SHOW TABLES LIKE \"member_region\"; SELECT COUNT(*) boards FROM board; SELECT COUNT(*) regions FROM region; SHOW COLUMNS FROM member LIKE \"wanted_date\"; SHOW COLUMNS FROM member LIKE \"age\";"'
+```
+→ `SHOW TABLES`·`SHOW COLUMNS` 결과는 비어 있음, `boards` 0, `regions` 81
+
+API (관리자 토큰은 19-1과 같은 방법, bash):
+```
+curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" localhost:8087/places
+```
+→ `200` (관리자). 토큰 없이 같은 요청 → `401`
+```
+curl -s -o /dev/null -w "%{http_code}\n" -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"regionIds":[1]}' localhost:8087/members/my/regions
+```
+→ `404` (활동 지역 API 삭제)
+
+### 23-3. 사이트 확인 (브라우저, 배포 전에 열어 둔 화면은 새로고침)
+1. 탭 제목·로고 UNIV3. 넓은 화면은 위쪽 메뉴(홈·시간표·게시판·과팅·학팅·마이페이지), 휴대폰 폭은 아래 고정 탭. 관리자만 "관리자" 탭
+2. 홈: UNIV3 소개 + 게시판 바로가기 + 준비 중 목록. 시간표·과팅·학팅 탭은 "준비 중"
+3. 게시판: 비어 있음(기존 테스트 글 삭제). 장소 선택 없이 글 쓰기·수정·삭제. 글 상세에 데이트 신청 버튼 없음
+4. 마이페이지(`/mypage`, `/settings`로 들어가도 이동): 내 프로필·내 게시글 탭만, 지역·원하는 데이트 카드 없음, 탈퇴 안내 "작성한 글과 댓글이 모두 삭제돼요"
+5. `/places` → 홈으로 이동
+6. 새 계정 가입: 생년월일 안내 "만 14세 이상", 온보딩은 생년월일·성별까지만. 인증 메일 제목 `[UNIV3] 회원가입 이메일 인증 코드`
+7. 관리자: 회원 관리, AI 장소 추출(확정 → "장소 관리에서 보기"), 장소 관리(지역 드롭다운에 "부산 전체" 등 비수도권), 본인확인, 사진 변경, 취향 태그
+
+### 23-4. 나이 기준 변경 후 정지 회원 확인 (만 19세 → 만 14세)
+LOV3 때 만 19세 미만으로 자동 정지(`UNDER_AGE`)된 회원 중 **만 14~18세는 UNIV3 기준으로는 가입 가능한 나이**다. 운영 회원은 테스트 계정뿐이라, **조회 결과를 사용자에게 보여주고 해제할지 물어본 뒤** 진행한다.
+
+조회:
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT member_no, id, name, birth_date, TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) AS age, status, status_reason FROM member WHERE status = \"SUSPENDED\" AND status_reason = \"UNDER_AGE\";"'
+```
+- `age`가 14~18인 줄이 있으면 → 사용자에게 "해제할까요?" 확인
+- `age`가 13 이하면 그대로 정지 (UNIV3에서도 가입 불가)
+- 결과가 없으면 할 일 없음
+
+해제 방법 1 (권장): 관리자 페이지 → 회원 관리 → 그 회원 "해제" (서버가 만 14세 이상인지 다시 확인)
+
+해제 방법 2 (SQL, 여러 명을 한 번에. `<번호들>`은 위 조회의 `member_no`, 예: `12,15`):
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "UPDATE member SET status = \"ACTIVE\", status_reason = NULL WHERE member_no IN (<번호들>) AND status = \"SUSPENDED\" AND status_reason = \"UNDER_AGE\" AND TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) BETWEEN 14 AND 18; SELECT ROW_COUNT() AS released;"'
+```
+→ `released`가 해제한 사람 수. 조건에 나이(14~18)와 정지 사유가 같이 걸려 있어 다른 회원은 바뀌지 않음
+- 정지 상태로 이미 **탈퇴**한 회원은 이메일 해시가 가입 차단 목록(`blocked_email`)에 남아 같은 이메일로 다시 가입할 수 없음. 필요하면 별도로 확인 (지금은 테스트 계정뿐이라 해당 없음으로 봄)
+
+### 23-5. 되돌리기 (U1 배포가 잘못됐을 때)
+V19~V22가 적용된 DB에서는 옛 코드가 Flyway 검증("로컬에 없는 마이그레이션")에서 실패하므로 **DB를 먼저 덤프로 되돌리고**, 그다음 코드를 되돌린다.
+1. 백엔드 멈추기 (복원 중에 쓰기가 없게):
+```
+docker stop backend
+```
+2. 전체 덤프 복원 (`$BK`는 23-1의 폴더. 덤프에 표마다 `DROP TABLE IF EXISTS`가 들어 있어 삭제된 표·컬럼·게시글과 `flyway_schema_history`가 배포 전으로 돌아감):
+```
+gunzip < $BK/jpa-full-pre-univ3.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa'
+```
+3. 확인: `counts.txt`와 같은 행 수인지 (23-1의 행 수 명령을 다시 실행)
+4. 코드: 작업 브랜치에서 U1 커밋들을 `git revert`로 되돌린 커밋을 만들어 main에 올림 (강제 푸시 안 함) → GitHub Actions가 예전 코드로 배포. 태그 `lov3-final-before-univ3`와 같은 내용인지 `git diff lov3-final-before-univ3`로 확인
+5. 배포가 끝나면 `docker logs backend`에서 `Started` 확인 (백엔드는 배포 때 다시 뜸)
+
