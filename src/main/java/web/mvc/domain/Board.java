@@ -8,11 +8,23 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "board")
 @Getter @Setter @NoArgsConstructor
 public class Board {
+
+    // 게시판 종류 (U3). 전체 게시판은 자유만
+    public static final String TYPE_FREE = "FREE";
+    public static final String TYPE_SECRET = "SECRET";                 // 비밀: 항상 익명
+    public static final String TYPE_INFO = "INFO";
+    public static final String TYPE_MEETING_REVIEW = "MEETING_REVIEW"; // 과팅 후기
+    public static final List<String> SCHOOL_TYPES = List.of(TYPE_FREE, TYPE_SECRET, TYPE_INFO, TYPE_MEETING_REVIEW);
+
+    public static final String STATUS_ACTIVE = "ACTIVE";
+    public static final String STATUS_HIDDEN = "HIDDEN";     // 신고 자동 숨김 (U3-4)
+    public static final String STATUS_DELETED = "DELETED";   // 본인·관리자 삭제, 30일 뒤 완전 삭제
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -33,7 +45,22 @@ public class Board {
     @JoinColumn(name = "member_no", nullable = false)
     private Member member;
 
-    // 장소 연결은 UNIV3 U1에서 끊음 (place_id 컬럼은 NULL 허용으로 남기고 U3에서 게시판 종류·학교로 바꿀 때 삭제)
+    @Column(name = "board_type", nullable = false, length = 20)
+    private String boardType = TYPE_FREE;
+
+    // 우리 학교 게시판이면 학교, null이면 전체 게시판. 작성자가 학교를 바꿔도 글은 원래 학교에 남음
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "school_id")
+    private School school;
+
+    @Column(name = "anonymous", nullable = false)
+    private boolean anonymous;
+
+    @Column(name = "status", nullable = false, length = 20)
+    private String status = STATUS_ACTIVE;
+
+    @Column(name = "delete_date")
+    private LocalDateTime deleteDate;
 
     @CreationTimestamp
     @Column(name = "reg_date", updatable = false)

@@ -8,19 +8,21 @@ import java.util.List;
 
 public interface BoardService {
 
-    // admin: 보는 사람이 관리자면 이용 정지 회원의 글도 보여줌 (그 외에는 숨김)
-    Page<BoardResDto> getAllBoards(int page, int size, boolean loggedIn, boolean admin);
+    // scope: SCHOOL / ALL, boardType: FREE / SECRET / INFO / MEETING_REVIEW, schoolId: 관리자가 학교 게시판을 볼 때만
+    Page<BoardResDto> getBoards(String scope, String boardType, Long schoolId, int page, int size, Long viewerNo);
 
-    BoardResDto getBoard(Long boardId, boolean loggedIn, boolean admin);
+    BoardResDto getBoard(Long boardId, Long viewerNo);
 
     List<BoardResDto> getMyBoards(Long memberNo);
 
-    List<BoardResDto> searchBoards(String keyword, boolean loggedIn, boolean admin);
-
+    List<BoardResDto> searchBoards(String keyword, String scope, String boardType, Long schoolId, Long viewerNo);
 
     BoardResDto addBoard(BoardReqDto boardReqDto, Long memberNo);
 
     BoardResDto updateBoard(Long boardId, BoardReqDto boardReqDto, Long memberNo);
 
     void deleteBoard(Long boardId, Long memberNo, String role);
+
+    // 삭제한 지 30일 지난 글 완전 삭제 → 지운 수
+    int purgeDeleted();
 }

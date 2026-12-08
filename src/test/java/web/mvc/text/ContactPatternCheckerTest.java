@@ -67,4 +67,33 @@ class ContactPatternCheckerTest {
     void 거부_메시지_형식() {
         assertThat(ContactPatternChecker.rejectMessage("카톡 abc123")).isEqualTo("연락처로 보이는 부분이 있어요: '카톡 abc123'");
     }
+
+    // ---------- 커뮤니티 모드 (게시판, U3) ----------
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "오픈채팅 https://open.kakao.com/o/abcd 들어오세요", "open.kakao.com/o/abcd", "텔레그램 t.me/abc_12",
+            "인스타 계정 instagram.com/abc_12", "https://www.instagram.com/abc.def/", "디코 discord.gg/xyz12",
+            "discord.com/invite/abc", "line.me/ti/p/abc", "linktr.ee/abc", "wa.me/821012345678",
+            "010-1234-5678로 연락", "메일 abc@naver.com", "카톡 abc123", "카톡: abcd", "@abc_12 dm 주세요"
+    })
+    void 커뮤니티_모드도_개인_연락처와_연락_수단_링크는_막는다(String text) {
+        assertThat(checker.findContact(text, ContactPatternChecker.Mode.COMMUNITY)).isPresent();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "기사 https://news.naver.com/article/123 참고", "학교 공지 https://www.shingu.ac.kr/notice/1",
+            "인스타 게시물 https://www.instagram.com/p/AbC123/", "릴스 instagram.com/reel/xyz", "유튜브 https://youtu.be/abc",
+            "블로그 blog.naver.com/abc/123", "인스타 감성 카페 추천", "카톡은 잘 안 봐요", "notion.so/abc"
+    })
+    void 커뮤니티_모드는_일반_링크를_허용한다(String text) {
+        assertThat(checker.findContact(text, ContactPatternChecker.Mode.COMMUNITY)).isEmpty();
+    }
+
+    @Test
+    void 엄격_모드는_일반_링크도_막는다() {
+        assertThat(checker.findContact("기사 https://news.naver.com/article/123")).contains("https://news.naver.com/article/123");
+        assertThat(checker.findContact("https://www.instagram.com/p/AbC123/", ContactPatternChecker.Mode.STRICT)).isPresent();
+    }
 }

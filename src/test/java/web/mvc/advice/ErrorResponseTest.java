@@ -20,7 +20,6 @@ import web.mvc.service.S3FileService;
 
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -64,7 +63,7 @@ class ErrorResponseTest {
 
     @Test
     void 도메인_예외는_예외의_상태코드와_메시지() throws Exception {
-        given(boardService.getBoard(anyLong(), anyBoolean(), anyBoolean())).willThrow(new BoardException("글번호 없음"));
+        given(boardService.getBoard(anyLong(), anyLong())).willThrow(new BoardException("글번호 없음"));
 
         mockMvc.perform(get("/boards/999").header("Authorization", bearer(60_000)))
                 .andExpect(status().isBadRequest())
@@ -132,7 +131,7 @@ class ErrorResponseTest {
 
     @Test
     void 예상하지_못한_예외는_500이고_내부_내용을_숨긴다() throws Exception {
-        given(boardService.getBoard(anyLong(), anyBoolean(), anyBoolean())).willThrow(new IllegalStateException("DB 내부 정보"));
+        given(boardService.getBoard(anyLong(), anyLong())).willThrow(new IllegalStateException("DB 내부 정보"));
 
         mockMvc.perform(get("/boards/1").header("Authorization", bearer(60_000)))
                 .andExpect(status().isInternalServerError())

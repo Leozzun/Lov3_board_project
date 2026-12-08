@@ -9,112 +9,243 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.Board;
 import web.mvc.domain.Member;
+import web.mvc.domain.School;
 import web.mvc.dto.board.BoardReqDto;
 import web.mvc.dto.board.BoardResDto;
 import web.mvc.exception.BoardException;
 import web.mvc.exception.MemberException;
 import web.mvc.repository.BoardRepository;
 import web.mvc.repository.MemberRepository;
+import web.mvc.repository.SchoolRepository;
 import web.mvc.service.BoardService;
 import web.mvc.service.S3FileService;
 import web.mvc.service.SchoolVerificationService;
+import web.mvc.text.ContactPatternChecker;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
+/**
+ * 게시판 (UNIV3 U3, SPEC 8장)
+ * - 우리 학교 게시판(자유·비밀·정보·과팅 후기): 같은 학교 인증 회원만 읽기·쓰기 (관리자는 schoolId로 읽기)
+ * - 전체 게시판(자유): 로그인 회원 읽기, 학교 인증 회원 쓰기
+ * - 비밀 게시판은 항상 익명, 나머지는 글마다 익명 선택. 익명 글은 작성자 정보를 응답에 넣지 않음
+ * - 삭제는 상태만 DELETED (30일 뒤 BoardPurgeScheduler가 완전 삭제, 신고 처리·익명 작성자 확인용). 탈퇴는 바로 완전 삭제
+ * - 학교를 바꾸면 이전 학교 글은 그 학교에 남고, 작성자는 보기·삭제만 가능
+ * - 글 내용은 연락처 검사 커뮤니티 모드 (개인 연락처·연락 수단 링크만 차단, 일반 링크 허용)
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class BoardServiceImpl implements BoardService {
 
+    static final int DELETED_KEEP_DAYS = 30;
+    private static final int TITLE_MAX = 100;
+    private static final int CONTENT_MAX = 2000;
+    private static final int SEARCH_MAX = 50;
+    private static final String SCOPE_SCHOOL = "SCHOOL";
+    private static final String SCOPE_ALL = "ALL";
+
     private final MemberRepository memberRepository;
 
     private final BoardRepository boardRepository;
+
+    private final SchoolRepository schoolRepository;
 
     private final S3FileService s3FileService;
 
     private final SchoolVerificationService schoolVerificationService;
 
+    private final ContactPatternChecker contactPatternChecker;
+
+    private final Clock clock;
+
     @Override
-    public Page<BoardResDto> getAllBoards(int page, int size, boolean loggedIn, boolean admin) {
-
-        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "boardId"));
-
-        return boardRepository.findAllWithMember(admin, pageable).map(b -> toResDto(b, loggedIn));
+    @Transactional(readOnly = true)
+    public Page<BoardResDto> getBoards(String scope, String boardType, Long schoolId, int page, int size, Long viewerNo) {
+        Member viewer = member(viewerNo);
+        String type = boardType(scope, boardType);
+        Long listSchoolId = listSchoolId(scope, schoolId, viewer);
+        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50), Sort.by(Sort.Direction.DESC, "boardId"));
+        return boardRepository.findList(listSchoolId, type, isAdmin(viewer), pageable).map(b -> toResDto(b, viewerNo));
     }
 
     @Override
-    public BoardResDto getBoard(Long boardId, boolean loggedIn, boolean admin) {
-
-        // 없는 글과 정지 회원의 글은 똑같이 404 (숨긴 글이 있다는 것을 알리지 않음)
-        Board board = boardRepository.findById(boardId)
-                .filter(b -> admin || !Member.STATUS_SUSPENDED.equals(b.getMember().getStatus()))
-                .orElseThrow(() -> new BoardException("글번호 없음", HttpStatus.NOT_FOUND));
+    public BoardResDto getBoard(Long boardId, Long viewerNo) {
+        Member viewer = member(viewerNo);
+        Board board = readable(boardId, viewer);
 
         board.setViewCount(board.getViewCount() + 1);
 
-        return toResDto(board, loggedIn);
+        return toResDto(board, viewerNo);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<BoardResDto> getMyBoards(Long memberNo) {
-        return boardRepository.findByMember_MemberNoOrderByBoardIdDesc(memberNo).stream().map(b -> toResDto(b, true)).toList();
+        return boardRepository.findByMember_MemberNoAndStatusNotOrderByBoardIdDesc(memberNo, Board.STATUS_DELETED).stream()
+                .map(b -> toResDto(b, memberNo)).toList();
     }
 
     @Override
-    public List<BoardResDto> searchBoards(String keyword, boolean loggedIn, boolean admin) {
-
-        return boardRepository.searchByKeyword(keyword, admin).stream().map(b -> toResDto(b, loggedIn)).toList();
+    @Transactional(readOnly = true)
+    public List<BoardResDto> searchBoards(String keyword, String scope, String boardType, Long schoolId, Long viewerNo) {
+        Member viewer = member(viewerNo);
+        String type = boardType(scope, boardType);
+        Long listSchoolId = listSchoolId(scope, schoolId, viewer);
+        String word = keyword == null ? "" : keyword.strip();
+        if (word.isEmpty()) return List.of();
+        return boardRepository.search(listSchoolId, type, word, isAdmin(viewer), PageRequest.of(0, SEARCH_MAX)).stream()
+                .map(b -> toResDto(b, viewerNo)).toList();
     }
 
     @Override
-    public BoardResDto addBoard(BoardReqDto boardReqDto, Long memberNo) {
+    public BoardResDto addBoard(BoardReqDto dto, Long memberNo) {
 
-        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원 번호 없음"));
+        Member member = member(memberNo);
         schoolVerificationService.requireSchoolVerified(member);      // 글쓰기는 학교 인증 후 (관리자 예외, U2)
 
-        Board board = new Board();
+        String scope = scope(dto.getScope());
+        String type = boardType(scope, dto.getBoardType());
+        School school = null;
+        if (SCOPE_SCHOOL.equals(scope)) {
+            if (member.getSchool() == null) {
+                throw new BoardException("우리 학교 게시판은 학교 인증 회원만 쓸 수 있어요.", HttpStatus.FORBIDDEN);
+            }
+            school = member.getSchool();
+        }
 
-        board.setTitle(boardReqDto.getTitle());
-        board.setContent(boardReqDto.getContent());
+        Board board = new Board();
+        board.setTitle(checkText(dto.getTitle(), TITLE_MAX, "제목"));
+        board.setContent(checkText(dto.getContent(), CONTENT_MAX, "내용"));
+        board.setBoardType(type);
+        board.setSchool(school);
+        board.setAnonymous(Board.TYPE_SECRET.equals(type) || Boolean.TRUE.equals(dto.getAnonymous()));
         board.setMember(member);
 
-        Board saved =  boardRepository.save(board);
-
-        return toResDto(saved, true);
+        return toResDto(boardRepository.save(board), memberNo);
     }
 
     @Override
-    public BoardResDto updateBoard(Long boardId, BoardReqDto boardReqDto, Long memberNo) {
+    public BoardResDto updateBoard(Long boardId, BoardReqDto dto, Long memberNo) {
 
-        Board board = boardRepository.findById(boardId).orElseThrow(() -> new BoardException("보드 없음"));
+        Board board = boardRepository.findById(boardId)
+                .filter(b -> !Board.STATUS_DELETED.equals(b.getStatus()))
+                .orElseThrow(() -> new BoardException("글번호 없음", HttpStatus.NOT_FOUND));
 
-        if(!board.getMember().getMemberNo().equals(memberNo)) {
+        if (!board.getMember().getMemberNo().equals(memberNo)) {
             throw new BoardException("본인 게시글만 수정 가능");
         }
         schoolVerificationService.requireSchoolVerified(board.getMember());   // 수정도 학교 인증 후 (U2)
+        if (board.getSchool() != null && !sameSchool(board.getSchool(), board.getMember().getSchool())) {
+            throw new BoardException("이전 학교 게시판 글은 삭제만 할 수 있어요.", HttpStatus.FORBIDDEN);
+        }
 
-        board.setTitle(boardReqDto.getTitle());
-        board.setContent(boardReqDto.getContent());
+        board.setTitle(checkText(dto.getTitle(), TITLE_MAX, "제목"));
+        board.setContent(checkText(dto.getContent(), CONTENT_MAX, "내용"));
+        // 익명 여부는 비밀 게시판이 아니면 바꿀 수 있음 (보내지 않으면 그대로)
+        if (dto.getAnonymous() != null && !Board.TYPE_SECRET.equals(board.getBoardType())) {
+            board.setAnonymous(dto.getAnonymous());
+        }
 
-        return toResDto(board, true);
+        return toResDto(board, memberNo);
     }
 
     @Override
     public void deleteBoard(Long boardId, Long memberNo, String role) {
 
-        Board board = boardRepository.findById(boardId).orElseThrow(() -> new BoardException("글번호 없음"));
+        Board board = boardRepository.findById(boardId)
+                .filter(b -> !Board.STATUS_DELETED.equals(b.getStatus()))
+                .orElseThrow(() -> new BoardException("글번호 없음", HttpStatus.NOT_FOUND));
 
-        if(board.getMember().getMemberNo().equals(memberNo) || "ROLE_ADMIN".equals(role)) {
-            boardRepository.delete(board);
-        } else {
+        if (!board.getMember().getMemberNo().equals(memberNo) && !"ROLE_ADMIN".equals(role)) {
             throw new BoardException("권한 없음");
         }
+        // 바로 지우지 않고 30일 보관 (신고 처리·익명 작성자 확인용), 화면에서는 바로 사라짐
+        board.setStatus(Board.STATUS_DELETED);
+        board.setDeleteDate(LocalDateTime.now(clock));
     }
 
-    // 게시글 응답 DTO 생성 (사진 키 → 서명 URL). 비로그인이면 작성자 사진은 내려주지 않으므로 URL도 만들지 않음
-    private BoardResDto toResDto(Board board, boolean loggedIn) {
-        List<String> writerPhotoUrls = loggedIn ? photoUrls(board.getMember()) : List.of();
-        return new BoardResDto(board, loggedIn, writerPhotoUrls);
+    @Override
+    public int purgeDeleted() {
+        return boardRepository.purgeDeletedBefore(LocalDateTime.now(clock).minusDays(DELETED_KEEP_DAYS));
+    }
+
+    // 읽을 수 있는 글: 보이는 상태, 정지 회원 글 아님(관리자 제외), 학교 게시판이면 같은 학교·작성자 본인·관리자
+    private Board readable(Long boardId, Member viewer) {
+        boolean admin = isAdmin(viewer);
+        Board board = boardRepository.findById(boardId)
+                .filter(b -> Board.STATUS_ACTIVE.equals(b.getStatus()) || (admin && Board.STATUS_HIDDEN.equals(b.getStatus())))
+                .filter(b -> admin || !Member.STATUS_SUSPENDED.equals(b.getMember().getStatus()))
+                .orElseThrow(() -> new BoardException("글번호 없음", HttpStatus.NOT_FOUND));    // 없는 글·숨긴 글은 똑같이 404
+        boolean mine = board.getMember().getMemberNo().equals(viewer.getMemberNo());
+        if (board.getSchool() != null && !admin && !mine && !sameSchool(board.getSchool(), viewer.getSchool())) {
+            throw new BoardException("같은 학교 회원만 볼 수 있어요.", HttpStatus.FORBIDDEN);
+        }
+        return board;
+    }
+
+    // 목록·검색의 학교: 전체면 null, 우리 학교면 내 학교 (관리자는 schoolId 필수)
+    private Long listSchoolId(String scope, Long schoolId, Member viewer) {
+        if (!SCOPE_SCHOOL.equals(scope(scope))) return null;
+        if (isAdmin(viewer)) {
+            if (schoolId == null || !schoolRepository.existsById(schoolId)) {
+                throw new BoardException("학교를 골라 주세요.");
+            }
+            return schoolId;
+        }
+        if (viewer.getSchool() == null) {
+            throw new BoardException("학교 인증을 하면 우리 학교 게시판을 볼 수 있어요.", HttpStatus.FORBIDDEN);
+        }
+        return viewer.getSchool().getSchoolId();
+    }
+
+    private String scope(String value) {
+        if (value == null || value.isBlank()) return SCOPE_ALL;
+        String s = value.strip().toUpperCase(Locale.ROOT);
+        if (!SCOPE_SCHOOL.equals(s) && !SCOPE_ALL.equals(s)) throw new BoardException("게시판이 올바르지 않아요.");
+        return s;
+    }
+
+    // 게시판 종류: 기본 자유, 전체 게시판은 자유만
+    private String boardType(String scope, String value) {
+        String type = value == null || value.isBlank() ? Board.TYPE_FREE : value.strip().toUpperCase(Locale.ROOT);
+        if (!Board.SCHOOL_TYPES.contains(type)) throw new BoardException("게시판 종류가 올바르지 않아요.");
+        if (SCOPE_ALL.equals(scope(scope)) && !Board.TYPE_FREE.equals(type)) {
+            throw new BoardException("전체 게시판은 자유 게시판만 있어요.");
+        }
+        return type;
+    }
+
+    // 길이 + 연락처 검사(커뮤니티 모드)
+    private String checkText(String value, int max, String label) {
+        String text = value == null ? "" : value.strip();
+        if (text.isEmpty()) throw new BoardException(label + "을(를) 입력해 주세요.");
+        if (text.codePointCount(0, text.length()) > max) throw new BoardException(label + "은(는) " + max + "자 이하로 입력해 주세요.");
+        contactPatternChecker.findContact(text, ContactPatternChecker.Mode.COMMUNITY).ifPresent(found -> {
+            throw new BoardException(ContactPatternChecker.rejectMessage(found));
+        });
+        return text;
+    }
+
+    private boolean sameSchool(School a, School b) {
+        return a != null && b != null && a.getSchoolId().equals(b.getSchoolId());
+    }
+
+    private boolean isAdmin(Member member) {
+        return "ROLE_ADMIN".equals(member.getRole());
+    }
+
+    private Member member(Long memberNo) {
+        return memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원 번호 없음"));
+    }
+
+    // 게시글 응답 DTO 생성 (사진 키 → 서명 URL). 익명 글은 작성자 정보를 넣지 않으므로 URL도 만들지 않음
+    private BoardResDto toResDto(Board board, Long viewerNo) {
+        List<String> writerPhotoUrls = board.isAnonymous() ? List.of() : photoUrls(board.getMember());
+        return new BoardResDto(board, true, writerPhotoUrls, viewerNo);
     }
 
     private List<String> photoUrls(Member member) {
