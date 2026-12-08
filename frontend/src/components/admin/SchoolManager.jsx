@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import { adminGetSchools, adminAddSchool, adminUpdateSchool, adminAddSchoolDomain, adminDeleteSchoolDomain, getRegions } from '../../api/axios'
+import {
+  adminGetSchools, adminAddSchool, adminUpdateSchool, adminAddSchoolDomain, adminDeleteSchoolDomain, getRegions,
+  adminGetSchoolRequests, adminLinkSchoolRequest, adminCreateSchoolFromRequest, adminIgnoreSchoolRequest,
+} from '../../api/axios'
 import { sidoShortName, regionOptionLabel } from '../../utils/regionLabel'
 
 // 관리자: 학교 추가·이름/지역 수정·사용 안 함, 학교 메일 도메인 추가·삭제 (U2)
@@ -11,9 +14,12 @@ export default function SchoolManager({ showToast }) {
   const [editing, setEditing] = useState(null)          // { schoolId, schoolName, regionId }
   const [domainForms, setDomainForms] = useState({})    // schoolId → { domain, includeSubdomains }
   const [busy, setBusy] = useState(false)
+  const [requests, setRequests] = useState([])          // 우리 학교 추가 요청 (처리 전, 도메인별)
+  const [handling, setHandling] = useState(null)        // { domain, mode: 'link'|'create', schoolId, schoolName, regionId, includeSubdomains }
 
   useEffect(() => {
     adminGetSchools().then(r => setSchools(r.data))
+    adminGetSchoolRequests().then(r => setRequests(r.data)).catch(() => {})
     getRegions().then(r => setRegions(r.data))
   }, [])
 
@@ -82,6 +88,29 @@ export default function SchoolManager({ showToast }) {
     run(async () => replace((await adminDeleteSchoolDomain(school.schoolId, d.domainId)).data), '도메인을 삭제했습니다')
   }
 
+  // 추가 요청 처리: 끝나면 목록에서 빼고 학교 목록 갱신
+  const doneRequest = (domain) => setRequests(r => r.filter(x => x.domain !== domain))
+
+  const handleRequestSubmit = (e) => {
+    e.preventDefault()
+    const h = handling
+    run(async () => {
+      if (h.mode === 'link') {
+        replace((await adminLinkSchoolRequest({ domain: h.domain, schoolId: Number(h.schoolId), includeSubdomains: h.includeSubdomains })).data)
+      } else {
+        const res = await adminCreateSchoolFromRequest({ domain: h.domain, schoolName: h.schoolName, regionId: Number(h.regionId), includeSubdomains: h.includeSubdomains })
+        setSchools(s => [...s, res.data].sort((a, b) => a.schoolName.localeCompare(b.schoolName)))
+      }
+      doneRequest(h.domain)
+      setHandling(null)
+    }, h.mode === 'link' ? '기존 학교에 도메인을 연결했습니다' : '새 학교로 추가했습니다')
+  }
+
+  const handleIgnore = (domain) => {
+    if (!window.confirm(`'${domain}' 요청을 무시할까요? 목록에서 빠져요.`)) return
+    run(async () => { await adminIgnoreSchoolRequest(domain); doneRequest(domain) }, '요청을 무시했습니다')
+  }
+
   const small = { fontSize: '11px', padding: '6px 10px' }
 
   return (
@@ -92,6 +121,53 @@ export default function SchoolManager({ showToast }) {
         "하위 도메인 포함"을 켜면 <code>mail.학교.ac.kr</code> 같은 하위 도메인도 인정해요.
         학교 메일 도메인은 학교 공식 안내로 확인한 뒤 넣어 주세요.
       </p>
+
+      {/* 우리 학교 추가 요청 */}
+      <div style={{ marginBottom: '40px', padding: '20px', background: '#f5f5f5' }}>
+        <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '4px' }}>추가 요청 {requests.length > 0 && <span style={{ color: '#c8102e' }}>{requests.length}</span>}</h3>
+        <p style={{ fontSize: '12px', color: '#5a5a5a', marginBottom: '12px' }}>
+          지원 안 하는 학교 메일로 인증하려던 회원이 보낸 요청이에요(도메인만, 같은 회원은 1번). 학교 공식 안내로 학생 메일 도메인인지 확인한 뒤 처리해 주세요.
+        </p>
+        {requests.length === 0 && <p style={{ fontSize: '13px', color: '#a0a0a0' }}>처리할 요청이 없어요.</p>}
+        {requests.map(r => (
+          <div key={r.domain} style={{ padding: '10px 0', borderTop: '1px solid #e0e0e0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '14px', fontWeight: 700 }}>@{r.domain}</span>
+              <span style={{ fontSize: '12px', color: '#5a5a5a' }}>요청 {r.requestCount}명</span>
+              <span style={{ fontSize: '12px', color: '#a0a0a0' }}>최근 {r.lastRequestDate?.slice(0, 16).replace('T', ' ')}</span>
+              <span style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
+                <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
+                  onClick={() => setHandling({ domain: r.domain, mode: 'link', schoolId: '', includeSubdomains: false })}>기존 학교에 연결</button>
+                <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
+                  onClick={() => setHandling({ domain: r.domain, mode: 'create', schoolName: '', regionId: '', includeSubdomains: false })}>새 학교로 추가</button>
+                <button type="button" className="btn btn-outline-dark" disabled={busy} style={small} onClick={() => handleIgnore(r.domain)}>무시</button>
+              </span>
+            </div>
+            {handling?.domain === r.domain && (
+              <form onSubmit={handleRequestSubmit} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', marginTop: '10px' }}>
+                {handling.mode === 'link' ? (
+                  <select value={handling.schoolId} onChange={e => setHandling(h => ({ ...h, schoolId: e.target.value }))} required aria-label="연결할 학교" style={{ flex: '1 1 200px', maxWidth: '320px' }}>
+                    <option value="">학교 선택</option>
+                    {schools.map(s => <option key={s.schoolId} value={s.schoolId}>{s.schoolName}{s.active ? '' : ' (사용 안 함)'}</option>)}
+                  </select>
+                ) : (
+                  <>
+                    <input value={handling.schoolName} onChange={e => setHandling(h => ({ ...h, schoolName: e.target.value }))}
+                      maxLength={50} placeholder="학교 이름" required aria-label="새 학교 이름" style={{ flex: '1 1 180px' }} />
+                    <div style={{ flex: '1 1 160px' }}>{regionSelect(handling.regionId, v => setHandling(h => ({ ...h, regionId: v })))}</div>
+                  </>
+                )}
+                <label style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <input type="checkbox" checked={handling.includeSubdomains} onChange={e => setHandling(h => ({ ...h, includeSubdomains: e.target.checked }))} />
+                  하위 도메인 포함
+                </label>
+                <button type="submit" className="btn btn-dark" disabled={busy} style={small}>{handling.mode === 'link' ? '연결' : '추가'}</button>
+                <button type="button" className="btn btn-outline-dark" onClick={() => setHandling(null)} style={small}>취소</button>
+              </form>
+            )}
+          </div>
+        ))}
+      </div>
 
       <form onSubmit={handleAdd} style={{ display: 'flex', gap: '8px', marginBottom: '32px', flexWrap: 'wrap', maxWidth: '640px' }}>
         <input value={newSchool.schoolName} onChange={e => setNewSchool(p => ({ ...p, schoolName: e.target.value }))}

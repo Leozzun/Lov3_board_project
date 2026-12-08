@@ -19,7 +19,8 @@ public class MemberPublicResDto {
     private String gender;
     private Integer age;           // 생년월일로 계산한 만 나이 (생년월일 입력 전이면 null)
     private String headline;       // 한 줄 메시지, 공개
-    private boolean verified;      // 본인확인 배지, 공개
+    private boolean verified;      // 배지 = 학교 인증 여부, 공개 (U2: 본인확인 배지에서 바뀜)
+    private String schoolName;     // 인증한 학교 이름 (배지 툴팁 "○○대학교 인증"). 익명 글(U3)은 작성자 정보 자체를 내보내지 않음
     private boolean withdrawn;     // 탈퇴한 회원이면 true (탈퇴 시 게시글은 삭제되므로 앞으로 만들 댓글 작성자 표시용)
 
     public MemberPublicResDto(Member member) {
@@ -29,6 +30,7 @@ public class MemberPublicResDto {
         this.gender = withdrawn ? null : member.getGender();
         this.age = withdrawn ? null : AgeUtil.age(member.getBirthDate());
         this.headline = withdrawn ? null : member.getHeadline();
-        this.verified = !withdrawn && member.getVerifiedDate() != null;
+        this.verified = !withdrawn && member.isSchoolVerified();
+        this.schoolName = verified ? member.getSchool().getSchoolName() : null;
     }
 }

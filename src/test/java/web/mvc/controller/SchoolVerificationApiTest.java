@@ -111,9 +111,9 @@ class SchoolVerificationApiTest {
     @Test
     void 지원_안_하는_학교_형식_오류_중복_메일은_거절() throws Exception {
         String bearer = testMembers.bearer("ROLE_USER");
-        sendCode(bearer, "u2t-a@gmail.com").andExpect(status().isBadRequest())
+        sendCode(bearer, "u2t-a@gmail.com").andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.message").value("아직 지원하지 않는 학교예요 (gmail.com). 학교 메일이 맞는지 확인해 주세요."));
-        sendCode(bearer, "u2t-a@x.g.shingu.ac.kr").andExpect(status().isBadRequest());           // 하위 도메인 (옵션 없음)
+        sendCode(bearer, "u2t-a@x.g.shingu.ac.kr").andExpect(status().isUnprocessableEntity());   // 하위 도메인 (옵션 없음)
         sendCode(bearer, "not-an-email").andExpect(status().isBadRequest());
 
         // 다른 계정이 이미 인증한 메일
@@ -212,5 +212,42 @@ class SchoolVerificationApiTest {
         json(put("/members/my"), bearer, Map.of("department", "  컴퓨터공학과 ")).andExpect(status().isOk()).andExpect(jsonPath("$.department").value("컴퓨터공학과"));
         json(put("/members/my"), bearer, Map.of("department", "카톡 abc_123")).andExpect(status().isBadRequest());
         json(put("/members/my"), bearer, Map.of("department", "가".repeat(31))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 지원_안_하는_학교는_추가_요청_도메인만_회원당_1번() throws Exception {
+        jdbcTemplate.update("DELETE FROM school_domain_request WHERE domain = 'u2req.ac.kr'");
+        Member me = testMembers.create("ROLE_USER");
+        String bearer = testMembers.bearer(me);
+        String domain = "u2req.ac.kr";
+        for (int i = 0; i < 2; i++) {
+            json(post("/members/my/school/requests"), bearer, Map.of("schoolEmail", "u2t-" + i + "@U2REQ.ac.kr")).andExpect(status().isOk());
+        }
+        json(post("/members/my/school/requests"), testMembers.bearer("ROLE_USER"), Map.of("schoolEmail", "u2t-x@u2req.ac.kr")).andExpect(status().isOk());
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM school_domain_request WHERE domain = ?", Integer.class, domain)).isEqualTo(2);
+        // 메일 원문은 어디에도 남지 않음
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM school_domain_request WHERE domain LIKE '%@%'", Integer.class)).isZero();
+
+        json(post("/members/my/school/requests"), bearer, Map.of("schoolEmail", "u2t-a@gmail.com")).andExpect(status().isBadRequest());
+        json(post("/members/my/school/requests"), bearer, Map.of("schoolEmail", "u2t-a@g.shingu.ac.kr")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("이미 인증할 수 있는 학교예요. 인증 코드를 받아 주세요."));
+        jdbcTemplate.update("DELETE FROM school_domain_request WHERE domain = ?", domain);
+    }
+
+    @Test
+    void 공개_프로필_배지는_학교_인증_여부와_학교_이름() throws Exception {
+        Member writer = testMembers.verifySchool(testMembers.create("ROLE_USER"), "신구대학교");
+        Long boardId = objectMapper.readTree(json(post("/boards"), testMembers.bearer(writer), Map.of("title", "u2-test-배지", "content", "c"))
+                .andReturn().getResponse().getContentAsString()).get("boardId").asLong();
+        mockMvc.perform(get("/boards/" + boardId).header("Authorization", testMembers.bearer("ROLE_USER")))
+                .andExpect(jsonPath("$.member.verified").value(true))
+                .andExpect(jsonPath("$.member.schoolName").value("신구대학교"));
+
+        Member admin = testMembers.create("ROLE_ADMIN");      // 학교 인증 없는 작성자 → 배지 없음
+        Long adminBoard = objectMapper.readTree(json(post("/boards"), testMembers.bearer(admin), Map.of("title", "u2-test-배지2", "content", "c"))
+                .andReturn().getResponse().getContentAsString()).get("boardId").asLong();
+        mockMvc.perform(get("/boards/" + adminBoard).header("Authorization", testMembers.bearer("ROLE_USER")))
+                .andExpect(jsonPath("$.member.verified").value(false))
+                .andExpect(jsonPath("$.member.schoolName").doesNotExist());
     }
 }

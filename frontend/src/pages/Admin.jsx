@@ -9,9 +9,10 @@ import VerificationReview from '../components/admin/VerificationReview'
 import PhotoChangeReview from '../components/admin/PhotoChangeReview'
 import TagManager from '../components/admin/TagManager'
 import SchoolManager from '../components/admin/SchoolManager'
+import { loadFeatures } from '../utils/features'
 
 /**
- * 관리자 탭. 기능을 추가하려면 여기에 한 줄: { key(URL ?tab=), label, Component, countKey(대기 건수 배지, 선택) }
+ * 관리자 탭. 기능을 추가하려면 여기에 한 줄: { key(URL ?tab=), label, Component, countKey(대기 건수 배지, 선택), feature(켜졌을 때만, 선택) }
  * - 첫 번째 탭이 기본 (?tab 없거나 모르는 값)
  * - 대기 건수는 페이지에 들어올 때 한 번 세고, 그 탭에서 처리하면 컴포넌트가 onCount로 다시 알려줌
  */
@@ -20,15 +21,15 @@ const TABS = [
   { key: 'schools', label: '학교 관리', Component: SchoolManager },
   { key: 'place-ai', label: 'AI 장소 추출', Component: PlaceExtractor },
   { key: 'places', label: '장소 관리', Component: PlaceManager },
-  { key: 'verifications', label: '본인확인 검수', Component: VerificationReview, countKey: 'verifications' },
-  { key: 'photo-reviews', label: '사진 변경 확인', Component: PhotoChangeReview, countKey: 'photoReviews' },
+  { key: 'verifications', label: '본인확인 검수', Component: VerificationReview, countKey: 'verifications', feature: 'identityVerification' },
+  { key: 'photo-reviews', label: '사진 변경 확인', Component: PhotoChangeReview, countKey: 'photoReviews', feature: 'identityVerification' },
   { key: 'tags', label: '취향 태그', Component: TagManager },
 ]
 
-// 탭 배지용 대기 건수
+// 탭 배지용 대기 건수 (feature: 그 기능이 켜졌을 때만 셈)
 const COUNT_LOADERS = {
-  verifications: adminGetVerifications,
-  photoReviews: adminGetPhotoReviews,
+  verifications: { load: adminGetVerifications, feature: 'identityVerification' },
+  photoReviews: { load: adminGetPhotoReviews, feature: 'identityVerification' },
 }
 
 export default function Admin() {
@@ -37,17 +38,22 @@ export default function Admin() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [toast, setToast] = useState('')
   const [counts, setCounts] = useState({})
+  const [features, setFeatures] = useState({})
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
-  const current = TABS.find(t => t.key === searchParams.get('tab')) || TABS[0]
+  const tabs = TABS.filter(t => !t.feature || features[t.feature])
+  const current = tabs.find(t => t.key === searchParams.get('tab')) || tabs[0]
 
   useEffect(() => {
     if (!isAdmin) { navigate('/'); return }
-    Object.entries(COUNT_LOADERS).forEach(([key, load]) =>
-      load().then(r => setCounts(c => ({ ...c, [key]: r.data.length }))).catch(() => {}))
+    loadFeatures().then(f => {
+      setFeatures(f)
+      Object.entries(COUNT_LOADERS).filter(([, c]) => !c.feature || f[c.feature]).forEach(([key, { load }]) =>
+        load().then(r => setCounts(c => ({ ...c, [key]: r.data.length }))).catch(() => {}))
+    })
   }, [isAdmin])
 
-  const selectTab = (key) => setSearchParams(key === TABS[0].key ? {} : { tab: key })
+  const selectTab = (key) => setSearchParams(key === tabs[0].key ? {} : { tab: key })
   const { Component } = current
 
   return (
@@ -70,7 +76,7 @@ export default function Admin() {
 
           {/* 탭 메뉴 (좁은 화면은 가로 스크롤) */}
           <nav role="tablist" aria-label="관리자 메뉴" style={{ display: 'flex', gap: '4px', overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'thin' }}>
-            {TABS.map(tab => {
+            {tabs.map(tab => {
               const active = tab.key === current.key
               const count = tab.countKey ? counts[tab.countKey] : 0
               return (

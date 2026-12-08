@@ -69,6 +69,10 @@ export const getMySchool          = () => api.get('/members/my/school')   // { s
 export const sendSchoolCode       = (schoolEmail) => api.post('/members/my/school/code', { schoolEmail })
 export const verifySchoolCode     = (schoolEmail, code) => api.post('/members/my/school/verify', { schoolEmail, code })
 export const verifyWithSignupEmail = () => api.post('/members/my/school/signup-email')   // 가입 이메일이 학교 메일일 때
+export const requestSchool        = (schoolEmail) => api.post('/members/my/school/requests', { schoolEmail })   // 우리 학교 추가 요청 (도메인만 기록)
+
+// 켜고 꺼진 기능 { identityVerification }
+export const getFeatures          = () => api.get('/features')
 
 // 활동 지역
 export const getRegions        = () => api.get('/regions')
@@ -89,6 +93,10 @@ export const adminAddSchool       = (data) => api.post('/admin/schools', data)  
 export const adminUpdateSchool    = (schoolId, data) => api.patch(`/admin/schools/${schoolId}`, data)   // 보낸 항목만 { schoolName, regionId, active }
 export const adminAddSchoolDomain = (schoolId, data) => api.post(`/admin/schools/${schoolId}/domains`, data)   // { domain, includeSubdomains }
 export const adminDeleteSchoolDomain = (schoolId, domainId) => api.delete(`/admin/schools/${schoolId}/domains/${domainId}`)
+export const adminGetSchoolRequests = () => api.get('/admin/schools/requests')                 // [{ domain, requestCount, lastRequestDate }]
+export const adminLinkSchoolRequest = (data) => api.post('/admin/schools/requests/link', data)     // { domain, schoolId, includeSubdomains }
+export const adminCreateSchoolFromRequest = (data) => api.post('/admin/schools/requests/create', data)   // { domain, schoolName, regionId, includeSubdomains }
+export const adminIgnoreSchoolRequest = (domain) => api.post('/admin/schools/requests/ignore', { domain })
 export const adminGetTags         = () => api.get('/admin/tags')
 export const adminAddTag          = (name) => api.post('/admin/tags', { name })
 export const adminUpdateTag       = (tagId, data) => api.patch(`/admin/tags/${tagId}`, data)   // { name } 또는 { active }

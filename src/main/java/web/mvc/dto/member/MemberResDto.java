@@ -27,7 +27,7 @@ public class MemberResDto {
     private String schoolName;
     private boolean schoolVerified;
     private String department;         // 학과 (선택)
-    private boolean verified;          // 본인확인 배지
+    private boolean verified;          // 본인확인(셀카) 승인 여부 (본인·관리자 응답. 화면 배지는 schoolVerified, feature.identity-verification)
     private LocalDateTime verifiedDate;
     private List<TagResDto> tags;  // 취향 태그 (숨긴 태그 제외)
     private String role;

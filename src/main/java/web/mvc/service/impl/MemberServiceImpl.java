@@ -20,6 +20,7 @@ import web.mvc.dto.member.MemberSignUpReqDto;
 import web.mvc.exception.MemberException;
 import web.mvc.repository.BoardRepository;
 import web.mvc.repository.EmailVerificationRepository;
+import web.mvc.repository.SchoolDomainRequestRepository;
 import web.mvc.repository.MemberAgreementRepository;
 import web.mvc.repository.MemberContactRepository;
 import web.mvc.repository.MemberPhotoRepository;
@@ -30,6 +31,7 @@ import web.mvc.repository.PlaceRepository;
 import web.mvc.service.BlockedEmailService;
 import web.mvc.service.EmailVerificationService;
 import web.mvc.service.IdentityVerificationService;
+import web.mvc.config.FeatureFlags;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
 import web.mvc.text.ContactPatternChecker;
@@ -84,6 +86,8 @@ public class MemberServiceImpl implements MemberService {
     private final MemberTasteTagRepository memberTasteTagRepository;
     private final MemberContactRepository memberContactRepository;
     private final IdentityVerificationService identityVerificationService;
+    private final FeatureFlags featureFlags;
+    private final SchoolDomainRequestRepository schoolDomainRequestRepository;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
@@ -331,7 +335,8 @@ public class MemberServiceImpl implements MemberService {
         // 대표 사진이 바뀌면 본인확인 처리 (검수 중 신청 취소, 승인 때 없던 사진이 대표면 관리자 확인 대기열, 배지는 유지)
         String oldMain = currentKeys.isEmpty() ? null : currentKeys.get(0);
         String newMain = finalKeys.isEmpty() ? null : finalKeys.get(0);
-        if (!Objects.equals(oldMain, newMain)) {
+        // 본인확인이 꺼져 있으면(FeatureFlags) 아무것도 안 함
+        if (!Objects.equals(oldMain, newMain) && featureFlags.identityVerification()) {
             identityVerificationService.onMainPhotoChanged(member, newMain);
         }
 
@@ -411,6 +416,7 @@ public class MemberServiceImpl implements MemberService {
             blockedEmailService.blockSchoolEmail(member.getSchoolEmailHash(), member.getStatusReason());
         }
         emailVerificationRepository.deleteByMemberNo(memberNo);
+        schoolDomainRequestRepository.deleteByMemberNo(memberNo);
         member.setSchool(null);
         member.setSchoolVerifiedDate(null);
         member.setSchoolEmailHash(null);

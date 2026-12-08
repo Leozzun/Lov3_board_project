@@ -12,6 +12,9 @@ public interface SchoolVerificationService {
 
     MySchoolResDto verify(Long memberNo, String schoolEmail, String code);
 
+    // 우리 학교 추가 요청 (지원 안 하는 학교 메일 도메인만 기록) → 안내 메시지
+    String requestSchool(Long memberNo, String schoolEmail);
+
     // 가입 이메일이 학교 메일이면 코드 없이 인증 (가입 때 이미 코드로 인증한 메일)
     MySchoolResDto verifyWithSignupEmail(Long memberNo);
 

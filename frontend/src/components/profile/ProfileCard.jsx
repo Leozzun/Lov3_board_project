@@ -49,7 +49,7 @@ export default function ProfileCard({ profile }) {
       <div style={{ textAlign: 'center', marginTop: '20px' }}>
         <h2 style={{ fontSize: '22px', fontWeight: '800', letterSpacing: '-0.5px' }}>
           {profile?.name}
-          {profile?.verified && <VerifiedBadge size={18} />}
+          {profile?.verified && <VerifiedBadge size={18} schoolName={profile.schoolName} />}
         </h2>
         {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
         {profile?.headline && <p style={{ fontSize: '14px', marginTop: '10px' }}>{profile.headline}</p>}

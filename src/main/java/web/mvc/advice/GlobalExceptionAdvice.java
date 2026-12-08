@@ -13,6 +13,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import web.mvc.dto.common.ErrorResDto;
 import web.mvc.ai.AiUnavailableException;
+import web.mvc.exception.FeatureDisabledException;
 import web.mvc.exception.BoardException;
 import web.mvc.exception.EmailVerificationException;
 import web.mvc.exception.FileException;
@@ -81,6 +82,13 @@ public class GlobalExceptionAdvice extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResDto> handleEmailVerificationException(EmailVerificationException e, HttpServletRequest request) {
 
         return ResponseEntity.status(e.getStatus()).body(new ErrorResDto(e.getStatus(), e.getMessage(), request));
+    }
+
+    // 꺼진 기능 (FeatureFlags) → 없는 주소와 같은 404
+    @ExceptionHandler(FeatureDisabledException.class)
+    public ResponseEntity<ErrorResDto> handleFeatureDisabledException(FeatureDisabledException e, HttpServletRequest request) {
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResDto(HttpStatus.NOT_FOUND, e.getMessage(), request));
     }
 
     // 처리하지 못한 모든 예외 → 500

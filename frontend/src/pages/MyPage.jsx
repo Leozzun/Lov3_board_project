@@ -12,6 +12,7 @@ import { genderLabel } from '../components/profile/ProfileCard'
 import VerifiedBadge from '../components/profile/VerifiedBadge'
 import VerificationCard from '../components/profile/VerificationCard'
 import SchoolCard from '../components/profile/SchoolCard'
+import { loadFeatures } from '../utils/features'
 
 const REVEAL_LABELS = { KAKAO: '카카오톡', INSTAGRAM: '인스타그램' }
 
@@ -169,9 +170,16 @@ function ProfileTab({ showToast, onLogout }) {
 
   useEffect(() => { getMyInfo().then(r => setInfo(r.data)) }, [])
   useEffect(() => { getMyContact().then(r => setContact(r.data)).catch(() => {}) }, [])
+  // 본인확인(셀카)은 기능이 켜져 있을 때만 (feature.identity-verification, U2부터 기본 꺼짐)
+  const [identityOn, setIdentityOn] = useState(false)
   const [verification, setVerification] = useState(null)
   const loadVerification = () => getMyVerification().then(r => setVerification(r.data)).catch(() => {})
-  useEffect(() => { loadVerification() }, [])
+  useEffect(() => {
+    loadFeatures().then(f => {
+      setIdentityOn(f.identityVerification)
+      if (f.identityVerification) loadVerification()
+    })
+  }, [])
 
   const startEdit = (card) => {
     setCardError('')
@@ -225,7 +233,7 @@ function ProfileTab({ showToast, onLogout }) {
   const handleSavePhotos = async (keys) => {
     const res = await saveMyPhotos(keys)
     setInfo(res.data)
-    loadVerification()   // 대표 사진이 바뀌면 배지·검수 중 신청이 바뀔 수 있음
+    if (identityOn) loadVerification()   // 대표 사진이 바뀌면 검수 중 신청이 바뀔 수 있음
   }
 
   // 대표 사진이 바뀔 때: 검수 중인 본인확인 신청이 취소되면 먼저 확인
@@ -262,7 +270,8 @@ function ProfileTab({ showToast, onLogout }) {
     headline: info.headline,
     photos: (info.photos || []).map(p => p.url),
     introduce: info.introduce,
-    verified: info.verified,
+    verified: info.schoolVerified,      // 배지 = 학교 인증 (U2)
+    schoolName: info.schoolName,
     tags: (info.tags || []).map(t => t.name),
   }
   const meta = [genderLabel(info.gender), info.age != null ? `${info.age}세` : null].filter(Boolean).join(' · ')
@@ -282,7 +291,7 @@ function ProfileTab({ showToast, onLogout }) {
           )}
         </div>
         <div>
-          <p style={{ fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>{info.name}{info.verified && <VerifiedBadge size={22} />}</p>
+          <p style={{ fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>{info.name}{info.schoolVerified && <VerifiedBadge size={22} schoolName={info.schoolName} />}</p>
           {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
           <button onClick={() => setPreviewOpen(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', marginTop: '16px' }}>
             프로필 미리보기
@@ -388,8 +397,10 @@ function ProfileTab({ showToast, onLogout }) {
           }
         />
 
-        <VerificationCard verification={verification} hasPhoto={(info.photos || []).length > 0}
-          onChange={setVerification} showToast={showToast} />
+        {identityOn && (
+          <VerificationCard verification={verification} hasPhoto={(info.photos || []).length > 0}
+            onChange={setVerification} showToast={showToast} />
+        )}
 
         <ProfileSection title="연락처" note="나만 볼 수 있어요 · 과팅·학팅 매칭이 확정되면, 공개 전에 한 번 더 확인해요"
           editing={editingCard === 'contact'} onEdit={() => startEdit('contact')}

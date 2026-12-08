@@ -15,6 +15,7 @@ import web.mvc.dto.contact.ContactResDto;
 import web.mvc.service.MemberContactService;
 import web.mvc.dto.verification.MyVerificationResDto;
 import web.mvc.service.IdentityVerificationService;
+import web.mvc.config.FeatureFlags;
 import org.springframework.web.multipart.MultipartFile;
 import web.mvc.dto.member.WithdrawReqDto;
 import web.mvc.dto.member.MemberReqDto;
@@ -31,6 +32,7 @@ public class MemberController {
     private final MemberService memberService;
     private final MemberContactService memberContactService;
     private final IdentityVerificationService identityVerificationService;
+    private final FeatureFlags featureFlags;
 
     @PostMapping
     public ResponseEntity<MemberResDto> signUp(@RequestBody MemberSignUpReqDto dto) {
@@ -80,15 +82,17 @@ public class MemberController {
     }
 
     // 온보딩: 활동 지역 (1~3개)
-    // 본인확인: 상태 조회, 신청(포즈 받기), 포즈 셀카 올리기
+    // 본인확인: 상태 조회, 신청(포즈 받기), 포즈 셀카 올리기 (feature.identity-verification=false면 404)
     @GetMapping("/my/verification")
     public ResponseEntity<MyVerificationResDto> getMyVerification(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        featureFlags.requireIdentityVerification();
 
         return ResponseEntity.ok(identityVerificationService.getMyVerification(memberDetails.getMember().getMemberNo()));
     }
 
     @PostMapping("/my/verification")
     public ResponseEntity<MyVerificationResDto> requestVerification(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        featureFlags.requireIdentityVerification();
 
         return ResponseEntity.ok(identityVerificationService.request(memberDetails.getMember().getMemberNo()));
     }
@@ -96,6 +100,7 @@ public class MemberController {
     @PostMapping("/my/verification/selfie")
     public ResponseEntity<MyVerificationResDto> submitSelfie(@AuthenticationPrincipal CustomMemberDetails memberDetails,
                                                              @RequestParam("file") MultipartFile file) {
+        featureFlags.requireIdentityVerification();
 
         return ResponseEntity.ok(identityVerificationService.submitSelfie(memberDetails.getMember().getMemberNo(), file));
     }

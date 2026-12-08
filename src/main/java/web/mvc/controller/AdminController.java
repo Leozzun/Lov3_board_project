@@ -18,6 +18,7 @@ import web.mvc.service.TasteTagService;
 import web.mvc.service.AiAdminService;
 import web.mvc.dto.ai.AiStatusResDto;
 import web.mvc.service.IdentityVerificationService;
+import web.mvc.config.FeatureFlags;
 import web.mvc.dto.verification.AdminPhotoReviewResDto;
 import web.mvc.dto.verification.AdminVerificationResDto;
 import web.mvc.dto.verification.RejectReqDto;
@@ -32,6 +33,8 @@ import web.mvc.service.AdminSchoolService;
 import web.mvc.dto.school.SchoolAdminResDto;
 import web.mvc.dto.school.SchoolDomainReqDto;
 import web.mvc.dto.school.SchoolReqDto;
+import web.mvc.dto.school.SchoolRequestHandleReqDto;
+import web.mvc.dto.school.SchoolRequestResDto;
 
 import java.util.List;
 
@@ -45,6 +48,7 @@ public class AdminController {
     private final TasteTagService tasteTagService;
     private final AiAdminService aiAdminService;
     private final IdentityVerificationService identityVerificationService;
+    private final FeatureFlags featureFlags;
     private final AdminPlaceService adminPlaceService;
     private final AdminSchoolService adminSchoolService;
 
@@ -82,6 +86,28 @@ public class AdminController {
         return ResponseEntity.ok(adminSchoolService.deleteDomain(schoolId, domainId));
     }
 
+    // 우리 학교 추가 요청: 목록(처리 전, 도메인별) / 기존 학교에 연결 / 새 학교로 추가 / 무시
+    @GetMapping("/schools/requests")
+    public ResponseEntity<List<SchoolRequestResDto>> getSchoolRequests() {
+        return ResponseEntity.ok(adminSchoolService.getRequests());
+    }
+
+    @PostMapping("/schools/requests/link")
+    public ResponseEntity<SchoolAdminResDto> linkSchoolRequest(@RequestBody SchoolRequestHandleReqDto dto) {
+        return ResponseEntity.ok(adminSchoolService.linkRequest(dto));
+    }
+
+    @PostMapping("/schools/requests/create")
+    public ResponseEntity<SchoolAdminResDto> createSchoolFromRequest(@RequestBody SchoolRequestHandleReqDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(adminSchoolService.createFromRequest(dto));
+    }
+
+    @PostMapping("/schools/requests/ignore")
+    public ResponseEntity<Void> ignoreSchoolRequest(@RequestBody SchoolRequestHandleReqDto dto) {
+        adminSchoolService.ignoreRequest(dto.getDomain());
+        return ResponseEntity.noContent().build();
+    }
+
     // ---------- AI 장소 추출·확정 (7단계) ----------
 
     // 글 → AI 추출 → Google 검색 → 신뢰도 (저장 없음)
@@ -112,11 +138,13 @@ public class AdminController {
 
     @GetMapping("/verifications")
     public ResponseEntity<List<AdminVerificationResDto>> getPendingVerifications() {
+        featureFlags.requireIdentityVerification();
         return ResponseEntity.ok(identityVerificationService.getPending());
     }
 
     @PostMapping("/verifications/{verificationId}/approve")
     public ResponseEntity<Void> approveVerification(@AuthenticationPrincipal CustomMemberDetails memberDetails, @PathVariable Long verificationId) {
+        featureFlags.requireIdentityVerification();
         identityVerificationService.approve(memberDetails.getMember().getMemberNo(), verificationId);
         return ResponseEntity.noContent().build();
     }
@@ -124,6 +152,7 @@ public class AdminController {
     @PostMapping("/verifications/{verificationId}/reject")
     public ResponseEntity<Void> rejectVerification(@AuthenticationPrincipal CustomMemberDetails memberDetails, @PathVariable Long verificationId,
                                                    @RequestBody RejectReqDto dto) {
+        featureFlags.requireIdentityVerification();
         identityVerificationService.reject(memberDetails.getMember().getMemberNo(), verificationId, dto.getReason());
         return ResponseEntity.noContent().build();
     }
@@ -132,11 +161,13 @@ public class AdminController {
 
     @GetMapping("/photo-reviews")
     public ResponseEntity<List<AdminPhotoReviewResDto>> getPendingPhotoReviews() {
+        featureFlags.requireIdentityVerification();
         return ResponseEntity.ok(identityVerificationService.getPendingPhotoReviews());
     }
 
     @PostMapping("/photo-reviews/{reviewId}/approve")
     public ResponseEntity<Void> approvePhotoChange(@AuthenticationPrincipal CustomMemberDetails memberDetails, @PathVariable Long reviewId) {
+        featureFlags.requireIdentityVerification();
         identityVerificationService.approvePhotoChange(memberDetails.getMember().getMemberNo(), reviewId);
         return ResponseEntity.noContent().build();
     }
@@ -144,6 +175,7 @@ public class AdminController {
     @PostMapping("/photo-reviews/{reviewId}/reject")
     public ResponseEntity<Void> rejectPhotoChange(@AuthenticationPrincipal CustomMemberDetails memberDetails, @PathVariable Long reviewId,
                                                   @RequestBody RejectReqDto dto) {
+        featureFlags.requireIdentityVerification();
         identityVerificationService.rejectPhotoChange(memberDetails.getMember().getMemberNo(), reviewId, dto.getReason());
         return ResponseEntity.noContent().build();
     }

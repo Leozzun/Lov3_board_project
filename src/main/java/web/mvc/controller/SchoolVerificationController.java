@@ -38,6 +38,12 @@ public class SchoolVerificationController {
         return ResponseEntity.ok(schoolVerificationService.verify(memberDetails.getMember().getMemberNo(), dto.getSchoolEmail(), dto.getCode()));
     }
 
+    // 우리 학교 추가 요청 (지원 안 하는 학교 메일일 때). 도메인만 기록
+    @PostMapping("/requests")
+    public ResponseEntity<Map<String, String>> requestSchool(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody SchoolEmailReqDto dto) {
+        return ResponseEntity.ok(Map.of("message", schoolVerificationService.requestSchool(memberDetails.getMember().getMemberNo(), dto.getSchoolEmail())));
+    }
+
     // 가입 이메일이 학교 메일이면 코드 없이 한 번에
     @PostMapping("/signup-email")
     public ResponseEntity<MySchoolResDto> verifyWithSignupEmail(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
