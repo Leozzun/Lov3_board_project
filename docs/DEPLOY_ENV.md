@@ -962,16 +962,107 @@ gunzip < $BK/jpa-full-pre-univ3.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PW
 - 23-3 사이트 항목 전부 정상
 - 23-4 `UNDER_AGE` 정지 회원 없음 → 할 일 없음
 
-## 24. U2 배포 (학교 인증, V23~V25) — 작성 중 (U2-3에서 확인 항목 추가)
+## 24. U2 배포 (학교 인증, V23~V27) — 새 Secret `EMAIL_HASH_KEY` 필요
 
-### 24-0. 배포 전: Secret 먼저 → 머지
-**`EMAIL_HASH_KEY`가 없으면 운영 앱이 시작되지 않는다** (dev 고정 키여도 시작 실패). 반드시 Secret을 먼저 넣고 머지.
+학교 인증(학교·도메인, 학교 메일 코드 인증, 이메일 해시 HMAC), 수도권 학교 116곳, 우리 학교 추가 요청, 본인확인 끄기·학교 인증 배지를 운영에 반영한다.
+**`EMAIL_HASH_KEY` Secret이 없으면 운영 앱이 시작되지 않으므로 Secret을 먼저 넣고 머지한다.** EC2에서 root로, **한 줄씩**.
+
+### 24-0. 전체 순서
+| 순서 | 할 일 | 어디서 |
+|---|---|---|
+| 1 | `EMAIL_HASH_KEY` 만들기 → 비밀번호 관리자 저장 → GitHub Secret 등록 (24-1) | 로컬 터미널, GitHub |
+| 2 | 배포 전 백업 + 행 수 (24-2) | EC2 |
+| 3 | main 머지 → GitHub Actions 배포 | 사용자 요청 시 |
+| 4 | 배포 확인: 키 전달, V23~V27, 표·행 수, API (24-3) | EC2 |
+| 5 | 사이트 확인 (24-4) | 브라우저 |
+- 바뀌는 것: 표 3개 추가(`school`, `school_domain`, `school_domain_request`), `member`(학교·인증 시각·학교 메일 해시·학과)·`email_verification`(용도·회원 번호)·`blocked_email`(V25에서 비우고 HMAC 전용) 변경, 학교 116곳·도메인 44개
+- **배포 후 학교 인증 전 회원은 게시판 글쓰기·수정이 막힘**(관리자 예외, U2 결정 6). 읽기는 그대로
+- 본인확인(셀카)·사진 변경 확인은 꺼짐(`feature.identity-verification=false`). 데이터·S3 규칙은 그대로, 다시 켜는 법은 SPEC 5-0
+
+### 24-1. 배포 전: Secret 먼저 → 머지
 1. 키 만들기 (로컬 터미널, 화면에만 출력 — 파일·저장소·채팅에 남기지 않음):
 ```
 openssl rand -base64 32
 ```
 2. 나온 값을 **비밀번호 관리자에 먼저 저장** (키를 잃거나 바꾸면 저장된 학교 메일·차단 이메일 해시와 더 이상 맞지 않음 → 같은 학교 메일 중복 인증 방지·재가입 차단이 풀림)
 3. GitHub 저장소 → Settings → Secrets and variables → Actions → **New repository secret** → 이름 `EMAIL_HASH_KEY`, 값: 위 키
-4. 그다음 머지 (`deploy.yml`이 `.env`에 쓰고 compose가 컨테이너로 넘김)
-5. DB 백업 (V23은 표 2개 추가 + member·email_verification·blocked_email 변경, V25는 blocked_email을 비움 — 운영 0줄 확인됨)
+4. 그다음 머지 (`deploy.yml`이 `.env`에 쓰고 `docker-compose.yml`이 컨테이너로 넘김)
 
+### 24-2. 배포 전 백업
+```
+BK=~/backup/$(date +%Y%m%d-%H%M)-pre-u2 && mkdir -p $BK && echo $BK
+```
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa' | gzip > $BK/jpa-full-pre-u2.sql.gz
+```
+행 수 기록 (`blocked_email`은 V25에서 비워짐, 0줄이어야 함):
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM member) members, (SELECT COUNT(*) FROM blocked_email) blocked, (SELECT COUNT(*) FROM email_verification) email_codes, (SELECT COUNT(*) FROM board) boards;"' | tee $BK/counts.txt
+```
+→ `blocked`가 0이 아니면 **머지하지 말고 멈춤** (옛 SHA-256 차단 기록이 지워짐 → 사용자와 상의)
+```
+gunzip -t $BK/jpa-full-pre-u2.sql.gz && ls -lh $BK
+```
+- 파일 이름이 `jpa-full.sql.gz`가 아니라서 14-5 자동 정리 대상이 아님. U3 배포까지 지우지 않음
+
+### 24-3. 배포 후 확인
+키가 컨테이너에 들어갔는지 (값은 출력하지 않고 길이만):
+```
+docker exec backend sh -c 'printf "%s" "$EMAIL_HASH_KEY" | wc -c'
+```
+→ `44` (base64 32바이트). `0`이면 Secret 이름을 확인하고 다시 배포
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3|email.hash-key"
+```
+→ `"23 - school"`, `"24 - school seed"`, `"25 - blocked email hmac"`, `"26 - school domain request"`, `"27 - school capital area"` 다섯 줄 + `Started ...`. `email.hash-key` 오류가 보이면 키가 없거나 dev 고정 키 → 24-1 다시
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT active, COUNT(*) FROM school GROUP BY active; SELECT COUNT(*) domains FROM school_domain; SHOW COLUMNS FROM blocked_email LIKE \"hash_type\"; SHOW COLUMNS FROM member LIKE \"school%\"; SELECT COUNT(*) requests FROM school_domain_request;"'
+```
+→ `active 1` 39 / `active 0` 77, `domains` 44, `hash_type` 결과 비어 있음, `school_id`·`school_verified_date`·`school_email_hash` 세 줄, `requests` 0
+
+API (관리자 토큰은 19-1과 같은 방법, bash):
+```
+curl -s localhost:8087/features
+```
+→ `{"identityVerification":false}`
+```
+curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" localhost:8087/admin/verifications
+```
+→ `404` (본인확인 꺼짐)
+```
+curl -s -H "Authorization: Bearer $TOKEN" localhost:8087/admin/schools | grep -o '"schoolName"' | wc -l
+```
+→ `116`
+```
+curl -s -H "Authorization: Bearer $TOKEN" localhost:8087/members/my/school
+```
+→ `{"schoolId":null,...}` (관리자는 학교 인증 없음)
+
+### 24-4. 사이트 확인 (브라우저, 배포 전에 열어 둔 화면은 새로고침)
+1. 일반 테스트 계정으로 로그인 → 홈에 노란 "학교 인증하기" 띠, 게시판에 "+ 글 쓰기" 대신 인증 안내
+2. 마이페이지 → 내 프로필 첫 카드 "학교 인증". **본인확인 카드는 없음**. 이름 옆 체크 배지 없음(인증 전)
+3. 학교 메일로 코드 받기 → **실제 메일함에 `[UNIV3] 학교 인증 코드`**(운영은 SMTP 발송) → 코드 입력 → "○○대학교 ✓". 홈 띠 사라짐, 게시판 글쓰기 가능, 이름 옆 배지에 마우스를 올리면 "○○대학교 인증"
+4. 지원 안 하는 학교 메일(예: 확인 안 된 학교) → "아직 지원하지 않는 학교예요" + "추가 요청하기" → "추가 요청을 받았어요"
+5. 관리자 → "학교 관리" 탭: 위쪽 "추가 요청"에 4번 도메인(요청 1명) → 무시 또는 연결/새 학교로 처리하면 목록에서 빠짐. 학교 목록 116곳(사용 안 함은 흐리게)
+6. 관리자 탭에 "본인확인 검수"·"사진 변경 확인"이 없음
+7. 학과: 학교 카드 톱니 → 저장·비우기
+8. 개인정보처리방침: 셀카 문구 없음, "우리 학교 추가 요청: @ 뒷부분만", "가입 이메일·학교 메일의 해시"
+9. 새 계정 가입 → 온보딩 선택 1단계 "학교 메일로 인증해 주세요"("나중에 하기" 가능)
+
+### 24-5. 되돌리기 (U2 배포가 잘못됐을 때)
+V23~V27이 적용된 DB에서는 옛 코드가 Flyway 검증에서 실패하므로 23-5와 같이 **DB를 먼저 덤프로 되돌리고** 코드를 되돌린다.
+```
+docker stop backend
+```
+```
+gunzip < $BK/jpa-full-pre-u2.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa'
+```
+→ 24-2의 행 수 명령으로 `counts.txt`와 같은지 확인. 덤프에는 새 표(`school` 등)가 없으므로 남아 있으면 지움:
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "DROP TABLE IF EXISTS school_domain_request, school_domain; DROP TABLE IF EXISTS school;"'
+```
+- 코드: 작업 브랜치에서 U2 커밋들을 `git revert`로 되돌린 커밋을 main에 올림 (강제 푸시 안 함). `EMAIL_HASH_KEY` Secret은 남겨 둬도 됨 (옛 코드는 안 씀)
+- 덤프 복원으로 `member`의 새 컬럼도 배포 전 모양으로 돌아감 (덤프가 `DROP TABLE` 후 다시 만듦)
+
+### 24-6. 운영 확인 결과
+- (배포 후 기록)

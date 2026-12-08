@@ -138,6 +138,8 @@ LOV3 때 세운 8~18단계는 UNIV3 단계로 옮기거나 삭제함. 원래 내
 - [x] 수도권 학교 초기 데이터(V27, 116곳, 공식 자료로 도메인 확인한 39곳 사용, 출처 `docs/SCHOOL_DOMAINS.md`)
 - [x] 우리 학교 추가 요청(V26 `school_domain_request`, 도메인만·회원당 1번) + 관리자 추가 요청 목록(연결·새 학교·무시)
 - [x] 본인확인(셀카)·사진 변경 확인 끄기(`feature.identity-verification=false`, 삭제 아님) + 배지를 학교 인증 배지로, 약관·방침 문구 정리
+- [x] DEPLOY_ENV 24장 (Secret `EMAIL_HASH_KEY` 먼저 → 머지, 백업, V23~V27 확인, 사이트 확인, 되돌리기)
+- [ ] U2 운영 배포 + 24-6 결과 기록 (사용자 요청 시 머지)
 - [ ] 나중: 학생증 + 관리자 검수 (MVP 이후)
 
 ## U3. 게시판 개편 (SPEC 8, 12, 13) 🎯
@@ -273,3 +275,4 @@ LOV3 때 세운 8~18단계는 UNIV3 단계로 옮기거나 삭제함. 원래 내
 - 2026-12-09 U2-1 백엔드: V23(school·school_domain, member 학교·인증 시각·학교 메일 해시·학과, email_verification purpose·member_no), V24(초기 학교 3곳), V25(blocked_email을 HMAC으로, V23의 hash_type 되돌림 — 로컬 jpa에 V23이 이미 적용돼 있어 새 버전으로). `EmailHasher`(HMAC-SHA256, 용도 이름을 앞에 붙여 학교 메일·차단 이메일 해시 분리, 운영에서 dev 키면 시작 실패), `SchoolDomainMatcher`, `SchoolVerificationService`(`/members/my/school`, `/code`, `/verify`, `/signup-email`), 관리자 `/admin/schools`, 게시판 글쓰기·수정 학교 인증 필수, 로그인 응답 `schoolVerified`·`schoolName`, 탈퇴 시 학교 정보 삭제·정지 탈퇴면 학교 메일 차단. 운영 키 `EMAIL_HASH_KEY`(prod 설정·compose·deploy.yml). 테스트 311개 중 309 통과(2개 S3 건너뜀), jpa_test V21~V25 순서대로 적용 확인
 - 2026-12-09 U2-2 프론트: 공용 `SchoolVerificationForm`(가입 메일이 학교 메일이면 "이 메일로 학교 인증", 아니면 학교 메일 → 6자리 코드), 온보딩 선택 단계 맨 앞에 학교 인증(이미 인증·관리자는 건너뜀), 마이페이지 내 프로필 탭 첫 카드 `SchoolCard`(인증 전 폼 / 인증 후 학교·인증일·학과 톱니 수정·"학교 메일 다시 인증 · 학교 변경"과 30일 안내), 게시판 미인증이면 글쓰기 버튼 대신 인증 안내(글 등록·수정 실패 메시지 표시), 임시 홈 미인증 안내 띠, 관리자 "학교 관리" 탭(`SchoolManager`), U2 전에 로그인한 세션은 `schoolVerified`가 없어 한 번 `/members/my`로 채움. 프론트 빌드 통과
 - 2026-12-09 U2 추가: V26 `school_domain_request`(지원 안 하는 학교 메일 도메인만 기록, 회원·도메인 유니크, 처리 상태), V27 수도권 학교 116곳(확인 39곳 사용·도메인 41개, 미확인 77곳 사용 안 함, 출처 `docs/SCHOOL_DOMAINS.md`, 연세대 포함 — U2 결정 4 "연세대 제외"는 공식 자료 확인으로 대체). 지원 안 하는 학교 응답 400→422(화면 "추가 요청하기"), `POST /members/my/school/requests`, 관리자 `/admin/schools/requests`(link·create·ignore). `FeatureFlags`(`feature.identity-verification`, 기본 false): 본인확인 API 404, `IdentityVerificationScheduler` 조건부 빈, 대표 사진 변경 대기열 없음, `GET /features`. 공개 배지 `verified` = 학교 인증 + `schoolName`. 화면: 추가 요청 버튼, 관리자 추가 요청 목록, 본인확인 카드·탭 숨김, 배지 툴팁 "○○대학교 인증", 개인정보처리방침 셀카 문구 삭제·추가 요청·학교 메일 해시 보관 추가. 테스트 317개 중 315 통과(2개 S3 건너뜀), 프론트 빌드 통과
+- 2026-12-09 U2-3: DEPLOY_ENV 24장 완성 (24-0 순서, 24-1 키 생성·Secret 먼저, 24-2 백업·`blocked_email` 0줄 확인, 24-3 키 길이 44·마이그레이션 23~27·학교 39/77·도메인 44·API(`/features`, 본인확인 404, 학교 116), 24-4 사이트 9항목, 24-5 되돌리기)
