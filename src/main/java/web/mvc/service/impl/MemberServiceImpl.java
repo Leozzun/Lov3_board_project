@@ -31,6 +31,7 @@ import web.mvc.repository.PlaceRepository;
 import web.mvc.service.BlockedEmailService;
 import web.mvc.service.EmailVerificationService;
 import web.mvc.service.IdentityVerificationService;
+import web.mvc.service.SchoolVerificationService;
 import web.mvc.config.FeatureFlags;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
@@ -88,6 +89,7 @@ public class MemberServiceImpl implements MemberService {
     private final IdentityVerificationService identityVerificationService;
     private final FeatureFlags featureFlags;
     private final SchoolDomainRequestRepository schoolDomainRequestRepository;
+    private final SchoolVerificationService schoolVerificationService;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
@@ -161,6 +163,8 @@ public class MemberServiceImpl implements MemberService {
         } catch (DataIntegrityViolationException e) {
             throw new MemberException("이미 사용 중인 아이디·닉네임·이메일이 있어요. 다시 확인해 주세요.");
         }
+        // 학교 메일로 가입했으면 학교 인증까지 (가입 코드로 메일 주인임을 이미 확인함, U2)
+        schoolVerificationService.verifyOnSignup(saved);
 
         LocalDateTime now = LocalDateTime.now(clock);
         saveAgreement(saved, MemberAgreement.TERMS_OF_SERVICE, termsOfServiceVersion, now);

@@ -135,13 +135,46 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
         }
     }
 
+    @Override
+    public boolean verifyOnSignup(Member member) {
+        if (member.getEmail() == null) return false;
+        String email = member.getEmail().strip().toLowerCase(Locale.ROOT);
+        School school = findSchool(SchoolDomainMatcher.domainOf(email));
+        if (school == null) return false;
+        String hash = emailHasher.hash(EmailHasher.SCHOOL_EMAIL, email);
+        // 차단된 학교 메일이거나 다른 계정이 이미 인증한 메일이면 가입만 하고 학교 인증은 하지 않음 (가입을 막지 않음)
+        if (blockedEmailService.isSchoolEmailBlocked(hash) || memberRepository.existsBySchoolEmailHashAndMemberNoNot(hash, member.getMemberNo())) {
+            return false;
+        }
+        member.setSchool(school);
+        member.setSchoolVerifiedDate(LocalDateTime.now(clock));
+        member.setSchoolEmailHash(hash);
+        return true;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String lookupSchoolName(String domain) {
+        String d = domain == null ? "" : domain.strip().toLowerCase(Locale.ROOT);
+        if (d.startsWith("@")) d = d.substring(1);
+        if (!DOMAIN_FORMAT.matcher(d).matches()) return null;
+        School school = findSchool(d);
+        return school == null ? null : school.getSchoolName();
+    }
+
+    // 메일 도메인 → 사용 중인 학교 (없으면 null)
+    private School findSchool(String domain) {
+        return SchoolDomainMatcher.match(domain, schoolDomainRepository.findAllOfActiveSchools()).map(SchoolDomain::getSchool).orElse(null);
+    }
+
     // 학교 판별 + 차단·중복·30일 제한 확인
     private School checkAllowed(Member member, String email) {
         String domain = SchoolDomainMatcher.domainOf(email);
-        School school = SchoolDomainMatcher.match(domain, schoolDomainRepository.findAllOfActiveSchools())
-                .map(SchoolDomain::getSchool)
-                .orElseThrow(() -> new MemberException("아직 지원하지 않는 학교예요 (" + domain + "). 학교 메일이 맞는지 확인해 주세요.",
-                        HttpStatus.UNPROCESSABLE_ENTITY));     // 422: 화면이 "추가 요청하기" 버튼을 보여줌
+        School school = findSchool(domain);
+        if (school == null) {
+            throw new MemberException("아직 지원하지 않는 학교예요 (" + domain + "). 학교 메일이 맞는지 확인해 주세요.",
+                    HttpStatus.UNPROCESSABLE_ENTITY);      // 422: 화면이 "추가 요청하기" 버튼을 보여줌
+        }
         String hash = emailHasher.hash(EmailHasher.SCHOOL_EMAIL, email);
         if (blockedEmailService.isSchoolEmailBlocked(hash)) {
             throw new MemberException("인증할 수 없는 학교 메일이에요.");

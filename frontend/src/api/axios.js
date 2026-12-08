@@ -71,6 +71,9 @@ export const verifySchoolCode     = (schoolEmail, code) => api.post('/members/my
 export const verifyWithSignupEmail = () => api.post('/members/my/school/signup-email')   // 가입 이메일이 학교 메일일 때
 export const requestSchool        = (schoolEmail) => api.post('/members/my/school/requests', { schoolEmail })   // 우리 학교 추가 요청 (도메인만 기록)
 
+// 가입 화면: 메일 도메인(@ 뒷부분만) → 사용 중인 학교 이름 { schoolName } (없으면 null, IP당 분당 제한)
+export const lookupSchool         = (domain) => api.get('/schools/lookup', { params: { domain } })
+
 // 켜고 꺼진 기능 { identityVerification }
 export const getFeatures          = () => api.get('/features')
 

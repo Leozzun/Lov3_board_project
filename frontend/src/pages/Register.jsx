@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { signUp, checkId, sendEmailCode, verifyEmailCode } from '../api/axios'
+import { signUp, checkId, sendEmailCode, verifyEmailCode, lookupSchool } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 
 // 서버와 같은 기준 (서버도 다시 검사함)
@@ -56,6 +56,16 @@ export default function Register() {
   const [signupToken, setSignupToken] = useState('')
   const [emailMessage, setEmailMessage] = useState('')
   const [cooldown, setCooldown] = useState(0)
+  // 학교 메일 안내: 입력한 메일의 도메인이 학교 도메인인지 (도메인만 서버로 보냄, 입력이 멈추고 0.5초 뒤)
+  const [emailSchool, setEmailSchool] = useState(undefined)   // undefined = 아직 모름, null = 학교 메일 아님, '○○대학교'
+  useEffect(() => {
+    const m = /^[^\s@]+@([^\s@]+\.[^\s@]{2,})$/.exec(form.email.trim())
+    if (!m) { setEmailSchool(undefined); return }
+    const timer = setTimeout(() => {
+      lookupSchool(m[1].toLowerCase()).then(r => setEmailSchool(r.data.schoolName)).catch(() => setEmailSchool(undefined))
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [form.email])
   const [error, setError] = useState('')
   const [missing, setMissing] = useState([])   // 가입하기를 눌렀을 때 아직 안 된 항목
   const [loading, setLoading] = useState(false)
@@ -327,6 +337,11 @@ export default function Register() {
               )}
               {emailMessage && (
                 <span style={{ fontSize: '12px', color: emailStep === 'verified' ? '#155724' : '#5a5a5a' }}>{emailMessage}</span>
+              )}
+              {emailSchool !== undefined && (
+                <span style={{ fontSize: '11px', color: emailSchool ? '#155724' : '#a0a0a0' }}>
+                  {emailSchool ? `${emailSchool} 메일이에요. 가입하면 학교 인증도 같이 돼요.` : '학교 메일로 가입하면 학교 인증까지 한 번에 끝나요.'}
+                </span>
               )}
               {!emailMessage && emailStep !== 'verified' && revealed > 3 && (
                 <span style={warnStyle}>이메일을 바꿨어요. 인증을 다시 해주세요.</span>

@@ -98,6 +98,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/tags").permitAll()
                 // 켜고 꺼진 기능 목록 (FeatureController)
                 .requestMatchers(HttpMethod.GET, "/features").permitAll()
+                // 가입 화면: 메일 도메인 → 학교 이름 (SchoolLookupController, IP당 분당 제한)
+                .requestMatchers(HttpMethod.GET, "/schools/lookup").permitAll()
 
                 // 이메일 인증 코드 발송·확인 - 누구나 가능 (가입 전 단계)
                 .requestMatchers(HttpMethod.POST, "/members/email-verifications", "/members/email-verifications/verify").permitAll()
