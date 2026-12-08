@@ -39,7 +39,11 @@ import web.mvc.support.TestMembers;
 
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -79,12 +83,21 @@ class IdentityVerificationApiTest {
 
     @MockBean private S3Client s3Client;
     @MockBean private S3Presigner s3Presigner;
+    // 기준 시각을 오늘 정오에서 시작: 신청 시각을 31분씩 당기는 테스트가 자정 직후에 돌면 전날로 넘어가 "오늘 남은 횟수"가 안 줄어듦
+    // 완전히 멈추면 신청·검토 시각이 같아져 "앞뒤" 비교가 실제와 달라지므로, 부를 때마다 1ms씩 흐르게 함
+    @MockBean private Clock clock;
+    private final AtomicLong ticks = new AtomicLong();
+
+    private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
 
     private Board board;
     private Place place;
 
     @BeforeEach
     void setUp() throws Exception {
+        given(clock.getZone()).willReturn(ZONE);
+        Instant noon = LocalDate.now(ZONE).atTime(12, 0).atZone(ZONE).toInstant();
+        given(clock.instant()).willAnswer(inv -> noon.plusMillis(ticks.incrementAndGet()));
         PresignedGetObjectRequest presigned = mock(PresignedGetObjectRequest.class);
         given(presigned.url()).willReturn(new URL("https://signed.example.com/x.jpg"));
         given(s3Presigner.presignGetObject(any(GetObjectPresignRequest.class))).willReturn(presigned);
