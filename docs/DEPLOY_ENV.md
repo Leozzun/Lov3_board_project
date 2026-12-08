@@ -1064,5 +1064,13 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 - 코드: 작업 브랜치에서 U2 커밋들을 `git revert`로 되돌린 커밋을 main에 올림 (강제 푸시 안 함). `EMAIL_HASH_KEY` Secret은 남겨 둬도 됨 (옛 코드는 안 씀)
 - 덤프 복원으로 `member`의 새 컬럼도 배포 전 모양으로 돌아감 (덤프가 `DROP TABLE` 후 다시 만듦)
 
-### 24-6. 운영 확인 결과
-- (배포 후 기록)
+### 24-6. 운영 확인 결과 (2026-12-09)
+- 24-1: Secret `EMAIL_HASH_KEY` 등록 후 머지 (`8a1ea08`), GitHub Actions 배포 성공
+- 24-2: 배포 전 백업 완료, `blocked` 0
+- 24-3: 컨테이너 키 길이 44, 마이그레이션 23~27 + `Started`, 학교 39/77·도메인 44, `/features` → `identityVerification:false`
+- 24-4: 실제 신구대 메일로 코드 받기·인증·글쓰기·학교 인증 배지 정상, 관리자 학교 관리 탭·추가 요청 정상
+
+### 24-7. U2 보완 배포 (학교 메일 가입 = 학교 인증, 가입 화면 학교 안내) — 마이그레이션·Secret 없음
+- 확인: 새 계정을 **학교 메일**로 가입 → 온보딩에 학교 단계 없이 끝나고 마이페이지 학교 카드가 바로 "○○대학교 ✓", 이름 옆 배지
+- 가입 화면 이메일 칸: 학교 메일이면 "○○대학교 메일이에요. 가입하면 학교 인증도 같이 돼요", 일반 메일이면 "학교 메일로 가입하면 학교 인증까지 한 번에 끝나요"
+- `curl -s "localhost:8087/schools/lookup?domain=g.shingu.ac.kr"` → `{"schoolName":"신구대학교"}`, 같은 IP로 1분에 31번째부터 `429`
