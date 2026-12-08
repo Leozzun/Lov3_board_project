@@ -18,17 +18,17 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-// 운영용 메일 발송 구현체: 보내는 사람 이름 LOV3, 텍스트 + HTML 멀티파트 (실제 SMTP 없이)
+// 운영용 메일 발송 구현체: 보내는 사람 이름 UNIV3, 텍스트 + HTML 멀티파트 (실제 SMTP 없이)
 class SmtpEmailSenderTest {
 
     @Test
-    void 보내는_사람은_LOV3_이름의_메일_계정이고_텍스트와_HTML을_함께_보낸다() throws Exception {
+    void 보내는_사람은_UNIV3_이름의_메일_계정이고_텍스트와_HTML을_함께_보낸다() throws Exception {
         JavaMailSender mailSender = mock(JavaMailSender.class);
         given(mailSender.createMimeMessage()).willReturn(new MimeMessage(Session.getInstance(new Properties())));
         SmtpEmailSender sender = new SmtpEmailSender(mailSender);
         ReflectionTestUtils.setField(sender, "from", "lov3.mail@gmail.com");
 
-        sender.send("user@example.com", "[LOV3] 회원가입 이메일 인증 코드", "텍스트 본문 123456", "<p>HTML 본문 123456</p>");
+        sender.send("user@example.com", "[UNIV3] 회원가입 이메일 인증 코드", "텍스트 본문 123456", "<p>HTML 본문 123456</p>");
 
         ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mailSender).send(captor.capture());
@@ -37,9 +37,9 @@ class SmtpEmailSenderTest {
 
         InternetAddress from = (InternetAddress) message.getFrom()[0];
         assertThat(from.getAddress()).isEqualTo("lov3.mail@gmail.com");
-        assertThat(from.getPersonal()).isEqualTo("LOV3");
+        assertThat(from.getPersonal()).isEqualTo("UNIV3");
         assertThat(message.getAllRecipients()[0].toString()).isEqualTo("user@example.com");
-        assertThat(message.getSubject()).isEqualTo("[LOV3] 회원가입 이메일 인증 코드");
+        assertThat(message.getSubject()).isEqualTo("[UNIV3] 회원가입 이메일 인증 코드");
 
         ByteArrayOutputStream raw = new ByteArrayOutputStream();
         message.writeTo(raw);

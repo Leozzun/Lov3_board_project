@@ -1,8 +1,6 @@
 package web.mvc.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 import web.mvc.domain.Member;
 
 import java.util.Optional;
@@ -16,10 +14,6 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
     // ID로 회원 조회 (로그인)
     Optional<Member> findById(String id);
-
-    // 로그인용: 활동 지역까지 한 번에 조회 (로그인 응답의 온보딩 단계 계산에 필요, 필터는 트랜잭션 밖이라 지연 로딩 불가)
-    @Query("SELECT m FROM Member m LEFT JOIN FETCH m.memberRegions WHERE m.id = :id")
-    Optional<Member> findWithRegionsById(@Param("id") String id);
 
     // ID 존재 여부 확인 (중복체크)
     boolean existsById(String id);

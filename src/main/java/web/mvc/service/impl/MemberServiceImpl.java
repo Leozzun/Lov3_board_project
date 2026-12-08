@@ -10,9 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.Member;
 import web.mvc.domain.MemberAgreement;
 import web.mvc.domain.MemberPhoto;
-import web.mvc.domain.MemberRegion;
 import web.mvc.domain.MemberTasteTag;
-import web.mvc.domain.Region;
 import web.mvc.domain.TasteTag;
 import web.mvc.dto.member.MemberAdminUpdateReqDto;
 import web.mvc.dto.member.PhotoResDto;
@@ -21,15 +19,12 @@ import web.mvc.dto.member.MemberResDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
 import web.mvc.exception.MemberException;
 import web.mvc.repository.BoardRepository;
-import web.mvc.repository.DateRequestRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
 import web.mvc.repository.MemberContactRepository;
 import web.mvc.repository.MemberPhotoRepository;
-import web.mvc.repository.MemberRegionRepository;
 import web.mvc.repository.MemberTasteTagRepository;
 import web.mvc.repository.TasteTagRepository;
-import web.mvc.repository.RegionRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.repository.PlaceRepository;
 import web.mvc.service.BlockedEmailService;
@@ -62,16 +57,14 @@ public class MemberServiceImpl implements MemberService {
     private static final int ID_MAX_LENGTH = 30;              // member.id 컬럼 길이
     private static final int NAME_MIN_LENGTH = 2;
     private static final int NAME_MAX_LENGTH = 10;
-    private static final int MIN_SIGNUP_AGE = 19;
+    private static final int MIN_SIGNUP_AGE = 14;              // 만 14세 미만 가입 불가 (과팅·학팅 만 19세는 그 기능에서 확인)
     private static final Set<String> SIGNUP_GENDERS = Set.of("MALE", "FEMALE");
     private static final Set<String> ADMIN_GENDERS = Set.of("MALE", "FEMALE", "OTHER");   // 기존 회원의 OTHER 유지
     private static final Set<String> ADMIN_STATUSES = Set.of(Member.STATUS_ACTIVE, Member.STATUS_SUSPENDED);
     private static final int STATUS_REASON_MAX_LENGTH = 50;
-    private static final int MAX_REGIONS = 3;
     private static final int MAX_PHOTOS = 6;
     private static final int INTRODUCE_MAX_LENGTH = 500;
     private static final int HEADLINE_MAX_LENGTH = 40;
-    private static final int WANTED_DATE_MAX_LENGTH = 200;
     private static final int MAX_TAGS = 5;
 
     // 8~64자, 영문·숫자 각각 1개 이상, 공백·한글 제외(ASCII 출력 문자만)
@@ -80,7 +73,6 @@ public class MemberServiceImpl implements MemberService {
 
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
-    private final DateRequestRepository dateRequestRepository;
     private final BoardRepository boardRepository;
     private final MemberAgreementRepository memberAgreementRepository;
     private final S3FileService s3FileService;
@@ -94,8 +86,6 @@ public class MemberServiceImpl implements MemberService {
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
-    private final RegionRepository regionRepository;
-    private final MemberRegionRepository memberRegionRepository;
     private final Clock clock;
 
     @Value("${agreement.version.terms-of-service}")
@@ -134,7 +124,7 @@ public class MemberServiceImpl implements MemberService {
 
         checkBirthDate(dto.getBirthDate());
         if (isUnderAge(dto.getBirthDate())) {
-            throw new MemberException("만 19세 이상만 가입할 수 있어요.");
+            throw new MemberException("만 14세 이상만 가입할 수 있어요.");
         }
 
         if (!Boolean.TRUE.equals(dto.getAgreeTermsOfService())
@@ -210,14 +200,6 @@ public class MemberServiceImpl implements MemberService {
         if (dto.getHeadline() != null) {
             member.setHeadline(checkOptionalText(dto.getHeadline(), HEADLINE_MAX_LENGTH, "한 줄 메시지"));
         }
-        if (dto.getWantedDate() != null) {
-            member.setWantedDate(checkOptionalText(dto.getWantedDate(), WANTED_DATE_MAX_LENGTH, "원하는 데이트"));
-        }
-
-        // 활동 지역: 보냈을 때만 변경
-        if (dto.getRegionIds() != null) {
-            replaceRegions(member, dto.getRegionIds());
-        }
 
         // 비밀번호는 새 비밀번호를 보냈을 때만 변경, 현재 비밀번호 확인 필수
         if (dto.getPwd() != null && !dto.getPwd().isEmpty()) {
@@ -241,7 +223,7 @@ public class MemberServiceImpl implements MemberService {
         checkBirthDate(birthDate);
         member.setBirthDate(birthDate);
 
-        // 만 19세 미만이면 저장 후 이용 정지 (관리자가 확인 후 수정 가능)
+        // 만 14세 미만이면 저장 후 이용 정지 (관리자가 확인 후 수정 가능)
         if (isUnderAge(birthDate)) {
             member.setStatus(Member.STATUS_SUSPENDED);
             member.setStatusReason(Member.REASON_UNDER_AGE);
@@ -290,16 +272,6 @@ public class MemberServiceImpl implements MemberService {
             memberTag.setTag(tag);
             member.getMemberTasteTags().add(memberTasteTagRepository.save(memberTag));
         }
-
-        return toResDto(member);
-    }
-
-    // 온보딩 활동 지역 (1~3개)
-    @Override
-    public MemberResDto updateMyRegions(Long memberNo, List<Long> regionIds) {
-        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
-
-        replaceRegions(member, regionIds);
 
         return toResDto(member);
     }
@@ -403,9 +375,7 @@ public class MemberServiceImpl implements MemberService {
      * 탈퇴 = 익명화 (본인 탈퇴, 관리자 강제 탈퇴 공통)
      * - 회원 행은 남기고 개인정보를 지움: 아이디·닉네임은 withdrawn_<회원번호>, 이메일 NULL(재가입 가능),
      *   비밀번호는 아무도 모르는 값, 자기소개·성별·나이·생년월일·사진 NULL
-     * - 데이트 신청(보낸 것, 내 글에 온 것) 삭제 → 게시글 삭제 (FK 순서)
-     *   게시글은 "이 장소에서 데이트할 사람 구함"이라 작성자가 없으면 의미가 없고, 본문에 본인 정보가 들어가기 쉬움
-     *   (앞으로 만들 댓글은 남기고 "탈퇴한 사용자"로 표시)
+     * - 게시글 삭제 (UNIV3 결정: 내 글·댓글 모두 삭제. 댓글 처리는 U3에서 댓글을 만들 때)
      * - 약관 동의 기록은 남김(개인정보 없음, 동의 증거)
      * - 그 이메일의 인증 기록 삭제
      * - 정지 상태에서 탈퇴하면 이메일 해시를 가입 차단 목록에 보관 (생년월일만 바꿔 재가입 방지)
@@ -420,10 +390,7 @@ public class MemberServiceImpl implements MemberService {
         String email = member.getEmail();
         List<String> photoKeys = member.getPhotos().stream().map(MemberPhoto::getImageKey).toList();
 
-        dateRequestRepository.deleteBySenderMemberNo(memberNo);
-        dateRequestRepository.deleteByBoardMemberMemberNo(memberNo);
         boardRepository.deleteByMemberMemberNo(memberNo);
-        memberRegionRepository.deleteByMemberNo(memberNo);
         memberPhotoRepository.deleteByMemberNo(memberNo);
         memberTasteTagRepository.deleteByMemberNo(memberNo);
         memberContactRepository.deleteByMemberNo(memberNo);
@@ -442,9 +409,7 @@ public class MemberServiceImpl implements MemberService {
         member.setPwd(passwordEncoder.encode(UUID.randomUUID().toString()));
         member.setIntroduce(null);
         member.setHeadline(null);
-        member.setWantedDate(null);
         member.setGender(null);
-        member.setAge(null);
         member.setBirthDate(null);
         member.setStatus(Member.STATUS_WITHDRAWN);
         member.setWithdrawDate(LocalDateTime.now(clock));
@@ -515,10 +480,10 @@ public class MemberServiceImpl implements MemberService {
             member.setStatusReason(Member.STATUS_ACTIVE.equals(dto.getStatus()) ? null : reason);
         }
 
-        // 만 19세 미만은 항상 정지 (관리자도 해제 불가)
+        // 만 14세 미만은 항상 정지 (관리자도 해제 불가)
         if (isUnderAge(member.getBirthDate())) {
             if (Member.STATUS_ACTIVE.equals(dto.getStatus())) {
-                throw new MemberException("만 19세 미만 회원은 정지를 해제할 수 없어요.");
+                throw new MemberException("만 14세 미만 회원은 정지를 해제할 수 없어요.");
             }
             member.setStatus(Member.STATUS_SUSPENDED);
             member.setStatusReason(Member.REASON_UNDER_AGE);
@@ -564,40 +529,9 @@ public class MemberServiceImpl implements MemberService {
         }
     }
 
-    // 만 19세 미만인지 (생년월일이 없으면 false)
+    // 만 14세 미만인지 (생년월일이 없으면 false)
     private boolean isUnderAge(LocalDate birthDate) {
         return birthDate != null && AgeUtil.age(birthDate, LocalDate.now(clock)) < MIN_SIGNUP_AGE;
-    }
-
-    // 활동 지역: 1~3개, 중복 없이, 목록에 있는 지역만
-    private List<Region> checkRegions(List<Long> regionIds) {
-        List<Long> ids = regionIds == null ? List.of() : regionIds.stream().distinct().toList();
-        if (ids.isEmpty() || ids.size() > MAX_REGIONS || ids.contains(null)) {
-            throw new MemberException("활동 지역을 1~3개 선택해 주세요.");
-        }
-        List<Region> regions = regionRepository.findAllById(ids);
-        if (regions.size() != ids.size()) {
-            throw new MemberException("선택할 수 없는 지역이 있어요.");
-        }
-        return regions;
-    }
-
-    // 활동 지역 교체: 검사 → 기존 지역 즉시 삭제 → 추가 (같은 지역 재선택 시 unique 충돌 방지)
-    private void replaceRegions(Member member, List<Long> regionIds) {
-        List<Region> regions = checkRegions(regionIds);
-        memberRegionRepository.deleteByMemberNo(member.getMemberNo());
-        member.getMemberRegions().clear();
-        saveRegions(member, regions);
-    }
-
-    // 지역 저장 + 응답에 바로 보이도록 회원 객체의 목록에도 추가
-    private void saveRegions(Member member, List<Region> regions) {
-        for (Region region : regions) {
-            MemberRegion memberRegion = new MemberRegion();
-            memberRegion.setMember(member);
-            memberRegion.setRegion(region);
-            member.getMemberRegions().add(memberRegionRepository.save(memberRegion));
-        }
     }
 
     private void saveAgreement(Member member, String type, String version, LocalDateTime now) {

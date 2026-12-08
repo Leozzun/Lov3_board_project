@@ -110,7 +110,9 @@ public class SecurityConfig {
                 // 장소 조회 - 누구나 가능
                 // 장소 상세 Google 정보는 로그인 회원만 (아래 /places/** permitAll보다 먼저)
                 .requestMatchers(HttpMethod.GET, "/places/*/google").authenticated()
-                .requestMatchers(HttpMethod.GET, "/places").permitAll()
+                // 장소 목록·검색은 관리자 전용 (UNIV3 U1: 사용자 장소 탭 삭제. 장소 하나 조회는 과팅 모임 장소 표시에 쓰려고 공개 유지)
+                .requestMatchers(HttpMethod.GET, "/places").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/places/search").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/places/**").permitAll()
 
                 // 장소 관리 (추가/수정/삭제) - ADMIN만 가능

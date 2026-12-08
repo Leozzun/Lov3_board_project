@@ -107,7 +107,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         emailVerificationRepository.save(verification);
 
         try {
-            emailSender.send(normalized, "[LOV3] 회원가입 이메일 인증 코드", mailText(code), mailHtml(code));
+            emailSender.send(normalized, "[UNIV3] 회원가입 이메일 인증 코드", mailText(code), mailHtml(code));
         } catch (MailException e) {
             log.error("인증 메일 발송 실패: {}", normalized, e);
             throw new EmailVerificationException("메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.",
@@ -185,21 +185,21 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
 
     // 메일 본문 (외부 링크·이미지 없이: 스팸 분류 방지)
     private String mailText(String code) {
-        return "LOV3 회원가입 이메일 인증\n\n"
+        return "UNIV3 회원가입 이메일 인증\n\n"
                 + "인증 코드: " + code + "\n"
                 + "가입 화면에 이 코드를 " + CODE_VALID_MINUTES + "분 안에 입력해 주세요.\n\n"
-                + "LOV3에서 회원가입을 요청하지 않았다면 이 메일을 무시해 주세요. 아무 일도 일어나지 않습니다.\n"
-                + "- LOV3";
+                + "UNIV3에서 회원가입을 요청하지 않았다면 이 메일을 무시해 주세요. 아무 일도 일어나지 않습니다.\n"
+                + "- UNIV3";
     }
 
     private String mailHtml(String code) {
         return "<div style=\"font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0a0a0a\">"
-                + "<p style=\"font-size:14px;font-weight:800;letter-spacing:4px;margin:0 0 24px\">LOV3</p>"
+                + "<p style=\"font-size:14px;font-weight:800;letter-spacing:4px;margin:0 0 24px\">UNIV3</p>"
                 + "<p style=\"font-size:16px;margin:0 0 16px\">회원가입 이메일 인증 코드입니다.</p>"
                 + "<p style=\"font-size:32px;font-weight:700;letter-spacing:8px;margin:0 0 16px\">" + code + "</p>"
                 + "<p style=\"font-size:14px;color:#5a5a5a;margin:0 0 24px\">가입 화면에 이 코드를 "
                 + CODE_VALID_MINUTES + "분 안에 입력해 주세요.</p>"
-                + "<p style=\"font-size:12px;color:#a0a0a0;margin:0\">LOV3에서 회원가입을 요청하지 않았다면 이 메일을 무시해 주세요. "
+                + "<p style=\"font-size:12px;color:#a0a0a0;margin:0\">UNIV3에서 회원가입을 요청하지 않았다면 이 메일을 무시해 주세요. "
                 + "아무 일도 일어나지 않습니다.</p>"
                 + "</div>";
     }

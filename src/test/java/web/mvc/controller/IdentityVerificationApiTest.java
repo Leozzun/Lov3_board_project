@@ -271,7 +271,6 @@ class IdentityVerificationApiTest {
         board.setTitle("t");
         board.setContent("c");
         board.setMember(me);
-        board.setPlace(place);
         board = boardRepository.save(board);
         mockMvc.perform(get("/boards/" + board.getBoardId())).andExpect(jsonPath("$.member.verified").value(true));
 

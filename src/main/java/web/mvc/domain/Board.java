@@ -33,10 +33,7 @@ public class Board {
     @JoinColumn(name = "member_no", nullable = false)
     private Member member;
 
-    // 게시글에 연결된 장소 (필수)
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "place_id", nullable = false)
-    private Place place;
+    // 장소 연결은 UNIV3 U1에서 끊음 (place_id 컬럼은 NULL 허용으로 남기고 U3에서 게시판 종류·학교로 바꿀 때 삭제)
 
     @CreationTimestamp
     @Column(name = "reg_date", updatable = false)

@@ -92,60 +92,23 @@ class RegionApiTest {
     }
 
     @Test
-    void 온보딩_지역은_1에서_3개이고_목록에_있는_지역만() throws Exception {
-        String bearer = testMembers.bearer("ROLE_USER");
-
-        setRegions(bearer, List.of()).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("활동 지역을 1~3개 선택해 주세요."));
-        setRegions(bearer, List.of(id(0), id(1), id(2), id(3))).andExpect(status().isBadRequest());
-        setRegions(bearer, List.of(999999L)).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("선택할 수 없는 지역이 있어요."));
-
-        // 중복은 하나로 침
-        setRegions(bearer, List.of(id(3), id(3), id(30)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.regions.length()").value(2))
-                .andExpect(jsonPath("$.regions[0].name").value(regions.get(3).getDisplayName()));
-    }
-
-    @Test
-    void 내_정보_수정으로_지역을_바꾸고_같은_지역을_다시_골라도_된다() throws Exception {
-        Member member = testMembers.create("ROLE_USER");
-        String bearer = testMembers.bearer(member);
-
-        json(put("/members/my"), bearer, Map.of("name", member.getName(), "regionIds", List.of(id(0), id(1))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.regions.length()").value(2));
-        // id(1)은 그대로 다시 선택 (삭제 → 추가 순서가 맞아야 unique 제약에 안 걸림)
-        json(put("/members/my"), bearer, Map.of("name", member.getName(), "regionIds", List.of(id(1), id(2))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.regions[*].regionId", hasItem(id(1).intValue())))
-                .andExpect(jsonPath("$.regions[*].regionId", hasItem(id(2).intValue())))
-                .andExpect(jsonPath("$.regions.length()").value(2));
-        // regionIds를 안 보내면 그대로
-        json(put("/members/my"), bearer, Map.of("name", member.getName()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.regions.length()").value(2));
-        // 빈 목록은 거부
-        json(put("/members/my"), bearer, Map.of("name", member.getName(), "regionIds", List.of()))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void 게시글의_작성자_공개_정보에_지역_이름이_나온다() throws Exception {
+    void 회원_활동_지역은_삭제돼서_저장할_수_없고_응답에도_없다() throws Exception {
         Member writer = testMembers.create("ROLE_USER");
-        setRegions(testMembers.bearer(writer), List.of(id(40))).andExpect(status().isOk());
+        String bearer = testMembers.bearer(writer);
 
-        place = new Place();
-        place.setPlaceName("테스트장소");
-        place = placeRepository.save(place);
+        // PUT /members/my/regions는 없어짐 (UNIV3 U1)
+        setRegions(bearer, List.of(id(0))).andExpect(status().isNotFound());
+        // 내 정보 수정에 regionIds를 보내도 무시
+        json(put("/members/my"), bearer, Map.of("name", writer.getName(), "regionIds", List.of(id(0))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.regions").doesNotExist());
+
         board = new Board();
         board.setTitle("t");
         board.setContent("c");
         board.setMember(writer);
-        board.setPlace(place);
         board = boardRepository.save(board);
-
         mockMvc.perform(get("/boards/" + board.getBoardId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.member.regions[0]").value(regions.get(40).getDisplayName()));
+                .andExpect(jsonPath("$.member.regions").doesNotExist());
     }
 }

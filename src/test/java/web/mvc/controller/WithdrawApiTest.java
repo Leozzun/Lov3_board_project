@@ -13,21 +13,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import web.mvc.domain.Board;
-import web.mvc.domain.DateRequest;
 import web.mvc.domain.EmailVerification;
 import web.mvc.domain.Member;
 import web.mvc.domain.MemberAgreement;
-import web.mvc.domain.Place;
 import web.mvc.repository.BlockedEmailRepository;
 import web.mvc.repository.BoardRepository;
-import web.mvc.repository.DateRequestRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MemberAgreementRepository;
 import web.mvc.repository.MemberPhotoRepository;
-import web.mvc.repository.MemberRegionRepository;
 import web.mvc.repository.MemberRepository;
-import web.mvc.repository.RegionRepository;
-import web.mvc.repository.PlaceRepository;
 import web.mvc.service.EmailSender;
 import web.mvc.service.S3FileService;
 import web.mvc.support.TestMembers;
@@ -70,30 +64,21 @@ class WithdrawApiTest {
     @Autowired private TestMembers testMembers;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private MemberRepository memberRepository;
-    @Autowired private RegionRepository regionRepository;
     @Autowired private MemberAgreementRepository memberAgreementRepository;
     @Autowired private EmailVerificationRepository emailVerificationRepository;
     @Autowired private BlockedEmailRepository blockedEmailRepository;
     @Autowired private BoardRepository boardRepository;
-    @Autowired private PlaceRepository placeRepository;
-    @Autowired private DateRequestRepository dateRequestRepository;
     @Autowired private MemberPhotoRepository memberPhotoRepository;
-    @Autowired private MemberRegionRepository memberRegionRepository;
 
     @MockBean private EmailSender emailSender;
     @MockBean private S3FileService s3FileService;
 
     private final List<Long> boards = new ArrayList<>();
-    private final List<Long> places = new ArrayList<>();
     private final List<String> blockedEmails = new ArrayList<>();
 
     @AfterEach
     void cleanUp() {
-        for (Long boardId : boards) {
-            dateRequestRepository.deleteAll(dateRequestRepository.findByBoard_BoardId(boardId));
-            boardRepository.deleteById(boardId);
-        }
-        places.forEach(placeRepository::deleteById);
+        boards.forEach(id -> boardRepository.findById(id).ifPresent(boardRepository::delete));
         for (String email : blockedEmails) {
             blockedEmailRepository.findAll().stream()
                     .filter(b -> b.getEmailHash().equals(HashUtil.emailHash(email)))
@@ -103,7 +88,6 @@ class WithdrawApiTest {
                 .filter(v -> v.getEmail().endsWith(TestMembers.EMAIL_DOMAIN)).toList());
         testMembers.cleanUp();
         boards.clear();
-        places.clear();
         blockedEmails.clear();
     }
 
@@ -126,15 +110,10 @@ class WithdrawApiTest {
     }
 
     private Board board(Member writer) {
-        Place place = new Place();
-        place.setPlaceName("테스트장소");
-        place = placeRepository.save(place);
-        places.add(place.getPlaceId());
         Board board = new Board();
         board.setTitle("제목-" + random(6));
         board.setContent("내용");
         board.setMember(writer);
-        board.setPlace(place);
         board = boardRepository.save(board);
         boards.add(board.getBoardId());
         return board;
@@ -147,14 +126,6 @@ class WithdrawApiTest {
         photo.setSortOrder(order);
         photo.setRegDate(LocalDateTime.now());
         memberPhotoRepository.save(photo);
-    }
-
-    private void dateRequest(Board board, Member sender) {
-        DateRequest request = new DateRequest();
-        request.setMessage("안녕하세요");
-        request.setBoard(board);
-        request.setSender(sender);
-        dateRequestRepository.save(request);
     }
 
     private void verification(String email) {
@@ -203,7 +174,7 @@ class WithdrawApiTest {
     // ---------- 본인 탈퇴 ----------
 
     @Test
-    void 탈퇴하면_개인정보_게시글_신청_인증기록을_지우고_약관기록은_남긴다() throws Exception {
+    void 탈퇴하면_개인정보_게시글_인증기록을_지우고_약관기록은_남긴다() throws Exception {
         Member me = member("ROLE_USER");
         Member other = member("ROLE_USER");
         me.setIntroduce("소개");
@@ -217,15 +188,9 @@ class WithdrawApiTest {
         agreement.setAgreeDate(LocalDateTime.now());
         memberAgreementRepository.save(agreement);
         verification(me.getEmail());
-        web.mvc.domain.MemberRegion region = new web.mvc.domain.MemberRegion();
-        region.setMember(me);
-        region.setRegion(regionRepository.findAllByOrderBySortOrderAsc().get(0));
-        memberRegionRepository.save(region);
 
         Board myBoard = board(me);
         Board otherBoard = board(other);
-        dateRequest(myBoard, other);           // 내 글에 온 신청
-        dateRequest(otherBoard, me);           // 내가 보낸 신청
 
         withdraw(me, "abcd1234").andExpect(status().isNoContent());
 
@@ -241,12 +206,9 @@ class WithdrawApiTest {
         assertThat(passwordEncoder.matches("abcd1234", saved.getPwd())).isFalse();
 
         assertThat(memberAgreementRepository.findByMember_MemberNo(me.getMemberNo())).hasSize(1);
-        assertThat(memberRegionRepository.findAll()).noneMatch(r -> r.getMember().getMemberNo().equals(me.getMemberNo()));
         assertThat(emailVerificationRepository.findFirstByEmailOrderByVerificationIdDesc(me.getEmail())).isEmpty();
         assertThat(boardRepository.findById(myBoard.getBoardId())).isEmpty();       // 내 글 삭제
         assertThat(boardRepository.findById(otherBoard.getBoardId())).isPresent();  // 남의 글은 그대로
-        assertThat(dateRequestRepository.findBySender_MemberNo(me.getMemberNo())).isEmpty();
-        assertThat(dateRequestRepository.findByBoard_Member_MemberNo(me.getMemberNo())).isEmpty();
 
         // 사진(전부)은 커밋 후 S3에서 삭제, 사진 목록도 비움
         verify(s3FileService).deleteAfterCommit("profile/11111111-2222-3333-4444-555555555555.jpg");
@@ -320,7 +282,7 @@ class WithdrawApiTest {
         String email = suspended.getEmail();
         blockedEmails.add(email);
         json(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/admin/members/" + suspended.getMemberNo()),
-                admin, Map.of("birthDate", LocalDate.now().minusYears(17).toString()))
+                admin, Map.of("birthDate", LocalDate.now().minusYears(13).toString()))
                 .andExpect(jsonPath("$.status").value("SUSPENDED"));
 
         mockMvc.perform(delete("/admin/members/" + suspended.getMemberNo()).header("Authorization", admin))
@@ -391,7 +353,7 @@ class WithdrawApiTest {
         withdraw(writer, "abcd1234").andExpect(status().isNoContent());
 
         mockMvc.perform(get("/boards/" + board.getBoardId())).andExpect(status().isNotFound());
-        mockMvc.perform(get("/boards/place/" + board.getPlace().getPlaceId())).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/boards").param("size", "100")).andExpect(jsonPath("$.content[?(@.boardId == " + board.getBoardId() + ")]").isEmpty());
     }
 
     // ---------- 생년월일 미입력 회원 ----------

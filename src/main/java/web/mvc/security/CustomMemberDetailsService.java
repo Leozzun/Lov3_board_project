@@ -26,7 +26,7 @@ public class CustomMemberDetailsService implements UserDetailsService {
      */
     @Override
     public UserDetails loadUserByUsername(String id) throws UsernameNotFoundException {
-        Member member = memberRepository.findWithRegionsById(id)
+        Member member = memberRepository.findById(id)
                 .orElseThrow(() -> new UsernameNotFoundException("회원을 찾을 수 없습니다: " + id));
         return new CustomMemberDetails(member);
     }

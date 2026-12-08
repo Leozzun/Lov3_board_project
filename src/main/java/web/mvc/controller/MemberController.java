@@ -16,7 +16,6 @@ import web.mvc.service.MemberContactService;
 import web.mvc.dto.verification.MyVerificationResDto;
 import web.mvc.service.IdentityVerificationService;
 import org.springframework.web.multipart.MultipartFile;
-import web.mvc.dto.member.RegionsReqDto;
 import web.mvc.dto.member.WithdrawReqDto;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
@@ -64,7 +63,7 @@ public class MemberController {
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
 
-    // 기존 회원 생년월일 입력 (한 번만). 응답 status가 SUSPENDED면 만 19세 미만으로 이용 정지된 것
+    // 기존 회원 생년월일 입력 (한 번만). 응답 status가 SUSPENDED면 만 14세 미만으로 이용 정지된 것
     @PutMapping("/my/birth-date")
     public ResponseEntity<MemberResDto> enterBirthDate(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody BirthDateReqDto dto) {
 
@@ -118,12 +117,6 @@ public class MemberController {
     public ResponseEntity<MemberResDto> updateMyTags(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody TagsReqDto dto) {
 
         return ResponseEntity.ok(memberService.updateMyTags(memberDetails.getMember().getMemberNo(), dto.getTagIds()));
-    }
-
-    @PutMapping("/my/regions")
-    public ResponseEntity<MemberResDto> updateMyRegions(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody RegionsReqDto dto) {
-
-        return ResponseEntity.ok(memberService.updateMyRegions(memberDetails.getMember().getMemberNo(), dto.getRegionIds()));
     }
 
     // 내 사진 저장 (최대 6장, 보낸 순서 = 표시 순서, 첫 번째 = 대표 사진)

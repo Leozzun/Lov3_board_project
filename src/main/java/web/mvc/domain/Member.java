@@ -23,7 +23,7 @@ public class Member {
     public static final String STATUS_WITHDRAWN = "WITHDRAWN";    // 탈퇴
 
     // status_reason 값 (정지 이유)
-    public static final String REASON_UNDER_AGE = "UNDER_AGE";    // 만 19세 미만
+    public static final String REASON_UNDER_AGE = "UNDER_AGE";    // 만 14세 미만 (UNIV3. LOV3 때는 19세)
     public static final String REASON_ADMIN = "ADMIN";            // 관리자 처리 (이유를 따로 적지 않은 경우)
 
     // 탈퇴 회원의 아이디·닉네임 접두어 (withdrawn_<회원번호>). 가입·닉네임 변경 때 이 접두어는 사용 불가
@@ -53,9 +53,6 @@ public class Member {
     @Column(name = "gender", length = 10)
     private String gender;                  // MALE / FEMALE / OTHER
 
-    @Column(name = "age")
-    private Integer age;                    // 예전 직접 입력 값. 더 이상 쓰지 않음 (나이는 birthDate로 계산)
-
     @Column(name = "birth_date")
     private LocalDate birthDate;            // 가입 후 사용자가 수정할 수 없음 (관리자만)
 
@@ -64,9 +61,6 @@ public class Member {
 
     @Column(name = "headline", length = 40)
     private String headline;               // 한 줄 메시지 (공개)
-
-    @Column(name = "wanted_date", length = 200)
-    private String wantedDate;             // 원하는 데이트 (본인만. 오늘의 코스·그룹 조합 AI에 사용)
 
     @Column(name = "verified_date")
     private LocalDateTime verifiedDate;     // 본인확인 배지 승인 시각 (null = 배지 없음)
@@ -86,10 +80,6 @@ public class Member {
     @CreationTimestamp
     @Column(name = "reg_date", updatable = false)
     private LocalDateTime regDate;
-
-    // 활동 지역 (읽기용. 저장·삭제는 MemberRegionRepository로)
-    @OneToMany(mappedBy = "member")
-    private List<MemberRegion> memberRegions = new ArrayList<>();
 
     // 사진 최대 6장, 첫 번째가 대표 사진 (읽기용. 저장·삭제는 MemberPhotoRepository로)
     @OneToMany(mappedBy = "member")
@@ -117,7 +107,6 @@ public class Member {
     // 온보딩 필수 단계 값
     public static final String STEP_BIRTH_DATE = "BIRTH_DATE";
     public static final String STEP_GENDER = "GENDER";
-    public static final String STEP_REGION = "REGION";
 
     // 생년월일을 먼저 입력해야 하는 회원인지 (기존 회원. 관리자 계정은 제외). 서버는 이 경우 쓰기 요청을 막음
     public boolean isBirthDateRequired() {
@@ -125,7 +114,7 @@ public class Member {
     }
 
     // 아직 안 한 온보딩 필수 단계 (순서대로). 관리자 계정은 없음
-    // 성별·지역은 화면에서만 막고, 서버는 코스 신청 같은 기능에서 각자 확인
+    // 성별은 화면에서만 막고, 서버는 과팅 참여 같은 기능에서 각자 확인
     public List<String> getOnboardingSteps() {
         List<String> steps = new ArrayList<>();
         if ("ROLE_ADMIN".equals(role)) {
@@ -133,7 +122,6 @@ public class Member {
         }
         if (birthDate == null) steps.add(STEP_BIRTH_DATE);
         if (gender == null) steps.add(STEP_GENDER);       // 기존 OTHER 회원은 성별이 있는 것으로 봄 (관리자만 수정)
-        if (memberRegions.isEmpty()) steps.add(STEP_REGION);
         return steps;
     }
 }

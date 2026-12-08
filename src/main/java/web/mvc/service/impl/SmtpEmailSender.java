@@ -15,17 +15,17 @@ import web.mvc.service.EmailSender;
 import java.io.UnsupportedEncodingException;
 
 // 실제 메일 발송 (dev 프로필 제외). 서버 설정은 application-prod.properties의 spring.mail.*
-// 보내는 사람: "LOV3 <메일 계정>", 본문: 텍스트 + HTML (multipart/alternative)
+// 보내는 사람: "UNIV3 <메일 계정>", 본문: 텍스트 + HTML (multipart/alternative)
 @Component
 @Profile("!dev")
 @RequiredArgsConstructor
 public class SmtpEmailSender implements EmailSender {
 
-    private static final String SENDER_NAME = "LOV3";
+    private static final String SENDER_NAME = "UNIV3";
 
     private final JavaMailSender mailSender;
 
-    // Gmail은 보내는 주소가 로그인 계정과 같아야 함 (이름만 LOV3로 표시)
+    // Gmail은 보내는 주소가 로그인 계정과 같아야 함 (이름만 UNIV3로 표시)
     @Value("${spring.mail.username}")
     private String from;
 

@@ -233,7 +233,6 @@ class PhotoApiTest {
         board.setTitle("t");
         board.setContent("c");
         board.setMember(writer);
-        board.setPlace(place);
         board = boardRepository.save(board);
 
         mockMvc.perform(get("/boards/" + board.getBoardId()))

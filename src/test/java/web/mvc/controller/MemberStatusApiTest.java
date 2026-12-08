@@ -166,11 +166,11 @@ class MemberStatusApiTest {
     }
 
     @Test
-    void 만_19세_미만이면_정지되고_이후_요청은_401() throws Exception {
+    void 만_14세_미만이면_정지되고_이후_요청은_401() throws Exception {
         Member member = testMembers.create("ROLE_USER", null, "x");
         String bearer = testMembers.bearer(member);
 
-        json(put("/members/my/birth-date"), bearer, Map.of("birthDate", LocalDate.now().minusYears(18).toString()))
+        json(put("/members/my/birth-date"), bearer, Map.of("birthDate", LocalDate.now().minusYears(13).toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUSPENDED"))
                 .andExpect(jsonPath("$.statusReason").value("UNDER_AGE"));
@@ -242,12 +242,12 @@ class MemberStatusApiTest {
     }
 
     @Test
-    void 관리자가_만_19세_미만으로_고치면_자동_정지되고_해제는_불가() throws Exception {
+    void 관리자가_만_14세_미만으로_고치면_자동_정지되고_해제는_불가() throws Exception {
         String admin = testMembers.bearer("ROLE_ADMIN");
         Member target = testMembers.create("ROLE_USER");
 
         json(patch("/admin/members/" + target.getMemberNo()), admin,
-                Map.of("birthDate", LocalDate.now().minusYears(18).toString(), "gender", "FEMALE"))
+                Map.of("birthDate", LocalDate.now().minusYears(13).toString(), "gender", "FEMALE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.gender").value("FEMALE"))
                 .andExpect(jsonPath("$.status").value("SUSPENDED"))
@@ -255,7 +255,7 @@ class MemberStatusApiTest {
 
         json(patch("/admin/members/" + target.getMemberNo()), admin, Map.of("status", "ACTIVE"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("만 19세 미만 회원은 정지를 해제할 수 없어요."));
+                .andExpect(jsonPath("$.message").value("만 14세 미만 회원은 정지를 해제할 수 없어요."));
     }
 
     @Test
@@ -280,7 +280,7 @@ class MemberStatusApiTest {
     // ---------- 정지 회원의 게시글 숨김 ----------
 
     @Test
-    void 정지_회원의_게시글은_목록_검색_장소별_상세에서_숨기고_관리자에게는_보인다() throws Exception {
+    void 정지_회원의_게시글은_목록_검색_상세에서_숨기고_관리자에게는_보인다() throws Exception {
         Member writer = testMembers.create("ROLE_USER");
         String title = "hidden-" + UUID.randomUUID().toString().substring(0, 8);
 
@@ -291,7 +291,6 @@ class MemberStatusApiTest {
         board.setTitle(title);
         board.setContent("내용");
         board.setMember(writer);
-        board.setPlace(place);
         board = boardRepository.save(board);
         Long id = board.getBoardId();
 
@@ -306,21 +305,15 @@ class MemberStatusApiTest {
         mockMvc.perform(get("/boards").header("Authorization", user))
                 .andExpect(jsonPath("$.content[*].boardId", not(hasItem(id.intValue()))));
         mockMvc.perform(get("/boards/search").param("keyword", title)).andExpect(jsonPath("$.length()").value(0));
-        mockMvc.perform(get("/boards/place/" + place.getPlaceId())).andExpect(jsonPath("$.length()").value(0));
         mockMvc.perform(get("/boards/" + id))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("NOT_FOUND"));
-        // 숨긴 글에 데이트 신청도 불가
-        json(post("/boards/" + id + "/date-requests"), user, Map.of("message", "안녕하세요"))
-                .andExpect(status().isNotFound());
 
         // 관리자는 보임
         String admin = testMembers.bearer("ROLE_ADMIN");
         mockMvc.perform(get("/boards").header("Authorization", admin))
                 .andExpect(jsonPath("$.content[*].boardId", hasItem(id.intValue())));
         mockMvc.perform(get("/boards/search").param("keyword", title).header("Authorization", admin))
-                .andExpect(jsonPath("$.length()").value(1));
-        mockMvc.perform(get("/boards/place/" + place.getPlaceId()).header("Authorization", admin))
                 .andExpect(jsonPath("$.length()").value(1));
         mockMvc.perform(get("/boards/" + id).header("Authorization", admin)).andExpect(status().isOk());
 

@@ -170,7 +170,6 @@ class ContactApiTest {
         board.setTitle("t");
         board.setContent("c");
         board.setMember(me);
-        board.setPlace(place);
         board = boardRepository.save(board);
 
         for (String body : new String[]{

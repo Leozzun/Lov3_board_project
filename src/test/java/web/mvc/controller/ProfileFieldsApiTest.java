@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 4-2: 한 줄 메시지·원하는 데이트·취향 태그, 연락처 형태 검사, 공개 범위 (로컬 MySQL)
+ * 4-2: 한 줄 메시지·취향 태그, 연락처 형태 검사, 공개 범위 (로컬 MySQL). 원하는 데이트는 UNIV3 U1에서 삭제
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -91,21 +91,30 @@ class ProfileFieldsApiTest {
         return tag;
     }
 
-    // ---------- 한 줄 메시지·원하는 데이트 ----------
+    // ---------- 한 줄 메시지 ----------
 
     @Test
-    void 한_줄_메시지와_원하는_데이트는_보낸_것만_저장하고_빈_값이면_비운다() throws Exception {
+    void 한_줄_메시지는_보낸_것만_저장하고_빈_값이면_비운다() throws Exception {
         String bearer = testMembers.bearer(testMembers.create("ROLE_USER"));
 
         update(bearer, "headline", "  주말엔 전시 보러 가요  ").andExpect(status().isOk())
                 .andExpect(jsonPath("$.headline").value("주말엔 전시 보러 가요"));
-        update(bearer, "wantedDate", "조용한 카페에서 이야기 많이 하는 데이트").andExpect(status().isOk())
-                .andExpect(jsonPath("$.headline").value("주말엔 전시 보러 가요"))
-                .andExpect(jsonPath("$.wantedDate").value("조용한 카페에서 이야기 많이 하는 데이트"));
+        update(bearer, "introduce", "안녕하세요").andExpect(status().isOk())
+                .andExpect(jsonPath("$.headline").value("주말엔 전시 보러 가요"));
 
         update(bearer, "headline", "").andExpect(status().isOk())
-                .andExpect(jsonPath("$.headline").doesNotExist())
-                .andExpect(jsonPath("$.wantedDate").value("조용한 카페에서 이야기 많이 하는 데이트"));
+                .andExpect(jsonPath("$.headline").doesNotExist());
+    }
+
+    @Test
+    void 원하는_데이트는_삭제돼서_보내도_무시하고_응답에_없다() throws Exception {
+        String bearer = testMembers.bearer(testMembers.create("ROLE_USER"));
+
+        update(bearer, "wantedDate", "조용한 카페").andExpect(status().isOk())
+                .andExpect(jsonPath("$.wantedDate").doesNotExist());
+        mockMvc.perform(get("/members/my").header("Authorization", bearer))
+                .andExpect(jsonPath("$.wantedDate").doesNotExist())
+                .andExpect(jsonPath("$.regions").doesNotExist());     // 활동 지역도 삭제
     }
 
     @Test
@@ -115,14 +124,11 @@ class ProfileFieldsApiTest {
         update(bearer, "headline", "가".repeat(41)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("한 줄 메시지는 40자 이하로 입력해 주세요."));
         update(bearer, "headline", "가".repeat(40)).andExpect(status().isOk());
-        update(bearer, "wantedDate", "가".repeat(201)).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("원하는 데이트는 200자 이하로 입력해 주세요."));
-        update(bearer, "wantedDate", "가".repeat(200)).andExpect(status().isOk());
         update(bearer, "introduce", "가".repeat(500)).andExpect(status().isOk());
     }
 
     @Test
-    void 연락처_형태는_네_항목_모두_거부하고_아무것도_바꾸지_않는다() throws Exception {
+    void 연락처_형태는_세_항목_모두_거부하고_아무것도_바꾸지_않는다() throws Exception {
         Member me = testMembers.create("ROLE_USER");
         String bearer = testMembers.bearer(me);
 
@@ -130,7 +136,7 @@ class ProfileFieldsApiTest {
                 .andExpect(jsonPath("$.message").value("연락처로 보이는 부분이 있어요: '카톡 lov3_me'"));
         update(bearer, "introduce", "편하게 010-1234-5678로 문자 주세요").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("연락처로 보이는 부분이 있어요: '010-1234-5678'"));
-        update(bearer, "wantedDate", "open.kakao.com/o/abc 로 와요").andExpect(status().isBadRequest())
+        update(bearer, "introduce", "open.kakao.com/o/abc 로 와요").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("연락처로 보이는 부분이 있어요: 'open.kakao.com/o/abc'"));
         update(bearer, "name", "@lov3me").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("연락처로 보이는 부분이 있어요: '@lov3me'"));
@@ -201,12 +207,11 @@ class ProfileFieldsApiTest {
     // ---------- 공개 범위 ----------
 
     @Test
-    void 한_줄_메시지는_공개_태그와_자기소개는_로그인_원하는_데이트는_본인만() throws Exception {
+    void 한_줄_메시지는_공개_태그와_자기소개는_로그인() throws Exception {
         Member writer = testMembers.create("ROLE_USER");
         String bearer = testMembers.bearer(writer);
         update(bearer, "headline", "전시 좋아해요");
         update(bearer, "introduce", "안녕하세요");
-        update(bearer, "wantedDate", "비밀 데이트 취향");
         saveTags(bearer, activeTagIds(2));
 
         place = new Place();
@@ -216,29 +221,23 @@ class ProfileFieldsApiTest {
         board.setTitle("t");
         board.setContent("c");
         board.setMember(writer);
-        board.setPlace(place);
         board = boardRepository.save(board);
 
         mockMvc.perform(get("/boards/" + board.getBoardId()))
                 .andExpect(jsonPath("$.member.headline").value("전시 좋아해요"))
                 .andExpect(jsonPath("$.member.tags").doesNotExist())
-                .andExpect(jsonPath("$.member.introduce").doesNotExist())
-                .andExpect(jsonPath("$.member.wantedDate").doesNotExist());
+                .andExpect(jsonPath("$.member.introduce").doesNotExist());
         mockMvc.perform(get("/boards/" + board.getBoardId()).header("Authorization", testMembers.bearer("ROLE_USER")))
                 .andExpect(jsonPath("$.member.headline").value("전시 좋아해요"))
                 .andExpect(jsonPath("$.member.tags.length()").value(2))
-                .andExpect(jsonPath("$.member.introduce").value("안녕하세요"))
-                .andExpect(jsonPath("$.member.wantedDate").doesNotExist());
-        mockMvc.perform(get("/members/my").header("Authorization", bearer))
-                .andExpect(jsonPath("$.wantedDate").value("비밀 데이트 취향"));
+                .andExpect(jsonPath("$.member.introduce").value("안녕하세요"));
     }
 
     @Test
-    void 탈퇴하면_한_줄_메시지_원하는_데이트_태그를_지운다() throws Exception {
+    void 탈퇴하면_한_줄_메시지_태그를_지운다() throws Exception {
         Member me = testMembers.create("ROLE_USER", LocalDate.of(2000, 1, 1), passwordEncoder.encode("abcd1234"));
         String bearer = testMembers.bearer(me);
         update(bearer, "headline", "안녕");
-        update(bearer, "wantedDate", "산책");
         saveTags(bearer, activeTagIds(2));
 
         mockMvc.perform(post("/members/my/withdraw").header("Authorization", bearer)
@@ -247,7 +246,6 @@ class ProfileFieldsApiTest {
 
         Member saved = memberRepository.findById(me.getMemberNo()).orElseThrow();
         assertThat(saved.getHeadline()).isNull();
-        assertThat(saved.getWantedDate()).isNull();
         assertThat(memberTasteTagRepository.findAll()).noneMatch(mt -> mt.getMember().getMemberNo().equals(me.getMemberNo()));
     }
 }

@@ -49,14 +49,6 @@ public class BoardController {
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
 
-    @GetMapping("/place/{placeId}")
-    public ResponseEntity<List<BoardResDto>> getBoardsByPlace(@PathVariable Long placeId, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
-
-        List<BoardResDto> result = boardService.getBoardsByPlace(placeId, memberDetails != null, isAdmin(memberDetails));
-
-        return ResponseEntity.status(HttpStatus.OK).body(result);
-    }
-
     @PostMapping
     public ResponseEntity<BoardResDto> addBoard(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody BoardReqDto boardReqDto) {
 

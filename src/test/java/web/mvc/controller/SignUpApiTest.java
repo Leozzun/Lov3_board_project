@@ -163,8 +163,7 @@ class SignUpApiTest {
                 .andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.gender").doesNotExist())   // 성별·지역은 가입 후 온보딩에서
                 .andExpect(jsonPath("$.onboardingSteps[0]").value("GENDER"))
-                .andExpect(jsonPath("$.onboardingSteps[1]").value("REGION"))
-                .andExpect(jsonPath("$.onboardingSteps.length()").value(2))
+                .andExpect(jsonPath("$.onboardingSteps.length()").value(1))
                 .andExpect(jsonPath("$.birthDate").value("2000-01-01"))
                 .andExpect(jsonPath("$.age").isNumber());
 
@@ -264,19 +263,19 @@ class SignUpApiTest {
     }
 
     @Test
-    void 만_19세는_생일_당일부터_가입_가능() throws Exception {
+    void 만_14세는_생일_당일부터_가입_가능() throws Exception {
         String email = newEmail();
         String token = verifiedToken(email);
         LocalDate today = now.toLocalDate();
 
         Map<String, Object> body = validRequest(email, token);
-        body.put("birthDate", today.minusYears(19).plusDays(1).toString());
+        body.put("birthDate", today.minusYears(14).plusDays(1).toString());
         signUp(body)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("만 19세 이상만 가입할 수 있어요."));
+                .andExpect(jsonPath("$.message").value("만 14세 이상만 가입할 수 있어요."));
 
-        // 입력 검사에서 실패하면 토큰은 그대로 → 고쳐서 다시 가입
-        body.put("birthDate", today.minusYears(19).toString());
+        // 입력 검사에서 실패하면 토큰은 그대로 → 고쳐서 다시 가입 (만 14~18세도 가입 가능, UNIV3)
+        body.put("birthDate", today.minusYears(14).toString());
         signUp(body).andExpect(status().isCreated());
     }
 

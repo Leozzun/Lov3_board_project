@@ -95,7 +95,8 @@ class PlaceTabApiTest {
     }
 
     @Test
-    void 목록은_지역_카테고리로_거르고_최근_등록순_예전_장소는_뒤() throws Exception {
+    void 목록은_관리자_전용_지역_카테고리로_거르고_최근_등록순_예전_장소는_뒤() throws Exception {
+        String admin = testMembers.bearer("ROLE_ADMIN");     // UNIV3 U1: 사용자 장소 탭 삭제 → 목록·검색은 관리자 전용
         LocalDateTime now = LocalDateTime.now();
         insertPlace("A", "test-74-a", seongdong, "CAFE", now.minusDays(2));
         insertPlace("B", "test-74-b", seongdong, "FOOD", now.minusDays(1));
@@ -103,7 +104,7 @@ class PlaceTabApiTest {
         insertPlace("D", null, jongno, "CAFE", now);
         insertPlace("E", null, null, null, now);                           // 지역 없음
 
-        mockMvc.perform(get("/places/search").param("keyword", NAME).param("regionIds", seongdong.toString()))
+        mockMvc.perform(get("/places/search").param("keyword", NAME).param("regionIds", seongdong.toString()).header("Authorization", admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].placeName").value(NAME + "B"))
@@ -116,12 +117,17 @@ class PlaceTabApiTest {
                 .andExpect(jsonPath("$[2].google").value(false))
                 .andExpect(jsonPath("$[2].mapsUrl").doesNotExist());
 
-        mockMvc.perform(get("/places/search").param("keyword", NAME).param("regionIds", seongdong + "," + jongno).param("category", "CAFE"))
+        mockMvc.perform(get("/places/search").param("keyword", NAME).param("regionIds", seongdong + "," + jongno).param("category", "CAFE").header("Authorization", admin))
                 .andExpect(jsonPath("$[*].placeName").value(org.hamcrest.Matchers.contains(NAME + "D", NAME + "A", NAME + "C")));
 
-        // 지역 조건 없으면 지역 없는 장소도 (비로그인도 볼 수 있음)
-        mockMvc.perform(get("/places/search").param("keyword", NAME)).andExpect(jsonPath("$.length()").value(5));
-        mockMvc.perform(get("/places")).andExpect(status().isOk());
+        // 지역 조건 없으면 지역 없는 장소도
+        mockMvc.perform(get("/places/search").param("keyword", NAME).header("Authorization", admin)).andExpect(jsonPath("$.length()").value(5));
+        mockMvc.perform(get("/places").header("Authorization", admin)).andExpect(status().isOk());
+        // 일반 회원·비로그인은 목록·검색 불가
+        String user = testMembers.bearer("ROLE_USER");
+        mockMvc.perform(get("/places").header("Authorization", user)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/places/search").param("keyword", NAME).header("Authorization", user)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/places")).andExpect(status().isUnauthorized());
     }
 
     @Test

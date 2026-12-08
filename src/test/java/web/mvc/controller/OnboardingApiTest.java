@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 4-1 온보딩: 로그인 응답의 남은 필수 단계(BIRTH_DATE → GENDER → REGION), 성별·지역 입력
+ * 4-1 온보딩: 로그인 응답의 남은 필수 단계(BIRTH_DATE → GENDER), 성별 입력. 지역 단계는 UNIV3 U1에서 삭제
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -73,13 +73,13 @@ class OnboardingApiTest {
         LocalDate birth = LocalDate.of(2000, 1, 1);
 
         login(member("ROLE_USER", birth, null))          // 새로 가입한 회원
-                .andExpect(jsonPath("$.onboardingSteps", contains("GENDER", "REGION")));
+                .andExpect(jsonPath("$.onboardingSteps", contains("GENDER")));
         login(member("ROLE_USER", null, null))           // 생년월일·성별 없는 기존 회원
-                .andExpect(jsonPath("$.onboardingSteps", contains("BIRTH_DATE", "GENDER", "REGION")));
-        login(member("ROLE_USER", birth, "MALE"))        // 성별 있는 기존 회원 → 지역만
-                .andExpect(jsonPath("$.onboardingSteps", contains("REGION")));
+                .andExpect(jsonPath("$.onboardingSteps", contains("BIRTH_DATE", "GENDER")));
+        login(member("ROLE_USER", birth, "MALE"))        // 성별 있는 기존 회원 → 남은 단계 없음 (지역 단계 삭제)
+                .andExpect(jsonPath("$.onboardingSteps", empty()));
         login(member("ROLE_USER", birth, "OTHER"))       // 기존 OTHER 회원도 성별 있음으로 봄
-                .andExpect(jsonPath("$.onboardingSteps", contains("REGION")));
+                .andExpect(jsonPath("$.onboardingSteps", empty()));
         login(member("ROLE_ADMIN", null, null))          // 관리자는 없음
                 .andExpect(jsonPath("$.onboardingSteps", empty()));
     }
@@ -90,13 +90,11 @@ class OnboardingApiTest {
         String bearer = testMembers.bearer(member);
 
         json(put("/members/my/birth-date"), bearer, Map.of("birthDate", "1996-06-06"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.onboardingSteps", contains("GENDER", "REGION")));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.onboardingSteps", contains("GENDER")));
         json(put("/members/my/gender"), bearer, Map.of("gender", "FEMALE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.gender").value("FEMALE"))
-                .andExpect(jsonPath("$.onboardingSteps", contains("REGION")));
-        json(put("/members/my/regions"), bearer, Map.of("regionIds", List.of(firstRegionId())))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.onboardingSteps", empty()));
+                .andExpect(jsonPath("$.onboardingSteps", empty()));
 
         mockMvc.perform(get("/members/my").header("Authorization", bearer))
                 .andExpect(jsonPath("$.onboardingSteps", empty()));
@@ -128,14 +126,12 @@ class OnboardingApiTest {
     }
 
     @Test
-    void 생년월일이_없으면_성별_지역도_먼저_막힌다() throws Exception {
+    void 생년월일이_없으면_성별도_먼저_막힌다() throws Exception {
         String bearer = testMembers.bearer(member("ROLE_USER", null, null));
 
         json(put("/members/my/gender"), bearer, Map.of("gender", "MALE"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("생년월일을 먼저 입력해 주세요."));
-        json(put("/members/my/regions"), bearer, Map.of("regionIds", List.of(firstRegionId())))
-                .andExpect(status().isForbidden());
     }
 
     @Test

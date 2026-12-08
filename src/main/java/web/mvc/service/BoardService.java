@@ -17,7 +17,6 @@ public interface BoardService {
 
     List<BoardResDto> searchBoards(String keyword, boolean loggedIn, boolean admin);
 
-    List<BoardResDto> getBoardsByPlace(Long placeId, boolean loggedIn, boolean admin);
 
     BoardResDto addBoard(BoardReqDto boardReqDto, Long memberNo);
 

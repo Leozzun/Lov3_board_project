@@ -18,14 +18,11 @@ public interface MemberService {
 
     MemberResDto updateMyInfo(Long memberNo, MemberReqDto dto);
 
-    // 기존 회원 생년월일 입력 (한 번만). 만 19세 미만이면 이용 정지
+    // 기존 회원 생년월일 입력 (한 번만). 만 14세 미만이면 이용 정지
     MemberResDto enterBirthDate(Long memberNo, LocalDate birthDate);
 
     // 온보딩: 성별 (한 번만, MALE/FEMALE)
     MemberResDto enterGender(Long memberNo, String gender);
-
-    // 온보딩: 활동 지역 (1~3개)
-    MemberResDto updateMyRegions(Long memberNo, List<Long> regionIds);
 
     // 내 사진 저장 (최대 6장, 순서 = 표시 순서)
     MemberResDto updateMyPhotos(Long memberNo, List<String> keys);
