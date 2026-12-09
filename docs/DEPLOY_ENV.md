@@ -1190,3 +1190,141 @@ gunzip < $BK/jpa-full-pre-u3.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="
 ```
 → 25-1의 행 수 명령으로 `counts.txt`와 같은지(`version` 27, `place_id` 컬럼 돌아옴) 확인
 - 코드: 작업 브랜치에서 U3 커밋들을 `git revert`로 되돌린 커밋을 main에 올림 (강제 푸시 안 함)
+
+### 25-6. 운영 확인 기록
+- 2026-12-09 25-1 백업: `/root/backup/20261209-0803-pre-u3` (members 7, boards 1, boards_with_place 0, unverified_users 4, school_requests 0, version 27, 덤프 11K `gunzip -t` 통과)
+- 2026-12-09 배포(`f45cef1`, GitHub Actions 성공) 후 25-2: 마이그레이션 28~34 일곱 줄 + `Started`, `34 1`, `place_id` 없음, 기존 글 `FREE`·전체·실명·`ACTIVE` 1개(백업 `boards` 1과 같음), 새 테이블 7개, gmail 가입 코드 요청 422 "등록된 학교 메일로만…", 비로그인 `/boards` 401
+- 25-4(04:30 정리 로그): 2026-12-10 확인 예정
+
+## 26. 도메인 이전 (lov3.n-e.kr → univ3.n-e.kr)
+
+화면에 보이는 주소를 `univ3.n-e.kr`로 바꾸고 옛 주소는 301로 새 주소에 보낸다. EC2에서 root로, **한 줄씩**.
+- **코드·설정 변경 없음**: 저장소를 확인해 보니 도메인은 문서에만 있음. 프론트는 같은 주소의 `/api`로 부르고(상대 경로), CORS는 모든 출처 허용(`SecurityConfig`), 메일 본문에 링크 없음, `deploy.yml`은 `EC2_HOST` Secret(IP)으로 접속 → **머지·배포 없이도 이전 가능**. 문서 수정만 이번 커밋
+- 바꾸는 곳: EC2 호스트 Nginx(`/etc/nginx/sites-enabled/default` → `sites-available/default` 심볼릭 링크), Let's Encrypt 인증서, Google 브라우저 키 리퍼러
+- 그대로: AWS 리소스(`lov3-*`), S3 버킷, Lambda, Docker 이미지, 저장소 이름
+- 인증서 방식: **새 인증서 하나(이름 `univ3.n-e.kr`)에 두 도메인을 함께** 넣음(SAN). 옛 주소로 들어온 https 요청도 인증서 경고 없이 받아서 301로 보낼 수 있음. 옛 인증서(`lov3.n-e.kr`)는 되돌리기용으로 그대로 두고 자동 갱신도 유지
+
+### 26-0. 전체 순서
+| 순서 | 할 일 | 확인 |
+|---|---|---|
+| 1 | DNS 반영 확인 (26-1) | `univ3.n-e.kr`이 EC2 탄력적 IP |
+| 2 | Nginx·인증서 백업 (26-2) | 백업 파일 3개 |
+| 3 | `server_name`에 `univ3.n-e.kr` 추가 (26-3) | `http://univ3.n-e.kr` 응답 |
+| 4 | certbot 새 인증서 (26-4) | `https://univ3.n-e.kr` 200, 두 도메인 인증서 |
+| 5 | 문서 커밋 머지 (선택, 코드 변경 없음) | — |
+| 6 | 옛 도메인 301 (26-5) | `https://lov3.n-e.kr/x` → `https://univ3.n-e.kr/x` |
+| 7 | Google 브라우저 키 리퍼러 추가 (26-6) | 새 주소에서 지도 표시 |
+| 8 | 사이트 확인 (26-7) | 로그인·게시판·사진 |
+| 9 | 며칠 뒤 옛 도메인 정리 (26-8) | — |
+
+### 26-1. DNS 확인
+내 맥:
+```
+nslookup univ3.n-e.kr
+```
+EC2 (`dig`가 없으면 `nslookup`):
+```
+dig +short univ3.n-e.kr; curl -s https://checkip.amazonaws.com
+```
+→ 두 줄이 같은 IP여야 함 (탄력적 IP. 저장소·문서에는 적지 않음). 다르면 내도메인.한국 A 레코드 확인 후 반영될 때까지 기다림
+
+### 26-2. 백업 (Nginx 설정·전체 설정 출력·인증서)
+```
+BKD=~/backup/$(date +%Y%m%d-%H%M)-pre-domain && mkdir -p $BKD && echo $BKD
+```
+```
+sudo cp "$(readlink -f /etc/nginx/sites-enabled/default)" $BKD/nginx-default.bak && sudo nginx -T > $BKD/nginx-T.txt 2>&1 && sudo tar czf $BKD/letsencrypt.tgz /etc/letsencrypt
+```
+```
+ls -lh $BKD && sudo certbot certificates
+```
+→ 파일 3개, 인증서 목록에 `lov3.n-e.kr`(Expiry Date) 확인
+
+### 26-3. server_name에 새 도메인 추가
+지금 설정에서 `server_name` 줄 확인:
+```
+sudo nginx -T 2>/dev/null | grep -nE "^# configuration file|server_name|listen|return 301|ssl_certificate "
+```
+→ `sites-enabled/default` 안에 `server_name lov3.n-e.kr;`가 보통 두 번(80 블록·443 블록). 다른 모양이면(예: `www` 포함) 멈추고 결과를 보여주기
+
+두 줄 모두 새 도메인 추가 (`--follow-symlinks`: 링크를 일반 파일로 바꾸지 않음):
+```
+sudo sed --follow-symlinks -i 's/server_name lov3\.n-e\.kr;/server_name lov3.n-e.kr univ3.n-e.kr;/' /etc/nginx/sites-enabled/default
+```
+```
+ls -l /etc/nginx/sites-enabled/default && sudo grep -n "server_name" /etc/nginx/sites-enabled/default
+```
+→ 여전히 `-> /etc/nginx/sites-available/default` 링크, `server_name lov3.n-e.kr univ3.n-e.kr;` 줄들
+```
+sudo nginx -t && sudo systemctl reload nginx
+```
+```
+curl -sI http://univ3.n-e.kr | head -3
+```
+→ 응답이 오면 됨: `301`(https로 이동)·`200`, 또는 `404`(certbot이 만든 80 블록은 `if ($host = lov3.n-e.kr)`만 https로 보내고 나머지는 `return 404` → 26-4 `--redirect`가 univ3 이동을 추가함). 연결 자체가 안 되면 DNS·보안 그룹 80 확인
+- 아직 https://univ3.n-e.kr 은 옛 인증서라 브라우저 경고가 남 (다음 단계에서 해결)
+
+### 26-4. 새 인증서 (univ3.n-e.kr + lov3.n-e.kr)
+```
+sudo certbot --nginx --cert-name univ3.n-e.kr -d univ3.n-e.kr -d lov3.n-e.kr --redirect
+```
+- 이메일·약관을 물으면 답함(처음 발급 때 등록했으면 묻지 않음). certbot이 `server_name`이 맞는 443 블록의 `ssl_certificate`·`ssl_certificate_key`를 새 인증서 경로로 바꾸고, 80 블록에 `univ3.n-e.kr` https 이동을 추가
+```
+sudo certbot certificates && sudo nginx -T 2>/dev/null | grep -nE "server_name|ssl_certificate "
+```
+→ `Certificate Name: univ3.n-e.kr`, `Domains: univ3.n-e.kr lov3.n-e.kr`, 443 블록이 `/etc/letsencrypt/live/univ3.n-e.kr/...` 사용. `lov3.n-e.kr` 인증서도 목록에 남아 있음(되돌리기용)
+```
+curl -sI https://univ3.n-e.kr | head -1 && curl -sI https://lov3.n-e.kr | head -1
+```
+→ 둘 다 `HTTP/1.1 200` (아직 옛 주소도 그대로 열림)
+```
+sudo certbot renew --dry-run
+```
+→ `univ3.n-e.kr`, `lov3.n-e.kr` 둘 다 `Congratulations, all simulated renewals succeeded` (자동 갱신 타이머: `systemctl list-timers | grep certbot`)
+
+### 26-5. 옛 도메인 301 → 새 도메인
+443 블록(`ssl_certificate`가 있는 server 블록)의 `server_name lov3.n-e.kr univ3.n-e.kr;` **바로 아래**에 세 줄 추가:
+```
+    if ($host = lov3.n-e.kr) {
+        return 301 https://univ3.n-e.kr$request_uri;
+    }
+```
+편집 (실제 파일을 직접 열어서 링크 유지):
+```
+sudo nano "$(readlink -f /etc/nginx/sites-enabled/default)"
+```
+```
+sudo nginx -t && sudo systemctl reload nginx
+```
+```
+curl -sI https://lov3.n-e.kr/boards?scope=ALL | grep -iE "^HTTP|^location" && curl -sI http://lov3.n-e.kr/x | grep -iE "^HTTP|^location" && curl -sI https://univ3.n-e.kr | head -1
+```
+→ `301` + `location: https://univ3.n-e.kr/boards?scope=ALL`, http 옛 주소는 `301`(https 옛 주소 → 다시 새 주소, 두 번 이동), 새 주소 `200`
+- 옛 주소에 저장된 로그인(브라우저 저장소)은 도메인이 달라서 새 주소에서 한 번 다시 로그인해야 함
+- 인증서 갱신(HTTP-01)은 certbot nginx 플러그인이 80 블록에 확인용 경로를 임시로 넣어서 처리 → 26-4의 `renew --dry-run`을 이 단계 뒤에 한 번 더 실행해서 통과 확인
+
+### 26-6. Google 브라우저 키 리퍼러
+Google Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보 → `lov3-maps-embed` → 웹사이트 제한사항에 **`https://univ3.n-e.kr/*` 추가** (옛 `https://lov3.n-e.kr/*`는 26-8까지 유지) → 저장 (반영에 몇 분 걸릴 수 있음)
+- 확인: 새 주소에서 관리자 장소 관리의 지도 미리보기가 보이는지 (`RefererNotAllowedMapError`면 리퍼러 다시 확인)
+- 서버용 Places 키(`GOOGLE_PLACES_API_KEY`)는 IP 제한이라 바꿀 것 없음
+
+### 26-7. 사이트 확인 (https://univ3.n-e.kr, 휴대폰)
+1. 시작 페이지 → 로그인 → 홈·게시판·글 상세 (주소창 자물쇠, 인증서 경고 없음)
+2. 마이페이지 사진 1장 올리기·보기 (S3 서명 URL은 도메인과 무관)
+3. 가입 화면 학교 메일 칸 학교 이름 표시(`/api/schools/lookup`)
+4. `https://lov3.n-e.kr/boards` 열기 → 새 주소 `/boards`로 이동
+
+### 26-8. 며칠 뒤 옛 도메인 정리
+옛 주소 301은 **옛 도메인을 갖고 있는 동안 유지**하는 게 좋음 (북마크·검색 결과). 정리할 때(옛 도메인을 더 연장하지 않을 때):
+1. 443 블록의 `if ($host = lov3.n-e.kr) {...}` 세 줄과 `server_name`의 `lov3.n-e.kr` 삭제 (80 블록의 `lov3.n-e.kr` 관련 줄도) → `sudo nginx -t && sudo systemctl reload nginx`
+2. 새 인증서에서 옛 도메인 빼기: `sudo certbot --nginx --cert-name univ3.n-e.kr -d univ3.n-e.kr`
+3. 옛 인증서 삭제: `sudo certbot delete --cert-name lov3.n-e.kr` → `sudo certbot renew --dry-run` 통과 확인
+4. Google 키 리퍼러에서 `https://lov3.n-e.kr/*` 삭제
+- 옛 도메인을 내도메인.한국에서 반납하기 전에 1~3을 먼저 (DNS가 사라진 뒤에는 옛 도메인 갱신이 실패해서 certbot이 오류 메일을 보냄)
+
+### 26-9. 되돌리기
+- 26-3·26-5 설정이 문제면: `sudo cp $BKD/nginx-default.bak "$(readlink -f /etc/nginx/sites-enabled/default)" && sudo nginx -t && sudo systemctl reload nginx` → 26-2 이전 상태(옛 인증서만 사용)
+- 26-4 인증서가 문제면: 위로 설정을 먼저 되돌린 뒤 `sudo certbot delete --cert-name univ3.n-e.kr` (옛 인증서는 그대로라 영향 없음)
+- 인증서 폴더가 망가졌을 때만: `sudo tar xzf $BKD/letsencrypt.tgz -C /` → `sudo nginx -t && sudo systemctl reload nginx`
+- Google 키 리퍼러는 추가만 했으므로 되돌릴 필요 없음
+

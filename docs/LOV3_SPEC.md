@@ -12,7 +12,8 @@
 
 ### 0-1. 이름
 - **화면에 보이는 이름만 UNIV3**: 브라우저 타이틀, 로고 텍스트, 메일 제목·본문, 약관·안내 문구
-- 그대로 두는 것(나중에 따로): 저장소·패키지(`web.mvc`, `Lov3BoardProjectApplication`), 도메인(`lov3.n-e.kr`), AWS 리소스(`lov3-*` Lambda·IAM·S3 버킷), Docker 이미지 이름, 문서 파일 이름(`LOV3_SPEC.md` 등)
+- 그대로 두는 것(나중에 따로): 저장소·패키지(`web.mvc`, `Lov3BoardProjectApplication`), AWS 리소스(`lov3-*` Lambda·IAM·S3 버킷), Docker 이미지 이름, 문서 파일 이름(`LOV3_SPEC.md` 등)
+- 도메인: `univ3.n-e.kr` (2026-12-09 `lov3.n-e.kr`에서 이전, 옛 주소는 새 주소로 301, DEPLOY_ENV 26장)
 
 ### 0-2. 한 줄 소개
 "우리 학교 사람들과 시간표·학점·게시판을 쓰고, 빈 시간이 맞는 다른 과·다른 학교 사람들과 과팅·학팅을 한다. 연락처는 매칭이 확정될 때까지 서비스가 지킨다."

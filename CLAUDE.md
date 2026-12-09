@@ -29,10 +29,11 @@ claude.ai 대화에서 정한 내용을 Claude Code로 넘기는 문서야.
 ## 프로젝트 개요 (확인된 사실)
 - 스택: Spring Boot 3.3 / Java 21 / JWT / JPA / MySQL 8 + Flyway, React 18 + Vite
 - 배포: Docker Compose로 단일 EC2, GitHub Actions → Docker Hub → EC2 SSH, 호스트 Nginx + Let's Encrypt, Elastic IP
+- 도메인: **`univ3.n-e.kr`** (2026-12-09 `lov3.n-e.kr`에서 이전, 옛 주소는 301. 절차 `docs/DEPLOY_ENV.md` 26장). 코드에는 도메인이 없음(프론트 상대 경로 `/api`)
 - 구현돼 있는 것(LOV3 0~7단계): 가입·이메일 인증·온보딩·회원 상태·탈퇴, 프로필(사진 6장 S3·자기소개·취향 태그), 연락처 암호화, 본인확인 배지·사진 변경 확인, AI 기반(Lambda·하루 한도), 관리자 탭(회원·AI 장소 추출·장소 관리·본인확인·사진 변경·태그), 장소별 게시판(댓글 없음)
 - U1에서 지울 것: 개인 데이트 신청, 회원 활동 지역, 사용자 장소 탭 (`docs/UNIV3_U1_CLEANUP.md`)
 - `docs/CURRENT_STRUCTURE.md`는 0단계(LOV3 시작 전) 조사 기록. 이후 결정은 `docs/LOV3_SPEC.md` 0장
-- **이름**: 화면에 보이는 이름만 UNIV3. 저장소·패키지(`web.mvc`, `Lov3BoardProjectApplication`)·도메인(`lov3.n-e.kr`)·AWS 리소스(`lov3-*`)·문서 파일 이름은 나중에 따로 바꿀 때까지 그대로
+- **이름**: 화면에 보이는 이름만 UNIV3. 저장소·패키지(`web.mvc`, `Lov3BoardProjectApplication`)·AWS 리소스(`lov3-*`)·문서 파일 이름은 나중에 따로 바꿀 때까지 그대로
 
 ## 확정된 서비스 방향 (UNIV3, 2026-12-08)
 - 한 줄: **"우리 학교 사람들과 시간표·학점·게시판을 쓰고, 빈 시간이 맞는 사람들과 과팅·학팅을 한다. 연락처는 매칭이 확정될 때까지 서비스가 지킨다."**

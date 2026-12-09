@@ -66,9 +66,10 @@ Google Cloud 콘솔(console.cloud.google.com) → 위쪽 프로젝트 선택 메
 2. **사용자 인증 정보** → **사용자 인증 정보 만들기** → **API 키** → **키 수정**
    - 이름: `lov3-maps-embed`
    - **애플리케이션 제한사항**: **웹사이트** → 항목 추가 (하나씩)
-     - `https://lov3.n-e.kr/*`
+     - `https://univ3.n-e.kr/*` (2026-12-09 도메인 이전, DEPLOY_ENV 26장)
+     - `https://lov3.n-e.kr/*` (옛 도메인, 26-8 정리 때 삭제)
      - `http://localhost:3000/*` (로컬 Vite 개발 서버)
-     - (www 주소를 쓰면 `https://www.lov3.n-e.kr/*`도)
+     - (www 주소를 쓰면 `https://www.univ3.n-e.kr/*`도)
    - **API 제한사항**: **키 제한** → `Maps Embed API`만 체크 → **저장**
 3. **운영**: GitHub → Settings → Secrets and variables → Actions → **New repository secret** → 이름 `GOOGLE_MAPS_EMBED_KEY`, 값: 이 키
    - `deploy.yml`이 프론트 이미지 빌드 때 `--build-arg VITE_GOOGLE_MAPS_EMBED_KEY`로 넣음 (빌드 결과 JS에 들어가는 공개 값)
