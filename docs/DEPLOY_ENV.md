@@ -1339,7 +1339,172 @@ Google Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보 → `lov3-
 - 26-6 Google 브라우저 키 리퍼러: 지도 기능이 꺼져 있어서 **나중에 추가** (지도를 다시 켤 때 `https://univ3.n-e.kr/*`)
 - 옛 인증서 `lov3.n-e.kr`은 되돌리기용으로 남아 있음, 26-8 정리 때 삭제
 
-## 27. (예정) U5 배포 — 연락처 데이터 삭제가 들어가는 배포
+## 27. U4 배포 (시간표·학점 계산기·AI 시간표 정리, V35~V36) — Secret 추가 없음
+
+시간표(직접 추가·수정), 학점 계산기, 시간표 글 붙여넣기 → AI 정리, 시간표 사진 → AI 인식(**베타**), 화면 개편(모바일 앱 바·아이콘 하단 탭·PWA)을 운영에 반영한다. EC2 명령은 root로, **한 줄씩**.
+
+### 27-0. 전체 순서
+| 순서 | 할 일 | 어디서 |
+|---|---|---|
+| 1 | 배포 전 확인: 전체 테스트, 프런트 빌드, `npm test` (27-1) | 로컬 |
+| 2 | prod Lambda 코드 배포 + `MODEL_TIMETABLE_PARSE` + 테스트 (27-2) | AWS 콘솔 |
+| 3 | 운영 DB 백업 + 행 수 (27-3) | EC2 |
+| 4 | main 머지 → GitHub Actions 배포 | 사용자 요청 시 |
+| 5 | 배포 확인: V35·V36, 표·컬럼, 설정, API (27-4) | EC2 |
+| 6 | 사이트 확인 (27-5) | 브라우저 |
+- **새 GitHub Secret 없음** (2026-12-10 확인): `f45cef1`(U3 배포) 이후 `application-prod.properties`에 늘어난 것은 고정값 `timetable.ai.log-raw-output=false` 하나뿐이고 `${...}` 환경변수는 그대로. `docker-compose.yml`·`.github/workflows`·`Dockerfile`도 바뀌지 않음. 새 설정은 모두 `application.properties`의 기본값(아래)
+- 바뀌는 것(DB): 새 표 4개 `timetable_semester`, `timetable_course`(V36에서 `grade`·`exclude_from_gpa` 칸 추가), `timetable_course_time`, `grade_setting`. **기존 표는 바꾸지 않음** (새 표가 `member`를 FK로 참조, 회원 삭제 시 CASCADE). 동의 기록은 기존 `member_agreement`에 `TIMETABLE_PHOTO_AI` 줄로, AI 하루 횟수는 기존 `ai_daily_usage`·`member_daily_usage`에 `TIMETABLE_TEXT`·`TIMETABLE_IMAGE` 줄로 쌓임
+- 새 설정값(`application.properties` 기본값, 운영에서 바꿀 것 없음): AI 하루 한도 글 `ai.limit.timetable-text=300`·회원 `ai.limit.timetable-text-per-member=10`, 사진 `ai.limit.timetable-image=100`·회원 `ai.limit.timetable-image-per-member=3`, 동의 버전 `agreement.version.timetable-photo-ai=v1`, 빈 시간 `timetable.free.*`·학기 기간 `timetable.term.*`·미팅 경고 `timetable.meeting-check-minutes=120`, 합치기 `timetable.ai.merge-gap-minutes=15`, 원문 로그 `timetable.ai.log-raw-output=false`
+- 화면: 하단 탭 홈/시간표/게시판/미팅/프로필(관리자는 관리자 탭), 모바일 앱 바, PWA(`sw.js`·`manifest.json`·`index.html`은 프런트 Nginx에서 `no-cache`). 미팅 탭은 "준비 중"
+- 사진 인식은 **베타**: Haiku 4.5 한계(격자 요일 일부 밀림·작은 글씨 오독·목록형 교시 해석 오류)로 버튼에 "베타", 미리보기에 항상 확인 띠 (SPEC 7-2)
+
+### 27-1. 배포 전 확인 (로컬, `feature/ai-course`)
+```
+MYSQL_PASSWORD=... ./mvnw test
+```
+→ 마지막 `Tests run: …, Failures: 0, Errors: 0` + `BUILD SUCCESS` (S3 테스트 2개는 건너뜀)
+```
+cd frontend && npm run build && npm test
+```
+→ `✓ built`, `# fail 0`
+
+### 27-2. prod Lambda (머지 전에, AWS 콘솔 서울 리전)
+새 Lambda 코드는 기존 `place_extract`를 그대로 처리하므로 **머지 전에 먼저 올려도 운영에 영향 없음**. 새 함수·IAM·동시성 변경 없음 (AWS_AI_SETUP ⑩⑪).
+1. Lambda → 함수 → **`lov3-ai-prod`** → **코드** 탭: 저장소 `lambda/lov3_ai/lambda_function.py` **전체**를 붙여넣기 → **Deploy**
+2. **구성 → 환경 변수 → 편집**
+   - ⚠️ **화면 위쪽 함수 이름이 `lov3-ai-prod`인지 꼭 확인** (dev와 헷갈려서 dev에 넣은 적 있음)
+   - 기존 `MODEL_PLACE_EXTRACT`는 그대로 두고 **환경 변수 추가**: `MODEL_TIMETABLE_PARSE` = `global.anthropic.claude-haiku-4-5-20251001-v1:0` → 저장
+   - `MODEL_TIMETABLE_IMAGE`는 넣지 않음 (없으면 사진도 `MODEL_TIMETABLE_PARSE`를 씀)
+   - **CLI로 넣는다면 주의**: `aws lambda update-function-configuration --environment "Variables={...}"`는 환경변수 전체를 **바꿔치기**함 → 기존 `MODEL_PLACE_EXTRACT`를 같이 넣지 않으면 지워져서 관리자 장소 추출이 멈춤. 먼저 `aws lambda get-function-configuration --function-name lov3-ai-prod --query Environment`로 지금 값을 보고 전부 함께 넣을 것. 콘솔 사용을 권장
+3. **테스트** 탭 (새 이벤트):
+   - `{"task":"ping"}` → `statusCode` 200, body `models`에 `"place_extract"`·`"timetable_parse"`·`"timetable_parse:image"`가 모두 `global.anthropic.claude-haiku-4-5-20251001-v1:0`
+   - `{"task":"timetable_parse","mode":"text","text":"자료구조 김교수 월 09:00-10:15 공학관101 3학점"}` → `statusCode` 200, body `text`에 `"name":"자료구조"`와 `"schedule":"월 09:00-10:15 공학관101"` 비슷한 값
+   - `{"task":"timetable_parse","mode":"image","format":"jpeg","image":"!!!"}` → `statusCode` 400, `IMAGE_INVALID` (Bedrock 호출 없음)
+4. 실행 결과 로그: `{"task": "timetable_parse", "model": ..., "inputTokens": ..., "outputTokens": ..., "ms": ...}`만 있고 붙여넣은 글·모델 출력이 없는지
+
+### 27-3. 운영 DB 백업
+```
+BK=~/backup/$(date +%Y%m%d-%H%M)-pre-u4 && mkdir -p $BK && echo $BK
+```
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa' | gzip > $BK/jpa-full-pre-u4.sql.gz
+```
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM member) members, (SELECT COUNT(*) FROM board) boards, (SELECT COUNT(*) FROM board_comment) comments, (SELECT COUNT(*) FROM member_agreement) agreements, (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE \"timetable%\") timetable_tables, (SELECT MAX(CAST(version AS UNSIGNED)) FROM flyway_schema_history WHERE success = 1) version;"' | tee $BK/counts.txt
+```
+→ `version`이 `34`, `timetable_tables`가 `0`이어야 함 (아니면 멈추고 확인). `version`은 문자열 컬럼이라 반드시 `CAST`
+```
+gunzip -t $BK/jpa-full-pre-u4.sql.gz && ls -lh $BK
+```
+- 25-1의 `pre-u3` 백업은 U4 확인이 끝나면 지워도 됨. `pre-u4`는 U5 배포까지 보관
+
+### 27-4. 배포 후 확인 (EC2)
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"35 - timetable"`, `"36 - grade"` 두 줄 + `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT MAX(CAST(version AS UNSIGNED)) version FROM flyway_schema_history WHERE success = 1; SELECT version, success FROM flyway_schema_history WHERE version IN (\"35\",\"36\"); SELECT COUNT(*) new_tables FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (\"timetable_semester\",\"timetable_course\",\"timetable_course_time\",\"grade_setting\"); SHOW COLUMNS FROM timetable_course WHERE Field IN (\"grade\",\"exclude_from_gpa\");"'
+```
+→ `36`, `35 1`·`36 1`, `new_tables` 4, `grade`·`exclude_from_gpa` 두 줄
+
+**원문 로그가 운영에서 꺼져 있는지** (`timetable.ai.log-raw-output`, DEPLOY_ENV 4장):
+```
+docker exec backend printenv SPRING_PROFILES_ACTIVE
+```
+→ `prod`
+```
+docker exec backend sh -c 'cd /tmp && jar xf /app/app.jar BOOT-INF/classes/application-prod.properties && grep log-raw-output BOOT-INF/classes/application-prod.properties && rm -rf /tmp/BOOT-INF'
+```
+→ `timetable.ai.log-raw-output=false`
+```
+docker exec backend sh -c 'printenv | grep -i -c raw'
+```
+→ `0` (환경변수로 덮어쓰지 않음)
+```
+docker logs backend 2>&1 | grep -c "AI 출력 원문"
+```
+→ `0` (27-5의 글·사진 확인 뒤에 한 번 더 → 그때도 `0`. prod 프로필이면 설정이 true여도 코드가 끔)
+
+API (관리자 토큰은 19-1과 같은 방법, bash):
+```
+curl -s -H "Authorization: Bearer $TOKEN" localhost:8087/timetables; echo
+```
+→ `{"currentYear":2026,"currentTerm":"FALL","semesters":[…]}` 모양 (기본 학기 + 학기 목록, 관리자는 보통 `[]`)
+```
+curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" localhost:8087/grades
+```
+→ `200`
+```
+curl -s -H "Authorization: Bearer $TOKEN" localhost:8087/timetables/parse-text/usage; echo
+```
+→ `"dailyLimit":10`
+```
+curl -s -H "Authorization: Bearer $TOKEN" localhost:8087/timetables/parse-image/usage; echo
+```
+→ `"dailyLimit":3`
+```
+curl -s -X POST -H "Authorization: Bearer $TOKEN" localhost:8087/admin/ai/ping; echo
+```
+→ `"ok":true`, `"functionName":"lov3-ai-prod"`, `models.timetable_parse`가 Haiku 4.5
+```
+curl -s -o /dev/null -w "%{http_code}\n" localhost:8087/timetables
+```
+→ `401` (비로그인)
+
+### 27-5. 사이트 확인 (브라우저, 휴대폰 화면 기준. 배포 전에 열어 둔 화면은 새로고침, PWA로 설치했으면 한 번 닫았다 열기)
+0. 하단 탭 홈/시간표/게시판/미팅/프로필, 위쪽 앱 바 제목·뒤로 가기, 아이폰 아래쪽이 탭에 가리지 않는지
+1. **시간표 직접 추가·수정·삭제** (학교 인증 계정 A): 빈 학기 화면 → 직접 추가 → 과목 이름·요일·시간 → 주간 표에 보임. 다른 과목을 같은 시간에 넣으면 "다른 과목과 시간이 겹쳐요" 경고(저장은 됨). 과목을 눌러 수정 → 반영, 삭제 → 사라짐. 학기 바꾸기(▾)
+2. **학점 계산기**: 시간표 위 "시간표 | 학점" → 학점. 과목마다 성적 고르기 → 전체·전공 평점, 취득 학점. ⚙ 설정에서 4.3으로 바꾸고 A- 고르기 → 다시 4.5로 바꾸려 하면 막고 고칠 과목 안내. 졸업 목표 학점(예: 130) → 진행 막대, 비우면 숨김. "계산에서 빼기"
+3. **글 붙여넣기 1번**: "붙여넣기" → 남은 횟수 띠 "하루 10번 · 오늘 N번 남았어요" → 예: `자료구조 김교수 월 09:00-10:15 공학관101 3학점` → "AI로 정리" → 미리보기(월 09:00~10:15) → 넣기 → 저장 → 표에 보임. 남은 횟수가 하나 줄었는지
+4. **사진 1번**: "사진" 버튼에 **베타** 표시 → 처음이면 동의 창("동의하고 계속") → "이렇게 찍으면 잘 돼요" 예시·안내 → 시간표 캡처 고르기 → "AI로 읽기" → 미리보기 맨 위 **주황 띠 "사진 인식은 아직 정확하지 않아요…"** (요일이 이상하면 "AI가 요일을 잘못 읽었을 수 있어요…") → 저장하지 않고 닫아도 됨
+5. **다른 계정에서 안 보이는지**: 같은 학교 계정 B로 로그인 → 시간표·학점 탭에 A의 과목·성적이 없음. B로 A의 프로필(게시판 작성자 창)을 열어도 시간표·성적이 없음. 주소창에서 A의 과목 번호로 `PUT·DELETE /timetables/courses/{id}`를 보낼 화면은 없지만 서버는 남의 과목을 404로 막음(테스트로 확인됨)
+6. **`/privacy`**: "시간표·학점: 본인만 볼 수 있어요", "시간표 사진(선택, 처음 한 번 동의) … 사진은 저장하지 않아요 … 해외 리전에서 처리될 수 있어요", "시간표 글 붙여넣기(선택) … 메일·전화번호·학번 같은 긴 숫자는 가려요" 세 줄, AI 처리 항목의 국외 처리 문구
+7. 27-4의 `grep -c "AI 출력 원문"` 다시 → `0`
+8. 게시판 글 상세 위쪽 "<"(넓은 화면)·모바일 앱 바 뒤로 가기가 보던 목록으로
+
+### 27-6. 되돌리기 (U4 배포가 잘못됐을 때)
+V35·V36은 **새 표만 만들고 기존 표는 바꾸지 않으므로** 보통은 앱만 되돌리면 됨. 동의(`member_agreement`)·하루 횟수(`ai_daily_usage`·`member_daily_usage`) 줄은 문자열 값이라 옛 코드가 읽어도 문제 없음.
+
+**A. 앱만 되돌리기 (먼저 시도)**
+1. 작업 브랜치에서 U4 커밋들을 `git revert`한 커밋을 main에 올림 (강제 푸시 안 함) → GitHub Actions 배포
+2. `docker logs backend 2>&1 | grep -E "Flyway|Started Lov3|ERROR" | tail -20`
+   - `Started ...`면 끝. 새 표 4개와 `flyway_schema_history`의 35·36 줄은 남아 있지만 옛 코드는 쓰지 않음 (Flyway 기본값이 로컬에 없는 "앞선(future)" 마이그레이션을 무시하기 때문 — 실제 운영에서 시험한 적은 없으므로 로그로 확인)
+   - Flyway 검증 오류(`Validate failed`, `applied migration not resolved locally` 등)로 안 뜨면 B
+   - 회원 탈퇴는 새 표가 `ON DELETE CASCADE`라 옛 코드에서도 됨
+
+**B. DB에서 V35·V36만 걷어내기 (A가 실패했거나, 다시 배포하기 전에 깨끗이 지울 때)** — 새 표의 시간표·성적 데이터만 사라지고 게시판·회원 등 다른 데이터는 그대로
+```
+docker stop backend
+```
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa timetable_semester timetable_course timetable_course_time grade_setting' | gzip > $BK/u4-tables-before-drop.sql.gz && gunzip -t $BK/u4-tables-before-drop.sql.gz
+```
+(지우기 전 새 표만 따로 보관 — 시간표를 넣은 회원이 있었다면 나중에 되살릴 수 있게)
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "DROP TABLE IF EXISTS timetable_course_time, timetable_course, timetable_semester, grade_setting; DELETE FROM flyway_schema_history WHERE version IN (\"35\",\"36\"); DELETE FROM member_agreement WHERE agreement_type = \"TIMETABLE_PHOTO_AI\"; SELECT MAX(CAST(version AS UNSIGNED)) version FROM flyway_schema_history WHERE success = 1;"'
+```
+→ `34` (표는 자식부터 지움: `timetable_course_time` → `timetable_course` → `timetable_semester`, `grade_setting`. `timetable_course`의 `grade`·`exclude_from_gpa` 칸은 표와 함께 사라짐. `ai_daily_usage`·`member_daily_usage`의 시간표 줄은 남아도 됨)
+- 그다음 A의 되돌린 코드로 배포 (또는 고친 U4 코드를 다시 배포하면 V35·V36이 처음부터 다시 적용됨)
+
+**C. 전체 복원 (B로도 안 될 때만)** — 27-3 이후 쓴 글·댓글·가입 회원이 모두 사라짐
+```
+docker stop backend
+```
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SET FOREIGN_KEY_CHECKS=0; DROP TABLE IF EXISTS timetable_course_time, timetable_course, timetable_semester, grade_setting; SET FOREIGN_KEY_CHECKS=1;"'
+```
+(덤프에 없는 새 표를 먼저 지움 — `member`를 다시 만들 때 FK가 걸리지 않게)
+```
+gunzip < $BK/jpa-full-pre-u4.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa'
+```
+→ 27-3의 행 수 명령으로 `counts.txt`와 같은지(`version` 34, `timetable_tables` 0) 확인 → A의 되돌린 코드로 배포
+- prod Lambda는 되돌리지 않아도 됨 (새 코드가 `place_extract`를 그대로 처리, `MODEL_TIMETABLE_PARSE`는 남아도 무해)
+
+### 27-7. 운영 확인 기록
+- (배포 후 채움)
+
+## 28. (예정) U5 배포 — 연락처 데이터 삭제가 들어가는 배포
 U5 구현 때 이 장을 채운다. **연락처(`member_contact`) 삭제 마이그레이션을 운영에 적용하기 전에 반드시 아래 백업부터** (2026-12-09 결정, SPEC 9-5):
 1. 전체 덤프 (25-1과 같은 방식, 폴더 이름 `pre-u5`)
 2. `member_contact`만 따로 덤프: `mysqldump ... jpa member_contact` → `member-contact-pre-u5.sql.gz` (값은 암호화된 상태로 들어 있음, `CONTACT_ENCRYPTION_KEY`가 없으면 읽을 수 없음)
