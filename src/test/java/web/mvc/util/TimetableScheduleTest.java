@@ -20,18 +20,18 @@ class TimetableScheduleTest {
 
     // 고려대 희망과목 내역 7과목: {이름, 교수, 강의시간/강의실 칸 글자 그대로, 기대 교시, 기대 강의실}
     private static final String[][] KOREA = {
-            {"Topic Course", "김진영", "목(7-9) 현차관 B202호", "목 7-9", "현차관 B202호"},
-            {"동양철학입문", "김동진", "화(1) 교양관 210호\n목(1) 교양관 210호", "화 1, 목 1", "교양관 210호"},
-            {"기업가치평가", "유용근", "월(2) 현차관 B205호\n수(2) 현차관 B205호", "월 2, 수 2", "현차관 B205호"},
-            {"라틴아메리카와국제투자", "장석영", "화(5) 교양관 403호 / 목(5) 교양관 403호", "화 5, 목 5", "교양관 403호"},
-            {"비즈니스협상(영강)", "권성우", "월(6) L-P 210호\n수(6) L-P 210호", "월 6, 수 6", "L-P 210호"},
-            {"상법", "최세련", "금(2-4) 법학관신관 201호", "금 2-4", "법학관신관 201호"},
-            {"형법", "정승환", "화(6) 법학관신관 501호\n목(6) 법학관신관 501호", "화 6, 목 6", "법학관신관 501호"},
+            {"Topic Course", "자교수", "목(7-9) 현차관 B202호", "목 7-9", "현차관 B202호"},
+            {"동양철학입문", "사교수", "화(1) 교양관 210호\n목(1) 교양관 210호", "화 1, 목 1", "교양관 210호"},
+            {"기업가치평가", "차교수", "월(2) 현차관 B205호\n수(2) 현차관 B205호", "월 2, 수 2", "현차관 B205호"},
+            {"라틴아메리카와국제투자", "카교수", "화(5) 교양관 403호 / 목(5) 교양관 403호", "화 5, 목 5", "교양관 403호"},
+            {"비즈니스협상(영강)", "타교수", "월(6) L-P 210호\n수(6) L-P 210호", "월 6, 수 6", "L-P 210호"},
+            {"상법", "아교수", "금(2-4) 법학관신관 201호", "금 2-4", "법학관신관 201호"},
+            {"형법", "파교수", "화(6) 법학관신관 501호\n목(6) 법학관신관 501호", "화 6, 목 6", "법학관신관 501호"},
     };
 
     // 다른 학교 개설과목 8과목 (이름·교수는 가짜): {이름, 교수, 학점, 강의시간 칸 글자 그대로, 기대 교시, 기대 강의실(null 가능)}
     private static final String[][] OTHER = {
-            {"컴퓨터네트워크", "김정윤", "3", "화123(이공관5층503호)", "화 1-3", "이공관5층503호"},
+            {"컴퓨터네트워크", "하교수", "3", "화123(이공관5층503호)", "화 1-3", "이공관5층503호"},
             {"운영체제", "박가람", "3", "목678(이공관5층503호)", "목 6-8", "이공관5층503호"},
             {"데이터베이스", "이나래", "4", "금4567(이공관5층505호)", "금 4-7", "이공관5층505호"},
             {"캡스톤디자인", "최다솜", "3", "목101112", "목 10-12", null},
@@ -105,9 +105,9 @@ class TimetableScheduleTest {
     @Test
     void 잘못_읽힌_요일_글자는_보정하고_요일_확인() throws Exception {
         List<CourseDraftDto> r = parse(listRoot(List.of(
-                course("Topic Course", "김진영", "3(3)", "schedule", "폭(7-9) 윤지관 B202호"),
-                course("동양철학입문", "김동진", "3(3)", "room", "회(1) 교양관 210호 / 묵(1) 교양관 210호"),
-                course("상법", "최세련", "3(3)", "schedule", "굼(2-4) 법학관신관 201호"))));
+                course("Topic Course", "자교수", "3(3)", "schedule", "폭(7-9) 윤지관 B202호"),
+                course("동양철학입문", "사교수", "3(3)", "room", "회(1) 교양관 210호 / 묵(1) 교양관 210호"),
+                course("상법", "아교수", "3(3)", "schedule", "굼(2-4) 법학관신관 201호"))));
         assertThat(r.get(0).getPeriods()).isEqualTo("목 7-9");
         assertThat(r.get(0).getRoom()).isEqualTo("윤지관 B202호");
         assertThat(r.get(1).getPeriods()).isEqualTo("화 1, 목 1");
@@ -118,7 +118,7 @@ class TimetableScheduleTest {
 
     @Test
     void 요일로_못_읽는_글자_괄호_교시면_교시만_살리고_요일_확인() throws Exception {
-        CourseDraftDto c = parse(listRoot(List.of(course("Topic Course", "김진영", 3, "room", "뫅(7-9) 현차관 B202호")))).get(0);
+        CourseDraftDto c = parse(listRoot(List.of(course("Topic Course", "자교수", 3, "room", "뫅(7-9) 현차관 B202호")))).get(0);
         assertThat(c.getPeriods()).isEqualTo("7-9");
         assertThat(c.getRoom()).isEqualTo("현차관 B202호");
         assertThat(c.getProblems()).contains(DAY_CHECK);
@@ -163,10 +163,10 @@ class TimetableScheduleTest {
     @Test
     void 글_붙여넣기_목록도_같은_읽기로_계산() throws Exception {
         List<Map<String, Object>> courses = new ArrayList<>();
-        courses.add(course("컴퓨터네트워크", "김정윤", 3, "schedule", "화123(이공관5층503호)"));
+        courses.add(course("컴퓨터네트워크", "하교수", 3, "schedule", "화123(이공관5층503호)"));
         courses.add(course("현장실습", "정바다", 12, "schedule", "수123456789101112"));
-        courses.add(course("상법", "최세련", "3(3)", "schedule", "금(2-4) 법학관신관 201호"));
-        courses.add(course("동양철학입문", "김동진", "3(3)", "schedule", "화(1) 교양관 210호 / 목(1) 교양관 210호"));
+        courses.add(course("상법", "아교수", "3(3)", "schedule", "금(2-4) 법학관신관 201호"));
+        courses.add(course("동양철학입문", "사교수", "3(3)", "schedule", "화(1) 교양관 210호 / 목(1) 교양관 210호"));
         Map<String, Object> timed = course("자료구조", "김교수", 3, "schedule", "월 09:00-10:15 공학관101");
         courses.add(timed);
         List<CourseDraftDto> r = parse(Map.of("courses", courses));
@@ -180,7 +180,7 @@ class TimetableScheduleTest {
 
     @Test
     void 글_붙여넣기_개인정보_가리기는_요일_뒤_교시_숫자를_남김() {
-        String text = "컴퓨터네트워크 3 김정윤 화123(이공관5층503호)\n현장실습 12 정바다 수123456789101112\n학번 20231234567";
+        String text = "컴퓨터네트워크 3 하교수 화123(이공관5층503호)\n현장실습 12 정바다 수123456789101112\n학번 20231234567";
         String masked = PersonalInfoMasker.mask(text);
         assertThat(masked).contains("수123456789101112").contains("화123(이공관5층503호)").contains("학번 [숫자]");
         assertThat(PersonalInfoMasker.mask("월20231234")).isEqualTo("월[숫자]");      // 연속 교시가 아니면 가림

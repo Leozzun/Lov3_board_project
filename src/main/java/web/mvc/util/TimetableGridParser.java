@@ -164,7 +164,7 @@ public final class TimetableGridParser {
         if (rest.isEmpty()) return new Cell(code, null, null, null);            // 과목코드뿐이면 그대로 (미리보기에서 고침)
         String name = rest.remove(0);
         String professor = null, room = null;
-        // 교수: 숫자 없는 사람 이름 모양 (강성관처럼 '관'으로 끝나는 이름도 교수로 먼저 봄), 강의실: 숫자가 있거나 관·호·동·실로 끝나는 첫 줄
+        // 교수: 숫자 없는 사람 이름 모양 (나교관처럼 '관'으로 끝나는 이름도 교수로 먼저 봄), 강의실: 숫자가 있거나 관·호·동·실로 끝나는 첫 줄
         for (String l : rest) {
             boolean digit = DIGIT.matcher(l).matches();
             if (professor == null && !digit && PERSON.matcher(l).matches()) professor = l;

@@ -71,7 +71,7 @@ class TimetableListFormatTest {
 
     @Test
     void times에_시각_없이_periods가_들어온_이상한_모양() {
-        CourseDraftDto c = one("{\"name\":\"상법\",\"professor\":\"최세련\",\"room\":\"법학관신관 201호\",\"credit\":\"3(3)\","
+        CourseDraftDto c = one("{\"name\":\"상법\",\"professor\":\"아교수\",\"room\":\"법학관신관 201호\",\"credit\":\"3(3)\","
                 + "\"times\":[{\"day\":\"금\",\"start\":null,\"end\":null,\"periods\":\"2-4\"}],\"periods\":null}");
         assertPeriods(c, "금 2-4");
         assertThat(c.getCredit()).isEqualByComparingTo("3");

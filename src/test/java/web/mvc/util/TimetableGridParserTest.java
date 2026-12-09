@@ -15,9 +15,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TimetableGridParserTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final String SW = "현장S/W개발\n조동일\n남관 212호\nIT서버실습실";
-    private static final String ALGO = "실무 알고리즘 응용\n강성관\n남관 212호\nIT서버실습실";
-    private static final String SEMINAR = "IT신기술세미나\n안해리\n남관 212호\nIT서버실습실";
+    private static final String SW = "현장S/W개발\n가교수\n남관 212호\nIT서버실습실";
+    private static final String ALGO = "실무 알고리즘 응용\n나교관\n남관 212호\nIT서버실습실";
+    private static final String SEMINAR = "IT신기술세미나\n다교수\n남관 212호\nIT서버실습실";
 
     // 플레이그라운드에서 Haiku 4.5가 실제로 옮겨 적은 결과와 같은 표
     private static List<List<String>> realRows(String sw, String algo, String seminar) {
@@ -56,17 +56,17 @@ class TimetableGridParserTest {
         TimetableDraftParser.Result r = parse(HEADER, realRows(SW, ALGO, SEMINAR));
         assertThat(r.checkDays()).isFalse();
         assertThat(r.courses()).hasSize(3);
-        assertCourse(r.courses().get(0), "현장S/W개발", "조동일", 2, "18:20", "21:35");
-        assertCourse(r.courses().get(1), "실무 알고리즘 응용", "강성관", 3, "19:10", "21:35");      // '관'으로 끝나는 이름도 교수
-        assertCourse(r.courses().get(2), "IT신기술세미나", "안해리", 4, "19:10", "21:35");
+        assertCourse(r.courses().get(0), "현장S/W개발", "가교수", 2, "18:20", "21:35");
+        assertCourse(r.courses().get(1), "실무 알고리즘 응용", "나교관", 3, "19:10", "21:35");      // '관'으로 끝나는 이름도 교수
+        assertCourse(r.courses().get(2), "IT신기술세미나", "다교수", 4, "19:10", "21:35");
     }
 
     @Test
     void 칸_안이_슬래시로_구분돼도_같은_결과() throws Exception {
         TimetableDraftParser.Result r = parse(HEADER, realRows(SW.replace("\n", " / "), ALGO.replace("\n", " / "), SEMINAR.replace("\n", " / ")));
         assertThat(r.courses()).hasSize(3);
-        assertCourse(r.courses().get(0), "현장S/W개발", "조동일", 2, "18:20", "21:35");          // 과목 이름 안의 'S/W'는 안 쪼갬
-        assertCourse(r.courses().get(2), "IT신기술세미나", "안해리", 4, "19:10", "21:35");
+        assertCourse(r.courses().get(0), "현장S/W개발", "가교수", 2, "18:20", "21:35");          // 과목 이름 안의 'S/W'는 안 쪼갬
+        assertCourse(r.courses().get(2), "IT신기술세미나", "다교수", 4, "19:10", "21:35");
     }
 
     @Test
@@ -95,7 +95,7 @@ class TimetableGridParserTest {
     @Test
     void 시각_없이_교시만_있으면_periods로_합침() throws Exception {
         List<List<String>> rows = new ArrayList<>();
-        for (int p = 1; p <= 5; p++) rows.add(List.of(p + "교시", "", p >= 2 ? "현장S/W개발\n조동일" : "", "", "", "", ""));
+        for (int p = 1; p <= 5; p++) rows.add(List.of(p + "교시", "", p >= 2 ? "현장S/W개발\n가교수" : "", "", "", "", ""));
         TimetableDraftParser.Result r = parse(HEADER, rows);
         CourseDraftDto c = r.courses().get(0);
         assertThat(c.getTimes()).isEmpty();
@@ -141,7 +141,7 @@ class TimetableGridParserTest {
         assertThat(r.checkDays()).isFalse();
         assertThat(r.courses()).singleElement().satisfies(c -> {
             assertThat(c.getName()).isEqualTo("동양철학입문");
-            assertThat(c.getProfessor()).isEqualTo("김동진");
+            assertThat(c.getProfessor()).isEqualTo("사교수");
             assertThat(c.getRoom()).isEqualTo("교양관 210");
             assertThat(c.getTimes()).extracting(t -> t.getDayOfWeek()).containsExactly(2, 4);
         });
@@ -152,15 +152,15 @@ class TimetableGridParserTest {
         Map<String, Object> cell = new java.util.HashMap<>();
         cell.put("code", "PHIL154 - 04");
         cell.put("name", "동양철학입문");
-        cell.put("professor", "김동진");
+        cell.put("professor", "사교수");
         cell.put("room", "교양관 210");
         assertPhilosophy(parseObjects(HEADER, koreaGrid(cell)));
     }
 
     @Test
     void 고려대_격자_칸이_문자열이면_과목코드_줄은_버리고_순서와_상관없이_교수_강의실() throws Exception {
-        assertPhilosophy(parseObjects(HEADER, koreaGrid("PHIL154 - 04\n동양철학입문\n교양관 210\n김동진")));
-        assertPhilosophy(parseObjects(HEADER, koreaGrid("PHIL154 - 04 / 동양철학입문 / 교양관 210 / 김동진")));
+        assertPhilosophy(parseObjects(HEADER, koreaGrid("PHIL154 - 04\n동양철학입문\n교양관 210\n사교수")));
+        assertPhilosophy(parseObjects(HEADER, koreaGrid("PHIL154 - 04 / 동양철학입문 / 교양관 210 / 사교수")));
     }
 
     @Test
@@ -168,7 +168,7 @@ class TimetableGridParserTest {
         Map<String, Object> swapped = new java.util.HashMap<>();
         swapped.put("code", "동양철학입문");                                           // AI가 code와 name을 바꿔 적음
         swapped.put("name", "PHIL154 - 04");
-        swapped.put("professor", "김동진");
+        swapped.put("professor", "사교수");
         swapped.put("room", "교양관 210");
         assertPhilosophy(parseObjects(HEADER, koreaGrid(swapped)));
     }
@@ -192,7 +192,7 @@ class TimetableGridParserTest {
         assertThat(law.getName()).isEqualTo("상법");
         assertThat(law.getPeriods()).isEqualTo("금 2-4");
         assertThat(law.getRoom()).isEqualTo("법학관신관 201호");
-        assertThat(law.getProfessor()).isEqualTo("최세련");
+        assertThat(law.getProfessor()).isEqualTo("아교수");
         assertThat(law.getCredit()).isEqualByComparingTo("3");
         CourseDraftDto phil = r.courses().get(1);
         assertThat(phil.getName()).isEqualTo("동양철학입문");
@@ -208,8 +208,8 @@ class TimetableGridParserTest {
     void 고려대_목록형이_courses로_오면_그대로() throws Exception {
         String json = """
                 {"header":[],"rows":[],"courses":[
-                 {"name":"상법","professor":"최세련","room":"법학관신관 201호","credit":3,"times":[],"periods":"금 2-4"},
-                 {"name":"동양철학입문","professor":"김동진","room":"교양관 210호","credit":"3(3)","times":[],"periods":"화 1, 목 1"},
+                 {"name":"상법","professor":"아교수","room":"법학관신관 201호","credit":3,"times":[],"periods":"금 2-4"},
+                 {"name":"동양철학입문","professor":"사교수","room":"교양관 210호","credit":"3(3)","times":[],"periods":"화 1, 목 1"},
                  {"name":"Topic Course","professor":null,"room":"현차관 B202호","credit":3,"times":[],"periods":"목 7-9"}]}""";
         assertKoreaList(TimetableDraftParser.parse(json, 15));
     }
@@ -218,8 +218,8 @@ class TimetableGridParserTest {
     void 고려대_목록형이_header_rows로_와도_열_이름으로_과목을_만듦() throws Exception {
         List<String> header = List.of("학수번호", "분반", "이수구분", "교과목명", "담당교수", "학점(시간)", "강의시간/강의실");
         List<List<String>> rows = List.of(
-                List.of("LAW2041", "01", "전공선택", "상법", "최세련", "3(3)", "금(2-4) 법학관신관 201호"),
-                List.of("PHIL154", "04", "교양", "동양철학입문", "김동진", "3(3)", "화(1) 교양관 210호 / 목(1) 교양관 210호"),
+                List.of("LAW2041", "01", "전공선택", "상법", "아교수", "3(3)", "금(2-4) 법학관신관 201호"),
+                List.of("PHIL154", "04", "교양", "동양철학입문", "사교수", "3(3)", "화(1) 교양관 210호 / 목(1) 교양관 210호"),
                 List.of("BUSS416", "00", "전공선택", "Topic Course", "", "3(3)", "목(7-9) 현차관 B202호"));
         assertKoreaList(parse(header, rows));
     }
@@ -236,11 +236,11 @@ class TimetableGridParserTest {
 
     // ---- 신구대 두 번째 캡처 (2026-12-10): 머리글 시간·월~금 + 오른쪽 끝 잘린 열, 과목이 하루씩 오른쪽으로 밀렸던 표 ----
 
-    private static final String ENG = "IT영어이해\n장준국\n남관 409호\n기본소생술(BLS)실습실";
-    private static final String FW = "애플리케이션프레임워크\n조동일\n남관 412호\nIT IoT 실습실";
-    private static final String APP = "IT응용\n안해리\n남관 403호\nIT 데이터베이스 실습실";
-    private static final String UI = "프로젝트UI개선\n곽민정\n남관 413호\nIT웹프로그래밍실습실";
-    private static final String PKG = "프로젝트패키징(캡스톤디자인)\n박신성\n남관 111호\nPBL Room";
+    private static final String ENG = "IT영어이해\n라교수\n남관 409호\n기본소생술(BLS)실습실";
+    private static final String FW = "애플리케이션프레임워크\n가교수\n남관 412호\nIT IoT 실습실";
+    private static final String APP = "IT응용\n다교수\n남관 403호\nIT 데이터베이스 실습실";
+    private static final String UI = "프로젝트UI개선\n마교수\n남관 413호\nIT웹프로그래밍실습실";
+    private static final String PKG = "프로젝트패키징(캡스톤디자인)\n바교수\n남관 111호\nPBL Room";
     private static final String[] TIMES = {"1", "2\n09:55~10:45", "3\n10:50~11:40", "4\n11:45~12:35", "5",
             "6\n13:35~14:25", "7\n14:30~15:20", "8\n15:25~16:15", "9\n16:20~17:10"};
 
@@ -280,7 +280,7 @@ class TimetableGridParserTest {
                 assertThat(t.getEndTime()).isEqualTo(LocalTime.of(e[2] / 60, e[2] % 60));
             });
         }
-        assertThat(r.courses().get(0).getProfessor()).isEqualTo("장준국");
+        assertThat(r.courses().get(0).getProfessor()).isEqualTo("라교수");
         assertThat(r.courses().get(0).getRoom()).isEqualTo("남관 409호");
     }
 

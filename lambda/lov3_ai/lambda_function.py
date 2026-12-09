@@ -119,9 +119,9 @@ TIMETABLE_IMAGE_PROMPT = """너는 시간표 사진(포털·앱 화면 캡처) �
 9. 오직 JSON만 출력한다. 설명이나 코드블록 표시(```)는 쓰지 않는다.
 
 격자형 출력 예:
-{"header":["시간","월","화"],"rows":[["2\\n18:20~19:05","",{"code":null,"name":"현장S/W개발","professor":"조동일","room":"남관 212호","col":"화"}],["3\\n19:10~19:55","",""]],"courses":[]}
+{"header":["시간","월","화"],"rows":[["2\\n18:20~19:05","",{"code":null,"name":"현장S/W개발","professor":"가교수","room":"남관 212호","col":"화"}],["3\\n19:10~19:55","",""]],"courses":[]}
 목록형 출력 예:
-{"header":[],"rows":[],"courses":[{"name":"상법","professor":"최세련","room":null,"credit":3,"schedule":"금(2-4) 법학관신관 201호","times":[],"periods":null}]}"""
+{"header":[],"rows":[],"courses":[{"name":"상법","professor":"아교수","room":null,"credit":3,"schedule":"금(2-4) 법학관신관 201호","times":[],"periods":null}]}"""
 
 IMAGE_INSTRUCTION = "이 시간표 사진의 표가 격자형인지 목록형인지 보고, 규칙대로 옮겨 적어 JSON으로만 출력해."
 
