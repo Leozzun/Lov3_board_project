@@ -51,6 +51,33 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
                    "WHERE b.board_id IN (:boardIds)", nativeQuery = true)
     void recountComments(@Param("boardIds") List<Long> boardIds);
 
+    // 인기글 (U3-3): 기간 안의 보이는 글을 점수(공감·댓글·조회 가중치) 높은 순으로. schoolId가 null이면 전체 자유, 아니면 그 학교 모든 종류
+    @Query("SELECT b FROM Board b JOIN FETCH b.member m LEFT JOIN FETCH b.school s " +
+           "WHERE b.status = 'ACTIVE' AND b.regDate >= :since AND m.status <> 'SUSPENDED' " +
+           "AND ((:schoolId IS NULL AND s IS NULL AND b.boardType = 'FREE') OR s.schoolId = :schoolId) " +
+           // 가중치는 소수(조회수 0.1)라서 정수 컬럼 타입으로 추론되지 않게 CAST
+           "ORDER BY (b.likeCount * CAST(:likeWeight AS Double) + b.commentCount * CAST(:commentWeight AS Double) " +
+           "+ b.viewCount * CAST(:viewWeight AS Double)) DESC, b.boardId DESC")
+    List<Board> findPopular(@Param("schoolId") Long schoolId, @Param("since") LocalDateTime since,
+                            @Param("likeWeight") double likeWeight, @Param("commentWeight") double commentWeight,
+                            @Param("viewWeight") double viewWeight, Pageable pageable);
+
+    @Modifying
+    @Query("UPDATE Board b SET b.likeCount = b.likeCount + :delta WHERE b.boardId = :boardId")
+    void addLikeCount(@Param("boardId") Long boardId, @Param("delta") int delta);
+
+    @Modifying
+    @Query("UPDATE Board b SET b.viewCount = b.viewCount + 1 WHERE b.boardId = :boardId")
+    void addViewCount(@Param("boardId") Long boardId);
+
+    @Query("SELECT b.likeCount FROM Board b WHERE b.boardId = :boardId")
+    int likeCountOf(@Param("boardId") Long boardId);
+
+    // 탈퇴한 회원이 공감했던 글들의 공감 수 다시 계산
+    @Modifying
+    @Query(value = "UPDATE board b SET b.like_count = (SELECT COUNT(*) FROM board_like l WHERE l.board_id = b.board_id) WHERE b.board_id IN (:boardIds)", nativeQuery = true)
+    void recountLikes(@Param("boardIds") List<Long> boardIds);
+
     // 특정 회원의 게시글 목록 (최신순, 삭제한 글 제외 — 숨겨진 글·이전 학교 글은 보임)
     List<Board> findByMember_MemberNoAndStatusNotOrderByBoardIdDesc(Long memberNo, String status);
 

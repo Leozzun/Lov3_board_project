@@ -33,6 +33,14 @@ public class BoardController {
         return ResponseEntity.ok(boardService.getBoards(scope, boardType, schoolId, page, size, memberDetails.getMember().getMemberNo()));
     }
 
+    // 인기글 (홈): scope=ALL(전체 자유) / SCHOOL(내 학교 모든 게시판). 최근 7일, 점수 높은 순 최대 3개
+    @GetMapping("/popular")
+    public ResponseEntity<List<BoardResDto>> getPopular(@RequestParam(defaultValue = "ALL") String scope,
+                                                        @RequestParam(required = false) Long schoolId,
+                                                        @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        return ResponseEntity.ok(boardService.getPopular(scope, schoolId, memberDetails.getMember().getMemberNo()));
+    }
+
     @GetMapping("/{boardId}")
     public ResponseEntity<BoardResDto> getBoard(@PathVariable Long boardId, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
 

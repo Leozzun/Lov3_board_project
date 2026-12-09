@@ -20,10 +20,12 @@ public class CommentResDto {
     private final MemberPublicResDto member; // 실명일 때만
     private final boolean mine;
     private final boolean deleted;           // "삭제된 댓글이에요" 자리
+    private final int likeCount;
+    private final boolean liked;             // 보는 사람이 공감했는지
     private final LocalDateTime regDate;
     private final List<CommentResDto> replies = new ArrayList<>();
 
-    private CommentResDto(BoardComment c, String writerLabel, boolean mine, boolean deleted) {
+    private CommentResDto(BoardComment c, String writerLabel, boolean mine, boolean deleted, boolean liked) {
         this.commentId = c.getBoardCommentId();
         this.parentCommentId = c.getParentBoardCommentId();
         this.deleted = deleted;
@@ -32,14 +34,16 @@ public class CommentResDto {
         this.writerLabel = deleted || !c.isAnonymous() ? null : writerLabel;
         this.member = deleted || c.isAnonymous() ? null : new MemberPublicResDto(c.getMember());
         this.mine = !deleted && mine;
+        this.likeCount = deleted ? 0 : c.getLikeCount();
+        this.liked = !deleted && liked;
         this.regDate = c.getRegDate();
     }
 
-    public static CommentResDto visible(BoardComment c, String writerLabel, boolean mine) {
-        return new CommentResDto(c, writerLabel, mine, false);
+    public static CommentResDto visible(BoardComment c, String writerLabel, boolean mine, boolean liked) {
+        return new CommentResDto(c, writerLabel, mine, false, liked);
     }
 
     public static CommentResDto placeholder(BoardComment c) {
-        return new CommentResDto(c, null, false, true);
+        return new CommentResDto(c, null, false, true, false);
     }
 }

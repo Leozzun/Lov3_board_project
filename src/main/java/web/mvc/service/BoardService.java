@@ -23,6 +23,12 @@ public interface BoardService {
 
     void deleteBoard(Long boardId, Long memberNo, String role);
 
+    // 인기글 (U3-3): 최근 N일 글 중 점수(공감·댓글·조회 가중치) 높은 순 최대 N개. scope: SCHOOL(내 학교, 관리자는 schoolId) / ALL(전체 자유)
+    List<BoardResDto> getPopular(String scope, Long schoolId, Long viewerNo);
+
     // 삭제한 지 30일 지난 글 완전 삭제 → 지운 수
     int purgeDeleted();
+
+    // 조회수 중복 확인 기록 중 오늘 이전 것 삭제 → 지운 수
+    int purgeOldViews();
 }

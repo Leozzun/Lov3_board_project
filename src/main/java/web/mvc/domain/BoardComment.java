@@ -47,4 +47,7 @@ public class BoardComment {
 
     @Column(name = "delete_date")
     private LocalDateTime deleteDate;
+
+    @Column(name = "like_count", nullable = false)
+    private int likeCount;
 }

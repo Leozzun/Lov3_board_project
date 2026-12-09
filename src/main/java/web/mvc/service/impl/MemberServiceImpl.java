@@ -33,6 +33,7 @@ import web.mvc.service.EmailVerificationService;
 import web.mvc.service.IdentityVerificationService;
 import web.mvc.service.SchoolVerificationService;
 import web.mvc.service.BoardCommentService;
+import web.mvc.service.BoardLikeService;
 import web.mvc.config.FeatureFlags;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
@@ -92,6 +93,7 @@ public class MemberServiceImpl implements MemberService {
     private final SchoolDomainRequestRepository schoolDomainRequestRepository;
     private final SchoolVerificationService schoolVerificationService;
     private final BoardCommentService boardCommentService;
+    private final BoardLikeService boardLikeService;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
@@ -405,6 +407,7 @@ public class MemberServiceImpl implements MemberService {
         String email = member.getEmail();
         List<String> photoKeys = member.getPhotos().stream().map(MemberPhoto::getImageKey).toList();
 
+        boardLikeService.onWithdraw(memberNo);             // 내 공감·조회 기록 (공감 수 다시 계산, U3-3)
         boardCommentService.onWithdraw(memberNo);          // 내 댓글 (답글 달린 건 "삭제된 댓글" 자리만, U3-2)
         boardRepository.deleteByMemberMemberNo(memberNo);  // 내 글 (그 글의 댓글은 DB에서 같이 삭제)
         memberPhotoRepository.deleteByMemberNo(memberNo);

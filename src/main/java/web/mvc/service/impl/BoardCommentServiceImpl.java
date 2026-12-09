@@ -13,6 +13,7 @@ import web.mvc.dto.comment.CommentResDto;
 import web.mvc.exception.BoardException;
 import web.mvc.exception.MemberException;
 import web.mvc.repository.BoardAnonymousRepository;
+import web.mvc.repository.BoardCommentLikeRepository;
 import web.mvc.repository.BoardCommentRepository;
 import web.mvc.repository.BoardRepository;
 import web.mvc.repository.MemberRepository;
@@ -23,9 +24,11 @@ import web.mvc.text.ContactPatternChecker;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -46,6 +49,7 @@ public class BoardCommentServiceImpl implements BoardCommentService {
 
     private final BoardCommentRepository boardCommentRepository;
     private final BoardAnonymousRepository boardAnonymousRepository;
+    private final BoardCommentLikeRepository boardCommentLikeRepository;
     private final BoardRepository boardRepository;
     private final MemberRepository memberRepository;
     private final BoardAccess boardAccess;
@@ -62,6 +66,7 @@ public class BoardCommentServiceImpl implements BoardCommentService {
         Map<Long, Integer> anonymousNos = boardAnonymousRepository.findByBoardId(boardId).stream()
                 .collect(Collectors.toMap(BoardAnonymous::getMemberNo, BoardAnonymous::getAnonymousNo));
 
+        Set<Long> liked = new HashSet<>(boardCommentLikeRepository.findLikedCommentIds(boardId, viewerNo));
         List<BoardComment> all = boardCommentRepository.findAllOfBoard(boardId);
         Map<Long, List<BoardComment>> replies = all.stream().filter(c -> c.getParentBoardCommentId() != null)
                 .collect(Collectors.groupingBy(BoardComment::getParentBoardCommentId, LinkedHashMap::new, Collectors.toList()));
@@ -71,10 +76,10 @@ public class BoardCommentServiceImpl implements BoardCommentService {
             if (top.getParentBoardCommentId() != null) continue;
             List<CommentResDto> visibleReplies = replies.getOrDefault(top.getBoardCommentId(), List.of()).stream()
                     .filter(r -> visible(r, admin))
-                    .map(r -> toResDto(r, board, anonymousNos, viewerNo)).toList();
+                    .map(r -> toResDto(r, board, anonymousNos, viewerNo, liked)).toList();
             CommentResDto dto;
             if (visible(top, admin)) {
-                dto = toResDto(top, board, anonymousNos, viewerNo);
+                dto = toResDto(top, board, anonymousNos, viewerNo, liked);
             } else if (!visibleReplies.isEmpty()) {
                 dto = CommentResDto.placeholder(top);          // 지워진 댓글이지만 답글이 남아 있음
             } else {
@@ -113,7 +118,7 @@ public class BoardCommentServiceImpl implements BoardCommentService {
         board.setCommentCount(board.getCommentCount() + 1);
 
         String label = comment.isAnonymous() ? anonymousLabel(board, memberNo, true) : null;
-        return CommentResDto.visible(comment, label, true);
+        return CommentResDto.visible(comment, label, true, false);
     }
 
     @Override
@@ -158,13 +163,13 @@ public class BoardCommentServiceImpl implements BoardCommentService {
                 && (admin || !Member.STATUS_SUSPENDED.equals(c.getMember().getStatus()));
     }
 
-    private CommentResDto toResDto(BoardComment c, Board board, Map<Long, Integer> anonymousNos, Long viewerNo) {
+    private CommentResDto toResDto(BoardComment c, Board board, Map<Long, Integer> anonymousNos, Long viewerNo, Set<Long> liked) {
         Long writerNo = c.getMember().getMemberNo();
         String label = null;
         if (c.isAnonymous()) {
             label = writerNo.equals(board.getMember().getMemberNo()) ? WRITER_LABEL : "익명" + anonymousNos.getOrDefault(writerNo, 0);
         }
-        return CommentResDto.visible(c, label, writerNo.equals(viewerNo));
+        return CommentResDto.visible(c, label, writerNo.equals(viewerNo), liked.contains(c.getBoardCommentId()));
     }
 
     // 익명 표시: 글쓴이면 "글쓴이", 아니면 그 글에서의 번호 (없으면 다음 번호를 받음. 글 행을 잠근 상태라 겹치지 않음)

@@ -66,6 +66,10 @@ public class Board {
     @Column(name = "comment_count", nullable = false)
     private int commentCount;
 
+    // 공감 수 (공감·취소 때 쿼리로 바로 올리고 내림, U3-3)
+    @Column(name = "like_count", nullable = false)
+    private int likeCount;
+
     @CreationTimestamp
     @Column(name = "reg_date", updatable = false)
     private LocalDateTime regDate;

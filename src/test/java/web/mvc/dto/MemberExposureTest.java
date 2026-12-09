@@ -47,7 +47,7 @@ class MemberExposureTest {
 
     @Test
     void 비로그인_게시글_응답에는_공개_프로필만_나간다() throws Exception {
-        JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), false, java.util.List.of(), null));
+        JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), false, java.util.List.of(), null, false));
         JsonNode writer = json.get("member");
 
         assertNoPrivateFields(writer);
@@ -61,7 +61,7 @@ class MemberExposureTest {
     @Test
     void 로그인_게시글_응답에는_사진과_자기소개가_추가된다() throws Exception {
         JsonNode json = objectMapper.valueToTree(new BoardResDto(board(member(1L)), true,
-                java.util.List.of("https://signed/profile.jpg", "https://signed/second.jpg"), null));
+                java.util.List.of("https://signed/profile.jpg", "https://signed/second.jpg"), null, false));
         JsonNode writer = json.get("member");
 
         assertNoPrivateFields(writer);
@@ -74,7 +74,7 @@ class MemberExposureTest {
     void 익명_게시글_응답에는_작성자_정보가_없다() throws Exception {
         web.mvc.domain.Board board = board(member(1L));
         board.setAnonymous(true);
-        JsonNode json = objectMapper.valueToTree(new BoardResDto(board, true, java.util.List.of(), 2L));
+        JsonNode json = objectMapper.valueToTree(new BoardResDto(board, true, java.util.List.of(), 2L, false));
         assertThat(json.get("member").isNull()).isTrue();
         assertThat(json.get("anonymous").asBoolean()).isTrue();
         assertThat(json.get("mine").asBoolean()).isFalse();

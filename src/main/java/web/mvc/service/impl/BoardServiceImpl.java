@@ -1,6 +1,7 @@
 package web.mvc.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -14,7 +15,9 @@ import web.mvc.dto.board.BoardReqDto;
 import web.mvc.dto.board.BoardResDto;
 import web.mvc.exception.BoardException;
 import web.mvc.exception.MemberException;
+import web.mvc.repository.BoardLikeRepository;
 import web.mvc.repository.BoardRepository;
+import web.mvc.repository.BoardViewRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.repository.SchoolRepository;
 import web.mvc.service.BoardService;
@@ -23,7 +26,10 @@ import web.mvc.service.SchoolVerificationService;
 import web.mvc.text.ContactPatternChecker;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 
@@ -64,6 +70,22 @@ public class BoardServiceImpl implements BoardService {
 
     private final BoardAccess boardAccess;
 
+    private final BoardLikeRepository boardLikeRepository;
+
+    private final BoardViewRepository boardViewRepository;
+
+    // 인기글 점수 = 공감×3 + 댓글×2 + 조회수×0.1, 최근 7일 중 최대 3개 (설정값, SPEC 8-2)
+    @Value("${board.popular.like-weight:3}")
+    private double popularLikeWeight;
+    @Value("${board.popular.comment-weight:2}")
+    private double popularCommentWeight;
+    @Value("${board.popular.view-weight:0.1}")
+    private double popularViewWeight;
+    @Value("${board.popular.days:7}")
+    private int popularDays;
+    @Value("${board.popular.size:3}")
+    private int popularSize;
+
     @Override
     @Transactional(readOnly = true)
     public Page<BoardResDto> getBoards(String scope, String boardType, Long schoolId, int page, int size, Long viewerNo) {
@@ -71,7 +93,9 @@ public class BoardServiceImpl implements BoardService {
         String type = boardType(scope, boardType);
         Long listSchoolId = listSchoolId(scope, schoolId, viewer);
         PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50), Sort.by(Sort.Direction.DESC, "boardId"));
-        return boardRepository.findList(listSchoolId, type, BoardAccess.isAdmin(viewer), pageable).map(b -> toResDto(b, viewerNo));
+        Page<Board> boards = boardRepository.findList(listSchoolId, type, BoardAccess.isAdmin(viewer), pageable);
+        Set<Long> liked = likedIds(boards.getContent(), viewerNo);
+        return boards.map(b -> toResDto(b, viewerNo, liked));
     }
 
     @Override
@@ -79,16 +103,20 @@ public class BoardServiceImpl implements BoardService {
         Member viewer = member(viewerNo);
         Board board = boardAccess.readable(boardId, viewer, false);
 
-        board.setViewCount(board.getViewCount() + 1);
+        // 조회수: 같은 회원은 하루 1번, 본인 글은 안 셈 (새로고침으로 부풀리지 않게, U3-3)
+        boolean mine = board.getMember().getMemberNo().equals(viewerNo);
+        if (!mine && boardViewRepository.insertIgnore(boardId, viewerNo, LocalDate.now(clock)) == 1) {
+            board.setViewCount(board.getViewCount() + 1);
+        }
 
-        return toResDto(board, viewerNo);
+        return toResDto(board, viewerNo, boardLikeRepository.existsByBoardIdAndMemberNo(boardId, viewerNo) ? Set.of(boardId) : Set.of());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<BoardResDto> getMyBoards(Long memberNo) {
-        return boardRepository.findByMember_MemberNoAndStatusNotOrderByBoardIdDesc(memberNo, Board.STATUS_DELETED).stream()
-                .map(b -> toResDto(b, memberNo)).toList();
+        List<Board> boards = boardRepository.findByMember_MemberNoAndStatusNotOrderByBoardIdDesc(memberNo, Board.STATUS_DELETED);
+        return boards.stream().map(b -> toResDto(b, memberNo, Set.of())).toList();     // 내 글은 공감할 수 없음
     }
 
     @Override
@@ -99,8 +127,9 @@ public class BoardServiceImpl implements BoardService {
         Long listSchoolId = listSchoolId(scope, schoolId, viewer);
         String word = keyword == null ? "" : keyword.strip();
         if (word.isEmpty()) return List.of();
-        return boardRepository.search(listSchoolId, type, word, BoardAccess.isAdmin(viewer), PageRequest.of(0, SEARCH_MAX)).stream()
-                .map(b -> toResDto(b, viewerNo)).toList();
+        List<Board> boards = boardRepository.search(listSchoolId, type, word, BoardAccess.isAdmin(viewer), PageRequest.of(0, SEARCH_MAX));
+        Set<Long> liked = likedIds(boards, viewerNo);
+        return boards.stream().map(b -> toResDto(b, viewerNo, liked)).toList();
     }
 
     @Override
@@ -127,7 +156,7 @@ public class BoardServiceImpl implements BoardService {
         board.setAnonymous(Board.TYPE_SECRET.equals(type) || Boolean.TRUE.equals(dto.getAnonymous()));
         board.setMember(member);
 
-        return toResDto(boardRepository.save(board), memberNo);
+        return toResDto(boardRepository.save(board), memberNo, Set.of());
     }
 
     @Override
@@ -152,7 +181,7 @@ public class BoardServiceImpl implements BoardService {
             board.setAnonymous(dto.getAnonymous());
         }
 
-        return toResDto(board, memberNo);
+        return toResDto(board, memberNo, Set.of());
     }
 
     @Override
@@ -168,6 +197,22 @@ public class BoardServiceImpl implements BoardService {
         // 바로 지우지 않고 30일 보관 (신고 처리·익명 작성자 확인용), 화면에서는 바로 사라짐
         board.setStatus(Board.STATUS_DELETED);
         board.setDeleteDate(LocalDateTime.now(clock));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BoardResDto> getPopular(String scope, Long schoolId, Long viewerNo) {
+        Member viewer = member(viewerNo);
+        Long popularSchoolId = listSchoolId(scope, schoolId, viewer);
+        List<Board> boards = boardRepository.findPopular(popularSchoolId, LocalDateTime.now(clock).minusDays(popularDays),
+                popularLikeWeight, popularCommentWeight, popularViewWeight, PageRequest.of(0, popularSize));
+        Set<Long> liked = likedIds(boards, viewerNo);
+        return boards.stream().map(b -> toResDto(b, viewerNo, liked)).toList();
+    }
+
+    @Override
+    public int purgeOldViews() {
+        return boardViewRepository.deleteBefore(LocalDate.now(clock));
     }
 
     @Override
@@ -222,10 +267,16 @@ public class BoardServiceImpl implements BoardService {
         return memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원 번호 없음"));
     }
 
+    // 목록에서 보는 사람이 공감한 글
+    private Set<Long> likedIds(List<Board> boards, Long viewerNo) {
+        if (boards.isEmpty()) return Set.of();
+        return new HashSet<>(boardLikeRepository.findLikedBoardIds(viewerNo, boards.stream().map(Board::getBoardId).toList()));
+    }
+
     // 게시글 응답 DTO 생성 (사진 키 → 서명 URL). 익명 글은 작성자 정보를 넣지 않으므로 URL도 만들지 않음
-    private BoardResDto toResDto(Board board, Long viewerNo) {
+    private BoardResDto toResDto(Board board, Long viewerNo, Set<Long> liked) {
         List<String> writerPhotoUrls = board.isAnonymous() ? List.of() : photoUrls(board.getMember());
-        return new BoardResDto(board, true, writerPhotoUrls, viewerNo);
+        return new BoardResDto(board, true, writerPhotoUrls, viewerNo, liked.contains(board.getBoardId()));
     }
 
     private List<String> photoUrls(Member member) {

@@ -17,6 +17,18 @@ public interface BoardCommentRepository extends JpaRepository<BoardComment, Long
 
     boolean existsByParentBoardCommentId(Long parentBoardCommentId);
 
+    @Modifying
+    @Query("UPDATE BoardComment c SET c.likeCount = c.likeCount + :delta WHERE c.boardCommentId = :commentId")
+    void addLikeCount(@Param("commentId") Long commentId, @Param("delta") int delta);
+
+    @Query("SELECT c.likeCount FROM BoardComment c WHERE c.boardCommentId = :commentId")
+    int likeCountOf(@Param("commentId") Long commentId);
+
+    @Modifying
+    @Query(value = "UPDATE board_comment c SET c.like_count = (SELECT COUNT(*) FROM board_comment_like l WHERE l.board_comment_id = c.board_comment_id) " +
+                   "WHERE c.board_comment_id IN (:commentIds)", nativeQuery = true)
+    void recountLikes(@Param("commentIds") List<Long> commentIds);
+
     // 보이는 댓글 수 (글의 comment_count 다시 계산)
     long countByBoard_BoardIdAndStatus(Long boardId, String status);
 
