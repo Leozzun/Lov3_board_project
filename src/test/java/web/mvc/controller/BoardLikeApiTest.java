@@ -141,4 +141,31 @@ class BoardLikeApiTest {
                 .andExpect(jsonPath("$[0].boardId").value(school)).andExpect(jsonPath("$[0].member").doesNotExist());
         mockMvc.perform(get("/boards/popular").param("scope", "SCHOOL").header("Authorization", testMembers.bearer("ROLE_USER"))).andExpect(status().isForbidden());
     }
+
+    @Test
+    void 탈퇴하면_공감_조회_기록이_지워지고_공감_수를_다시_셈() throws Exception {
+        Member writer = student("신구대학교");
+        Member leaving = student("신구대학교");
+        Member staying = student("신구대학교");
+        long boardId = board(writer, "u3l-탈퇴", "ALL", "FREE");
+        long commentId = objectMapper.readTree(mockMvc.perform(post("/boards/" + boardId + "/comments").header("Authorization", testMembers.bearer(writer))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"댓글\"}")).andReturn().getResponse().getContentAsString()).get("commentId").asLong();
+        for (Member m : List.of(leaving, staying)) {
+            String bearer = testMembers.bearer(m);
+            mockMvc.perform(get("/boards/" + boardId).header("Authorization", bearer)).andExpect(status().isOk());
+            mockMvc.perform(post("/boards/" + boardId + "/likes").header("Authorization", bearer)).andExpect(status().isOk());
+            mockMvc.perform(post("/boards/" + boardId + "/comments/" + commentId + "/likes").header("Authorization", bearer)).andExpect(status().isOk());
+        }
+
+        mockMvc.perform(delete("/admin/members/" + leaving.getMemberNo()).header("Authorization", testMembers.bearer("ROLE_ADMIN")))
+                .andExpect(status().isNoContent());
+
+        for (String table : List.of("board_like", "board_comment_like", "board_view")) {
+            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE member_no = ?", Integer.class, leaving.getMemberNo()))
+                    .as(table).isZero();
+        }
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM board_view WHERE member_no = ?", Integer.class, staying.getMemberNo())).isEqualTo(1);
+        mockMvc.perform(get("/boards/" + boardId).header("Authorization", testMembers.bearer(writer))).andExpect(jsonPath("$.likeCount").value(1));
+        mockMvc.perform(get("/boards/" + boardId + "/comments").header("Authorization", testMembers.bearer(writer))).andExpect(jsonPath("$[0].likeCount").value(1));
+    }
 }

@@ -35,6 +35,12 @@ import web.mvc.dto.school.SchoolDomainReqDto;
 import web.mvc.dto.school.SchoolReqDto;
 import web.mvc.dto.school.SchoolRequestHandleReqDto;
 import web.mvc.dto.school.SchoolRequestResDto;
+import web.mvc.dto.report.AdminReportResDto;
+import web.mvc.dto.report.AnonymousRevealLogResDto;
+import web.mvc.dto.report.AnonymousRevealReqDto;
+import web.mvc.dto.report.AnonymousRevealResDto;
+import web.mvc.dto.report.ReportHandleReqDto;
+import web.mvc.service.AdminReportService;
 
 import java.util.List;
 
@@ -51,12 +57,39 @@ public class AdminController {
     private final FeatureFlags featureFlags;
     private final AdminPlaceService adminPlaceService;
     private final AdminSchoolService adminSchoolService;
+    private final AdminReportService adminReportService;
 
     // ---------- AI 연결 확인 (Lambda 왕복, Bedrock 호출 없음) ----------
 
     @PostMapping("/ai/ping")
     public ResponseEntity<AiStatusResDto> pingAi() {
         return ResponseEntity.ok(aiAdminService.ping());
+    }
+
+    // ---------- 게시판 신고 (UNIV3 U3-4) ----------
+
+    // status: PENDING(처리 전, 기본) / HANDLED(최근 처리)
+    @GetMapping("/reports")
+    public ResponseEntity<List<AdminReportResDto>> getReports(@RequestParam(defaultValue = "PENDING") String status) {
+        return ResponseEntity.ok(adminReportService.getReports(status));
+    }
+
+    @PostMapping("/reports/handle")
+    public ResponseEntity<Void> handleReport(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody ReportHandleReqDto dto) {
+        adminReportService.handle(dto, memberDetails.getMember().getMemberNo());
+        return ResponseEntity.noContent().build();
+    }
+
+    // 신고된 익명 글·댓글의 작성자 확인 (사유 필수, 열람 기록 저장)
+    @PostMapping("/reports/reveal")
+    public ResponseEntity<AnonymousRevealResDto> revealWriter(@AuthenticationPrincipal CustomMemberDetails memberDetails,
+                                                              @RequestBody AnonymousRevealReqDto dto) {
+        return ResponseEntity.ok(adminReportService.reveal(dto, memberDetails.getMember().getMemberNo()));
+    }
+
+    @GetMapping("/reports/reveal-logs")
+    public ResponseEntity<List<AnonymousRevealLogResDto>> getRevealLogs() {
+        return ResponseEntity.ok(adminReportService.getRevealLogs());
     }
 
     // ---------- 학교 관리 (UNIV3 U2) ----------

@@ -34,6 +34,7 @@ import web.mvc.service.IdentityVerificationService;
 import web.mvc.service.SchoolVerificationService;
 import web.mvc.service.BoardCommentService;
 import web.mvc.service.BoardLikeService;
+import web.mvc.service.ReportService;
 import web.mvc.config.FeatureFlags;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
@@ -94,6 +95,7 @@ public class MemberServiceImpl implements MemberService {
     private final SchoolVerificationService schoolVerificationService;
     private final BoardCommentService boardCommentService;
     private final BoardLikeService boardLikeService;
+    private final ReportService reportService;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
@@ -410,6 +412,7 @@ public class MemberServiceImpl implements MemberService {
         boardLikeService.onWithdraw(memberNo);             // 내 공감·조회 기록 (공감 수 다시 계산, U3-3)
         boardCommentService.onWithdraw(memberNo);          // 내 댓글 (답글 달린 건 "삭제된 댓글" 자리만, U3-2)
         boardRepository.deleteByMemberMemberNo(memberNo);  // 내 글 (그 글의 댓글은 DB에서 같이 삭제)
+        reportService.onWithdraw(memberNo);                // 내가 한 신고, 나에 대한 신고, 지워진 내 글·댓글의 신고 (U3-4)
         memberPhotoRepository.deleteByMemberNo(memberNo);
         memberTasteTagRepository.deleteByMemberNo(memberNo);
         memberContactRepository.deleteByMemberNo(memberNo);

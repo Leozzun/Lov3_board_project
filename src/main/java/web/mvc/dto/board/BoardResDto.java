@@ -24,6 +24,7 @@ public class BoardResDto {
     private String schoolName;         // 우리 학교 게시판이면 그 학교
     private boolean anonymous;
     private boolean mine;              // 보는 사람이 작성자인지 (익명 글도 수정·삭제 버튼을 보여주려고)
+    private boolean hidden;            // 신고로 숨겨진 글 (내 글 목록·관리자만 보임, U3-4)
     private MemberPublicResDto member; // 작성자 프로필 (로그인 사용자에게는 MemberProfileResDto). 익명이면 null
     private LocalDateTime regDate;
     private LocalDateTime updateDate;
@@ -43,6 +44,7 @@ public class BoardResDto {
         this.schoolName = board.getSchool() == null ? null : board.getSchool().getSchoolName();
         this.anonymous = board.isAnonymous();
         this.mine = viewerNo != null && viewerNo.equals(board.getMember().getMemberNo());
+        this.hidden = Board.STATUS_HIDDEN.equals(board.getStatus());
         if (!board.isAnonymous()) {
             this.member = loggedIn ? new MemberProfileResDto(board.getMember(), writerPhotoUrls) : new MemberPublicResDto(board.getMember());
         }
