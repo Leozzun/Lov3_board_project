@@ -28,10 +28,11 @@ export function toDrafts(courses, existingCourses) {
  * - 과목마다 "넣기" 체크 + 요일·시간을 크게(사진에서 요일이 밀리지 않았는지 바로 확인) + 못 읽은 칸 안내 + 과목 입력 칸(CourseFields)
  * - 교시만 있는 과목은 "교시 → 시각" 도우미(1교시 시작·한 교시 길이)
  * - thumbnail: 사진 미리보기 URL (브라우저 메모리에만 있음, 비교용)
+ * - onPaste·onDirect(사진에서만): 과목을 하나도 못 찾으면 "글 붙여넣기나 직접 추가" 안내와 버튼
  * - checkDays: 서버가 사진 표에서 요일을 잘못 읽었을 수 있다고 알려 줌 → 맨 위 주황 띠. 카드의 요일은 "고치기"를 안 열어도 드롭다운으로 바로 바꿈
  * - 저장은 batch(전부 또는 하나도), 기존 학기에 더함
  */
-export default function DraftPreview({ year, term, initialDrafts, notices, source, thumbnail, checkDays, onBack, backLabel, onSaved }) {
+export default function DraftPreview({ year, term, initialDrafts, notices, source, thumbnail, checkDays, onBack, backLabel, onSaved, onPaste, onDirect }) {
   const [drafts, setDrafts] = useState(initialDrafts)
   const [period, setPeriod] = useState({ start: '09:00', minutes: 60 })
   const [saving, setSaving] = useState(false)
@@ -81,7 +82,17 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
       )}
       {notices.map(n => <p key={n} role="status" style={{ fontSize: '12px', color: '#8a3b0a', marginBottom: '8px' }}>{n}</p>)}
       {drafts.length === 0 ? (
-        <p style={{ fontSize: '14px', padding: '12px 0' }}>과목을 찾지 못했어요. 다시 시도하거나 직접 추가해 주세요.</p>
+        onPaste || onDirect ? (
+          <div role="status" style={{ padding: '12px 0' }}>
+            <p style={{ fontSize: '14px', fontWeight: 600 }}>과목을 찾지 못했어요. 글 붙여넣기나 직접 추가를 써 보세요</p>
+            <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
+              {onPaste && <button type="button" className="board-small-btn" style={{ minHeight: '44px' }} onClick={onPaste}>글 붙여넣기</button>}
+              {onDirect && <button type="button" className="board-small-btn" style={{ minHeight: '44px' }} onClick={onDirect}>직접 추가</button>}
+            </div>
+          </div>
+        ) : (
+          <p style={{ fontSize: '14px', padding: '12px 0' }}>과목을 찾지 못했어요. 다시 시도하거나 직접 추가해 주세요.</p>
+        )
       ) : (
         <>
           {drafts.some(d => d.periods) && (

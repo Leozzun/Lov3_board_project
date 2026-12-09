@@ -15,7 +15,13 @@ import java.util.regex.Pattern;
  * - 칸 안 구분: 줄바꿈과 " / " 둘 다
  * - 요일 열: header 칸이 월·화·…·일(월요일, MON, Monday도)이면 그 위치가 그 요일. 나머지 중 "시간"·"교시"가 들어간 열(없으면 요일이 아닌 첫 열)이 시간 열
  * - 시각: 시간 열에서 "18:20~19:05"(~ - – —)를 읽음, 없고 교시 번호만 있으면 periods("화 3")
- * - 과목 칸: 첫 줄 = 이름, 다음 줄이 사람 이름처럼 보이면 교수, 그다음 숫자가 있거나 관·호·동·실로 끝나는 줄이 강의실(첫 줄만). 애매하면 이름만
+ * - 과목 칸 (2026-12-09 고려대 캡처 후 수정, 학교마다 칸 안 줄 순서가 다름: 신구대 이름·교수·강의실 / 고려대 과목코드·이름·강의실·교수)
+ *   · 객체 {"code","name","professor","room"}이면 AI가 나눈 값을 그대로 씀
+ *   · 문자열이면 줄로 나눠 추정: 과목코드 모양 줄(PHIL154 - 04, BUSS416-00)은 버리고 첫 줄 = 이름,
+ *     나머지 줄은 순서와 상관없이 숫자 없는 사람 이름 = 교수, 숫자가 있거나 관·호·동·실로 끝나는 첫 줄 = 강의실
+ *   · 이름이 과목코드 모양이면 이름으로 쓰지 않고 칸의 다른 값에서 이름을 찾음 (과목코드는 저장 안 함, 다른 값이 없으면 그대로 둠)
+ * - 목록형(한 행 = 한 과목): header에 요일이 없고 "과목명"·"교과목명"·"강의시간" 같은 열이 있으면 열 이름으로 과목을 만듦
+ *   강의시간 칸의 "화(1) 교양관 210호 / 목(1) 교양관 210호" → periods "화 1, 목 1" + 강의실, "화 09:00-10:15"처럼 시각이면 times, 학점 "3(3)" → 3
  * - 결과는 TimetableDraftParser의 courses 형식이라 그다음 합치기(같은 이름, 15분 이하 간격)를 그대로 거침
  * - 요일 확인 경고(checkDays): 행의 칸 수가 header와 다름, header에 요일이 없음, 요일이 순서대로가 아니거나 중간에 빠짐
  */
@@ -37,6 +43,12 @@ public final class TimetableGridParser {
     private static final Pattern PERSON = Pattern.compile("^([가-힣]{2,5}|[A-Za-z][A-Za-z .'-]{1,29})$");
     private static final Pattern ROOM = Pattern.compile(".*\\d.*|.*(관|호|동|실)$");
     private static final Pattern DIGIT = Pattern.compile(".*\\d.*");
+    // 과목코드: 영문 2~5자 + 숫자 3~4자 (+ 영문 1자), 뒤에 분반 (예: PHIL154 - 04, BUSS416-00, COSE101)
+    private static final Pattern CODE = Pattern.compile("^[A-Za-z]{2,5}\\s*\\d{3,4}[A-Za-z]?(\\s*[-–—_]\\s*[A-Za-z0-9]{1,3})?$");
+    // 목록형 강의시간: 요일(교시) 강의실 / 요일 시각~시각 강의실
+    private static final Pattern LIST_SLOT = Pattern.compile(
+            "([월화수목금토일])\\s*(?:\\(\\s*([0-9][0-9,~\\-\\s]*)\\)|(\\d{1,2}:\\d{2})\\s*[~\\-–—]\\s*(\\d{1,2}:\\d{2}))\\s*([^/\\n,]*?)\\s*(?=$|[/\\n,]|[월화수목금토일]\\s*(?:\\(|\\d{1,2}:))");
+    private static final Pattern LEADING_NUMBER = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)?)");
 
     public record Grid(ArrayNode courses, boolean checkDays) {
     }
@@ -52,6 +64,7 @@ public final class TimetableGridParser {
             Integer day = dayOf(head.get(i));
             if (day != null) dayOfColumn.put(i, day);
         }
+        if (dayOfColumn.isEmpty() && isListHeader(head)) return new Grid(listCourses(head, rows), false);
         boolean checkDays = dayOfColumn.isEmpty() || !inOrderWithoutGap(new ArrayList<>(dayOfColumn.values()));
         int timeColumn = timeColumn(head, dayOfColumn.keySet());
 
@@ -65,24 +78,75 @@ public final class TimetableGridParser {
 
             for (Map.Entry<Integer, Integer> col : dayOfColumn.entrySet()) {
                 if (col.getKey() >= row.size()) continue;
-                List<String> cell = lines(row.get(col.getKey()).asText(""));
-                if (cell.isEmpty()) continue;
+                Cell cell = cell(row.get(col.getKey()));
+                if (cell == null) continue;
                 courses.add(course(cell, col.getValue(), range, period));
             }
         }
         return new Grid(courses, checkDays);
     }
 
-    private static ObjectNode course(List<String> cell, int day, String[] range, Integer period) {
-        ObjectNode c = JsonNodeFactory.instance.objectNode();
-        c.put("name", cell.get(0));
-        List<String> rest = new ArrayList<>(cell.subList(1, cell.size()));
+    private record Cell(String name, String professor, String room) {
+    }
+
+    // 칸 하나 → 이름·교수·강의실. 빈 칸이면 null
+    private static Cell cell(JsonNode node) {
+        if (node == null || node.isNull() || node.isMissingNode()) return null;
+        if (node.isObject()) return objectCell(node);
+        return textCell(lines(node.asText("")));
+    }
+
+    // AI가 나눠 준 칸: 값 그대로. 이름이 비었거나 과목코드 모양이면 다른 값(code·교수·강의실 순)에서 과목코드가 아닌 것을 이름으로
+    private static Cell objectCell(JsonNode node) {
+        String name = value(node.path("name"));
+        String code = value(node.path("code"));
+        String professor = value(node.path("professor"));
+        String room = value(node.path("room"));
+        if (name == null || isCode(name)) {
+            String found = null;
+            for (String other : new String[]{code, professor, room}) {
+                if (other != null && !isCode(other)) { found = other; break; }
+            }
+            if (found != null) {
+                if (found.equals(professor)) professor = null;
+                else if (found.equals(room)) room = null;
+                name = found;
+            }
+        }
+        if (name == null) name = code;                                    // 다른 값이 없으면 과목코드라도 (미리보기에서 고침)
+        if (name == null) return null;
+        return new Cell(name, professor, room);
+    }
+
+    // 줄로 나눈 칸: 과목코드 줄은 버리고 첫 줄 = 이름, 나머지는 순서와 상관없이 교수·강의실
+    private static Cell textCell(List<String> lines) {
+        if (lines.isEmpty()) return null;
+        List<String> rest = new ArrayList<>();
+        String code = null;
+        for (String l : lines) {
+            if (isCode(l)) { if (code == null) code = l; } else rest.add(l);
+        }
+        if (rest.isEmpty()) return new Cell(code, null, null);            // 과목코드뿐이면 그대로 (미리보기에서 고침)
+        String name = rest.remove(0);
         String professor = null, room = null;
-        // 교수: 숫자 없는 사람 이름 모양 (강성관처럼 '관'으로 끝나는 이름도 교수로 먼저 봄), 강의실: 그다음 줄이 숫자나 관·호·동·실로 끝나면
-        if (!rest.isEmpty() && PERSON.matcher(rest.get(0)).matches() && !DIGIT.matcher(rest.get(0)).matches()) professor = rest.remove(0);
-        if (!rest.isEmpty() && ROOM.matcher(rest.get(0)).matches()) room = rest.get(0);
-        if (professor != null) c.put("professor", professor); else c.putNull("professor");
-        if (room != null) c.put("room", room); else c.putNull("room");
+        // 교수: 숫자 없는 사람 이름 모양 (강성관처럼 '관'으로 끝나는 이름도 교수로 먼저 봄), 강의실: 숫자가 있거나 관·호·동·실로 끝나는 첫 줄
+        for (String l : rest) {
+            boolean digit = DIGIT.matcher(l).matches();
+            if (professor == null && !digit && PERSON.matcher(l).matches()) professor = l;
+            else if (room == null && ROOM.matcher(l).matches()) room = l;
+        }
+        return new Cell(name, professor, room);
+    }
+
+    static boolean isCode(String value) {
+        return value != null && CODE.matcher(value.strip()).matches();
+    }
+
+    private static ObjectNode course(Cell cell, int day, String[] range, Integer period) {
+        ObjectNode c = JsonNodeFactory.instance.objectNode();
+        c.put("name", cell.name());
+        if (cell.professor() != null) c.put("professor", cell.professor()); else c.putNull("professor");
+        if (cell.room() != null) c.put("room", cell.room()); else c.putNull("room");
         c.putNull("credit");
         ArrayNode times = c.putArray("times");
         if (range != null) {
@@ -97,6 +161,91 @@ public final class TimetableGridParser {
             c.putNull("periods");
         }
         return c;
+    }
+
+    // ---- 목록형 (한 행 = 한 과목) ----
+
+    private static boolean isListHeader(List<String> head) {
+        return nameColumn(head) >= 0;
+    }
+
+    // "교과목명"·"과목명"·"과목 이름"·"강좌명" (학수번호·과목코드 열은 제외)
+    private static int nameColumn(List<String> head) {
+        for (int i = 0; i < head.size(); i++) {
+            String h = head.get(i).replaceAll("\\s+", "");
+            if ((h.contains("과목명") || h.contains("과목이름") || h.contains("강좌명") || h.equals("과목")) && !h.contains("코드") && !h.contains("번호")) return i;
+        }
+        return -1;
+    }
+
+    private static int column(List<String> head, String... keywords) {
+        for (int i = 0; i < head.size(); i++) {
+            String h = head.get(i).replaceAll("\\s+", "");
+            for (String k : keywords) if (h.contains(k)) return i;
+        }
+        return -1;
+    }
+
+    private static ArrayNode listCourses(List<String> head, JsonNode rows) {
+        int nameCol = nameColumn(head);
+        int professorCol = column(head, "교수", "교원", "강사");
+        int creditCol = column(head, "학점");
+        int timeCol = column(head, "강의시간", "수업시간", "시간");
+        if (timeCol == creditCol) timeCol = column(head, "강의시간", "수업시간");   // "학점(시간)" 열과 헷갈리지 않게
+        int roomCol = column(head, "강의실");
+        if (roomCol == timeCol) roomCol = -1;                                     // "강의시간/강의실"처럼 한 열이면 시간 칸에서 읽음
+
+        ArrayNode courses = JsonNodeFactory.instance.arrayNode();
+        for (JsonNode row : rows) {
+            if (!row.isArray()) continue;
+            String name = at(row, nameCol);
+            if (name == null || isCode(name)) continue;                        // 합계·빈 줄
+            ObjectNode c = courses.addObject();
+            c.put("name", name);
+            putOrNull(c, "professor", at(row, professorCol));
+            String creditText = at(row, creditCol);
+            Matcher cm = creditText == null ? null : LEADING_NUMBER.matcher(creditText);
+            if (cm != null && cm.find()) c.put("credit", cm.group(1)); else c.putNull("credit");
+
+            ArrayNode times = c.putArray("times");
+            List<String> periods = new ArrayList<>();
+            String room = at(row, roomCol);
+            String timeText = at(row, timeCol);
+            if (timeText != null) {
+                Matcher m = LIST_SLOT.matcher(timeText);
+                while (m.find()) {
+                    String day = m.group(1);
+                    if (m.group(2) != null) {
+                        periods.add(day + " " + m.group(2).replaceAll("\\s+", ""));
+                    } else {
+                        ObjectNode t = times.addObject();
+                        t.put("day", DAY_CODES.get(KOREAN_DAYS.indexOf(day)));
+                        t.put("start", pad(m.group(3).split(":")[0]) + ":" + m.group(3).split(":")[1]);
+                        t.put("end", pad(m.group(4).split(":")[0]) + ":" + m.group(4).split(":")[1]);
+                    }
+                    String slotRoom = m.group(5) == null ? "" : m.group(5).strip();
+                    if (room == null && !slotRoom.isEmpty()) room = slotRoom;
+                }
+            }
+            putOrNull(c, "room", room);
+            putOrNull(c, "periods", periods.isEmpty() ? null : String.join(", ", periods));
+        }
+        return courses;
+    }
+
+    private static String at(JsonNode row, int col) {
+        if (col < 0 || col >= row.size()) return null;
+        return value(row.get(col));
+    }
+
+    private static void putOrNull(ObjectNode c, String key, String v) {
+        if (v != null) c.put(key, v); else c.putNull(key);
+    }
+
+    private static String value(JsonNode node) {
+        if (node == null || node.isNull() || node.isMissingNode() || node.isContainerNode()) return null;
+        String v = node.asText("").strip();
+        return v.isEmpty() || "null".equalsIgnoreCase(v) ? null : v;
     }
 
     static Integer dayOf(String header) {

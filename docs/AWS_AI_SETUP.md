@@ -296,4 +296,5 @@ Bedrock은 모델을 처음 호출할 때 **호출한 역할 권한으로** Mark
 - **사진만 다른 모델로 (선택, 2026-12-09)**: 환경변수 `MODEL_TIMETABLE_IMAGE`를 넣으면 사진(`mode: image`)만 그 모델을 씀, 없으면 `MODEL_TIMETABLE_PARSE`. `{"task":"ping"}`의 `models["timetable_parse:image"]`에 실제로 쓰는 모델이 보임
   - Sonnet 같은 **다른 모델로 바꾸려면 실행 역할 `lov3-ai-lambda-role`의 Bedrock 정책에 그 모델의 global 프로필 ARN과 foundation-model ARN을 먼저 추가**해야 함(②와 같은 방식). 안 하면 `AccessDeniedException` → 화면은 "지금은 사진을 읽을 수 없어요"
 - **사진 출력 형식 변경 (2026-12-09)**: 사진은 과목 대신 표를 칸 그대로 옮긴 `{"header":[...],"rows":[[...]]}`를 냄(계산은 Spring). `maxTokens` 4000 (예시 포털 캡처 8행×7열은 출력 약 300~500토큰 예상, 꽉 찬 시간표도 4000이면 충분). 실제 출력 토큰은 CloudWatch 로그의 `outputTokens`로 확인
+- **과목 칸 객체 + 목록형 (2026-12-09, 고려대 캡처)**: 격자형의 과목 칸은 `{"code","name","professor","room"}` 객체로(칸 안 줄 순서가 학교마다 달라서), 한 행이 한 과목인 목록형(수강신청 내역)은 `header`·`rows`를 빈 배열로 두고 `courses`(요일 글자 그대로, 교시는 `periods`)로 냄. Spring은 객체·문자열 칸, 목록형 header/rows 모두 처리. **콘솔에서는 코드만 다시 Deploy** (환경변수·IAM 그대로). `maxTokens` 4000 그대로 — 객체라 출력이 늘어나니 꽉 찬 시간표에서 `outputTokens`가 4000에 가까우면 알려 주기
 

@@ -239,7 +239,8 @@ public final class TimetableDraftParser {
     private static BigDecimal credit(JsonNode node, List<String> problems) {
         if (isBlank(node)) return null;
         try {
-            BigDecimal c = new BigDecimal(node.asText().strip());
+            // "3(3)"처럼 학점(시간)으로 적힌 값은 앞의 학점만 (목록형 시간표, 2026-12-09)
+            BigDecimal c = new BigDecimal(node.asText().strip().replaceFirst("^(\\d+(?:\\.\\d+)?)\\s*\\(.*\\)$", "$1"));
             if (c.signum() >= 0 && c.compareTo(BigDecimal.TEN) <= 0 && c.remainder(new BigDecimal("0.5")).signum() == 0) return c.setScale(1, RoundingMode.UNNECESSARY);
         } catch (NumberFormatException | ArithmeticException ignored) {
         }

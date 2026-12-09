@@ -11,6 +11,7 @@ import DraftPreview, { toDrafts } from './DraftPreview'
  * - 브라우저에서 긴 변 1600px JPEG로 줄여서 올림 (서버도 한 번 더 줄이고 사진 정보를 지움). 사진은 어디에도 저장 안 됨
  * - 회원당 하루 3번(글 붙여넣기와 따로). 다 쓰면 빨간 안내 + 직접 추가
  * - 미리보기 위에 올린 사진 썸네일(브라우저 메모리에서만, 창을 닫으면 사라짐)
+ * - 안내: 글 붙여넣기가 더 정확하다는 것, 목록형(수강신청 내역) 화면이 더 정확하다는 것. 과목을 못 찾으면 미리보기에서 글 붙여넣기·직접 추가 버튼
  */
 export default function PhotoSheet({ year, term, existingCourses, onClose, onSaved, onDirect, onPaste }) {
   const [step, setStep] = useState('select')       // consent | select | loading | preview
@@ -111,6 +112,10 @@ export default function PhotoSheet({ year, term, existingCourses, onClose, onSav
             <p style={{ fontSize: '14px', fontWeight: 600, color: '#8a3b0a', background: '#fff4e5', padding: '10px 12px', marginBottom: '12px', lineHeight: 1.5 }}>
               이름·학번이 보이면 가리고(잘라서) 올려 주세요.
             </p>
+            <ul style={{ fontSize: '13px', color: '#3a3a3a', lineHeight: 1.6, margin: '0 0 12px', paddingLeft: '18px' }}>
+              <li>포털에서 시간표 글을 복사할 수 있으면 '글 붙여넣기'가 더 정확해요.</li>
+              <li>수강신청 내역처럼 과목이 줄로 나열된 화면이 있으면 그 화면을 찍는 게 더 정확해요.</li>
+            </ul>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/*" onChange={handleFile} className="sr-only" id="photo-file" />
             {thumb ? (
               <div style={{ marginBottom: '12px' }}>
@@ -141,7 +146,7 @@ export default function PhotoSheet({ year, term, existingCourses, onClose, onSav
 
         {step === 'preview' && result && (
           <DraftPreview year={year} term={term} initialDrafts={result.drafts} notices={result.notices} source="AI_IMAGE" thumbnail={thumb} checkDays={result.checkDays}
-            onBack={() => { setStep('select'); setError('') }} backLabel="다른 사진" onSaved={onSaved} />
+            onBack={() => { setStep('select'); setError('') }} backLabel="다른 사진" onSaved={onSaved} onPaste={onPaste} onDirect={onDirect} />
         )}
       </div>
     </div>
