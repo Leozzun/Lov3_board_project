@@ -7,6 +7,7 @@ import CourseSheet from '../components/timetable/CourseSheet'
 import GradesView from '../components/timetable/GradesView'
 import PasteSheet from '../components/timetable/PasteSheet'
 import PhotoSheet from '../components/timetable/PhotoSheet'
+import Icon from '../components/Icon'
 
 /**
  * 시간표 (U4-1, 모바일 먼저, 나만 보기)
@@ -15,8 +16,8 @@ import PhotoSheet from '../components/timetable/PhotoSheet'
  * - 빈 학기: 직접 추가 / 글 붙여넣기(U4-4) / 시간표 사진(U4-5) — AI 초안 → 미리보기 → 한 번에 저장
  * - 위쪽 "시간표 | 학점" 전환 (?view=grades): 학점 계산기(U4-3)
  */
-// 시간표 위 버튼(붙여넣기·사진·+ 과목): 모바일에서도 셋이 한 줄에 들어가게 작게 (높이 36px, 글자 12px)
-const TOOL_BTN = { fontSize: '12px', padding: '0 10px', height: '36px', minHeight: '36px', whiteSpace: 'nowrap', letterSpacing: 0 }
+// 시간표 위 버튼(붙여넣기·사진·+ 과목 + 휴지통): 모바일에서도 한 줄에 들어가게 작게 (높이 36px, 글자 12px)
+const TOOL_BTN = { fontSize: '12px', padding: '0 10px', height: '36px', minHeight: '36px', whiteSpace: 'nowrap', letterSpacing: 0, gap: '3px' }
 
 export default function Timetable() {
   const [params, setParams] = useSearchParams()
@@ -105,8 +106,14 @@ export default function Timetable() {
           </div>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'nowrap', marginLeft: 'auto' }}>
             <button type="button" onClick={() => setPasting(true)} className="btn btn-outline-dark" style={TOOL_BTN}>붙여넣기</button>
-            <button type="button" onClick={() => setPhoto(true)} className="btn btn-outline-dark" style={TOOL_BTN}>사진<span style={{ fontSize: '10px', fontWeight: 700, color: '#8a3b0a', background: '#fff1dc', border: '1px solid #f5c98a', padding: '0 3px', marginLeft: '3px', lineHeight: '14px' }}>베타</span></button>
+            <button type="button" onClick={() => setPhoto(true)} className="btn btn-outline-dark" style={TOOL_BTN}>사진<span style={{ fontSize: '10px', fontWeight: 700, color: '#8a3b0a', background: '#fff1dc', border: '1px solid #f5c98a', padding: '0 3px', lineHeight: '14px' }}>베타</span></button>
             <button type="button" onClick={() => setSheet({})} className="btn btn-dark" style={TOOL_BTN}>+ 과목</button>
+            {courses.length > 0 && (
+              <button type="button" onClick={handleDeleteSemester} aria-label="이 학기 지우기" title="이 학기 지우기"
+                style={{ width: '36px', height: '36px', minWidth: '36px', marginLeft: '8px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e8a5ad', background: '#fff', color: '#c8102e', borderRadius: '2px', cursor: 'pointer' }}>
+                <Icon name="trash" size={18} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -138,14 +145,6 @@ export default function Timetable() {
                 <button type="button" className="board-small-btn" style={{ minHeight: '44px' }} onClick={() => choose(list.currentYear, list.currentTerm)}>이번 학기로</button>
               )}
             </div>
-            {courses.length > 0 && (
-              <div style={{ marginTop: '12px', textAlign: 'right' }}>
-                <button type="button" onClick={handleDeleteSemester}
-                  style={{ border: 'none', background: 'none', padding: '6px 4px', minHeight: '32px', fontSize: '12px', color: '#c8102e', textDecoration: 'underline', cursor: 'pointer' }}>
-                  이 학기 지우기
-                </button>
-              </div>
-            )}
           </div>
         )}
 
