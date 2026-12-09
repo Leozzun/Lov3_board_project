@@ -425,3 +425,23 @@ img { max-width: 100%; display: block; }
 .board-small-btn.danger { color: var(--accent); }
 .board-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .board-check input { width: 18px; height: 18px; }
+
+/* 시간표 (U4-1, 모바일 먼저): 주간 표, 과목 칸, 과목 창 */
+.tt-grid { display: grid; border-top: 1px solid var(--gray-200); border-left: 1px solid var(--gray-200); }
+.tt-head { height: 32px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--gray-600);
+  border-right: 1px solid var(--gray-200); border-bottom: 1px solid var(--gray-200); background: #fafafa; }
+.tt-hours { position: relative; border-right: 1px solid var(--gray-200); border-bottom: 1px solid var(--gray-200); }
+.tt-hours span { position: absolute; right: 4px; font-size: 10px; color: var(--gray-600); line-height: 1; padding-top: 2px; }
+.tt-day { position: relative; border-right: 1px solid var(--gray-200); border-bottom: 1px solid var(--gray-200);
+  background-image: linear-gradient(to bottom, var(--gray-200) 1px, transparent 1px); }
+.tt-block { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; overflow: hidden;
+  padding: 3px 4px; border: none; border-radius: 4px; cursor: pointer; text-align: left; font-size: 11px; line-height: 1.25; }
+.tt-block strong { font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
+.tt-block span { font-size: 10px; opacity: 0.85; overflow-wrap: anywhere; }
+.tt-sheet { max-height: 90vh; overflow-y: auto; }
+@media (max-width: 768px) {
+  .tt-sheet-overlay { align-items: flex-end; padding: 0; }
+  .tt-sheet { width: 100%; max-width: none; max-height: 92dvh; border-radius: 16px 16px 0 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+}
+

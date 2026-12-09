@@ -168,4 +168,12 @@ export const adminHandleReport  = (data) => api.post('/admin/reports/handle', da
 export const adminRevealWriter  = (data) => api.post('/admin/reports/reveal', data)   // { targetType, targetId, reason } → { writerNo, writerName, writerStatus, schoolName }
 export const adminGetRevealLogs = () => api.get('/admin/reports/reveal-logs')
 
+// ===== 시간표 (U4-1, 나만 보기). term: SPRING(1학기)·SUMMER(여름)·FALL(2학기)·WINTER(겨울) =====
+export const getTimetables      = () => api.get('/timetables')                          // { currentYear, currentTerm, semesters: [{ year, term, courseCount }] }
+export const getTimetable       = (year, term) => api.get(`/timetables/${year}/${term}`)  // { year, term, courses: [...] }
+export const addTimetableCourse = (year, term, data) => api.post(`/timetables/${year}/${term}/courses`, data)
+export const updateTimetableCourse = (courseId, data) => api.put(`/timetables/courses/${courseId}`, data)
+export const deleteTimetableCourse = (courseId) => api.delete(`/timetables/courses/${courseId}`)
+export const deleteTimetableSemester = (year, term) => api.delete(`/timetables/${year}/${term}`)
+
 export default api

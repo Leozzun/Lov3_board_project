@@ -36,6 +36,7 @@ import web.mvc.service.SchoolVerificationService;
 import web.mvc.service.BoardCommentService;
 import web.mvc.service.BoardLikeService;
 import web.mvc.service.ReportService;
+import web.mvc.service.TimetableService;
 import web.mvc.config.FeatureFlags;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
@@ -100,6 +101,7 @@ public class MemberServiceImpl implements MemberService {
     private final BoardCommentService boardCommentService;
     private final BoardLikeService boardLikeService;
     private final ReportService reportService;
+    private final TimetableService timetableService;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
@@ -408,7 +410,7 @@ public class MemberServiceImpl implements MemberService {
      * 탈퇴 = 익명화 (본인 탈퇴, 관리자 강제 탈퇴 공통)
      * - 회원 행은 남기고 개인정보를 지움: 아이디·닉네임은 withdrawn_<회원번호>, 이메일 NULL(재가입 가능),
      *   비밀번호는 아무도 모르는 값, 자기소개·성별·나이·생년월일·사진 NULL
-     * - 게시글 삭제 (UNIV3 결정: 내 글·댓글 모두 삭제. 댓글 처리는 U3에서 댓글을 만들 때)
+     * - 게시글 삭제 (UNIV3 결정: 내 글·댓글 모두 삭제. 댓글 처리는 U3에서 댓글을 만들 때), 시간표 삭제 (U4-1)
      * - 약관 동의 기록은 남김(개인정보 없음, 동의 증거)
      * - 그 이메일의 인증 기록 삭제
      * - 정지 상태에서 탈퇴하면 이메일 해시를 가입 차단 목록에 보관 (생년월일만 바꿔 재가입 방지)
@@ -427,6 +429,7 @@ public class MemberServiceImpl implements MemberService {
         boardCommentService.onWithdraw(memberNo);          // 내 댓글 (답글 달린 건 "삭제된 댓글" 자리만, U3-2)
         boardRepository.deleteByMemberMemberNo(memberNo);  // 내 글 (그 글의 댓글은 DB에서 같이 삭제)
         reportService.onWithdraw(memberNo);                // 내가 한 신고, 나에 대한 신고, 지워진 내 글·댓글의 신고 (U3-4)
+        timetableService.onWithdraw(memberNo);             // 내 시간표 전부 (U4-1)
         memberPhotoRepository.deleteByMemberNo(memberNo);
         memberTasteTagRepository.deleteByMemberNo(memberNo);
         memberContactRepository.deleteByMemberNo(memberNo);

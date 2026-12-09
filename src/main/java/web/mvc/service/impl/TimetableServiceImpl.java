@@ -1,0 +1,260 @@
+package web.mvc.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import web.mvc.domain.TimetableCourse;
+import web.mvc.domain.TimetableCourseTime;
+import web.mvc.domain.TimetableSemester;
+import web.mvc.dto.timetable.*;
+import web.mvc.exception.TimetableException;
+import web.mvc.repository.TimetableCourseRepository;
+import web.mvc.repository.TimetableSemesterRepository;
+import web.mvc.service.TimetableService;
+import web.mvc.util.SemesterCalendar;
+import web.mvc.util.TimetableOverlap;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.*;
+
+/**
+ * 시간표 (U4-1, SPEC 7-1·7-5)
+ * - 학기는 첫 과목을 넣을 때 만들어짐. 회원·연도·학기마다 1개
+ * - 과목 시간대는 요일 1~7, 5분 단위, 시작 < 끝. 시간대 없는 과목도 됨
+ * - 시간이 겹쳐도 저장하고 겹치는 과목 번호만 알려줌 (화면 경고)
+ * - 과목 검사(checkCourse)는 AI 미리보기 저장(U4-4)에서도 같이 씀
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class TimetableServiceImpl implements TimetableService {
+
+    static final int MIN_YEAR = 2000;
+    static final int MAX_YEAR = 2100;
+    static final int MAX_COURSES = 30;           // 학기당
+    static final int MAX_TIMES = 7;              // 과목당
+    static final int NAME_MAX = 50;
+    static final int TEXT_MAX = 30;              // 교수·강의실
+    static final int COLOR_COUNT = 10;           // 화면 팔레트 수
+    static final BigDecimal DEFAULT_CREDIT = new BigDecimal("3.0");
+    static final BigDecimal MAX_CREDIT = BigDecimal.TEN;
+    static final BigDecimal HALF = new BigDecimal("0.5");
+
+    private final TimetableSemesterRepository semesterRepository;
+    private final TimetableCourseRepository courseRepository;
+    private final Clock clock;
+
+    @Override
+    @Transactional(readOnly = true)
+    public SemesterListResDto getSemesters(Long memberNo) {
+        SemesterCalendar.YearTerm current = SemesterCalendar.currentOf(LocalDate.now(clock));
+        List<SemesterListResDto.Item> items = semesterRepository.findWithCourseCount(memberNo).stream()
+                .map(row -> {
+                    TimetableSemester s = (TimetableSemester) row[0];
+                    return new SemesterListResDto.Item(s.getYear(), s.getTerm(), (Long) row[1]);
+                })
+                .sorted(Comparator.comparingInt(SemesterListResDto.Item::getYear).reversed()
+                        .thenComparing(i -> -TimetableSemester.TERMS.indexOf(i.getTerm())))
+                .toList();
+        return new SemesterListResDto(current.year(), current.term(), items);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SemesterResDto getSemester(Long memberNo, int year, String term) {
+        String t = checkYearTerm(year, term);
+        return semesterRepository.findByMemberNoAndYearAndTerm(memberNo, year, t)
+                .map(s -> new SemesterResDto(year, t, withOverlaps(courseRepository.findAllOfSemester(s.getTimetableSemesterId()))))
+                .orElseGet(() -> new SemesterResDto(year, t, List.of()));
+    }
+
+    @Override
+    public CourseResDto addCourse(Long memberNo, int year, String term, CourseReqDto dto) {
+        String t = checkYearTerm(year, term);
+        TimetableSemester semester = semesterOf(memberNo, year, t);
+        List<TimetableCourse> existing = courseRepository.findAllOfSemester(semester.getTimetableSemesterId());
+        if (existing.size() >= MAX_COURSES) {
+            throw new TimetableException("한 학기에 과목은 " + MAX_COURSES + "개까지 넣을 수 있어요.");
+        }
+
+        TimetableCourse course = new TimetableCourse();
+        course.setSemester(semester);
+        course.setSource(TimetableCourse.SOURCE_MANUAL);
+        course.setColorIndex(dto.getColorIndex() != null ? checkColor(dto.getColorIndex()) : nextColor(existing));
+        LocalDateTime now = LocalDateTime.now(clock);
+        course.setRegDate(now);
+        apply(course, dto, now);
+        courseRepository.save(course);
+
+        return responseOf(course, semester);
+    }
+
+    @Override
+    public CourseResDto updateCourse(Long memberNo, Long courseId, CourseReqDto dto) {
+        TimetableCourse course = mine(memberNo, courseId);
+        if (dto.getColorIndex() != null) course.setColorIndex(checkColor(dto.getColorIndex()));
+        apply(course, dto, LocalDateTime.now(clock));
+        courseRepository.flush();
+        return responseOf(course, course.getSemester());
+    }
+
+    @Override
+    public void deleteCourse(Long memberNo, Long courseId) {
+        courseRepository.delete(mine(memberNo, courseId));
+    }
+
+    @Override
+    public void deleteSemester(Long memberNo, int year, String term) {
+        String t = checkYearTerm(year, term);
+        TimetableSemester semester = semesterRepository.findByMemberNoAndYearAndTerm(memberNo, year, t)
+                .orElseThrow(() -> new TimetableException("없는 학기예요.", HttpStatus.NOT_FOUND));
+        courseRepository.deleteAll(courseRepository.findAllOfSemester(semester.getTimetableSemesterId()));
+        semesterRepository.delete(semester);
+    }
+
+    @Override
+    public void onWithdraw(Long memberNo) {
+        semesterRepository.deleteByMemberNo(memberNo);
+    }
+
+    // 입력값 검사 후 과목에 반영 (시간대는 통째로 교체)
+    private void apply(TimetableCourse course, CourseReqDto dto, LocalDateTime now) {
+        course.setName(required(dto.getName(), NAME_MAX, "과목 이름"));
+        course.setProfessor(optional(dto.getProfessor(), TEXT_MAX, "교수"));
+        course.setRoom(optional(dto.getRoom(), TEXT_MAX, "강의실"));
+        course.setCredit(checkCredit(dto.getCredit()));
+        course.setMajor(Boolean.TRUE.equals(dto.getMajor()));
+        course.setModDate(now);
+
+        List<CourseTimeDto> times = dto.getTimes() == null ? List.of() : dto.getTimes();
+        if (times.size() > MAX_TIMES) {
+            throw new TimetableException("시간은 과목마다 " + MAX_TIMES + "개까지 넣을 수 있어요.");
+        }
+        course.getTimes().clear();
+        for (CourseTimeDto t : times) {
+            checkTime(t);
+            TimetableCourseTime time = new TimetableCourseTime();
+            time.setCourse(course);
+            time.setDayOfWeek(t.getDayOfWeek());
+            time.setStartTime(t.getStartTime());
+            time.setEndTime(t.getEndTime());
+            course.getTimes().add(time);
+        }
+    }
+
+    private void checkTime(CourseTimeDto t) {
+        if (t == null || t.getDayOfWeek() == null || t.getDayOfWeek() < 1 || t.getDayOfWeek() > 7) {
+            throw new TimetableException("요일을 골라 주세요.");
+        }
+        LocalTime start = t.getStartTime();
+        LocalTime end = t.getEndTime();
+        if (start == null || end == null) {
+            throw new TimetableException("시작·끝 시각을 넣어 주세요.");
+        }
+        if (!fiveMinutes(start) || !fiveMinutes(end)) {
+            throw new TimetableException("시각은 5분 단위로 넣어 주세요.");
+        }
+        if (!start.isBefore(end)) {
+            throw new TimetableException("끝 시각은 시작 시각보다 늦어야 해요.");
+        }
+    }
+
+    private boolean fiveMinutes(LocalTime time) {
+        return time.getSecond() == 0 && time.getNano() == 0 && time.getMinute() % 5 == 0;
+    }
+
+    private BigDecimal checkCredit(BigDecimal credit) {
+        if (credit == null) return DEFAULT_CREDIT;
+        if (credit.signum() < 0 || credit.compareTo(MAX_CREDIT) > 0 || credit.remainder(HALF).signum() != 0) {
+            throw new TimetableException("학점은 0~10 사이 0.5 단위로 넣어 주세요.");
+        }
+        return credit.setScale(1);
+    }
+
+    private int checkColor(int color) {
+        if (color < 0 || color >= COLOR_COUNT) throw new TimetableException("색상이 올바르지 않아요.");
+        return color;
+    }
+
+    // 그 학기에서 아직 안 쓴 색 중 첫 번째 (다 쓰면 과목 수로 돌려 씀)
+    private int nextColor(List<TimetableCourse> existing) {
+        Set<Integer> used = new HashSet<>();
+        existing.forEach(c -> used.add(c.getColorIndex()));
+        for (int i = 0; i < COLOR_COUNT; i++) {
+            if (!used.contains(i)) return i;
+        }
+        return existing.size() % COLOR_COUNT;
+    }
+
+    private String required(String value, int max, String label) {
+        String v = value == null ? "" : value.strip();
+        if (v.isEmpty()) throw new TimetableException(label + "을(를) 입력해 주세요.");
+        if (v.codePointCount(0, v.length()) > max) throw new TimetableException(label + "은(는) " + max + "자 이하로 입력해 주세요.");
+        return v;
+    }
+
+    private String optional(String value, int max, String label) {
+        String v = value == null ? "" : value.strip();
+        if (v.isEmpty()) return null;
+        if (v.codePointCount(0, v.length()) > max) throw new TimetableException(label + "은(는) " + max + "자 이하로 입력해 주세요.");
+        return v;
+    }
+
+    private String checkYearTerm(int year, String term) {
+        if (year < MIN_YEAR || year > MAX_YEAR) throw new TimetableException("연도가 올바르지 않아요.");
+        String t = term == null ? "" : term.strip().toUpperCase(Locale.ROOT);
+        if (!TimetableSemester.TERMS.contains(t)) throw new TimetableException("학기가 올바르지 않아요.");
+        return t;
+    }
+
+    // 학기 찾기, 없으면 만들기 (동시에 두 번 만들면 유니크 키에 걸림 → 다시 찾음)
+    private TimetableSemester semesterOf(Long memberNo, int year, String term) {
+        return semesterRepository.findByMemberNoAndYearAndTerm(memberNo, year, term).orElseGet(() -> {
+            TimetableSemester s = new TimetableSemester();
+            s.setMemberNo(memberNo);
+            s.setYear(year);
+            s.setTerm(term);
+            s.setRegDate(LocalDateTime.now(clock));
+            try {
+                return semesterRepository.saveAndFlush(s);
+            } catch (DataIntegrityViolationException e) {
+                throw new TimetableException("잠시 후 다시 시도해 주세요.", HttpStatus.CONFLICT);
+            }
+        });
+    }
+
+    private TimetableCourse mine(Long memberNo, Long courseId) {
+        return courseRepository.findMine(courseId, memberNo)
+                .orElseThrow(() -> new TimetableException("없는 과목이에요.", HttpStatus.NOT_FOUND));
+    }
+
+    // 저장한 과목 하나 + 같은 학기에서 겹치는 과목 번호
+    private CourseResDto responseOf(TimetableCourse course, TimetableSemester semester) {
+        List<TimetableCourse> all = courseRepository.findAllOfSemester(semester.getTimetableSemesterId());
+        Map<Long, Set<Long>> overlaps = TimetableOverlap.find(slotsOf(all));
+        return new CourseResDto(course, new ArrayList<>(overlaps.getOrDefault(course.getTimetableCourseId(), Set.of())));
+    }
+
+    private List<CourseResDto> withOverlaps(List<TimetableCourse> courses) {
+        Map<Long, Set<Long>> overlaps = TimetableOverlap.find(slotsOf(courses));
+        return courses.stream()
+                .map(c -> new CourseResDto(c, new ArrayList<>(overlaps.getOrDefault(c.getTimetableCourseId(), Set.of()))))
+                .toList();
+    }
+
+    private List<TimetableOverlap.Slot> slotsOf(List<TimetableCourse> courses) {
+        List<TimetableOverlap.Slot> slots = new ArrayList<>();
+        for (TimetableCourse c : courses) {
+            for (TimetableCourseTime t : c.getTimes()) {
+                slots.add(new TimetableOverlap.Slot(c.getTimetableCourseId(), t.getDayOfWeek(), t.getStartTime(), t.getEndTime()));
+            }
+        }
+        return slots;
+    }
+}

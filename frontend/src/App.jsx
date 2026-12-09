@@ -7,12 +7,12 @@ import Register from './pages/Register'
 import Boards from './pages/Boards'
 import BoardDetail from './pages/BoardDetail'
 import MyPage from './pages/MyPage'
-import ComingSoon from './pages/ComingSoon'
 import Landing from './pages/Landing'
 import { Terms, Privacy } from './pages/Policy'
 import Admin from './pages/Admin'
 import Onboarding from './pages/Onboarding'
 import Meetings from './pages/Meetings'
+import Timetable from './pages/Timetable'
 import SchoolRequired from './pages/SchoolRequired'
 
 // 로그인 필요: 비로그인이면 로그인 화면으로, 로그인하면 원래 가려던 주소로 돌아옴 (Login이 state.from 사용)
@@ -67,7 +67,7 @@ function AppRoutes() {
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/timetable" element={<PrivateRoute><ComingSoon title="시간표" description="학기별 시간표와 학점 계산기를 준비하고 있어요. 직접 입력, 글 붙여넣기, 시간표 사진으로 넣을 수 있게 만들 거예요." /></PrivateRoute>} />
+          <Route path="/timetable" element={<PrivateRoute><Timetable /></PrivateRoute>} />
           <Route path="/boards" element={<PrivateRoute><Boards /></PrivateRoute>} />
           <Route path="/boards/:boardId" element={<PrivateRoute><BoardDetail /></PrivateRoute>} />
           <Route path="/meetings" element={<PrivateRoute><Meetings /></PrivateRoute>} />
