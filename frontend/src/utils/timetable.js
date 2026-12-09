@@ -44,7 +44,7 @@ export function periodsToTimes(periods, firstStart, periodMinutes) {
   const pad = (n) => String(n).padStart(2, '0')
   const at = (m) => { const v = Math.min(m, 23 * 60 + 55); return `${pad(Math.floor(v / 60))}:${pad(v % 60)}` }
   const times = []
-  for (const [, day, nums] of periods.matchAll(/([월화수목금토일])\s*([0-9][0-9,~\-\s]*)/g)) {
+  for (const [, day, nums] of periods.matchAll(/([월화수목금토일])\s*\(?\s*([0-9][0-9,~\-\s]*)/g)) {
     const set = new Set()
     for (const part of nums.split(',')) {
       const [a, b] = part.split(/[-~]/).map(x => parseInt(x, 10))

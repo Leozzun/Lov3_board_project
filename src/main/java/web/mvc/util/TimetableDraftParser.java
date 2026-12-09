@@ -20,6 +20,8 @@ import java.util.regex.Pattern;
  * - 이름이 같은 과목(공백 유무·대소문자 차이 무시)은 한 과목으로 묶음: 교수·강의실은 처음 값, 학점은 있는 값, 시간대는 모아서
  *   같은 요일에 이어지거나 mergeGapMinutes(기본 15분) 이하로 붙은 시간대는 하나로, periods도 "화 2-5"처럼 합침 (2026-12-09)
  * - 과목은 최대 30개 (합친 뒤 기준, 넘으면 버리고 notices에 안내)
+ * - 목록형 시간표를 받으려고 넓힘 (2026-12-09): times.day는 화·화요일·TUE·Tue 모두, periods는 문자열·배열·"화(1)",
+ *   times 안의 {"day":"금","start":null,"end":null,"periods":"2-4"} → "금 2-4", 시간·교시가 다 비었으면 강의실·다른 값의 "화(1) 교양관 210호"에서 뽑음
  */
 public final class TimetableDraftParser {
 
@@ -84,18 +86,15 @@ public final class TimetableDraftParser {
             if (d.professor == null) d.professor = text(c.path("professor"));
             if (d.room == null) d.room = text(c.path("room"));
             if (d.creditNode == null && !isBlank(c.path("credit"))) d.creditNode = c.path("credit");
-            String periods = text(c.path("periods"));
-            if (periods != null) d.periods.add(periods);
-            for (JsonNode t : c.path("times")) {
-                int day = DAYS.indexOf(Objects.toString(text(t.path("day")), "").toUpperCase(Locale.ROOT)) + 1;
-                LocalTime start = time(text(t.path("start")));
-                LocalTime end = time(text(t.path("end")));
-                if (day == 0 || start == null || end == null) { d.badTime = true; continue; }
-                LocalTime s5 = round5(start), e5 = round5(end);
-                if (!s5.equals(start) || !e5.equals(end)) d.rounded = true;
-                if (!s5.isBefore(e5)) { d.badTime = true; continue; }
-                d.times.add(new CourseTimeDto(day, s5, e5));
-            }
+            List<String> periods = new ArrayList<>();
+            List<CourseTimeDto> times = new ArrayList<>();
+            readPeriods(c.path("periods"), periods, d);
+            readPeriods(c.path("period"), periods, d);
+            readTimes(c.path("times"), periods, times, d);
+            // 시간·교시가 다 비었는데 강의실이나 다른 값에 "화(1) 교양관 210호" 묶음이 있으면 거기서 뽑음 (강의실은 강의실만 남김)
+            if (periods.isEmpty() && times.isEmpty()) fromOtherFields(c, periods, times, d);
+            d.periods.addAll(periods);
+            d.times.addAll(times);
         }
 
         // 2) 과목마다 검사·정리 (30개까지)
@@ -111,7 +110,10 @@ public final class TimetableDraftParser {
                 problems.add("과목 이름이 길어서 " + NAME_MAX + "자로 잘랐어요.");
             }
             String professor = shorten(d.professor, "교수", problems);
-            String room = shorten(d.room, "강의실", problems);
+            String rawRoom = d.room;
+            TimetableGridParser.Slots inRoom = TimetableGridParser.slots(rawRoom);
+            if (!inRoom.isEmpty()) rawRoom = inRoom.room();                   // 강의실에 "화(1) 교양관 210호"가 남았으면 강의실만
+            String room = shorten(rawRoom, "강의실", problems);
             BigDecimal credit = credit(d.creditNode, problems);
             String periods = d.periods.isEmpty() ? null : cut(mergePeriods(d.periods), PERIODS_MAX);
 
@@ -142,6 +144,100 @@ public final class TimetableDraftParser {
 
         Draft(String name) {
             this.name = name;
+        }
+    }
+
+    // periods: 문자열 "화 1, 목 1" / 배열 ["화 1","목 1"] / "화(1)"·"화(1) 교양관 210호" (괄호 묶음이면 요일·교시만, 강의실은 비어 있을 때 채움)
+    private static void readPeriods(JsonNode node, List<String> out, Draft d) {
+        if (node == null || node.isMissingNode() || node.isNull()) return;
+        if (node.isArray()) { node.forEach(n -> readPeriods(n, out, d)); return; }
+        String p = text(node);
+        if (p == null) return;
+        TimetableGridParser.Slots slots = TimetableGridParser.slots(p);
+        if (!slots.periods().isEmpty()) {
+            out.addAll(slots.periods());
+            if (d.room == null) d.room = slots.room();
+        } else {
+            out.add(p);
+        }
+    }
+
+    // times: [{day, start, end}] — day는 MON·Mon·Monday·월·월요일 모두. start·end 없이 periods("2-4")가 있으면 "금 2-4"로,
+    // day에 "금(2-4)"처럼 묶음이 있거나 times가 글 하나면 묶음으로 읽음
+    private static void readTimes(JsonNode node, List<String> periods, List<CourseTimeDto> out, Draft d) {
+        if (node == null || node.isMissingNode() || node.isNull()) return;
+        if (!node.isArray()) {
+            if (text(node) != null && !addSlots(text(node), periods, out, d)) d.badTime = true;
+            return;
+        }
+        for (JsonNode t : node) {
+            if (!t.isObject()) {
+                if (text(t) != null && !addSlots(text(t), periods, out, d)) d.badTime = true;
+                continue;
+            }
+            String dayText = text(t.path("day"));
+            Integer day = TimetableGridParser.dayOf(dayText);
+            String startText = text(t.path("start"));
+            String endText = text(t.path("end"));
+            String tp = text(t.path("periods")) != null ? text(t.path("periods")) : text(t.path("period"));
+            if (startText == null && endText == null) {
+                if (day != null && tp != null) {                              // {"day":"금","start":null,"end":null,"periods":"2-4"}
+                    String nums = tp.replaceAll("[()교시\\s]", "");
+                    if (nums.matches("[0-9][0-9,~\\-]*")) { periods.add(KOREAN_DAYS.get(day - 1) + " " + nums); continue; }
+                    readPeriods(t.path(text(t.path("periods")) != null ? "periods" : "period"), periods, d);
+                    continue;
+                }
+                if (dayText != null && addSlots(dayText, periods, out, d)) continue;   // day가 "금(2-4)"
+                if (tp != null) { readPeriods(t.path(text(t.path("periods")) != null ? "periods" : "period"), periods, d); continue; }
+                d.badTime = true;
+                continue;
+            }
+            LocalTime start = time(startText);
+            LocalTime end = time(endText);
+            if (day == null || start == null || end == null) { d.badTime = true; continue; }
+            LocalTime s5 = round5(start), e5 = round5(end);
+            if (!s5.equals(start) || !e5.equals(end)) d.rounded = true;
+            if (!s5.isBefore(e5)) { d.badTime = true; continue; }
+            out.add(new CourseTimeDto(day, s5, e5));
+        }
+    }
+
+    // 글 속 "요일(교시) 강의실"·"요일 시각~시각" 묶음 → periods·times. 하나라도 뽑으면 true
+    private static boolean addSlots(String value, List<String> periods, List<CourseTimeDto> out, Draft d) {
+        TimetableGridParser.Slots slots = TimetableGridParser.slots(value);
+        if (slots.isEmpty()) return false;
+        periods.addAll(slots.periods());
+        for (String[] t : slots.times()) {
+            LocalTime start = time(t[1]), end = time(t[2]);
+            if (start == null || end == null || !round5(start).isBefore(round5(end))) { d.badTime = true; continue; }
+            if (!round5(start).equals(start) || !round5(end).equals(end)) d.rounded = true;
+            out.add(new CourseTimeDto(DAYS.indexOf(t[0]) + 1, round5(start), round5(end)));
+        }
+        if (d.room == null) d.room = slots.room();
+        return true;
+    }
+
+    // 강의실 → 그 밖의 글 값(name·professor 제외) → 교수 순으로 묶음을 찾음. 강의실에서 찾으면 강의실은 묶음 속 강의실만
+    private static void fromOtherFields(JsonNode c, List<String> periods, List<CourseTimeDto> times, Draft d) {
+        String room = text(c.path("room"));
+        if (room != null && room.equals(d.room)) {
+            TimetableGridParser.Slots slots = TimetableGridParser.slots(room);
+            if (!slots.isEmpty()) {
+                d.room = slots.room();
+                addSlots(room, periods, times, d);
+                return;
+            }
+        }
+        List<String> keys = new ArrayList<>();
+        c.fieldNames().forEachRemaining(keys::add);
+        for (String key : keys) {
+            if (Set.of("name", "professor", "room", "credit", "times", "periods", "period").contains(key)) continue;
+            String v = text(c.path(key));
+            if (v != null && addSlots(v, periods, times, d)) return;
+        }
+        String professor = text(c.path("professor"));
+        if (professor != null && professor.equals(d.professor) && addSlots(professor, periods, times, d)) {
+            d.professor = null;                                               // 교수 칸에 시간이 들어 있었음
         }
     }
 

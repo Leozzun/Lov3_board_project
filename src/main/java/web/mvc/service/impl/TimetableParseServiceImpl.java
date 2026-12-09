@@ -3,6 +3,8 @@ package web.mvc.service.impl;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import web.mvc.ai.AiClient;
@@ -64,6 +66,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
     private final int imagePerMember;
     private final String photoAgreementVersion;
     private final int mergeGapMinutes;
+    private final boolean logRawOutput;
 
     public TimetableParseServiceImpl(AiClient aiClient, MemberDailyUsageRepository memberUsageRepository,
                                      MemberAgreementRepository agreementRepository, MemberRepository memberRepository,
@@ -71,7 +74,9 @@ public class TimetableParseServiceImpl implements TimetableParseService {
                                      @Value("${ai.limit.timetable-text-per-member:10}") int textPerMember,
                                      @Value("${ai.limit.timetable-image-per-member:3}") int imagePerMember,
                                      @Value("${agreement.version.timetable-photo-ai:v1}") String photoAgreementVersion,
-                                     @Value("${timetable.ai.merge-gap-minutes:15}") int mergeGapMinutes) {
+                                     @Value("${timetable.ai.merge-gap-minutes:15}") int mergeGapMinutes,
+                                     @Value("${timetable.ai.log-raw-output:false}") boolean logRawOutput,
+                                     Environment environment) {
         this.aiClient = aiClient;
         this.memberUsageRepository = memberUsageRepository;
         this.agreementRepository = agreementRepository;
@@ -82,6 +87,10 @@ public class TimetableParseServiceImpl implements TimetableParseService {
         this.imagePerMember = imagePerMember;
         this.photoAgreementVersion = photoAgreementVersion;
         this.mergeGapMinutes = mergeGapMinutes;
+        // 모델 출력 원문 로그는 로컬 원인 찾기용 (과목 이름이 남음). prod 프로필에서는 설정이 true여도 끔
+        if (logRawOutput && isProd(environment)) log.warn("timetable.ai.log-raw-output은 운영에서 쓸 수 없어서 끕니다.");
+        this.logRawOutput = rawOutputLogEnabled(logRawOutput, environment);
+        if (this.logRawOutput) log.warn("시간표 AI 출력 원문을 로그에 남깁니다 (로컬 전용 timetable.ai.log-raw-output=true).");
     }
 
     @Override
@@ -153,9 +162,20 @@ public class TimetableParseServiceImpl implements TimetableParseService {
         }
     }
 
+    // 원문 로그는 설정이 true이고 prod 프로필이 아닐 때만
+    static boolean rawOutputLogEnabled(boolean setting, Environment environment) {
+        return setting && !isProd(environment);
+    }
+
+    private static boolean isProd(Environment environment) {
+        return environment.acceptsProfiles(Profiles.of("prod"));
+    }
+
     private TimetableDraftParser.Result parse(JsonNode body, String logLabel, String failMessage) {
         try {
-            TimetableDraftParser.Result result = TimetableDraftParser.parse(body.path("text").asText(""), mergeGapMinutes);
+            String raw = body.path("text").asText("");
+            if (logRawOutput) log.info("시간표 AI 출력 원문 ({}):\n{}", logLabel, raw);
+            TimetableDraftParser.Result result = TimetableDraftParser.parse(raw, mergeGapMinutes);
             log.info("시간표 AI 정리: {} → {}과목", logLabel, result.courses().size());
             return result;
         } catch (TimetableDraftParser.FormatException e) {

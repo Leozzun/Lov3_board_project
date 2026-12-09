@@ -208,29 +208,55 @@ public final class TimetableGridParser {
             if (cm != null && cm.find()) c.put("credit", cm.group(1)); else c.putNull("credit");
 
             ArrayNode times = c.putArray("times");
-            List<String> periods = new ArrayList<>();
             String room = at(row, roomCol);
-            String timeText = at(row, timeCol);
-            if (timeText != null) {
-                Matcher m = LIST_SLOT.matcher(timeText);
-                while (m.find()) {
-                    String day = m.group(1);
-                    if (m.group(2) != null) {
-                        periods.add(day + " " + m.group(2).replaceAll("\\s+", ""));
-                    } else {
-                        ObjectNode t = times.addObject();
-                        t.put("day", DAY_CODES.get(KOREAN_DAYS.indexOf(day)));
-                        t.put("start", pad(m.group(3).split(":")[0]) + ":" + m.group(3).split(":")[1]);
-                        t.put("end", pad(m.group(4).split(":")[0]) + ":" + m.group(4).split(":")[1]);
-                    }
-                    String slotRoom = m.group(5) == null ? "" : m.group(5).strip();
-                    if (room == null && !slotRoom.isEmpty()) room = slotRoom;
-                }
+            Slots slots = slots(at(row, timeCol));
+            for (String[] t : slots.times()) {
+                ObjectNode tn = times.addObject();
+                tn.put("day", t[0]);
+                tn.put("start", t[1]);
+                tn.put("end", t[2]);
             }
+            List<String> periods = slots.periods();
+            if (room == null) room = slots.room();
             putOrNull(c, "room", room);
             putOrNull(c, "periods", periods.isEmpty() ? null : String.join(", ", periods));
         }
         return courses;
+    }
+
+    /**
+     * "화(1) 교양관 210호 / 목(1) 교양관 210호", "금(2-4) 법학관신관 201호", "월 09:00-10:15 공학관 101" 같은 글에서
+     * 요일·교시(periods "화 1")·시각(times [MON, 09:00, 10:15])·첫 강의실을 뽑음. 묶음이 없으면 빈 결과 (TimetableDraftParser도 씀)
+     */
+    public record Slots(List<String> periods, List<String[]> times, String room) {
+        public boolean isEmpty() {
+            return periods.isEmpty() && times.isEmpty();
+        }
+    }
+
+    public static Slots slots(String text) {
+        List<String> periods = new ArrayList<>();
+        List<String[]> times = new ArrayList<>();
+        String room = null;
+        if (text != null) {
+            Matcher m = LIST_SLOT.matcher(text);
+            while (m.find()) {
+                String day = m.group(1);
+                if (m.group(2) != null) {
+                    periods.add(day + " " + m.group(2).replaceAll("\\s+", ""));
+                } else {
+                    times.add(new String[]{DAY_CODES.get(KOREAN_DAYS.indexOf(day)), hhmm(m.group(3)), hhmm(m.group(4))});
+                }
+                String slotRoom = m.group(5) == null ? "" : m.group(5).strip();
+                if (room == null && !slotRoom.isEmpty()) room = slotRoom;
+            }
+        }
+        return new Slots(periods, times, room);
+    }
+
+    private static String hhmm(String t) {
+        String[] p = t.split(":");
+        return pad(p[0]) + ":" + p[1];
     }
 
     private static String at(JsonNode row, int col) {
@@ -248,7 +274,9 @@ public final class TimetableGridParser {
         return v.isEmpty() || "null".equalsIgnoreCase(v) ? null : v;
     }
 
+    // 요일 글자 → 1~7: 월·월요일·MON·Mon·Monday (없으면 null, TimetableDraftParser도 씀)
     static Integer dayOf(String header) {
+        if (header == null) return null;
         String h = header.replaceAll("\\s+", "");
         Matcher m = KOREAN_DAY.matcher(h);
         if (m.matches()) return KOREAN_DAYS.indexOf(m.group(1)) + 1;

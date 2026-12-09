@@ -82,6 +82,7 @@ JWT 키 생성 예: `openssl rand -base64 48`
 - 메일: dev 프로필은 실제로 보내지 않고 내용을 로그로 출력(`LogEmailSender`) → 인증 코드는 앱 로그에서 `[DEV 메일]`로 확인. 메일 환경변수 필요 없음
 - S3 실제 업로드 확인(선택): `S3_IT=true MYSQL_PASSWORD=... ./mvnw test -Dtest=S3FileServiceIntegrationTest` — `dev/test/`에 올렸다가 지움
 - 로컬 값도 커밋하지 않는다. `.env` 파일을 쓰면 `.gitignore`에 들어 있는지 먼저 확인.
+- **시간표 AI 출력 원문 로그 (`timetable.ai.log-raw-output`, 2026-12-10)**: 사진·글 AI 정리에서 Spring이 받은 모델 출력 원문을 앱 로그에 `시간표 AI 출력 원문 (...)`으로 남김. **로컬 dev에서만 켜짐**(`application-dev.properties` true, 기본·`application-prod.properties` false). 과목 이름·교수·강의실이 로그에 남으니 로컬 로그만 보고 공유하지 않음. **운영(prod)에서는 절대 켜지 않음**: prod 프로필이면 설정을 true로 바꿔도 코드(`TimetableParseServiceImpl.rawOutputLogEnabled`)가 끄고 경고만 남김 (테스트 `TimetableRawOutputLogTest`)
 
 ---
 
