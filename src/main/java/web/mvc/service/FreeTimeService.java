@@ -1,0 +1,25 @@
+package web.mvc.service;
+
+import web.mvc.dto.timetable.FreeTimeResDto;
+
+import java.time.LocalDateTime;
+
+/**
+ * 빈 시간 (U4-2, SPEC 7-3). 시간표 시간대만 읽고 과목 내용은 꺼내지 않음
+ * 남의 빈 시간은 API로 내보내지 않음: freeTimeOf는 내 화면용, hasClassAt은 서버 안(미팅 신청·매칭)에서만 부름
+ */
+public interface FreeTimeService {
+
+    // 내 학기 빈 시간 (30분 칸 단위)
+    FreeTimeResDto freeTimeOf(Long memberNo, int year, String term);
+
+    // 그 시각부터 minutes 동안 수업이 있는지 (실제 시작·끝 시각으로 비교, 칸 반올림 없음). 학기는 날짜로 정함(설정값 기간)
+    ClassCheck hasClassAt(Long memberNo, LocalDateTime start, int minutes);
+
+    // 미팅 경고용: 모임 시각부터 설정한 길이(timetable.meeting-check-minutes, 기본 2시간) 동안
+    ClassCheck hasClassAtMeeting(Long memberNo, LocalDateTime start);
+
+    // hasTimetable=false면 그 학기 시간표를 안 넣은 것 → 경고하지 않음
+    record ClassCheck(boolean hasTimetable, boolean hasClass) {
+    }
+}

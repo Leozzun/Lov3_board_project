@@ -7,9 +7,11 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import web.mvc.dto.timetable.CourseReqDto;
 import web.mvc.dto.timetable.CourseResDto;
+import web.mvc.dto.timetable.FreeTimeResDto;
 import web.mvc.dto.timetable.SemesterListResDto;
 import web.mvc.dto.timetable.SemesterResDto;
 import web.mvc.security.CustomMemberDetails;
+import web.mvc.service.FreeTimeService;
 import web.mvc.service.TimetableService;
 
 // 시간표 (U4-1, 로그인 필요, 나만 보기). 학기 = 연도 + SPRING(1학기)·SUMMER(여름)·FALL(2학기)·WINTER(겨울)
@@ -19,6 +21,7 @@ import web.mvc.service.TimetableService;
 public class TimetableController {
 
     private final TimetableService timetableService;
+    private final FreeTimeService freeTimeService;
 
     // 내 학기 목록 + 날짜로 정한 기본 학기
     @GetMapping
@@ -30,6 +33,13 @@ public class TimetableController {
     public ResponseEntity<SemesterResDto> getSemester(@PathVariable int year, @PathVariable String term,
                                                       @AuthenticationPrincipal CustomMemberDetails memberDetails) {
         return ResponseEntity.ok(timetableService.getSemester(memberDetails.getMember().getMemberNo(), year, term));
+    }
+
+    // 내 빈 시간 (U4-2, 30분 칸). 남의 빈 시간을 보는 API는 없음
+    @GetMapping("/{year}/{term}/free")
+    public ResponseEntity<FreeTimeResDto> getFreeTime(@PathVariable int year, @PathVariable String term,
+                                                      @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        return ResponseEntity.ok(freeTimeService.freeTimeOf(memberDetails.getMember().getMemberNo(), year, term));
     }
 
     @PostMapping("/{year}/{term}/courses")

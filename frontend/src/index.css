@@ -434,6 +434,9 @@ img { max-width: 100%; display: block; }
 .tt-hours span { position: absolute; right: 4px; font-size: 10px; color: var(--gray-600); line-height: 1; padding-top: 2px; }
 .tt-day { position: relative; border-right: 1px solid var(--gray-200); border-bottom: 1px solid var(--gray-200);
   background-image: linear-gradient(to bottom, var(--gray-200) 1px, transparent 1px); }
+.tt-free { position: absolute; left: 0; right: 0; pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgba(21,87,36,0.10) 0 6px, rgba(21,87,36,0.03) 6px 12px);
+  border-top: 1px dashed rgba(21,87,36,0.35); border-bottom: 1px dashed rgba(21,87,36,0.35); }
 .tt-block { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; overflow: hidden;
   padding: 3px 4px; border: none; border-radius: 4px; cursor: pointer; text-align: left; font-size: 11px; line-height: 1.25; }
 .tt-block strong { font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }

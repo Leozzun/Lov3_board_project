@@ -13,6 +13,8 @@ public interface TimetableSemesterRepository extends JpaRepository<TimetableSeme
 
     Optional<TimetableSemester> findByMemberNoAndYearAndTerm(Long memberNo, int year, String term);
 
+    boolean existsByMemberNoAndYearAndTerm(Long memberNo, int year, String term);
+
     // 내 학기 목록 + 학기마다 과목 수 (Object[]: 학기, 과목 수)
     @Query("SELECT s, COUNT(c) FROM TimetableSemester s LEFT JOIN TimetableCourse c ON c.semester = s "
             + "WHERE s.memberNo = :memberNo GROUP BY s")
