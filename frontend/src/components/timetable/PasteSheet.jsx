@@ -95,14 +95,22 @@ export default function PasteSheet({ year, term, existingCourses, onClose, onSav
               학교 포털의 시간표 화면을 복사해서 붙여넣어 주세요. 붙여넣은 글은 AI(해외 리전에서 처리될 수 있음)로 과목만 뽑고 저장하지 않아요.
               이름·학번은 지우고 붙여넣어 주세요. (메일·전화번호·학번 같은 긴 숫자는 보내기 전에 가려요)
             </p>
+            {usage && (usage.remainingToday > 0 ? (
+              <p role="status" style={{ fontSize: '14px', fontWeight: 600, color: '#0a0a0a', background: '#eef4ff', border: '1px solid #c7d7f5', padding: '10px 12px', marginBottom: '10px', lineHeight: 1.5 }}>
+                AI 정리는 하루 {usage.dailyLimit}번까지 쓸 수 있어요 · 오늘 <strong>{usage.remainingToday}번</strong> 남았어요
+              </p>
+            ) : (
+              <div role="alert" style={{ fontSize: '14px', fontWeight: 600, color: '#c8102e', background: '#fff1f1', border: '1px solid #f3c2c2', padding: '10px 12px', marginBottom: '10px', lineHeight: 1.5 }}>
+                <p>오늘은 다 썼어요. 내일 다시 쓸 수 있어요. (하루 {usage.dailyLimit}번)</p>
+                <p style={{ fontWeight: 500, color: '#0a0a0a', marginTop: '4px' }}>과목은 직접 추가로 지금 바로 넣을 수 있어요.</p>
+                <button type="button" className="board-small-btn" style={{ minHeight: '44px', marginTop: '8px' }} onClick={onDirect}>직접 추가</button>
+              </div>
+            ))}
             <label className="sr-only" htmlFor="paste-text">시간표 글</label>
             <textarea id="paste-text" value={text} maxLength={maxChars} onChange={e => setText(e.target.value)} disabled={step === 'loading'}
               placeholder={'예)\n자료구조 김교수 월 09:00-10:15 수 09:00-10:15 공학관101 3학점\n운영체제 화 1-2교시'}
               style={{ width: '100%', minHeight: '180px', padding: '10px 12px', fontSize: '14px', border: '1.5px solid #e8e8e8', resize: 'vertical', fontFamily: 'inherit' }} />
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#5a5a5a', margin: '4px 0 12px' }}>
-              <span>{usage ? `오늘 ${usage.remainingToday}번 남았어요` : ''}</span>
-              <span>{text.length} / {maxChars}</span>
-            </div>
+            <p style={{ textAlign: 'right', fontSize: '12px', color: '#5a5a5a', margin: '4px 0 12px' }}>{text.length} / {maxChars}자</p>
             {error && (
               <div role="alert" style={{ fontSize: '13px', color: '#c8102e', marginBottom: '12px' }}>
                 <p>{error}</p>
