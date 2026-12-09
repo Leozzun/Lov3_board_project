@@ -1283,16 +1283,21 @@ sudo certbot renew --dry-run
 → `univ3.n-e.kr`, `lov3.n-e.kr` 둘 다 `Congratulations, all simulated renewals succeeded` (자동 갱신 타이머: `systemctl list-timers | grep certbot`)
 
 ### 26-5. 옛 도메인 301 → 새 도메인
-443 블록(`ssl_certificate`가 있는 server 블록)의 `server_name lov3.n-e.kr univ3.n-e.kr;` **바로 아래**에 세 줄 추가:
+443 블록의 `server_name lov3.n-e.kr univ3.n-e.kr;` **바로 아래**에 `if ($host = lov3.n-e.kr) { return 301 https://univ3.n-e.kr$request_uri; }`를 넣는다.
+파일에서 **첫 번째** `server_name` 줄이 443 블록인지 먼저 확인 (certbot이 만든 80 이동 블록은 보통 파일 끝에 있음):
 ```
-    if ($host = lov3.n-e.kr) {
-        return 301 https://univ3.n-e.kr$request_uri;
-    }
+sudo grep -nE "listen|server_name|ssl_certificate " /etc/nginx/sites-enabled/default
 ```
-편집 (실제 파일을 직접 열어서 링크 유지):
+→ 첫 `server_name` 줄 근처에 `listen 443 ssl`·`ssl_certificate`가 있으면 아래 명령 그대로. 첫 줄이 80 블록이면 멈추고 결과를 보여주기
+
+첫 번째 `server_name` 줄 바로 아래에만 넣기 (`0,/패턴/`: 처음 맞는 줄까지만, `--follow-symlinks`: 링크 유지):
 ```
-sudo nano "$(readlink -f /etc/nginx/sites-enabled/default)"
+sudo sed --follow-symlinks -i '0,/server_name lov3\.n-e\.kr univ3\.n-e\.kr;/s//&\n    if ($host = lov3.n-e.kr) { return 301 https:\/\/univ3.n-e.kr$request_uri; }/' /etc/nginx/sites-enabled/default
 ```
+```
+ls -l /etc/nginx/sites-enabled/default && sudo grep -n -A1 "server_name lov3.n-e.kr univ3.n-e.kr;" /etc/nginx/sites-enabled/default
+```
+→ 링크 그대로, 첫 번째 `server_name` 줄 다음 줄에만 `if ($host = lov3.n-e.kr) { return 301 https://univ3.n-e.kr$request_uri; }`
 ```
 sudo nginx -t && sudo systemctl reload nginx
 ```
@@ -1327,4 +1332,9 @@ Google Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보 → `lov3-
 - 26-4 인증서가 문제면: 위로 설정을 먼저 되돌린 뒤 `sudo certbot delete --cert-name univ3.n-e.kr` (옛 인증서는 그대로라 영향 없음)
 - 인증서 폴더가 망가졌을 때만: `sudo tar xzf $BKD/letsencrypt.tgz -C /` → `sudo nginx -t && sudo systemctl reload nginx`
 - Google 키 리퍼러는 추가만 했으므로 되돌릴 필요 없음
+
+### 26-10. 결과 기록
+- 2026-12-09 도메인 이전 완료: 26-3 `server_name` 두 줄에 `univ3.n-e.kr` 추가 → 26-4 certbot 새 인증서 `univ3.n-e.kr`(SAN `univ3.n-e.kr`·`lov3.n-e.kr`, 만료 2027-03-09), 443 블록이 새 인증서 사용 → 26-5 위 `sed '0,/…/'` 방식으로 301 추가: `https://lov3.n-e.kr/...` → `301 https://univ3.n-e.kr/...`, 새 주소 200, `certbot renew --dry-run` 통과. 브라우저에서 옛 주소 → 새 주소 이동, 재로그인 후 정상
+- 26-6 Google 브라우저 키 리퍼러: 지도 기능이 꺼져 있어서 **나중에 추가** (지도를 다시 켤 때 `https://univ3.n-e.kr/*`)
+- 옛 인증서 `lov3.n-e.kr`은 되돌리기용으로 남아 있음, 26-8 정리 때 삭제
 
