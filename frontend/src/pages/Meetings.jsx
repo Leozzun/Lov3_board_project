@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getMeetings } from '../api/axios'
-import { formatMeetingTime } from '../utils/meeting'
+import { formatMeetingTime, parseServerTime, deadlineLabel, dateBlock, schoolColor, schoolInitial } from '../utils/meeting'
+import Icon from '../components/Icon'
 
 const KINDS = [
   { key: 'DEPT', label: '과팅', description: '우리 학교 다른 학과 사람들과 2:2·3:3·4:4로 만나요. 혼자 신청하면 같은 과 사람들끼리 한 팀이 되고, 다른 과 팀과 바로 이어져요.' },
@@ -11,19 +12,31 @@ const KINDS = [
 /**
  * 미팅 탭 (SPEC 9). 안에서 과팅 / 학팅, 고른 종류는 주소(?kind=SCHOOL)에 남김
  * U5-1: 우리 학교 모집 중 모임 목록. 신청·매칭은 U5-2
+ * 마감 카운트다운은 목록 응답의 서버 시각(now) 기준: 휴대폰 시계가 틀려도 맞게 (받을 때 차이를 기억해 두고 30초마다 다시 계산)
  */
 export default function Meetings() {
   const [params, setParams] = useSearchParams()
   const kind = KINDS.find(k => k.key === params.get('kind')) || KINDS[0]
   const [meetings, setMeetings] = useState(null)
   const [error, setError] = useState('')
+  const [offset, setOffset] = useState(0)            // 서버 시각 - 휴대폰 시각 (ms)
+  const [nowMs, setNowMs] = useState(Date.now())
 
   useEffect(() => {
     setMeetings(null)
     setError('')
-    getMeetings(kind.key).then(r => setMeetings(r.data))
-      .catch(err => { setMeetings([]); setError(err.response?.data?.message || '모임을 불러오지 못했어요.') })
+    getMeetings(kind.key).then(r => {
+      const diff = parseServerTime(r.data.now).getTime() - Date.now()
+      setOffset(diff)
+      setNowMs(Date.now() + diff)
+      setMeetings(r.data.meetings)
+    }).catch(err => { setMeetings([]); setError(err.response?.data?.message || '모임을 불러오지 못했어요.') })
   }, [kind.key])
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now() + offset), 30000)
+    return () => clearInterval(t)
+  }, [offset])
 
   return (
     <div className="page">
@@ -44,28 +57,119 @@ export default function Meetings() {
         ) : error ? (
           <p role="alert" style={{ fontSize: '14px', color: '#c8102e' }}>{error}</p>
         ) : meetings.length === 0 ? (
-          <div style={{ padding: '24px 0' }}>
-            <p style={{ fontSize: '15px', fontWeight: 700, marginBottom: '6px' }}>지금 모집 중인 {kind.label}이 없어요</p>
-            <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '20px' }}>모임은 매주 열려요. 시간표를 넣어 두면 모임 시각에 수업이 있는지 알려 드려요.</p>
-            <Link to="/timetable" className="btn btn-outline-dark" style={{ fontSize: '13px' }}>시간표 넣어 두기</Link>
-          </div>
+          <EmptyState kindLabel={kind.label} />
         ) : (
           <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '12px' }}>
-            {meetings.map(m => (
-              <li key={m.meetingId} style={{ padding: '16px', border: '1px solid #e0e0e0' }}>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '20px', fontWeight: 800 }}>{m.teamSize}:{m.teamSize}</span>
-                  <span style={{ fontSize: '14px', fontWeight: 700 }}>{formatMeetingTime(m.meetAt)}</span>
-                </div>
-                {m.kind === 'SCHOOL' && <p style={{ fontSize: '13px', marginBottom: '6px' }}>{m.schoolNames.join(' × ')}</p>}
-                {m.intro && <p style={{ fontSize: '13px', color: '#333', lineHeight: 1.6, marginBottom: '8px', whiteSpace: 'pre-wrap' }}>{m.intro}</p>}
-                <p style={{ fontSize: '12px', color: '#5a5a5a', marginBottom: '12px' }}>신청 마감 {formatMeetingTime(m.applyEnd)}</p>
-                <button type="button" className="btn btn-outline-dark" disabled style={{ fontSize: '12px', padding: '0 14px', height: '40px' }}>신청은 곧 열려요</button>
-              </li>
-            ))}
+            {meetings.map(m => <MeetingCard key={m.meetingId} meeting={m} nowMs={nowMs} />)}
           </ul>
         )}
       </div>
     </div>
   )
 }
+
+// 모임 카드: 왼쪽 달력 블록 + 형태(사람 아이콘) + 마감 카운트다운 + 학팅 학교 배지 + 소개글 두 줄
+function MeetingCard({ meeting: m, nowMs }) {
+  const block = dateBlock(m.meetAt)
+  const deadline = deadlineLabel(m.applyEnd, nowMs)
+  return (
+    <li style={{ display: 'flex', gap: '14px', padding: '14px', border: '1px solid #e0e0e0', background: '#fff' }}>
+      <div aria-hidden="true" style={{ flex: '0 0 64px', alignSelf: 'flex-start', textAlign: 'center', border: '1px solid #0a0a0a' }}>
+        <div style={{ background: '#0a0a0a', color: '#fff', fontSize: '12px', fontWeight: 700, padding: '3px 0' }}>{block.day}</div>
+        <div style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.5px', padding: '6px 0 0' }}>{block.date}</div>
+        <div style={{ fontSize: '12px', fontWeight: 700, color: '#5a5a5a', padding: '0 0 6px' }}>{block.time}</div>
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <p className="sr-only">{formatMeetingTime(m.meetAt)}에 만나요.</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+          <TeamIcons size={m.teamSize} />
+          <span style={{ marginLeft: 'auto', fontSize: '12px', fontWeight: 700, whiteSpace: 'nowrap', padding: '3px 8px',
+            color: deadline.urgent ? '#fff' : deadline.closed ? '#a0a0a0' : '#8a3b0a',
+            background: deadline.urgent ? '#c8102e' : deadline.closed ? '#f0f0f0' : '#fff1dc' }}>{deadline.text}</span>
+        </div>
+        {m.kind === 'SCHOOL' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+            {m.schools.map((s, i) => (
+              <span key={s.schoolId} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 700 }}>
+                {i > 0 && <span aria-hidden="true" style={{ color: '#a0a0a0', fontWeight: 400 }}>×</span>}
+                <span aria-hidden="true" style={{ width: '24px', height: '24px', borderRadius: '50%', background: schoolColor(s.schoolId), color: '#fff',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px' }}>{schoolInitial(s.schoolName)}</span>
+                {s.schoolName}
+              </span>
+            ))}
+          </div>
+        )}
+        {m.intro && <Intro text={m.intro} />}
+        <p style={{ fontSize: '12px', color: '#5a5a5a', margin: '8px 0 10px' }}>신청 마감 {formatMeetingTime(m.applyEnd)}</p>
+        <button type="button" className="btn btn-outline-dark" disabled style={{ fontSize: '12px', padding: '0 14px', height: '40px' }}>신청은 곧 열려요</button>
+      </div>
+    </li>
+  )
+}
+
+// 형태: 사람 아이콘 N개 vs N개 (화면 읽기 프로그램에는 "3:3")
+function TeamIcons({ size }) {
+  const px = size >= 4 ? 14 : 16          // 4:4도 320px 화면 카드 한 줄에 들어가게
+  const team = (side) => (
+    <span style={{ display: 'inline-flex', color: side === 'a' ? '#0a0a0a' : '#5a5a5a' }}>
+      {Array.from({ length: size }, (_, i) => <Icon key={i} name="person" size={px} />)}
+    </span>
+  )
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+      <span className="sr-only">{size}:{size}</span>
+      <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+        {team('a')}<span style={{ fontSize: '11px', fontWeight: 800, color: '#a0a0a0' }}>VS</span>{team('b')}
+      </span>
+      <span aria-hidden="true" style={{ fontSize: '13px', fontWeight: 800, marginLeft: '2px' }}>{size}:{size}</span>
+    </span>
+  )
+}
+
+// 소개글: 두 줄까지, 넘치면 "더 보기"
+function Intro({ text }) {
+  const ref = useRef(null)
+  const [open, setOpen] = useState(false)
+  const [overflow, setOverflow] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && !open) setOverflow(el.scrollHeight > el.clientHeight + 1)
+  }, [text, open])
+  return (
+    <div>
+      <p ref={ref} style={{ fontSize: '13px', color: '#333', lineHeight: 1.6, whiteSpace: 'pre-wrap', margin: 0,
+        ...(open ? {} : { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }) }}>{text}</p>
+      {(overflow || open) && (
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+          style={{ border: 'none', background: 'none', padding: '4px 0', minHeight: '32px', fontSize: '12px', color: '#5a5a5a', textDecoration: 'underline', cursor: 'pointer' }}>
+          {open ? '접기' : '더 보기'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+// 모집 중인 모임이 없을 때: 직접 그린 달력 + 커피잔 두 개
+function EmptyState({ kindLabel }) {
+  return (
+    <div style={{ padding: '24px 0', textAlign: 'center' }}>
+      <svg width="160" height="120" viewBox="0 0 160 120" role="img" aria-label="월요일에 표시된 달력과 커피잔 두 개" style={{ marginBottom: '16px' }}>
+        <rect x="20" y="16" width="84" height="76" fill="#fff" stroke="#0a0a0a" strokeWidth="2" />
+        <rect x="20" y="16" width="84" height="18" fill="#0a0a0a" />
+        <path d="M38 10v12M86 10v12" stroke="#0a0a0a" strokeWidth="2" strokeLinecap="round" />
+        {[0, 1, 2, 3].map(r => [0, 1, 2, 3, 4].map(c => (
+          <rect key={`${r}-${c}`} x={27 + c * 15} y={41 + r * 12} width="10" height="7"
+            fill={r === 1 && c === 0 ? '#c8102e' : '#e0e0e0'} />
+        )))}
+        <path d="M108 78h22v14a8 8 0 0 1-8 8h-6a8 8 0 0 1-8-8z" fill="#fff1dc" stroke="#0a0a0a" strokeWidth="2" />
+        <path d="M130 82h4a4 4 0 0 1 0 8h-4" fill="none" stroke="#0a0a0a" strokeWidth="2" />
+        <path d="M80 92h20v12a7 7 0 0 1-7 7h-6a7 7 0 0 1-7-7z" fill="#fff" stroke="#0a0a0a" strokeWidth="2" />
+        <path d="M115 72c0-4 4-4 4-8M123 72c0-4 4-4 4-8" fill="none" stroke="#a0a0a0" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+      <p style={{ fontSize: '15px', fontWeight: 700, marginBottom: '6px' }}>지금 모집 중인 {kindLabel}이 없어요</p>
+      <p style={{ fontSize: '13px', color: '#5a5a5a', lineHeight: 1.6, marginBottom: '20px' }}>새 미팅은 매주 월요일에 열려요.<br />시간표를 넣어 두면 모임 시각에 수업이 있는지 알려 드려요.</p>
+      <Link to="/timetable" className="btn btn-outline-dark" style={{ fontSize: '13px' }}>시간표 넣어 두기</Link>
+    </div>
+  )
+}
+

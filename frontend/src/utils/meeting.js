@@ -9,3 +9,35 @@ export function formatMeetingTime(value) {
   const day = DAYS[new Date(y, m - 1, d).getDay()]
   return `${m}월 ${d}일(${day}) ${time.slice(0, 5)}`
 }
+
+// 서버가 준 "YYYY-MM-DDTHH:mm:ss"(서울 시간)를 브라우저 시각으로 읽음. 두 값을 같은 방식으로 읽으므로 차이 계산은 시간대와 상관없이 맞음
+export const parseServerTime = (value) => new Date(value.length === 16 ? `${value}:00` : value)
+
+const pad = (n) => String(n).padStart(2, '0')
+
+// 마감 카운트다운: 하루 넘게 → "마감 D-2"(날짜 차이), 하루 안 → "마감까지 5시간 20분", 1시간 안 → 강조, 지나면 "마감됨"
+export function deadlineLabel(applyEnd, nowMs) {
+  const end = parseServerTime(applyEnd)
+  const diff = end.getTime() - nowMs
+  if (diff <= 0) return { text: '마감됨', urgent: false, closed: true }
+  const minutes = Math.ceil(diff / 60000)
+  if (diff > 24 * 3600000) {
+    const now = new Date(nowMs)
+    const days = Math.round((new Date(end.getFullYear(), end.getMonth(), end.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000)
+    return { text: `마감 D-${days}`, urgent: false, closed: false }
+  }
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return { text: `마감까지 ${h > 0 ? `${h}시간 ` : ''}${m}분`.replace(' 0분', ''), urgent: diff <= 3600000, closed: false }
+}
+
+// 달력 블록: "12/18", "금", "18:00"
+export function dateBlock(value) {
+  const d = parseServerTime(value)
+  return { date: `${d.getMonth() + 1}/${d.getDate()}`, day: DAYS[d.getDay()], time: `${pad(d.getHours())}:${pad(d.getMinutes())}` }
+}
+
+// 학팅 학교 이니셜 배지 색: school_id로 정해진 팔레트에서 (흰 글자와 대비 4.5:1 이상인 진한 색만). 학교 로고는 쓰지 않음(상표)
+const SCHOOL_COLORS = ['#1f4e8c', '#8c1f3d', '#1a6b3c', '#6b3fa0', '#9a4a00', '#0f6b73', '#7a2e8e', '#3d4f5c']
+export const schoolColor = (schoolId) => SCHOOL_COLORS[Math.abs(Number(schoolId) || 0) % SCHOOL_COLORS.length]
+export const schoolInitial = (name) => (name || '?').trim().charAt(0)

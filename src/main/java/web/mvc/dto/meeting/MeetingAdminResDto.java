@@ -23,7 +23,7 @@ public class MeetingAdminResDto {
     private final String intro;
     private final String status;
     private final boolean auto;                 // 자동 생성 초안이었는지
-    private final List<SchoolRef> schools;
+    private final List<MeetingSchoolDto> schools;
 
     public MeetingAdminResDto(Meeting m) {
         this.meetingId = m.getMeetingId();
@@ -38,9 +38,6 @@ public class MeetingAdminResDto {
         this.intro = m.getIntro();
         this.status = m.getStatus();
         this.auto = m.getAutoKey() != null;
-        this.schools = m.getSchools().stream().map(s -> new SchoolRef(s.getSchoolId(), s.getSchoolName())).toList();
-    }
-
-    public record SchoolRef(Long schoolId, String schoolName) {
+        this.schools = m.getSchools().stream().map(MeetingSchoolDto::of).toList();
     }
 }

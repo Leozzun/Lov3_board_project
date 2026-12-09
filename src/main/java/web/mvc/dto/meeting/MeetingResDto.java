@@ -2,7 +2,6 @@ package web.mvc.dto.meeting;
 
 import lombok.Getter;
 import web.mvc.domain.Meeting;
-import web.mvc.domain.School;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -17,7 +16,7 @@ public class MeetingResDto {
     private final LocalDateTime meetAt;
     private final LocalDateTime applyEnd;
     private final String intro;
-    private final List<String> schoolNames;
+    private final List<MeetingSchoolDto> schools;
 
     public MeetingResDto(Meeting m) {
         this.meetingId = m.getMeetingId();
@@ -26,6 +25,6 @@ public class MeetingResDto {
         this.meetAt = m.getMeetAt();
         this.applyEnd = m.getApplyEnd();
         this.intro = m.getIntro();
-        this.schoolNames = m.getSchools().stream().map(School::getSchoolName).toList();
+        this.schools = m.getSchools().stream().map(MeetingSchoolDto::of).toList();
     }
 }

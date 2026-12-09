@@ -144,18 +144,20 @@ class MeetingApiTest {
         Member other = testMembers.verifySchool(testMembers.create("ROLE_USER"), "서울대학교");
         Member unverified = testMembers.createUnverified();
 
-        mockMvc.perform(get("/meetings").header("Authorization", testMembers.bearer(mine))).andExpect(jsonPath("$.length()").value(0));  // 초안은 안 보임
+        mockMvc.perform(get("/meetings").header("Authorization", testMembers.bearer(mine))).andExpect(jsonPath("$.meetings.length()").value(0));  // 초안은 안 보임
         mockMvc.perform(post("/admin/meetings/" + id + "/open").header("Authorization", admin))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("OPEN")).andExpect(jsonPath("$.applyStart").value("2026-12-16T10:00:00"));
         mockMvc.perform(post("/admin/meetings/" + id + "/open").header("Authorization", admin)).andExpect(status().isConflict());
 
         mockMvc.perform(get("/meetings").header("Authorization", testMembers.bearer(mine)))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].teamSize").value(3))
-                .andExpect(jsonPath("$[0].schoolNames[0]").value("신구대학교"))
-                .andExpect(jsonPath("$[0].genderCap").doesNotExist());
-        mockMvc.perform(get("/meetings?kind=SCHOOL").header("Authorization", testMembers.bearer(mine))).andExpect(jsonPath("$.length()").value(0));
-        mockMvc.perform(get("/meetings").header("Authorization", testMembers.bearer(other))).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.meetings.length()").value(1))
+                .andExpect(jsonPath("$.meetings[0].teamSize").value(3))
+                .andExpect(jsonPath("$.meetings[0].schools[0].schoolName").value("신구대학교"))
+                .andExpect(jsonPath("$.meetings[0].genderCap").doesNotExist())
+                .andExpect(jsonPath("$.meetings[0].schools[0].schoolId").value(schoolId("신구대학교")))
+                .andExpect(jsonPath("$.now").value("2026-12-16T10:00:00"));                // 서버 시각 (마감 카운트다운 기준)
+        mockMvc.perform(get("/meetings?kind=SCHOOL").header("Authorization", testMembers.bearer(mine))).andExpect(jsonPath("$.meetings.length()").value(0));
+        mockMvc.perform(get("/meetings").header("Authorization", testMembers.bearer(other))).andExpect(jsonPath("$.meetings.length()").value(0));
         mockMvc.perform(get("/meetings").header("Authorization", testMembers.bearer(unverified))).andExpect(status().isForbidden());
         mockMvc.perform(get("/meetings?kind=X").header("Authorization", testMembers.bearer(mine))).andExpect(status().isBadRequest());
     }
@@ -202,7 +204,7 @@ class MeetingApiTest {
         mockMvc.perform(post("/admin/meetings/" + id + "/open").header("Authorization", admin)).andExpect(status().isOk());
         Member seoul = testMembers.verifySchool(testMembers.create("ROLE_USER"), "서울대학교");
         mockMvc.perform(get("/meetings?kind=SCHOOL").header("Authorization", testMembers.bearer(seoul)))
-                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].schoolNames.length()").value(2));
+                .andExpect(jsonPath("$.meetings.length()").value(1)).andExpect(jsonPath("$.meetings[0].schools.length()").value(2));
     }
 
     @Test

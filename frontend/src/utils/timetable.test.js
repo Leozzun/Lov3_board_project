@@ -38,3 +38,22 @@ test('미팅 시각 표시: 요일과 시:분', () => {
   assert.equal(formatMeetingTime('2027-01-04T09:05'), '1월 4일(월) 09:05')
   assert.equal(formatMeetingTime(null), '')
 })
+
+import { deadlineLabel, dateBlock, schoolColor, schoolInitial } from './meeting.js'
+
+test('마감 카운트다운: D-n, 시간·분, 1시간 안 강조, 마감됨', () => {
+  const now = new Date('2026-12-16T10:00:00').getTime()
+  assert.deepEqual(deadlineLabel('2026-12-18T18:00:00', now), { text: '마감 D-2', urgent: false, closed: false })
+  assert.equal(deadlineLabel('2026-12-17T10:00:01', now).text, '마감 D-1')
+  assert.deepEqual(deadlineLabel('2026-12-16T15:20:00', now), { text: '마감까지 5시간 20분', urgent: false, closed: false })
+  assert.equal(deadlineLabel('2026-12-16T13:00:00', now).text, '마감까지 3시간')
+  assert.deepEqual(deadlineLabel('2026-12-16T10:45:00', now), { text: '마감까지 45분', urgent: true, closed: false })
+  assert.equal(deadlineLabel('2026-12-16T10:00:00', now).closed, true)
+})
+
+test('달력 블록과 학교 배지', () => {
+  assert.deepEqual(dateBlock('2026-12-18T18:00:00'), { date: '12/18', day: '금', time: '18:00' })
+  assert.equal(schoolColor(3), schoolColor(11))
+  assert.notEqual(schoolColor(3), schoolColor(4))
+  assert.equal(schoolInitial(' 서울대학교'), '서')
+})
