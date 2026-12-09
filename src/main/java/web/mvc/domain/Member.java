@@ -40,8 +40,8 @@ public class Member {
     @Column(name = "pwd", nullable = false)
     private String pwd;
 
-    @Column(name = "name", nullable = false, length = 20)
-    private String name;
+    @Column(name = "name", length = 20)
+    private String name;                    // 닉네임. 가입 직후에는 없음(온보딩 첫 단계에서 정함, V34)
 
     @Column(name = "email", unique = true, length = 50)
     private String email;
@@ -54,7 +54,7 @@ public class Member {
     private String gender;                  // MALE / FEMALE / OTHER
 
     @Column(name = "birth_date")
-    private LocalDate birthDate;            // 가입 후 사용자가 수정할 수 없음 (관리자만)
+    private LocalDate birthDate;            // 가입·온보딩에서는 받지 않음. 과팅·학팅 첫 참여 때 받아 만 19세 확인(U5). 사용자는 수정 불가(관리자만)
 
     @Column(name = "introduce", length = 500)
     private String introduce;              // 자기소개 (로그인 사용자에게 공개)
@@ -122,13 +122,13 @@ public class Member {
                 .toList();
     }
 
-    // 온보딩 필수 단계 값
-    public static final String STEP_BIRTH_DATE = "BIRTH_DATE";
+    // 온보딩 필수 단계 값 (닉네임 → 성별, 2026-12-09: 생년월일 단계 삭제)
+    public static final String STEP_NAME = "NAME";
     public static final String STEP_GENDER = "GENDER";
 
-    // 생년월일을 먼저 입력해야 하는 회원인지 (기존 회원. 관리자 계정은 제외). 서버는 이 경우 쓰기 요청을 막음
-    public boolean isBirthDateRequired() {
-        return birthDate == null && !"ROLE_ADMIN".equals(role);
+    // 닉네임을 먼저 정해야 하는 회원인지 (가입 직후. 관리자 계정은 제외). 서버는 이 경우 쓰기 요청을 막음
+    public boolean isNameRequired() {
+        return name == null && !"ROLE_ADMIN".equals(role);
     }
 
     // 아직 안 한 온보딩 필수 단계 (순서대로). 관리자 계정은 없음
@@ -138,7 +138,7 @@ public class Member {
         if ("ROLE_ADMIN".equals(role)) {
             return steps;
         }
-        if (birthDate == null) steps.add(STEP_BIRTH_DATE);
+        if (name == null) steps.add(STEP_NAME);
         if (gender == null) steps.add(STEP_GENDER);       // 기존 OTHER 회원은 성별이 있는 것으로 봄 (관리자만 수정)
         return steps;
     }

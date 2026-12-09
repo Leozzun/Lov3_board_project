@@ -76,10 +76,9 @@ class SignUpSchoolApiTest {
         Map<String, Object> body = new HashMap<>();
         body.put("id", "u2s" + random());
         body.put("pwd", "abcd1234");
-        body.put("name", "s" + random().substring(0, 6));
         body.put("email", email);
         body.put("signupToken", token);
-        body.put("birthDate", "2000-01-01");
+        body.put("agreeAge14", true);
         body.put("agreeTermsOfService", true);
         body.put("agreePrivacyCollection", true);
         body.put("agreeOverseasTransfer", true);
@@ -138,10 +137,9 @@ class SignUpSchoolApiTest {
         Map<String, Object> body = new HashMap<>();
         body.put("id", "u2s" + random());
         body.put("pwd", "abcd1234");
-        body.put("name", "s" + random().substring(0, 6));
         body.put("email", email);
         body.put("signupToken", token);
-        body.put("birthDate", "2000-01-01");
+        body.put("agreeAge14", true);
         body.put("agreeTermsOfService", true);
         body.put("agreePrivacyCollection", true);
         body.put("agreeOverseasTransfer", true);

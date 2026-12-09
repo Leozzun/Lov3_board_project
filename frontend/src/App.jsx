@@ -32,8 +32,8 @@ function AdminRoute({ children }) {
   return isAdmin ? children : <Navigate to="/" replace />
 }
 
-// 온보딩 필수 단계(생년월일·성별)가 남은 회원은 온보딩 화면 외에는 갈 수 없음
-// (서버는 생년월일 미입력만 쓰기 요청을 403으로 막고, 성별은 과팅 같은 기능에서 확인)
+// 온보딩 필수 단계(닉네임·성별)가 남은 회원은 온보딩 화면 외에는 갈 수 없음
+// (서버는 닉네임 미입력만 쓰기 요청을 403으로 막고, 성별은 과팅 같은 기능에서 확인)
 function OnboardingGate({ children }) {
   const { member } = useAuth()
   const location = useLocation()

@@ -17,6 +17,7 @@ public class MemberAgreement {
     public static final String TERMS_OF_SERVICE = "TERMS_OF_SERVICE";        // 서비스 이용약관
     public static final String PRIVACY_COLLECTION = "PRIVACY_COLLECTION";    // 개인정보 수집·이용
     public static final String OVERSEAS_TRANSFER = "OVERSEAS_TRANSFER";      // 개인정보 국외 이전
+    public static final String AGE_14 = "AGE_14";                            // "만 14세 이상입니다" 본인 확인 (2026-12-09)
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

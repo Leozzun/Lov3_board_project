@@ -61,10 +61,13 @@ import java.util.regex.Pattern;
 @Transactional
 public class MemberServiceImpl implements MemberService {
 
-    private static final int ID_MAX_LENGTH = 30;              // member.id 컬럼 길이
+    // 새 아이디 형식 (2026-12-09): 영문 소문자·숫자·밑줄 4~20자. 기존 아이디는 그대로 로그인 가능
+    private static final Pattern ID_RULE = Pattern.compile("^[a-z0-9_]{4,20}$");
     private static final int NAME_MIN_LENGTH = 2;
     private static final int NAME_MAX_LENGTH = 10;
-    private static final int MIN_SIGNUP_AGE = 14;              // 만 14세 미만 가입 불가 (과팅·학팅 만 19세는 그 기능에서 확인)
+    // 만 14세 미만은 이용 불가. 가입은 "만 14세 이상입니다" 본인 확인 체크로 받고, 이 값은 관리자가 생년월일을 고칠 때만 씀
+    // (과팅·학팅 만 19세는 첫 참여 때 생년월일을 받아 확인, U5)
+    private static final int MIN_SIGNUP_AGE = 14;
     private static final Set<String> SIGNUP_GENDERS = Set.of("MALE", "FEMALE");
     private static final Set<String> ADMIN_GENDERS = Set.of("MALE", "FEMALE", "OTHER");   // 기존 회원의 OTHER 유지
     private static final Set<String> ADMIN_STATUSES = Set.of(Member.STATUS_ACTIVE, Member.STATUS_SUSPENDED);
@@ -111,9 +114,12 @@ public class MemberServiceImpl implements MemberService {
     @Value("${agreement.version.overseas-transfer}")
     private String overseasTransferVersion;
 
+    @Value("${agreement.version.age-14}")
+    private String age14Version;
+
     /**
      * 회원가입
-     * 1. 입력값 검사 (아이디, 비밀번호, 닉네임, 성별, 생년월일, 약관)
+     * 1. 입력값 검사 (아이디, 비밀번호, 약관 + 만 14세 이상 확인). 닉네임·성별은 가입 후 온보딩, 생년월일은 과팅 첫 참여 때
      * 2. 이메일 인증 토큰 사용 처리 (이 이메일의 토큰, 인증 후 30분 안, 미사용)
      * 3. 이미 가입된 이메일인지 (이 단계에서만 알려줌)
      * 4. 회원 + 약관 동의 기록 저장
@@ -123,8 +129,8 @@ public class MemberServiceImpl implements MemberService {
     public MemberResDto signUp(MemberSignUpReqDto dto) {
 
         String id = dto.getId() == null ? "" : dto.getId().trim();
-        if (id.isEmpty() || id.length() > ID_MAX_LENGTH) {
-            throw new MemberException("아이디는 1~30자로 입력해 주세요.");
+        if (!ID_RULE.matcher(id).matches()) {
+            throw new MemberException("아이디는 영문 소문자·숫자·밑줄(_)로 4~20자예요.");
         }
         if (isReserved(id)) {
             throw new MemberException("사용할 수 없는 아이디예요.");
@@ -134,13 +140,10 @@ public class MemberServiceImpl implements MemberService {
         }
 
         checkPasswordRule(dto.getPwd());
-        String name = checkName(dto.getName(), null);
 
-        checkBirthDate(dto.getBirthDate());
-        if (isUnderAge(dto.getBirthDate())) {
+        if (!Boolean.TRUE.equals(dto.getAgreeAge14())) {
             throw new MemberException("만 14세 이상만 가입할 수 있어요.");
         }
-
         if (!Boolean.TRUE.equals(dto.getAgreeTermsOfService())
                 || !Boolean.TRUE.equals(dto.getAgreePrivacyCollection())
                 || !Boolean.TRUE.equals(dto.getAgreeOverseasTransfer())) {
@@ -158,9 +161,7 @@ public class MemberServiceImpl implements MemberService {
         Member member = new Member();
         member.setId(id);
         member.setPwd(passwordEncoder.encode(dto.getPwd()));
-        member.setName(name);
         member.setEmail(email);
-        member.setBirthDate(dto.getBirthDate());
         member.setRole("ROLE_USER");
 
         Member saved;
@@ -177,6 +178,7 @@ public class MemberServiceImpl implements MemberService {
         saveAgreement(saved, MemberAgreement.TERMS_OF_SERVICE, termsOfServiceVersion, now);
         saveAgreement(saved, MemberAgreement.PRIVACY_COLLECTION, privacyCollectionVersion, now);
         saveAgreement(saved, MemberAgreement.OVERSEAS_TRANSFER, overseasTransferVersion, now);
+        saveAgreement(saved, MemberAgreement.AGE_14, age14Version, now);       // "만 14세 이상입니다" 본인 확인
 
         return toResDto(saved);
     }
@@ -196,7 +198,8 @@ public class MemberServiceImpl implements MemberService {
     public boolean checkDuplicateId(String id) {
 
         // 탈퇴 회원용 예약 아이디는 사용 불가로 응답
-        boolean exists = id == null || isReserved(id) || memberRepository.existsById(id);
+        // 형식에 안 맞는 아이디도 "사용 불가"로 (화면이 형식을 먼저 안내)
+        boolean exists = id == null || !ID_RULE.matcher(id.trim()).matches() || isReserved(id) || memberRepository.existsById(id.trim());
 
         return !exists;
     }
@@ -243,20 +246,19 @@ public class MemberServiceImpl implements MemberService {
         return toResDto(member);
     }
 
+    // 온보딩 닉네임 (한 번만. 이후 수정은 내 정보 수정). 검사는 내 정보 수정과 같음 (길이·중복·연락처 엄격 모드)
     @Override
-    public MemberResDto enterBirthDate(Long memberNo, LocalDate birthDate) {
+    public MemberResDto enterName(Long memberNo, String name) {
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
 
-        if (member.getBirthDate() != null) {
-            throw new MemberException("생년월일은 이미 입력했어요. 바꾸려면 관리자에게 문의해 주세요.");
+        if (member.getName() != null) {
+            throw new MemberException("닉네임은 이미 정했어요. 마이페이지에서 바꿀 수 있어요.");
         }
-        checkBirthDate(birthDate);
-        member.setBirthDate(birthDate);
-
-        // 만 14세 미만이면 저장 후 이용 정지 (관리자가 확인 후 수정 가능)
-        if (isUnderAge(birthDate)) {
-            member.setStatus(Member.STATUS_SUSPENDED);
-            member.setStatusReason(Member.REASON_UNDER_AGE);
+        member.setName(checkName(name, memberNo));
+        try {
+            memberRepository.flush();
+        } catch (DataIntegrityViolationException e) {      // 동시에 같은 닉네임
+            throw new MemberException("이미 사용 중인 닉네임이에요.");
         }
 
         return toResDto(member);

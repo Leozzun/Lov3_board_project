@@ -23,7 +23,7 @@ export function AuthProvider({ children }) {
     setMember(null)
   }, [])
 
-  // 로그인 정보 일부 갱신 (예: 생년월일 입력 후 birthDateRequired 해제)
+  // 로그인 정보 일부 갱신 (예: 온보딩 단계 저장 후 onboardingSteps·name)
   const updateMember = useCallback((changes) => {
     setMember(prev => {
       const next = { ...prev, ...changes }

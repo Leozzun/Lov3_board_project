@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import web.mvc.dto.member.BirthDateReqDto;
+import web.mvc.dto.member.NameReqDto;
 import web.mvc.dto.member.GenderReqDto;
 import web.mvc.dto.member.PhotosReqDto;
 import web.mvc.dto.member.TagsReqDto;
@@ -42,12 +42,7 @@ public class MemberController {
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
-    @GetMapping("/check")
-    public ResponseEntity<Boolean> checkDuplicateId(@RequestParam String id) {
-        boolean result =  memberService.checkDuplicateId(id);
-
-        return ResponseEntity.status(HttpStatus.OK).body(result);
-    }
+    // 아이디 사용 가능 여부 GET /members/check 는 IP당 호출 제한이 있어서 MemberIdCheckController
 
     @GetMapping("/my")
     public ResponseEntity<MemberResDto> getMyInfo(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
@@ -65,13 +60,11 @@ public class MemberController {
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
 
-    // 기존 회원 생년월일 입력 (한 번만). 응답 status가 SUSPENDED면 만 14세 미만으로 이용 정지된 것
-    @PutMapping("/my/birth-date")
-    public ResponseEntity<MemberResDto> enterBirthDate(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody BirthDateReqDto dto) {
+    // 온보딩: 닉네임 (한 번만. 이미 있으면 400, 이후 수정은 PUT /members/my)
+    @PutMapping("/my/name")
+    public ResponseEntity<MemberResDto> enterName(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody NameReqDto dto) {
 
-        MemberResDto result = memberService.enterBirthDate(memberDetails.getMember().getMemberNo(), dto.getBirthDate());
-
-        return ResponseEntity.status(HttpStatus.OK).body(result);
+        return ResponseEntity.ok(memberService.enterName(memberDetails.getMember().getMemberNo(), dto.getName()));
     }
 
     // 온보딩: 성별 (한 번만. 이미 있으면 400)

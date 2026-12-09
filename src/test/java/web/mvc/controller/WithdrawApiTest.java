@@ -159,10 +159,9 @@ class WithdrawApiTest {
         Map<String, Object> body = new HashMap<>();
         body.put("id", id);
         body.put("pwd", "abcd1234");
-        body.put("name", "t" + random(6));
         body.put("email", email);
         body.put("signupToken", token);
-        body.put("birthDate", "2000-01-01");
+        body.put("agreeAge14", true);
         body.put("agreeTermsOfService", true);
         body.put("agreePrivacyCollection", true);
         body.put("agreeOverseasTransfer", true);
@@ -367,17 +366,29 @@ class WithdrawApiTest {
     // ---------- 생년월일 미입력 회원 ----------
 
     @Test
-    void 생년월일을_입력하지_않은_회원도_탈퇴할_수_있다() throws Exception {
+    void 닉네임을_정하지_않은_회원도_탈퇴할_수_있다() throws Exception {
         Member me = testMembers.create("ROLE_USER", null, passwordEncoder.encode("abcd1234"));
+        me.setName(null);                                         // 가입 직후 (온보딩 전)
+        memberRepository.save(me);
         String bearer = testMembers.bearer(me);
 
-        // 다른 쓰기 요청은 여전히 생년월일 먼저
-        json(put("/members/my"), bearer, Map.of("name", me.getName()))
+        // 다른 쓰기 요청은 닉네임 먼저
+        json(put("/members/my"), bearer, Map.of("introduce", "안녕"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("생년월일을 먼저 입력해 주세요."));
+                .andExpect(jsonPath("$.message").value("닉네임을 먼저 정해 주세요."));
 
         json(post("/members/my/withdraw"), bearer, Map.of("pwd", "abcd1234")).andExpect(status().isNoContent());
 
+        assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getStatus()).isEqualTo(Member.STATUS_WITHDRAWN);
+    }
+
+    @Test
+    void 학교_인증_전_계정도_탈퇴할_수_있다() throws Exception {
+        Member me = testMembers.createUnverified("ROLE_USER", null, passwordEncoder.encode("abcd1234"));
+        String bearer = testMembers.bearer(me);
+
+        mockMvc.perform(get("/boards").header("Authorization", bearer)).andExpect(status().isForbidden());
+        json(post("/members/my/withdraw"), bearer, Map.of("pwd", "abcd1234")).andExpect(status().isNoContent());
         assertThat(memberRepository.findById(me.getMemberNo()).orElseThrow().getStatus()).isEqualTo(Member.STATUS_WITHDRAWN);
     }
 

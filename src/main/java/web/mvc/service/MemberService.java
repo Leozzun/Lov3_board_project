@@ -5,7 +5,6 @@ import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
 
-import java.time.LocalDate;
 import java.util.List;
 
 public interface MemberService {
@@ -21,8 +20,8 @@ public interface MemberService {
 
     MemberResDto updateMyInfo(Long memberNo, MemberReqDto dto);
 
-    // 기존 회원 생년월일 입력 (한 번만). 만 14세 미만이면 이용 정지
-    MemberResDto enterBirthDate(Long memberNo, LocalDate birthDate);
+    // 온보딩: 닉네임 (한 번만, 가입 직후)
+    MemberResDto enterName(Long memberNo, String name);
 
     // 온보딩: 성별 (한 번만, MALE/FEMALE)
     MemberResDto enterGender(Long memberNo, String gender);

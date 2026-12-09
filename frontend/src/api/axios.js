@@ -67,7 +67,7 @@ export const getMyInfo        = () => api.get('/members/my')
 export const updateMyInfo     = (data) => api.put('/members/my', data)
 export const saveMyPhotos     = (keys) => api.put('/members/my/photos', { keys })   // 보낸 순서 = 표시 순서, 첫 번째 = 대표
 export const withdrawMyAccount = (pwd) => api.post('/members/my/withdraw', { pwd })
-export const enterBirthDate   = (birthDate) => api.put('/members/my/birth-date', { birthDate })
+export const enterName        = (name) => api.put('/members/my/name', { name })   // 온보딩 닉네임 (한 번만)
 export const enterGender      = (gender) => api.put('/members/my/gender', { gender })
 export const getMyVerification   = () => api.get('/members/my/verification')
 export const requestVerification = () => api.post('/members/my/verification')           // 포즈 받기 (30분)

@@ -116,77 +116,18 @@ class MemberStatusApiTest {
                 .andExpect(jsonPath("$.message").value("로그인 정보를 찾을 수 없어요. 다시 로그인해 주세요."));
     }
 
-    // ---------- 생년월일 미입력 회원 ----------
+    // ---------- 생년월일 미입력 회원 (2026-12-09: 가입·온보딩에서 받지 않음, 과팅 첫 참여 때 U5) ----------
 
     @Test
-    void 생년월일_없는_회원은_조회만_되고_쓰기는_403_생년월일_입력은_가능() throws Exception {
+    void 생년월일이_없어도_쓰기가_막히지_않고_입력_API는_없다() throws Exception {
         Member member = testMembers.create("ROLE_USER", null, "x");
         String bearer = testMembers.bearer(member);
 
         mockMvc.perform(get("/members/my").header("Authorization", bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.onboardingSteps[0]").value("BIRTH_DATE"));
-        mockMvc.perform(get("/boards").header("Authorization", bearer)).andExpect(status().isOk());
-
-        json(put("/members/my"), bearer, Map.of("name", member.getName()))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value("FORBIDDEN"))
-                .andExpect(jsonPath("$.message").value("생년월일을 먼저 입력해 주세요."));
-        json(post("/boards"), bearer, Map.of("title", "t", "content", "c", "placeId", 1))
-                .andExpect(status().isForbidden());
-
-        json(put("/members/my/birth-date"), bearer, Map.of("birthDate", "1995-05-05"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.birthDate").value("1995-05-05"))
-                .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.onboardingSteps", not(hasItem("BIRTH_DATE"))));
-
-        // 같은 토큰으로 바로 쓰기 가능 (요청마다 DB 확인)
         json(put("/members/my"), bearer, Map.of("name", member.getName())).andExpect(status().isOk());
-    }
-
-    @Test
-    void 생년월일은_한_번만_입력() throws Exception {
-        Member member = testMembers.create("ROLE_USER", null, "x");
-        String bearer = testMembers.bearer(member);
-        json(put("/members/my/birth-date"), bearer, Map.of("birthDate", "1995-05-05")).andExpect(status().isOk());
-
-        json(put("/members/my/birth-date"), bearer, Map.of("birthDate", "1990-01-01"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("생년월일은 이미 입력했어요. 바꾸려면 관리자에게 문의해 주세요."));
-    }
-
-    @Test
-    void 미래_날짜는_거부() throws Exception {
-        Member member = testMembers.create("ROLE_USER", null, "x");
-
-        json(put("/members/my/birth-date"), testMembers.bearer(member), Map.of("birthDate", LocalDate.now().plusDays(1).toString()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("생년월일이 올바르지 않아요."));
-    }
-
-    @Test
-    void 만_14세_미만이면_정지되고_이후_요청은_401() throws Exception {
-        Member member = testMembers.create("ROLE_USER", null, "x");
-        String bearer = testMembers.bearer(member);
-
-        json(put("/members/my/birth-date"), bearer, Map.of("birthDate", LocalDate.now().minusYears(13).toString()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("SUSPENDED"))
-                .andExpect(jsonPath("$.statusReason").value("UNDER_AGE"));
-
-        mockMvc.perform(get("/members/my").header("Authorization", bearer))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value(SUSPENDED_MESSAGE));
-    }
-
-    @Test
-    void 관리자_계정은_생년월일이_없어도_쓰기_가능() throws Exception {
-        Member admin = testMembers.create("ROLE_ADMIN", null, "x");
-
-        json(put("/members/my"), testMembers.bearer(admin), Map.of("name", admin.getName()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.onboardingSteps.length()").value(0));
+        json(put("/members/my/birth-date"), bearer, Map.of("birthDate", "1995-05-05")).andExpect(status().is4xxClientError());
     }
 
     // ---------- 로그인 ----------
@@ -194,15 +135,6 @@ class MemberStatusApiTest {
     private ResultActions login(String id, String password) throws Exception {
         return mockMvc.perform(post("/login").contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .param("username", id).param("password", password));
-    }
-
-    @Test
-    void 로그인_응답의_온보딩_단계에_생년월일_입력_필요_여부() throws Exception {
-        Member noBirth = testMembers.create("ROLE_USER", null, passwordEncoder.encode("abcd1234"));
-        Member withBirth = testMembers.create("ROLE_USER", LocalDate.of(2000, 1, 1), passwordEncoder.encode("abcd1234"));
-
-        login(noBirth.getId(), "abcd1234").andExpect(status().isOk()).andExpect(jsonPath("$.onboardingSteps[0]").value("BIRTH_DATE"));
-        login(withBirth.getId(), "abcd1234").andExpect(status().isOk()).andExpect(jsonPath("$.onboardingSteps", not(hasItem("BIRTH_DATE"))));
     }
 
     @Test

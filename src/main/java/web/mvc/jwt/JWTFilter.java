@@ -27,7 +27,7 @@ import java.util.Set;
  * 1. 요청 헤더에서 "Authorization: Bearer {token}" 추출
  * 2. 토큰 유효성 검사 (서명, 만료 여부) - 실패하면 401 JSON 응답
  * 3. 토큰의 회원번호로 DB에서 회원 조회 → 없거나 정지·탈퇴면 401 (토큰이 만료 전이어도 바로 막음)
- * 4. 생년월일을 아직 입력하지 않은 회원은 조회(GET)만 허용, 나머지는 403 (생년월일 입력·탈퇴 API는 예외)
+ * 4. 닉네임을 아직 정하지 않은 회원(가입 직후)은 조회(GET)만 허용, 나머지는 403 (닉네임·성별 입력·탈퇴 API는 예외)
  *    학교 인증 전 일반 회원(학교 메일 가입 전 계정)은 학교 인증·내 정보·온보딩 필수 단계·탈퇴만 허용, 나머지는 403 (2026-12-09)
  * 5. DB의 회원 정보로 SecurityContext에 저장 (권한도 DB 기준)
  * 6. 이후 컨트롤러에서 @AuthenticationPrincipal로 회원 정보 사용 가능
@@ -36,11 +36,12 @@ import java.util.Set;
 public class JWTFilter extends OncePerRequestFilter {
 
     private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS");
-    private static final String BIRTH_DATE_ENTRY_URI = "/members/my/birth-date";
+    private static final String NAME_ENTRY_URI = "/members/my/name";
+    private static final String GENDER_ENTRY_URI = "/members/my/gender";
     private static final String WITHDRAW_URI = "/members/my/withdraw";
     // 학교 인증 전에 쓸 수 있는 API (로그아웃은 화면에서 토큰만 지움). 누구나 쓰는 공개 API도 토큰을 붙여 보낼 수 있어서 포함
     private static final Set<String> BEFORE_SCHOOL_URIS = Set.of(
-            BIRTH_DATE_ENTRY_URI, "/members/my/gender", WITHDRAW_URI,
+            NAME_ENTRY_URI, GENDER_ENTRY_URI, WITHDRAW_URI,
             "/features", "/schools/lookup", "/schools/requests", "/regions", "/tags", "/error");
     private static final String MY_INFO_URI = "/members/my";
     private static final String SCHOOL_URI_PREFIX = "/members/my/school";
@@ -95,12 +96,12 @@ public class JWTFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 4. 생년월일 미입력 회원은 조회만 가능 (생년월일 입력, 탈퇴는 허용: 탈퇴하려는 사람에게 생년월일을 요구하지 않음)
-        if (member.isBirthDateRequired()
+        // 4. 닉네임 미입력 회원은 조회만 가능 (닉네임·성별 입력, 탈퇴는 허용)
+        if (member.isNameRequired()
                 && !READ_METHODS.contains(request.getMethod())
-                && !isBirthDateEntry(request)
+                && !isOnboardingEntry(request)
                 && !isWithdraw(request)) {
-            writeError(request, response, HttpStatus.FORBIDDEN, "생년월일을 먼저 입력해 주세요.");
+            writeError(request, response, HttpStatus.FORBIDDEN, "닉네임을 먼저 정해 주세요.");
             return;
         }
 
@@ -120,8 +121,9 @@ public class JWTFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private boolean isBirthDateEntry(HttpServletRequest request) {
-        return "PUT".equals(request.getMethod()) && BIRTH_DATE_ENTRY_URI.equals(request.getRequestURI());
+    private boolean isOnboardingEntry(HttpServletRequest request) {
+        return "PUT".equals(request.getMethod())
+                && (NAME_ENTRY_URI.equals(request.getRequestURI()) || GENDER_ENTRY_URI.equals(request.getRequestURI()));
     }
 
     private boolean isAllowedBeforeSchool(HttpServletRequest request) {
@@ -134,7 +136,7 @@ public class JWTFilter extends OncePerRequestFilter {
         return "POST".equals(request.getMethod()) && WITHDRAW_URI.equals(request.getRequestURI());
     }
 
-    // 401(토큰 문제·정지): 프론트는 401이면 토큰을 지우고 로그인 화면으로 이동 / 403(생년월일 미입력·학교 인증 전)
+    // 401(토큰 문제·정지): 프론트는 401이면 토큰을 지우고 로그인 화면으로 이동 / 403(닉네임 미입력·학교 인증 전)
     private void writeError(HttpServletRequest request, HttpServletResponse response,
                             HttpStatus status, String message) throws IOException {
         response.setStatus(status.value());

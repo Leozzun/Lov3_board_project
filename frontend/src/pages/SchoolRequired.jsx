@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import SchoolVerificationForm from '../components/school/SchoolVerificationForm'
+import WithdrawForm from '../components/WithdrawForm'
 
 /**
  * 학교 인증 전 계정 전용 화면 (2026-12-09: 학교 메일로만 가입)
  * - 학교 메일로만 가입하기 전에 만든 계정(관리자 제외)은 로그인하면 이 화면만 보임 (App.jsx의 SchoolGate)
  * - 서버도 학교 인증·내 정보·온보딩 필수 단계·탈퇴 외에는 403
  * - 인증이 끝나면 SchoolVerificationForm이 로그인 정보(schoolVerified)를 바꿔서 원래 화면으로 돌아감
+ * - 학교 메일이 없는 사람도 개인정보를 지울 수 있게 아래에 작게 "탈퇴하기"(비밀번호 확인)
  */
 export default function SchoolRequired() {
   const { member, logout } = useAuth()
@@ -30,6 +32,10 @@ export default function SchoolRequired() {
         <p style={{ fontSize: '12px', color: '#a0a0a0', lineHeight: 1.7, marginTop: '32px' }}>
           <Link to="/terms" style={{ textDecoration: 'underline' }}>이용약관</Link> · <Link to="/privacy" style={{ textDecoration: 'underline' }}>개인정보처리방침</Link>
         </p>
+        <div style={{ marginTop: '24px', borderTop: '1px solid #e8e8e8', paddingTop: '16px' }}>
+          <p style={{ fontSize: '12px', color: '#a0a0a0', lineHeight: 1.7, marginBottom: '8px' }}>학교 메일이 없어서 계속 쓸 수 없다면 탈퇴해서 개인정보를 지울 수 있어요.</p>
+          <WithdrawForm label="탈퇴하기" />
+        </div>
       </main>
     </div>
   )

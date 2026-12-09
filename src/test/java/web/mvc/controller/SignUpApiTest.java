@@ -37,7 +37,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 회원가입 API (로컬 MySQL, 메일·시계는 Mock)
  * 이메일 인증 → 가입 토큰 → 가입 흐름 전체를 API로 확인. 만든 회원·인증 데이터는 @AfterEach에서 지움
  */
-@SpringBootTest
+@SpringBootTest(properties = "member.check-id.per-minute=3")
 @AutoConfigureMockMvc
 class SignUpApiTest {
 
@@ -133,10 +135,9 @@ class SignUpApiTest {
         Map<String, Object> body = new HashMap<>();
         body.put("id", "it" + random(8));
         body.put("pwd", "abcd1234");
-        body.put("name", "t" + random(6));
         body.put("email", email);
         body.put("signupToken", token);
-        body.put("birthDate", "2000-01-01");
+        body.put("agreeAge14", true);
         body.put("agreeTermsOfService", true);
         body.put("agreePrivacyCollection", true);
         body.put("agreeOverseasTransfer", true);
@@ -153,7 +154,7 @@ class SignUpApiTest {
     }
 
     @Test
-    void 가입하면_회원과_약관_동의_3건이_저장되고_토큰은_사용_처리된다() throws Exception {
+    void 가입하면_회원과_약관_동의_4건이_저장되고_토큰은_사용_처리된다() throws Exception {
         String email = newEmail();
         String token = verifiedToken(email);
         Map<String, Object> body = validRequest(email, token);
@@ -161,20 +162,22 @@ class SignUpApiTest {
         signUp(body)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value(email))
-                .andExpect(jsonPath("$.gender").doesNotExist())   // 성별·지역은 가입 후 온보딩에서
-                .andExpect(jsonPath("$.onboardingSteps[0]").value("GENDER"))
-                .andExpect(jsonPath("$.onboardingSteps.length()").value(1))
-                .andExpect(jsonPath("$.birthDate").value("2000-01-01"))
-                .andExpect(jsonPath("$.age").isNumber());
+                .andExpect(jsonPath("$.name").doesNotExist())     // 닉네임·성별은 가입 후 온보딩, 생년월일은 과팅 첫 참여 때
+                .andExpect(jsonPath("$.gender").doesNotExist())
+                .andExpect(jsonPath("$.onboardingSteps[0]").value("NAME"))
+                .andExpect(jsonPath("$.onboardingSteps[1]").value("GENDER"))
+                .andExpect(jsonPath("$.onboardingSteps.length()").value(2))
+                .andExpect(jsonPath("$.birthDate").doesNotExist());
 
         Member member = memberRepository.findById((String) body.get("id")).orElseThrow();
         assertThat(member.getPwd()).isNotEqualTo("abcd1234");
-        assertThat(member.getBirthDate()).isEqualTo(LocalDate.of(2000, 1, 1));
+        assertThat(member.getName()).isNull();
+        assertThat(member.getBirthDate()).isNull();
 
         List<MemberAgreement> agreements = memberAgreementRepository.findByMember_MemberNo(member.getMemberNo());
         assertThat(agreements).extracting(MemberAgreement::getAgreementType)
                 .containsExactlyInAnyOrder(MemberAgreement.TERMS_OF_SERVICE, MemberAgreement.PRIVACY_COLLECTION,
-                        MemberAgreement.OVERSEAS_TRANSFER);
+                        MemberAgreement.OVERSEAS_TRANSFER, MemberAgreement.AGE_14);
         assertThat(agreements).allSatisfy(a -> {
             assertThat(a.getAgreementVersion()).isEqualTo("v1");
             assertThat(a.getAgreeDate()).isEqualTo(now);
@@ -264,19 +267,20 @@ class SignUpApiTest {
     }
 
     @Test
-    void 만_14세는_생일_당일부터_가입_가능() throws Exception {
+    void 만_14세_이상_확인을_체크하지_않으면_거부() throws Exception {
         String email = newEmail();
         String token = verifiedToken(email);
-        LocalDate today = now.toLocalDate();
 
         Map<String, Object> body = validRequest(email, token);
-        body.put("birthDate", today.minusYears(14).plusDays(1).toString());
+        body.put("agreeAge14", false);
         signUp(body)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("만 14세 이상만 가입할 수 있어요."));
+        body.remove("agreeAge14");
+        signUp(body).andExpect(status().isBadRequest());
 
-        // 입력 검사에서 실패하면 토큰은 그대로 → 고쳐서 다시 가입 (만 14~18세도 가입 가능, UNIV3)
-        body.put("birthDate", today.minusYears(14).toString());
+        // 입력 검사에서 실패하면 토큰은 그대로 → 체크하고 다시 가입
+        body.put("agreeAge14", true);
         signUp(body).andExpect(status().isCreated());
     }
 
@@ -291,10 +295,10 @@ class SignUpApiTest {
                 {"pwd", "12345678", "비밀번호는 8~64자로, 영문과 숫자를 모두 포함해 주세요. (공백·한글 제외)"},
                 {"pwd", "a1" + "x".repeat(63), "비밀번호는 8~64자로, 영문과 숫자를 모두 포함해 주세요. (공백·한글 제외)"},
                 {"pwd", "비밀번호abc123", "비밀번호는 8~64자로, 영문과 숫자를 모두 포함해 주세요. (공백·한글 제외)"},
-                {"name", "가", "닉네임은 2~10자로 입력해 주세요."},
-                {"name", "가나다라마바사아자차카", "닉네임은 2~10자로 입력해 주세요."},
-                {"birthDate", null, "생년월일을 입력해 주세요."},
-                {"birthDate", now.toLocalDate().plusDays(1).toString(), "생년월일이 올바르지 않아요."},
+                {"id", "abc", "아이디는 영문 소문자·숫자·밑줄(_)로 4~20자예요."},
+                {"id", "Abcd1234", "아이디는 영문 소문자·숫자·밑줄(_)로 4~20자예요."},
+                {"id", "abcd-1234", "아이디는 영문 소문자·숫자·밑줄(_)로 4~20자예요."},
+                {"id", "a".repeat(21), "아이디는 영문 소문자·숫자·밑줄(_)로 4~20자예요."},
                 {"agreeOverseasTransfer", false, "필수 약관에 모두 동의해 주세요."},
                 {"agreeTermsOfService", null, "필수 약관에 모두 동의해 주세요."},
         };
@@ -313,17 +317,15 @@ class SignUpApiTest {
     }
 
     @Test
-    void 닉네임이_겹치면_거부() throws Exception {
-        String emailA = newEmail();
-        Map<String, Object> first = validRequest(emailA, verifiedToken(emailA));
-        signUp(first).andExpect(status().isCreated());
-
-        at(now.plusMinutes(2));
-        String emailB = newEmail();
-        Map<String, Object> second = validRequest(emailB, verifiedToken(emailB));
-        second.put("name", "  " + first.get("name") + " ");   // 앞뒤 공백은 제거하고 비교
-        signUp(second)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("이미 사용 중인 닉네임이에요."));
+    void 아이디_사용_가능_여부는_형식까지_보고_IP당_분당_제한() throws Exception {
+        String ip = "10.7.7." + (1 + (int) (Math.random() * 250));
+        mockMvc.perform(get("/members/check").param("id", "free_" + random(8)).with(r -> { r.setRemoteAddr(ip); return r; }))
+                .andExpect(status().isOk()).andExpect(content().string("true"));
+        mockMvc.perform(get("/members/check").param("id", "No-Upper").with(r -> { r.setRemoteAddr(ip); return r; }))
+                .andExpect(content().string("false"));                                  // 형식 오류
+        mockMvc.perform(get("/members/check").param("id", "withdrawn_x1").with(r -> { r.setRemoteAddr(ip); return r; }))
+                .andExpect(content().string("false"));                                  // 예약
+        mockMvc.perform(get("/members/check").param("id", "x1x1").with(r -> { r.setRemoteAddr(ip); return r; }))
+                .andExpect(status().isTooManyRequests());                               // 테스트 설정: 분당 3번
     }
 }
