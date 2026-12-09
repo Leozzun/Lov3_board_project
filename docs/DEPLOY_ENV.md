@@ -1104,9 +1104,9 @@ BK=~/backup/$(date +%Y%m%d-%H%M)-pre-u3 && mkdir -p $BK && echo $BK
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa' | gzip > $BK/jpa-full-pre-u3.sql.gz
 ```
 ```
-docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM member) members, (SELECT COUNT(*) FROM board) boards, (SELECT COUNT(*) FROM board WHERE place_id IS NOT NULL) boards_with_place, (SELECT COUNT(*) FROM member WHERE role = \"ROLE_USER\" AND status = \"ACTIVE\" AND school_id IS NULL) unverified_users, (SELECT COUNT(*) FROM school_domain_request) school_requests, (SELECT MAX(version) FROM flyway_schema_history WHERE success = 1) version;"' | tee $BK/counts.txt
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM member) members, (SELECT COUNT(*) FROM board) boards, (SELECT COUNT(*) FROM board WHERE place_id IS NOT NULL) boards_with_place, (SELECT COUNT(*) FROM member WHERE role = \"ROLE_USER\" AND status = \"ACTIVE\" AND school_id IS NULL) unverified_users, (SELECT COUNT(*) FROM school_domain_request) school_requests, (SELECT MAX(CAST(version AS UNSIGNED)) FROM flyway_schema_history WHERE success = 1) version;"' | tee $BK/counts.txt
 ```
-→ `version`이 `27`이어야 함 (아니면 멈추고 확인)
+→ `version`이 `27`이어야 함 (아니면 멈추고 확인). `version` 컬럼은 문자열이라 `CAST` 없이 `MAX`를 쓰면 `"9"`가 `"27"`보다 크게 나옴
 → `unverified_users`: 배포 뒤 로그인하면 학교 인증 화면만 보게 될 계정 수 (그 사람들은 학교 메일로 인증하면 그대로 씀)
 ```
 gunzip -t $BK/jpa-full-pre-u3.sql.gz && ls -lh $BK
@@ -1121,7 +1121,7 @@ docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 ```
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; SHOW COLUMNS FROM board LIKE \"place_id\"; SELECT board_type, school_id IS NULL global_board, anonymous, status, COUNT(*) FROM board GROUP BY 1,2,3,4; SELECT COUNT(*) new_tables FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (\"board_comment\",\"board_anonymous\",\"board_like\",\"board_comment_like\",\"board_view\",\"report\",\"anonymous_reveal_log\"); SELECT table_name, column_name, is_nullable FROM information_schema.columns WHERE table_schema = DATABASE() AND ((table_name = \"school_domain_request\" AND column_name = \"member_no\") OR (table_name = \"member\" AND column_name = \"name\"));"'
 ```
-→ `33 1`, `place_id` 결과 비어 있음, 기존 글은 `FREE 1 0 ACTIVE <boards 수>` 한 줄(25-1 `boards`와 같은 수), `new_tables` 7, `school_domain_request member_no YES`·`member name YES` 두 줄
+→ `34 1`, `place_id` 결과 비어 있음, 기존 글은 `FREE 1 0 ACTIVE <boards 수>` 한 줄(25-1 `boards`와 같은 수), `new_tables` 7, `school_domain_request member_no YES`·`member name YES` 두 줄
 
 API (관리자 토큰은 19-1과 같은 방법, bash):
 ```
