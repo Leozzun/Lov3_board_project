@@ -5,7 +5,7 @@ import {
 } from '../../api/axios'
 import { sidoShortName, regionOptionLabel } from '../../utils/regionLabel'
 
-// 관리자: 학교 추가·이름/지역 수정·사용 안 함, 학교 메일 도메인 추가·삭제 (U2)
+// 관리자: 학교 추가·이름/지역 수정·사용 안 함, 학교 메일 도메인 추가·삭제 (U2), 미팅 켜기 (U5-1)
 // 학교는 지우지 않음 (인증한 회원이 있어서). 사용 안 함이면 그 학교 메일로 새로 인증할 수 없음
 export default function SchoolManager({ showToast }) {
   const [schools, setSchools] = useState([])
@@ -25,6 +25,10 @@ export default function SchoolManager({ showToast }) {
 
   const sidoList = [...new Set(regions.map(r => r.sido))]
   const replace = (updated) => setSchools(s => s.map(x => x.schoolId === updated.schoolId ? updated : x))
+
+  // 미팅 켜기 (U5-1): 켠 학교만 매주 과팅 초안 생성. 이미 만든 초안·모임은 그대로
+  const toggleMeeting = (school) => run(async () => replace((await adminUpdateSchool(school.schoolId, { meetingEnabled: !school.meetingEnabled })).data),
+    school.meetingEnabled ? '미팅을 껐습니다 (다음 주부터 초안을 만들지 않아요)' : '미팅을 켰습니다 (매주 월요일 과팅 초안 생성)')
 
   const run = async (action, doneMessage) => {
     setBusy(true)
@@ -193,9 +197,14 @@ export default function SchoolManager({ showToast }) {
                 <span style={{ fontSize: '12px', color: '#5a5a5a' }}>{school.regionName}</span>
                 <span style={{ fontSize: '12px', color: '#a0a0a0' }}>인증 회원 {school.memberCount}명</span>
                 {!school.active && <span style={{ fontSize: '11px', fontWeight: 700, color: '#c8102e' }}>사용 안 함</span>}
+                {school.meetingEnabled && <span style={{ fontSize: '11px', fontWeight: 700, color: '#1a6b3c' }}>미팅 켬</span>}
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
                   <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
                     onClick={() => setEditing({ schoolId: school.schoolId, schoolName: school.schoolName, regionId: String(school.regionId) })}>수정</button>
+                  <button type="button" className="btn btn-outline-dark" disabled={busy || (!school.active && !school.meetingEnabled)} style={small} onClick={() => toggleMeeting(school)}
+                    title="켜면 매주 월요일 09:00에 다음 주 과팅 초안(2:2·3:3·4:4)이 만들어져요">
+                    {school.meetingEnabled ? '미팅 끄기' : '미팅 켜기'}
+                  </button>
                   <button type="button" className="btn btn-outline-dark" disabled={busy} style={small} onClick={() => toggleActive(school)}>
                     {school.active ? '사용 안 함' : '다시 사용'}
                   </button>

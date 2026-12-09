@@ -106,13 +106,22 @@ export const adminApprovePhotoReview = (id) => api.post(`/admin/photo-reviews/${
 export const adminRejectPhotoReview  = (id, reason) => api.post(`/admin/photo-reviews/${id}/reject`, { reason })
 export const adminGetSchools      = () => api.get('/admin/schools')
 export const adminAddSchool       = (data) => api.post('/admin/schools', data)                 // { schoolName, regionId }
-export const adminUpdateSchool    = (schoolId, data) => api.patch(`/admin/schools/${schoolId}`, data)   // 보낸 항목만 { schoolName, regionId, active }
+export const adminUpdateSchool    = (schoolId, data) => api.patch(`/admin/schools/${schoolId}`, data)   // 보낸 항목만 { schoolName, regionId, active, meetingEnabled }
 export const adminAddSchoolDomain = (schoolId, data) => api.post(`/admin/schools/${schoolId}/domains`, data)   // { domain, includeSubdomains }
 export const adminDeleteSchoolDomain = (schoolId, domainId) => api.delete(`/admin/schools/${schoolId}/domains/${domainId}`)
 export const adminGetSchoolRequests = () => api.get('/admin/schools/requests')                 // [{ domain, requestCount, lastRequestDate }]
 export const adminLinkSchoolRequest = (data) => api.post('/admin/schools/requests/link', data)     // { domain, schoolId, includeSubdomains }
 export const adminCreateSchoolFromRequest = (data) => api.post('/admin/schools/requests/create', data)   // { domain, schoolName, regionId, includeSubdomains }
 export const adminIgnoreSchoolRequest = (domain) => api.post('/admin/schools/requests/ignore', { domain })
+
+// 미팅 (U5-1, SPEC 9-2)
+export const getMeetings          = (kind) => api.get('/meetings', { params: { kind } })        // 우리 학교 모집 중 (학교 인증 회원)
+export const adminGetMeetings     = (status) => api.get('/admin/meetings', { params: status ? { status } : {} })   // status 없으면 지난주부터 전부
+export const adminCreateMeeting   = (data) => api.post('/admin/meetings', data)                 // { kind, teamSize, schoolIds, meetAt, applyEnd?, genderCap?, intro? }
+export const adminUpdateMeeting   = (id, data) => api.put(`/admin/meetings/${id}`, data)        // 초안: 시각·정원·소개글, 모집 중: 정원·소개글
+export const adminOpenMeeting     = (id) => api.post(`/admin/meetings/${id}/open`)
+export const adminCancelMeeting   = (id) => api.post(`/admin/meetings/${id}/cancel`)
+export const adminCreateMeetingDrafts = () => api.post('/admin/meetings/drafts')               // { created }
 export const adminGetTags         = () => api.get('/admin/tags')
 export const adminAddTag          = (name) => api.post('/admin/tags', { name })
 export const adminUpdateTag       = (tagId, data) => api.patch(`/admin/tags/${tagId}`, data)   // { name } 또는 { active }

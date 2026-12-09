@@ -18,4 +18,7 @@ public interface SchoolRepository extends JpaRepository<School, Long> {
     // 관리자 목록: 지역·도메인까지 한 번에, 이름순
     @Query("SELECT DISTINCT s FROM School s JOIN FETCH s.region LEFT JOIN FETCH s.domains ORDER BY s.schoolName")
     List<School> findAllForAdmin();
+
+    // 매주 과팅 초안을 만들 학교 (U5-1): 사용 중 + 미팅 켬
+    List<School> findByActiveTrueAndMeetingEnabledTrueOrderBySchoolId();
 }

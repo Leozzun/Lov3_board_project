@@ -14,6 +14,7 @@ public class SchoolAdminResDto {
     private final Long regionId;
     private final String regionName;
     private final boolean active;
+    private final boolean meetingEnabled;
     private final long memberCount;
     private final List<Domain> domains;
 
@@ -23,6 +24,7 @@ public class SchoolAdminResDto {
         this.regionId = school.getRegion().getRegionId();
         this.regionName = school.getRegion().getDisplayName();
         this.active = school.isActive();
+        this.meetingEnabled = school.isMeetingEnabled();
         this.memberCount = memberCount;
         this.domains = school.getDomains().stream()
                 .map(d -> new Domain(d.getSchoolDomainId(), d.getDomain(), d.isIncludeSubdomains())).toList();

@@ -16,6 +16,7 @@ import web.mvc.ai.AiUnavailableException;
 import web.mvc.exception.FeatureDisabledException;
 import web.mvc.exception.BoardException;
 import web.mvc.exception.TimetableException;
+import web.mvc.exception.MeetingException;
 import web.mvc.exception.EmailVerificationException;
 import web.mvc.exception.FileException;
 import web.mvc.exception.MemberException;
@@ -49,6 +50,12 @@ public class GlobalExceptionAdvice extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(TimetableException.class)
     public ResponseEntity<ErrorResDto> handleTimetableException(TimetableException e, HttpServletRequest request) {
+
+        return ResponseEntity.status(e.getStatus()).body(new ErrorResDto(e.getStatus(), e.getMessage(), request));
+    }
+
+    @ExceptionHandler(MeetingException.class)
+    public ResponseEntity<ErrorResDto> handleMeetingException(MeetingException e, HttpServletRequest request) {
 
         return ResponseEntity.status(e.getStatus()).body(new ErrorResDto(e.getStatus(), e.getMessage(), request));
     }

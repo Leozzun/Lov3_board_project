@@ -1,0 +1,54 @@
+package web.mvc.controller;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import web.mvc.dto.meeting.MeetingAdminResDto;
+import web.mvc.dto.meeting.MeetingReqDto;
+import web.mvc.security.CustomMemberDetails;
+import web.mvc.service.MeetingAdminService;
+
+import java.util.List;
+import java.util.Map;
+
+// 관리자 미팅 모임 (U5-1): 초안 수정·승인·취소, 학팅 등록, 초안 바로 만들기. /admin/** 는 관리자만 (SecurityConfig)
+@RestController
+@RequestMapping("/admin/meetings")
+@RequiredArgsConstructor
+public class AdminMeetingController {
+
+    private final MeetingAdminService meetingAdminService;
+
+    @GetMapping
+    public ResponseEntity<List<MeetingAdminResDto>> getMeetings(@RequestParam(required = false) String status) {
+        return ResponseEntity.ok(meetingAdminService.getMeetings(status));
+    }
+
+    @PostMapping
+    public ResponseEntity<MeetingAdminResDto> create(@RequestBody MeetingReqDto dto, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(meetingAdminService.create(memberDetails.getMember().getMemberNo(), dto));
+    }
+
+    @PutMapping("/{meetingId}")
+    public ResponseEntity<MeetingAdminResDto> update(@PathVariable Long meetingId, @RequestBody MeetingReqDto dto) {
+        return ResponseEntity.ok(meetingAdminService.update(meetingId, dto));
+    }
+
+    @PostMapping("/{meetingId}/open")
+    public ResponseEntity<MeetingAdminResDto> open(@PathVariable Long meetingId) {
+        return ResponseEntity.ok(meetingAdminService.open(meetingId));
+    }
+
+    @PostMapping("/{meetingId}/cancel")
+    public ResponseEntity<MeetingAdminResDto> cancel(@PathVariable Long meetingId) {
+        return ResponseEntity.ok(meetingAdminService.cancel(meetingId));
+    }
+
+    // 다음 주 과팅 초안을 지금 만들기 (월요일 09:00 자동 생성과 같음, 이미 있으면 건너뜀)
+    @PostMapping("/drafts")
+    public ResponseEntity<Map<String, Integer>> createDrafts() {
+        return ResponseEntity.ok(Map.of("created", meetingAdminService.createWeeklyDrafts()));
+    }
+}

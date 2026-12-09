@@ -83,6 +83,9 @@ public class AdminSchoolServiceImpl implements AdminSchoolService {
         if (dto.getActive() != null) {
             school.setActive(dto.getActive());
         }
+        if (dto.getMeetingEnabled() != null) {
+            school.setMeetingEnabled(dto.getMeetingEnabled());
+        }
         return toResDto(school);
     }
 

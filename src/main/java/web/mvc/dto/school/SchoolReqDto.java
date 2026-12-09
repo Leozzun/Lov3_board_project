@@ -11,4 +11,5 @@ public class SchoolReqDto {
     private String schoolName;     // 2~50자
     private Long regionId;
     private Boolean active;        // false = 사용 안 함 (지우지 않음)
+    private Boolean meetingEnabled; // true = 매주 과팅 초안 생성 (U5-1)
 }

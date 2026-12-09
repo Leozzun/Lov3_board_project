@@ -1,0 +1,205 @@
+package web.mvc.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import web.mvc.domain.Meeting;
+import web.mvc.domain.School;
+import web.mvc.dto.meeting.MeetingAdminResDto;
+import web.mvc.dto.meeting.MeetingReqDto;
+import web.mvc.exception.MeetingException;
+import web.mvc.repository.MeetingRepository;
+import web.mvc.repository.SchoolRepository;
+import web.mvc.service.MeetingAdminService;
+
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 관리자 미팅 모임 (U5-1, SPEC 9-2)
+ * - 과팅 초안: 매주(월 09:00) 미팅을 켠 학교마다 다음 주 금 18:00, 형태 3개. auto_key로 학교·형태·주마다 하나만
+ * - 초안은 시각·정원·소개글을 고칠 수 있고, 승인하면 모집 중(그때부터 시각은 못 바꿈, 정원·소개글만)
+ * - 상태 전환은 조건부 UPDATE라서 스케줄러가 여러 번 돌아도 한 번만 바뀜
+ */
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class MeetingAdminServiceImpl implements MeetingAdminService {
+
+    private static final int INTRO_MAX = 500;
+    private static final int GENDER_CAP_MAX = 500;
+
+    private final MeetingRepository meetingRepository;
+    private final SchoolRepository schoolRepository;
+    private final MeetingSettings settings;
+    private final Clock clock;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MeetingAdminResDto> getMeetings(String status) {
+        List<Meeting> meetings;
+        if (status == null || status.isBlank()) {
+            meetings = meetingRepository.findFromWeekForAdmin(weekStartOf(LocalDate.now(clock)).minusWeeks(1));
+        } else {
+            if (!Meeting.STATUSES.contains(status)) throw new MeetingException("상태 값이 올바르지 않아요.");
+            meetings = meetingRepository.findByStatusForAdmin(status);
+        }
+        return meetings.stream().map(MeetingAdminResDto::new).toList();
+    }
+
+    @Override
+    public MeetingAdminResDto create(Long adminNo, MeetingReqDto dto) {
+        if (dto.getKind() == null || !Meeting.KINDS.contains(dto.getKind())) throw new MeetingException("종류는 과팅(DEPT) 또는 학팅(SCHOOL)이에요.");
+        if (dto.getTeamSize() == null || !Meeting.TEAM_SIZES.contains(dto.getTeamSize())) throw new MeetingException("형태는 2:2, 3:3, 4:4 중에서 골라 주세요.");
+        Set<School> schools = schools(dto.getKind(), dto.getSchoolIds());
+        if (dto.getMeetAt() == null) throw new MeetingException("만나는 날짜·시각을 넣어 주세요.");
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        Meeting m = new Meeting();
+        m.setKind(dto.getKind());
+        m.setTeamSize(dto.getTeamSize());
+        m.setSchools(schools);
+        setTimes(m, dto.getMeetAt(), dto.getApplyEnd(), now);
+        m.setGenderCap(genderCap(dto.getGenderCap() == null ? settings.genderCap(dto.getTeamSize()) : dto.getGenderCap(), dto.getTeamSize()));
+        m.setIntro(intro(dto.getIntro()));
+        m.setRegMemberNo(adminNo);
+        m.setRegDate(now);
+        m.setModDate(now);
+        return new MeetingAdminResDto(meetingRepository.save(m));
+    }
+
+    @Override
+    public MeetingAdminResDto update(Long meetingId, MeetingReqDto dto) {
+        Meeting m = meeting(meetingId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        boolean timeChange = dto.getMeetAt() != null || dto.getApplyEnd() != null;
+        if (Meeting.STATUS_DRAFT.equals(m.getStatus())) {
+            if (timeChange) {
+                LocalDateTime meetAt = dto.getMeetAt() != null ? dto.getMeetAt() : m.getMeetAt();
+                // 만나는 시각만 바꾸면 마감도 기본값(이틀 전)으로 다시 계산
+                LocalDateTime applyEnd = dto.getApplyEnd() != null ? dto.getApplyEnd() : (dto.getMeetAt() != null ? null : m.getApplyEnd());
+                setTimes(m, meetAt, applyEnd, now);
+            }
+        } else if (Meeting.STATUS_OPEN.equals(m.getStatus())) {
+            if (timeChange) throw new MeetingException("모집 중에는 시각을 바꿀 수 없어요. 정원과 소개글만 고칠 수 있어요.", HttpStatus.CONFLICT);
+        } else {
+            throw new MeetingException("마감·끝·취소된 모임은 고칠 수 없어요.", HttpStatus.CONFLICT);
+        }
+        if (dto.getGenderCap() != null) m.setGenderCap(genderCap(dto.getGenderCap(), m.getTeamSize()));
+        if (dto.getIntro() != null) m.setIntro(intro(dto.getIntro()));
+        m.setModDate(now);
+        return new MeetingAdminResDto(m);
+    }
+
+    @Override
+    public MeetingAdminResDto open(Long meetingId) {
+        Meeting m = meeting(meetingId);
+        if (!Meeting.STATUS_DRAFT.equals(m.getStatus())) throw new MeetingException("초안만 승인할 수 있어요.", HttpStatus.CONFLICT);
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!m.getApplyEnd().isAfter(now)) throw new MeetingException("모집 마감 시각이 지났어요. 시각을 고친 뒤 승인해 주세요.");
+        m.setStatus(Meeting.STATUS_OPEN);
+        m.setApplyStart(now);
+        m.setModDate(now);
+        return new MeetingAdminResDto(m);
+    }
+
+    @Override
+    public MeetingAdminResDto cancel(Long meetingId) {
+        Meeting m = meeting(meetingId);
+        // 모집 중 취소 때 신청자 처리·안내는 U5-2에서 붙임
+        if (!Meeting.STATUS_DRAFT.equals(m.getStatus()) && !Meeting.STATUS_OPEN.equals(m.getStatus())) {
+            throw new MeetingException("초안이나 모집 중인 모임만 취소할 수 있어요.", HttpStatus.CONFLICT);
+        }
+        m.setStatus(Meeting.STATUS_CANCELED);
+        m.setModDate(LocalDateTime.now(clock));
+        return new MeetingAdminResDto(m);
+    }
+
+    @Override
+    public int createWeeklyDrafts() {
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDate nextWeek = weekStartOf(now.toLocalDate()).plusWeeks(1);
+        LocalDateTime meetAt = nextWeek.plusDays(settings.getMeetDay().getValue() - 1L).atTime(settings.getMeetTime());
+        int created = 0;
+        for (School school : schoolRepository.findByActiveTrueAndMeetingEnabledTrueOrderBySchoolId()) {
+            for (int size : Meeting.TEAM_SIZES) {
+                String key = Meeting.autoKey(school.getSchoolId(), size, weekStartOf(meetAt.toLocalDate()));
+                if (meetingRepository.existsByAutoKey(key)) continue;
+                Meeting m = new Meeting();
+                m.setKind(Meeting.KIND_DEPT);
+                m.setTeamSize(size);
+                m.getSchools().add(school);
+                m.setMeetAt(meetAt);
+                m.setEndAt(meetAt.plusMinutes(settings.getDurationMinutes()));
+                m.setApplyEnd(meetAt.minusHours(settings.getApplyCloseHours()));
+                m.setWeekStart(weekStartOf(meetAt.toLocalDate()));
+                m.setGenderCap(settings.genderCap(size));
+                m.setIntro(size + ":" + size + " 과팅이에요. 우리 학교 다른 학과 사람들과 카페에서 만나요.");
+                m.setAutoKey(key);
+                m.setRegDate(now);
+                m.setModDate(now);
+                meetingRepository.save(m);
+                created++;
+            }
+        }
+        return created;
+    }
+
+    @Override
+    public int[] updateStatuses() {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return new int[]{meetingRepository.closeExpired(now), meetingRepository.finishEnded(now), meetingRepository.cancelUnapprovedDrafts(now)};
+    }
+
+    static LocalDate weekStartOf(LocalDate date) {
+        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    }
+
+    // 만나는 시각·마감·끝·주 (마감을 비우면 만나는 시각 - 48시간)
+    private void setTimes(Meeting m, LocalDateTime meetAt, LocalDateTime applyEnd, LocalDateTime now) {
+        if (!meetAt.isAfter(now)) throw new MeetingException("만나는 시각은 지금보다 뒤여야 해요.");
+        LocalDateTime end = applyEnd != null ? applyEnd : meetAt.minusHours(settings.getApplyCloseHours());
+        if (!end.isBefore(meetAt)) throw new MeetingException("모집 마감은 만나는 시각보다 앞이어야 해요.");
+        if (!end.isAfter(now)) throw new MeetingException("모집 마감 시각이 이미 지났어요.");
+        m.setMeetAt(meetAt);
+        m.setApplyEnd(end);
+        m.setEndAt(meetAt.plusMinutes(settings.getDurationMinutes()));
+        m.setWeekStart(weekStartOf(meetAt.toLocalDate()));
+    }
+
+    private Set<School> schools(String kind, List<Long> ids) {
+        Set<Long> unique = ids == null ? Set.of() : new LinkedHashSet<>(ids.stream().filter(java.util.Objects::nonNull).toList());
+        if (Meeting.KIND_DEPT.equals(kind) && unique.size() != 1) throw new MeetingException("과팅은 학교 1곳을 골라 주세요.");
+        if (Meeting.KIND_SCHOOL.equals(kind) && unique.size() < 2) throw new MeetingException("학팅은 학교 2곳 이상을 골라 주세요.");
+        Set<School> schools = new LinkedHashSet<>();
+        for (Long id : unique) {
+            School s = schoolRepository.findById(id).orElseThrow(() -> new MeetingException("없는 학교예요.", HttpStatus.NOT_FOUND));
+            if (!s.isActive()) throw new MeetingException(s.getSchoolName() + "은(는) 사용 안 함 상태예요.");
+            schools.add(s);
+        }
+        return schools;
+    }
+
+    private int genderCap(int cap, int teamSize) {
+        if (cap < teamSize || cap > GENDER_CAP_MAX) throw new MeetingException("성별 정원은 " + teamSize + "명 이상 " + GENDER_CAP_MAX + "명 이하로 넣어 주세요.");
+        return cap;
+    }
+
+    private String intro(String intro) {
+        if (intro == null) return null;
+        String s = intro.strip();
+        if (s.codePointCount(0, s.length()) > INTRO_MAX) throw new MeetingException("소개글은 " + INTRO_MAX + "자까지예요.");
+        return s.isEmpty() ? null : s;
+    }
+
+    private Meeting meeting(Long id) {
+        return meetingRepository.findById(id).orElseThrow(() -> new MeetingException("없는 모임이에요.", HttpStatus.NOT_FOUND));
+    }
+}

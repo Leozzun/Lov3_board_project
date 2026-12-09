@@ -1,0 +1,27 @@
+package web.mvc.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import web.mvc.service.MeetingAdminService;
+
+// 미팅 스케줄러 (U5-1, SPEC 9-2): 매주 과팅 초안 생성, 10분마다 상태 전환
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class MeetingScheduler {
+
+    private final MeetingAdminService meetingAdminService;
+
+    @Scheduled(cron = "${meeting.draft.cron:0 0 9 * * MON}", zone = "Asia/Seoul")
+    public void createWeeklyDrafts() {
+        log.info("미팅 과팅 초안 생성 {}건", meetingAdminService.createWeeklyDrafts());
+    }
+
+    @Scheduled(cron = "${meeting.status.cron:0 */10 * * * *}", zone = "Asia/Seoul")
+    public void updateStatuses() {
+        int[] n = meetingAdminService.updateStatuses();
+        if (n[0] + n[1] + n[2] > 0) log.info("미팅 상태 전환: 마감 {}건, 끝 {}건, 승인 안 된 초안 취소 {}건", n[0], n[1], n[2]);
+    }
+}

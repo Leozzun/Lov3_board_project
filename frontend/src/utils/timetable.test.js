@@ -30,3 +30,11 @@ test('쉬는 시간을 안 주면 0분 (예전 계산과 같음)', () => {
 test('요일 없는 교시는 계산하지 않음', () => {
   assert.deepEqual(periodsToTimes('7-9', '09:00', 50, 10), [])
 })
+
+import { formatMeetingTime } from './meeting.js'
+
+test('미팅 시각 표시: 요일과 시:분', () => {
+  assert.equal(formatMeetingTime('2026-12-25T18:00:00'), '12월 25일(금) 18:00')
+  assert.equal(formatMeetingTime('2027-01-04T09:05'), '1월 4일(월) 09:05')
+  assert.equal(formatMeetingTime(null), '')
+})
