@@ -29,7 +29,8 @@ export function toDrafts(courses, existingCourses) {
  * - 교시만 있는 과목은 "교시 → 시각" 도우미(1교시 시작·수업 길이·쉬는 시간, 기본 09:00·50분·10분)
  * - thumbnail: 사진 미리보기 URL (브라우저 메모리에만 있음, 비교용)
  * - onPaste·onDirect(사진에서만): 과목을 하나도 못 찾으면 "글 붙여넣기나 직접 추가" 안내와 버튼
- * - checkDays: 서버가 사진 표에서 요일을 잘못 읽었을 수 있다고 알려 줌 → 맨 위 주황 띠. 카드의 요일은 "고치기"를 안 열어도 드롭다운으로 바로 바꿈
+ * - 사진(AI_IMAGE)은 베타라 항상 맨 위 주황 띠 "사진 인식은 아직 정확하지 않아요…" (2026-12-10)
+ * - checkDays: 서버가 사진 표에서 요일을 잘못 읽었을 수 있다고 알려 줌 → 주황 띠 문구를 요일 확인으로. 카드의 요일은 "고치기"를 안 열어도 드롭다운으로 바로 바꿈
  * - 저장은 batch(전부 또는 하나도), 기존 학기에 더함
  */
 export default function DraftPreview({ year, term, initialDrafts, notices, source, thumbnail, checkDays, onBack, backLabel, onSaved, onPaste, onDirect }) {
@@ -69,9 +70,11 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
 
   return (
     <>
-      {checkDays && (
+      {(checkDays || source === 'AI_IMAGE') && (
         <p role="alert" style={{ fontSize: '14px', fontWeight: 700, color: '#7a3b00', background: '#fff1dc', border: '1px solid #f5c98a', padding: '10px 12px', marginBottom: '12px', lineHeight: 1.5 }}>
-          AI가 요일을 잘못 읽었을 수 있어요. 사진과 비교해서 요일을 꼭 확인해 주세요.
+          {checkDays
+            ? 'AI가 요일을 잘못 읽었을 수 있어요. 사진과 비교해서 요일을 꼭 확인해 주세요.'
+            : '사진 인식은 아직 정확하지 않아요. 요일·시간·과목명을 사진과 비교해서 꼭 확인해 주세요.'}
         </p>
       )}
       {thumbnail && (

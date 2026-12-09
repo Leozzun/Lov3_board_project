@@ -100,7 +100,7 @@ export default function Timetable() {
           <span style={{ fontSize: '13px', color: '#5a5a5a' }}>{courses.length}과목 · {credits}학점</span>
           <span style={{ flex: 1 }} />
           <button type="button" onClick={() => setPasting(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '10px 12px', minHeight: '44px' }}>붙여넣기</button>
-          <button type="button" onClick={() => setPhoto(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '10px 12px', minHeight: '44px' }}>사진</button>
+          <button type="button" onClick={() => setPhoto(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '10px 12px', minHeight: '44px' }}>사진<span style={{ fontSize: '10px', fontWeight: 700, color: '#8a3b0a', background: '#fff1dc', border: '1px solid #f5c98a', padding: '1px 4px', marginLeft: '4px', verticalAlign: 'middle' }}>베타</span></button>
           <button type="button" onClick={() => setSheet({})} className="btn btn-dark" style={{ fontSize: '12px', padding: '10px 16px', minHeight: '44px' }}>+ 과목</button>
         </div>
 
@@ -146,7 +146,7 @@ export default function Timetable() {
             <div style={{ display: 'grid', gap: '8px' }}>
               <button type="button" className="btn btn-dark" style={{ minHeight: '52px', fontSize: '14px' }} onClick={() => setSheet({})}>직접 추가</button>
               <button type="button" className="btn btn-outline-dark" style={{ minHeight: '52px', fontSize: '14px' }} onClick={() => setPasting(true)}>글 붙여넣기 (AI로 정리)</button>
-              <button type="button" className="btn btn-outline-dark" style={{ minHeight: '52px', fontSize: '14px' }} onClick={() => setPhoto(true)}>시간표 사진 (AI로 읽기)</button>
+              <button type="button" className="btn btn-outline-dark" style={{ minHeight: '52px', fontSize: '14px' }} onClick={() => setPhoto(true)}>시간표 사진 (AI로 읽기)<span style={{ fontSize: '10px', fontWeight: 700, color: '#8a3b0a', background: '#fff1dc', border: '1px solid #f5c98a', padding: '1px 4px', marginLeft: '4px', verticalAlign: 'middle' }}>베타</span></button>
             </div>
           </div>
         ) : (
