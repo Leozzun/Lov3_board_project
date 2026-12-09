@@ -7,15 +7,12 @@ const ROW = 28        // 30분 칸 높이(px)
  * - 열: 월~금, 토·일은 그 요일에 과목이 있을 때만
  * - 행: 30분 칸, 기본 09:00~18:00, 더 이른·늦은 과목이 있으면 그 시각까지 늘어남
  * - 겹치는 과목은 같은 요일 안에서 나란히(반씩) + ⚠
- * - free(공강 보기, U4-2): 요일별 빈 구간을 옅은 줄무늬로. 이때는 세로를 빈 시간 범위(평일 09~22)까지 늘림
  */
-export default function WeekGrid({ courses, onSelect, free }) {
+export default function WeekGrid({ courses, onSelect }) {
   const slots = courses.flatMap(c => c.times.map((t, i) => ({ course: c, key: `${c.courseId}-${i}`, day: t.dayOfWeek, start: toMinutes(t.startTime), end: toMinutes(t.endTime) })))
   const days = [1, 2, 3, 4, 5, ...[6, 7].filter(d => slots.some(s => s.day === d))]
-  const freeOf = (day) => free?.days.find(d => d.dayOfWeek === day)?.free || []
-  const freeRanges = days.flatMap(d => freeOf(d).map(r => ({ start: toMinutes(r.start), end: toMinutes(r.end) })))
-  const startHour = Math.min(9, ...slots.map(s => Math.floor(s.start / 60)), ...freeRanges.map(r => Math.floor(r.start / 60)))
-  const endHour = Math.max(18, ...slots.map(s => Math.ceil(s.end / 60)), ...freeRanges.map(r => Math.ceil(r.end / 60)))
+  const startHour = Math.min(9, ...slots.map(s => Math.floor(s.start / 60)))
+  const endHour = Math.max(18, ...slots.map(s => Math.ceil(s.end / 60)))
   const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i)
   const height = (endHour - startHour) * 2 * ROW
   const top = (min) => ((min - startHour * 60) / 30) * ROW
@@ -32,10 +29,6 @@ export default function WeekGrid({ courses, onSelect, free }) {
       </div>
       {days.map(d => (
         <div key={d} className="tt-day" style={{ height, backgroundSize: `100% ${ROW * 2}px` }}>
-          {freeOf(d).map(r => (
-            <div key={r.start} className="tt-free" aria-hidden="true"
-              style={{ top: top(toMinutes(r.start)), height: top(toMinutes(r.end)) - top(toMinutes(r.start)) }} />
-          ))}
           {lanes(slots.filter(s => s.day === d)).map(({ slot, lane, laneCount }) => {
             const color = colorOf(slot.course.colorIndex)
             const warn = slot.course.overlapWith?.length > 0

@@ -171,7 +171,6 @@ export const adminGetRevealLogs = () => api.get('/admin/reports/reveal-logs')
 // ===== 시간표 (U4-1, 나만 보기). term: SPRING(1학기)·SUMMER(여름)·FALL(2학기)·WINTER(겨울) =====
 export const getTimetables      = () => api.get('/timetables')                          // { currentYear, currentTerm, semesters: [{ year, term, courseCount }] }
 export const getTimetable       = (year, term) => api.get(`/timetables/${year}/${term}`)  // { year, term, courses: [...] }
-export const getTimetableFree   = (year, term) => api.get(`/timetables/${year}/${term}/free`)   // 내 빈 시간(30분 칸): { hasTimetable, rules, days: [{ dayOfWeek, free: [{ start, end }] }] }
 export const addTimetableCourse = (year, term, data) => api.post(`/timetables/${year}/${term}/courses`, data)
 export const updateTimetableCourse = (courseId, data) => api.put(`/timetables/courses/${courseId}`, data)
 export const deleteTimetableCourse = (courseId) => api.delete(`/timetables/courses/${courseId}`)

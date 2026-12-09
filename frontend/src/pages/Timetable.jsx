@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { getTimetables, getTimetable, getTimetableFree, deleteTimetableSemester } from '../api/axios'
-import { TERMS, DAYS, semesterLabel, colorOf, toMinutes, hhmm, durationLabel } from '../utils/timetable'
+import { getTimetables, getTimetable, deleteTimetableSemester } from '../api/axios'
+import { TERMS, semesterLabel, colorOf } from '../utils/timetable'
 import WeekGrid from '../components/timetable/WeekGrid'
 import CourseSheet from '../components/timetable/CourseSheet'
 
@@ -10,7 +10,6 @@ import CourseSheet from '../components/timetable/CourseSheet'
  * - 학기: 주소(?year&term)에 남김. 없으면 서버가 날짜로 정한 기본 학기
  * - 주간 표 + 시간 없는 과목 목록 + 학점 합계, 과목을 누르면 수정 창
  * - 빈 학기: 직접 추가 / 글 붙여넣기(U4-4) / 시간표 사진(U4-5)
- * - 공강 보기(U4-2): 서버가 계산한 내 빈 시간(30분 칸)을 표에 줄무늬로 + 요일별 요약 (주말은 표에 열이 없을 수 있어서 요약으로)
  */
 export default function Timetable() {
   const [params, setParams] = useSearchParams()
@@ -21,8 +20,6 @@ export default function Timetable() {
   const [sheet, setSheet] = useState(null)          // { course } (course 없으면 새 과목)
   const [picking, setPicking] = useState(false)
   const [toast, setToast] = useState('')
-  const [showFree, setShowFree] = useState(false)
-  const [free, setFree] = useState(null)
 
   const year = Number(params.get('year')) || list?.currentYear
   const term = TERMS.some(t => t.key === params.get('term')) ? params.get('term') : list?.currentTerm
@@ -41,11 +38,6 @@ export default function Timetable() {
 
   useEffect(() => { loadList() }, [])
   useEffect(() => { loadSemester() }, [year, term])
-  // 공강은 켰을 때만, 과목이 바뀌면 다시 계산
-  useEffect(() => {
-    if (!showFree || !year || !term) { setFree(null); return }
-    getTimetableFree(year, term).then(r => setFree(r.data)).catch(() => setFree(null))
-  }, [showFree, year, term, semester])
 
   const choose = (y, t) => { setParams({ year: String(y), term: t }); setPicking(false) }
 
@@ -132,14 +124,7 @@ export default function Timetable() {
           </div>
         ) : (
           <>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
-              <button type="button" className="board-small-btn" aria-pressed={showFree} onClick={() => setShowFree(v => !v)}
-                style={{ minHeight: '36px', ...(showFree ? { background: '#0a0a0a', color: '#fff', borderColor: '#0a0a0a' } : {}) }}>
-                공강 보기
-              </button>
-            </div>
-            {timed.length > 0 && <WeekGrid courses={timed} onSelect={c => setSheet({ course: c })} free={showFree ? free : null} />}
-            {showFree && free && <FreeSummary free={free} />}
+            {timed.length > 0 && <WeekGrid courses={timed} onSelect={c => setSheet({ course: c })} />}
             {timed.some(c => c.overlapWith.length > 0) && (
               <p role="status" style={{ fontSize: '12px', color: '#8a3b0a', marginTop: '8px' }}>⚠ 표시된 과목은 다른 과목과 시간이 겹쳐요.</p>
             )}
@@ -173,27 +158,3 @@ export default function Timetable() {
     </div>
   )
 }
-
-// 요일별 공강 요약 (U4-2). 예: "월 09:00~10:00 (1시간), 11:30~22:00 (10시간 30분)", 수업이 없는 날은 "종일"
-function FreeSummary({ free }) {
-  const rangeOf = (d) => (d >= 6 ? [free.rules.weekendStart, free.rules.weekendEnd] : [free.rules.weekdayStart, free.rules.weekdayEnd])
-  return (
-    <div style={{ marginTop: '16px', padding: '12px 14px', background: '#f5f5f5' }}>
-      <p style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>공강 (평일 {hhmm(free.rules.weekdayStart)}~{hhmm(free.rules.weekdayEnd)}, 주말 {hhmm(free.rules.weekendStart)}~{hhmm(free.rules.weekendEnd)}, {free.rules.unitMinutes}분 단위)</p>
-      <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', lineHeight: 1.8 }}>
-        {free.days.map(({ dayOfWeek, free: ranges }) => {
-          const [from, to] = rangeOf(dayOfWeek)
-          const whole = ranges.length === 1 && hhmm(ranges[0].start) === hhmm(from) && hhmm(ranges[0].end) === hhmm(to)
-          return (
-            <li key={dayOfWeek}>
-              <strong style={{ display: 'inline-block', width: '22px' }}>{DAYS[dayOfWeek - 1]}</strong>
-              {ranges.length === 0 ? '없음' : whole ? '종일'
-                : ranges.map(r => `${hhmm(r.start)}~${hhmm(r.end)} (${durationLabel(toMinutes(r.end) - toMinutes(r.start))})`).join(', ')}
-            </li>
-          )
-        })}
-      </ul>
-    </div>
-  )
-}
-

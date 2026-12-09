@@ -29,13 +29,6 @@ export const toMinutes = (time) => {
 }
 export const hhmm = (time) => String(time).slice(0, 5)
 
-// 150 → "2시간 30분"
-export const durationLabel = (minutes) => {
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  return [h ? `${h}시간` : '', m ? `${m}분` : ''].filter(Boolean).join(' ')
-}
-
 // 서버와 같은 겹침 규칙: 같은 요일 [시작, 끝)이 겹치면 겹침 (저장 전에 미리 경고)
 export function overlapsOthers(times, courses, selfId) {
   return courses.some(c => c.courseId !== selfId && c.times.some(o => times.some(t =>
