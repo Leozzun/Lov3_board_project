@@ -57,7 +57,7 @@ export default function PhotoSheet({ year, term, existingCourses, onClose, onSav
     try {
       const res = await parseTimetableImage(blob)
       setUsage(u => (u ? { ...u, remainingToday: res.data.remainingToday } : u))
-      setResult({ drafts: toDrafts(res.data.courses, existingCourses), notices: res.data.notices })
+      setResult({ drafts: toDrafts(res.data.courses, existingCourses), notices: res.data.notices, checkDays: res.data.checkDays })
       setStep('preview')
     } catch (err) {
       setError(err.response?.data?.message || '지금은 사진을 읽을 수 없어요. 글 붙여넣기나 직접 입력을 써 주세요.')
@@ -140,7 +140,7 @@ export default function PhotoSheet({ year, term, existingCourses, onClose, onSav
         )}
 
         {step === 'preview' && result && (
-          <DraftPreview year={year} term={term} initialDrafts={result.drafts} notices={result.notices} source="AI_IMAGE" thumbnail={thumb}
+          <DraftPreview year={year} term={term} initialDrafts={result.drafts} notices={result.notices} source="AI_IMAGE" thumbnail={thumb} checkDays={result.checkDays}
             onBack={() => { setStep('select'); setError('') }} backLabel="다른 사진" onSaved={onSaved} />
         )}
       </div>

@@ -43,7 +43,8 @@ public final class TimetableDraftParser {
         }
     }
 
-    public record Result(List<CourseDraftDto> courses, List<String> notices) {
+    // checkDays: 사진 표에서 요일을 잘못 읽었을 수 있음 (TimetableGridParser 경고) → 화면이 주황 띠로 확인을 부탁
+    public record Result(List<CourseDraftDto> courses, List<String> notices, boolean checkDays) {
     }
 
     public static Result parse(String modelText) {
@@ -61,11 +62,22 @@ public final class TimetableDraftParser {
         } catch (Exception e) {
             throw new FormatException();
         }
-        if (root == null || !root.path("courses").isArray()) throw new FormatException();
+        if (root == null || !root.isObject()) throw new FormatException();
+
+        // 0) 사진: 칸 그대로 옮긴 표(header·rows)면 요일·시각을 여기서 계산, 표가 아니면 courses 그대로
+        boolean checkDays = false;
+        JsonNode courseNodes = root.path("courses");
+        TimetableGridParser.Grid grid = TimetableGridParser.toCourses(root.path("header"), root.path("rows"));
+        if (grid != null) {
+            courseNodes = grid.courses();
+            checkDays = grid.checkDays();
+        } else if (!courseNodes.isArray()) {
+            throw new FormatException();
+        }
 
         // 1) 이름이 같은 과목(공백·대소문자 차이 무시)끼리 모음
         Map<String, Draft> byName = new LinkedHashMap<>();
-        for (JsonNode c : root.path("courses")) {
+        for (JsonNode c : courseNodes) {
             String name = text(c.path("name"));
             if (name == null) continue;                                  // 이름 없는 건 과목으로 안 봄
             Draft d = byName.computeIfAbsent(normalize(name), k -> new Draft(name));
@@ -114,7 +126,7 @@ public final class TimetableDraftParser {
             courses.add(new CourseDraftDto(name, professor, room, credit, times, periods, problems));
         }
         if (skipped > 0) notices.add("과목은 " + MAX_COURSES + "개까지만 가져왔어요. (" + skipped + "개 제외)");
-        return new Result(courses, notices);
+        return new Result(courses, notices, checkDays);
     }
 
     // 같은 이름 과목을 모으는 동안의 값

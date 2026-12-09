@@ -36,7 +36,7 @@ import java.util.Set;
  * - 글·사진은 이 요청 안에서만 씀: DB·로그·S3에 남기지 않음 (로그는 글자 수·바이트 수·과목 수만)
  * - 글: 보내기 전에 메일·전화번호·7자리 이상 숫자(학번)를 가림 (PersonalInfoMasker)
  * - 사진: 처음 한 번 동의(member_agreement TIMETABLE_PHOTO_AI)가 있어야 함, 10MB 이하 JPEG·PNG·WebP,
- *   ImageProcessor로 긴 변 1600px JPEG(회전 반영, 사진 정보 제거)로 줄여서 base64로 보냄
+ *   ImageProcessor로 긴 변 1600px JPEG(회전 반영, 사진 정보 제거)로 줄여서 base64로 보냄. 모델은 표를 칸 그대로 옮기고 요일·시각은 TimetableGridParser가 계산
  * - 회원당 하루 횟수는 글 10번·사진 3번 따로 (설정값). 먼저 1을 더하고, 서버가 Lambda를 부르기 전에 거절된 경우
  *   (설정 없음·동시 호출·전체 한도)만 되돌림. Lambda까지 간 호출은 성공·실패·형식 오류 모두 셈
  * - 형식 오류는 재시도하지 않음
@@ -93,7 +93,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
         JsonNode body = invoke(memberNo, AiFeature.TIMETABLE_TEXT, textPerMember, "글 정리",
                 Map.of("mode", "text", "text", PersonalInfoMasker.mask(t)));
         TimetableDraftParser.Result result = parse(body, "입력 " + t.length() + "자", "글을 정리하지 못했어요. 글을 줄이거나 직접 입력해 주세요.");
-        return new ParseTextResDto(result.courses(), result.notices(), remaining(memberNo, AiFeature.TIMETABLE_TEXT, textPerMember));
+        return new ParseTextResDto(result.courses(), result.notices(), remaining(memberNo, AiFeature.TIMETABLE_TEXT, textPerMember), result.checkDays());
     }
 
     @Override
@@ -117,7 +117,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
         JsonNode body = invoke(memberNo, AiFeature.TIMETABLE_IMAGE, imagePerMember, "사진 인식",
                 Map.of("mode", "image", "format", "jpeg", "image", Base64.getEncoder().encodeToString(jpeg)));
         TimetableDraftParser.Result result = parse(body, "사진 " + image.length + "B → " + sentBytes + "B", "사진을 읽지 못했어요. 더 선명한 사진이나 글 붙여넣기, 직접 입력을 써 주세요.");
-        return new ParseTextResDto(result.courses(), result.notices(), remaining(memberNo, AiFeature.TIMETABLE_IMAGE, imagePerMember));
+        return new ParseTextResDto(result.courses(), result.notices(), remaining(memberNo, AiFeature.TIMETABLE_IMAGE, imagePerMember), result.checkDays());
     }
 
     @Override

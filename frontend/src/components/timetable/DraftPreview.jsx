@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { addTimetableCourses } from '../../api/axios'
-import { hhmm, periodsToTimes, dayLabel } from '../../utils/timetable'
+import { hhmm, periodsToTimes, DAYS } from '../../utils/timetable'
 import CourseFields from './CourseFields'
 
 // 같은 과목인지: 공백은 모두 빼고 대소문자 무시 (서버 TimetableDraftParser와 같음)
@@ -28,9 +28,10 @@ export function toDrafts(courses, existingCourses) {
  * - 과목마다 "넣기" 체크 + 요일·시간을 크게(사진에서 요일이 밀리지 않았는지 바로 확인) + 못 읽은 칸 안내 + 과목 입력 칸(CourseFields)
  * - 교시만 있는 과목은 "교시 → 시각" 도우미(1교시 시작·한 교시 길이)
  * - thumbnail: 사진 미리보기 URL (브라우저 메모리에만 있음, 비교용)
+ * - checkDays: 서버가 사진 표에서 요일을 잘못 읽었을 수 있다고 알려 줌 → 맨 위 주황 띠. 카드의 요일은 "고치기"를 안 열어도 드롭다운으로 바로 바꿈
  * - 저장은 batch(전부 또는 하나도), 기존 학기에 더함
  */
-export default function DraftPreview({ year, term, initialDrafts, notices, source, thumbnail, onBack, backLabel, onSaved }) {
+export default function DraftPreview({ year, term, initialDrafts, notices, source, thumbnail, checkDays, onBack, backLabel, onSaved }) {
   const [drafts, setDrafts] = useState(initialDrafts)
   const [period, setPeriod] = useState({ start: '09:00', minutes: 60 })
   const [saving, setSaving] = useState(false)
@@ -41,6 +42,7 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
     const times = periodsToTimes(d.periods, period.start, period.minutes)
     if (times.length) update(d.key, { form: { ...d.form, times } })
   }
+  const setDay = (d, index, day) => update(d.key, { form: { ...d.form, times: d.form.times.map((t, i) => (i === index ? { ...t, dayOfWeek: day } : t)) } })
   const chosen = drafts.filter(d => d.include)
 
   const handleSave = async () => {
@@ -66,6 +68,11 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
 
   return (
     <>
+      {checkDays && (
+        <p role="alert" style={{ fontSize: '14px', fontWeight: 700, color: '#7a3b00', background: '#fff1dc', border: '1px solid #f5c98a', padding: '10px 12px', marginBottom: '12px', lineHeight: 1.5 }}>
+          AI가 요일을 잘못 읽었을 수 있어요. 사진과 비교해서 요일을 꼭 확인해 주세요.
+        </p>
+      )}
       {thumbnail && (
         <details style={{ marginBottom: '12px' }}>
           <summary style={{ fontSize: '13px', cursor: 'pointer', minHeight: '36px', display: 'flex', alignItems: 'center' }}>올린 사진 보기 (저장 안 됨)</summary>
@@ -102,8 +109,13 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
                   {d.form.times.length === 0 ? (
                     <span style={{ fontSize: '14px', color: '#5a5a5a' }}>시간 없음</span>
                   ) : d.form.times.map((t, i) => (
-                    <span key={i} style={{ fontSize: '16px', fontWeight: 800, background: '#f0f0f0', padding: '4px 10px' }}>
-                      {dayLabel(Number(t.dayOfWeek))} <span style={{ fontWeight: 600 }}>{t.startTime}~{t.endTime}</span>
+                    <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#f0f0f0', padding: '2px 8px 2px 2px' }}>
+                      <label className="sr-only" htmlFor={`draft-${d.key}-day-${i}`}>{d.form.name} 요일</label>
+                      <select id={`draft-${d.key}-day-${i}`} value={t.dayOfWeek} onChange={e => setDay(d, i, Number(e.target.value))}
+                        style={{ fontSize: '16px', fontWeight: 800, minHeight: '40px', padding: '0 6px', border: '1.5px solid #0a0a0a', background: '#fff' }}>
+                        {DAYS.map((day, j) => <option key={day} value={j + 1}>{day}</option>)}
+                      </select>
+                      <span style={{ fontSize: '16px', fontWeight: 600 }}>{t.startTime}~{t.endTime}</span>
                     </span>
                   ))}
                 </div>
