@@ -37,6 +37,7 @@ import web.mvc.service.BoardCommentService;
 import web.mvc.service.BoardLikeService;
 import web.mvc.service.ReportService;
 import web.mvc.service.TimetableService;
+import web.mvc.service.GradeService;
 import web.mvc.config.FeatureFlags;
 import web.mvc.service.MemberService;
 import web.mvc.service.S3FileService;
@@ -102,6 +103,7 @@ public class MemberServiceImpl implements MemberService {
     private final BoardLikeService boardLikeService;
     private final ReportService reportService;
     private final TimetableService timetableService;
+    private final GradeService gradeService;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
@@ -430,6 +432,7 @@ public class MemberServiceImpl implements MemberService {
         boardRepository.deleteByMemberMemberNo(memberNo);  // 내 글 (그 글의 댓글은 DB에서 같이 삭제)
         reportService.onWithdraw(memberNo);                // 내가 한 신고, 나에 대한 신고, 지워진 내 글·댓글의 신고 (U3-4)
         timetableService.onWithdraw(memberNo);             // 내 시간표 전부 (U4-1)
+        gradeService.onWithdraw(memberNo);                 // 학점 계산기 설정 (U4-3, 성적은 시간표와 같이 삭제)
         memberPhotoRepository.deleteByMemberNo(memberNo);
         memberTasteTagRepository.deleteByMemberNo(memberNo);
         memberContactRepository.deleteByMemberNo(memberNo);

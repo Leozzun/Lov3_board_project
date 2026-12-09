@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 // 시간표 과목 (U4-1). 한 과목에 시간대 여러 개(요일마다), 시간대가 없어도 됨(온라인·이전 학기 과목)
-// 성적은 학점 계산기(U4-3)에서 컬럼 추가
+// 성적은 학점 계산기(U4-3, V36)에서만 쓰고 시간표 응답에는 넣지 않음
 @Entity
 @Table(name = "timetable_course")
 @Getter @Setter @NoArgsConstructor
@@ -45,6 +45,13 @@ public class TimetableCourse {
 
     @Column(name = "major", nullable = false)
     private boolean major;
+
+    // 학점 계산기 (U4-3, 나만 보기): 성적 글자 (NULL = 수강 중), 계산에서 빼기(재수강으로 대체된 과목 등)
+    @Column(name = "grade", length = 3)
+    private String grade;
+
+    @Column(name = "exclude_from_gpa", nullable = false)
+    private boolean excludeFromGpa;
 
     @Column(name = "color_index", nullable = false)
     private int colorIndex;                 // 화면 팔레트 번호 (0~9)

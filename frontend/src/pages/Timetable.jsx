@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getTimetables, getTimetable, deleteTimetableSemester } from '../api/axios'
 import { TERMS, semesterLabel, colorOf } from '../utils/timetable'
 import WeekGrid from '../components/timetable/WeekGrid'
 import CourseSheet from '../components/timetable/CourseSheet'
+import GradesView from '../components/timetable/GradesView'
 
 /**
  * 시간표 (U4-1, 모바일 먼저, 나만 보기)
  * - 학기: 주소(?year&term)에 남김. 없으면 서버가 날짜로 정한 기본 학기
  * - 주간 표 + 시간 없는 과목 목록 + 학점 합계, 과목을 누르면 수정 창
  * - 빈 학기: 직접 추가 / 글 붙여넣기(U4-4) / 시간표 사진(U4-5)
+ * - 위쪽 "시간표 | 학점" 전환 (?view=grades): 학점 계산기(U4-3)
  */
 export default function Timetable() {
   const [params, setParams] = useSearchParams()
@@ -38,7 +40,16 @@ export default function Timetable() {
 
   useEffect(() => { loadList() }, [])
   useEffect(() => { loadSemester() }, [year, term])
+  // 학점 화면에서 과목을 넣고 시간표로 돌아오면 다시 불러옴
+  const viewParam = params.get('view')
+  const prevView = useRef(viewParam)
+  useEffect(() => {
+    if (prevView.current === 'grades' && viewParam !== 'grades') { loadList(); loadSemester() }
+    prevView.current = viewParam
+  }, [viewParam])
 
+  const view = params.get('view') === 'grades' ? 'grades' : 'timetable'
+  const setView = (v) => setParams(v === 'grades' ? { view: 'grades' } : (params.get('year') ? { year: params.get('year'), term: params.get('term') } : {}))
   const choose = (y, t) => { setParams({ year: String(y), term: t }); setPicking(false) }
 
   const afterSave = (msg) => { setSheet(null); showToast(msg); loadSemester(); loadList() }
@@ -66,6 +77,16 @@ export default function Timetable() {
   return (
     <div className="page">
       <div className="container" style={{ padding: '16px 16px 48px', maxWidth: '800px' }}>
+        <div className="board-type-chips" role="tablist" aria-label="시간표·학점" style={{ marginBottom: '12px' }}>
+          {[{ key: 'timetable', label: '시간표' }, { key: 'grades', label: '학점' }].map(v => (
+            <button key={v.key} type="button" role="tab" aria-selected={view === v.key} aria-pressed={view === v.key} onClick={() => setView(v.key)}
+              style={{ minHeight: '44px', padding: '0 20px' }}>{v.label}</button>
+          ))}
+        </div>
+
+        {view === 'grades' ? (
+          <GradesView currentYear={list.currentYear} currentTerm={list.currentTerm} showToast={showToast} />
+        ) : (<>
         {/* 학기 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
           <button type="button" onClick={() => setPicking(p => !p)} aria-expanded={picking}
@@ -148,6 +169,7 @@ export default function Timetable() {
             </div>
           </>
         )}
+        </>)}
       </div>
 
       {sheet && (

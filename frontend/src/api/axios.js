@@ -176,4 +176,9 @@ export const updateTimetableCourse = (courseId, data) => api.put(`/timetables/co
 export const deleteTimetableCourse = (courseId) => api.delete(`/timetables/courses/${courseId}`)
 export const deleteTimetableSemester = (year, term) => api.delete(`/timetables/${year}/${term}`)
 
+// ===== 학점 계산기 (U4-3, 나만 보기). 성적을 바꾸면 다시 계산한 전체 결과가 옴 =====
+export const getGrades          = () => api.get('/grades')
+export const updateGradeSettings = (data) => api.put('/grades/settings', data)                       // { gradeScale: 4.5|4.3, graduationCredit: 1~300|null }
+export const updateCourseGrade  = (courseId, data) => api.put(`/timetables/courses/${courseId}/grade`, data)   // { grade: 글자|null, excludeFromGpa }
+
 export default api
