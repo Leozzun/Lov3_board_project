@@ -14,8 +14,10 @@ import org.springframework.test.web.servlet.ResultActions;
 import web.mvc.domain.Member;
 import web.mvc.jwt.JWTUtil;
 import web.mvc.repository.MemberRepository;
+import web.mvc.repository.SchoolRepository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -45,6 +47,9 @@ class MemberUpdateApiTest {
     @Autowired
     private JWTUtil jwtUtil;
 
+    @Autowired
+    private SchoolRepository schoolRepository;
+
     private Member me;
     private Member other;
 
@@ -61,6 +66,9 @@ class MemberUpdateApiTest {
         member.setGender("MALE");
         member.setBirthDate(LocalDate.of(2000, 1, 1));
         member.setRole("ROLE_USER");
+        member.setSchool(schoolRepository.findBySchoolName("신구대학교").orElseThrow());     // 학교 인증 전 회원은 403 (2026-12-09)
+        member.setSchoolVerifiedDate(LocalDateTime.now());
+        member.setSchoolEmailHash(random(32) + random(32));
         return memberRepository.save(member);
     }
 

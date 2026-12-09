@@ -31,6 +31,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -45,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class EmailVerificationApiTest {
 
-    private static final String DOMAIN = "@lov3-test.example";
+    private static final String DOMAIN = "@g.shingu.ac.kr";
     private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
     private static final Pattern CODE = Pattern.compile("(\\d{6})");
 
@@ -203,7 +204,7 @@ class EmailVerificationApiTest {
     }
 
     @Test
-    void 이미_가입된_이메일도_똑같이_발송한다() throws Exception {
+    void 이미_가입된_이메일은_코드를_보내지_않는다() throws Exception {
         String email = newEmail();
         Member member = new Member();
         member.setId("it" + UUID.randomUUID().toString().substring(0, 8));
@@ -214,8 +215,10 @@ class EmailVerificationApiTest {
         memberRepository.save(member);
         try {
             send(email, publicIp())
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.message").value("인증 코드를 보냈어요. 10분 안에 입력해 주세요."));
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value("이미 가입된 이메일이에요. 로그인해 주세요."));
+            verify(emailSender, never()).send(anyString(), anyString(), anyString(), anyString());
+            assertThat(emailVerificationRepository.findFirstByEmailOrderByVerificationIdDesc(email)).isEmpty();
         } finally {
             memberRepository.delete(member);
         }

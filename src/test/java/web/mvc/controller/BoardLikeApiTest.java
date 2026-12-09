@@ -77,7 +77,7 @@ class BoardLikeApiTest {
         mockMvc.perform(delete("/boards/" + boardId + "/likes").header("Authorization", bearer)).andExpect(jsonPath("$.likeCount").value(0));
 
         mockMvc.perform(post("/boards/" + boardId + "/likes").header("Authorization", testMembers.bearer(writer))).andExpect(status().isBadRequest());
-        mockMvc.perform(post("/boards/" + boardId + "/likes").header("Authorization", testMembers.bearer("ROLE_USER"))).andExpect(status().isForbidden());  // 학교 인증 전
+        mockMvc.perform(post("/boards/" + boardId + "/likes").header("Authorization", testMembers.bearer(testMembers.createUnverified()))).andExpect(status().isForbidden());  // 학교 인증 전
         long schoolBoard = board(writer, "u3l-학교", "SCHOOL", "FREE");
         mockMvc.perform(post("/boards/" + schoolBoard + "/likes").header("Authorization", testMembers.bearer(student("서울대학교")))).andExpect(status().isForbidden());
     }
@@ -139,7 +139,7 @@ class BoardLikeApiTest {
 
         mockMvc.perform(get("/boards/popular").param("scope", "SCHOOL").header("Authorization", bearer))
                 .andExpect(jsonPath("$[0].boardId").value(school)).andExpect(jsonPath("$[0].member").doesNotExist());
-        mockMvc.perform(get("/boards/popular").param("scope", "SCHOOL").header("Authorization", testMembers.bearer("ROLE_USER"))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/boards/popular").param("scope", "SCHOOL").header("Authorization", testMembers.bearer(testMembers.createUnverified()))).andExpect(status().isForbidden());
     }
 
     @Test

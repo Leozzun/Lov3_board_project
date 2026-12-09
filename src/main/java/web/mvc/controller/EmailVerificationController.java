@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import web.mvc.dto.emailVerification.EmailVerificationReqDto;
 import web.mvc.service.EmailVerificationService;
+import web.mvc.service.MemberService;
 
 import java.util.Map;
 
@@ -19,12 +20,13 @@ import java.util.Map;
 public class EmailVerificationController {
 
     private final EmailVerificationService emailVerificationService;
+    private final MemberService memberService;
 
-    // 인증 코드 발송. 운영에서는 request.getRemoteAddr()가 X-Forwarded-For로 찾은 진짜 사용자 IP
+    // 인증 코드 발송 (학교 메일로만 가입, 이미 가입된 메일은 거절). 운영에서는 request.getRemoteAddr()가 X-Forwarded-For로 찾은 진짜 사용자 IP
     @PostMapping
     public ResponseEntity<Map<String, String>> sendCode(@RequestBody EmailVerificationReqDto dto, HttpServletRequest request) {
 
-        emailVerificationService.sendCode(dto.getEmail(), request.getRemoteAddr());
+        memberService.sendSignupCode(dto.getEmail(), request.getRemoteAddr());
 
         return ResponseEntity.ok(Map.of("message", "인증 코드를 보냈어요. 10분 안에 입력해 주세요."));
     }

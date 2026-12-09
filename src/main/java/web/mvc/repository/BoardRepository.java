@@ -17,28 +17,28 @@ import java.util.Optional;
 public interface BoardRepository extends JpaRepository<Board, Long> {
 
     // includeSuspended: false면 이용 정지(SUSPENDED) 회원의 글은 빼고 조회 (관리자만 true)
-    // schoolId: null이면 전체 게시판(school_id IS NULL), 아니면 그 학교 게시판. 보이는 글만(ACTIVE)
+    // schoolId: null이면 전체 게시판(school_id IS NULL), 아니면 그 학교 게시판. 보이는 글만(ACTIVE), 관리자는 숨긴 글(HIDDEN)도
 
     // 게시판 목록 + 작성자·학교 한번에 (페이징)
     @Query(value = "SELECT b FROM Board b JOIN FETCH b.member m LEFT JOIN FETCH b.school s " +
-                   "WHERE b.status = 'ACTIVE' AND b.boardType = :boardType " +
+                   "WHERE (b.status = 'ACTIVE' OR (:includeHidden = true AND b.status = 'HIDDEN')) AND b.boardType = :boardType " +
                    "AND ((:schoolId IS NULL AND s IS NULL) OR s.schoolId = :schoolId) " +
                    "AND (:includeSuspended = true OR m.status <> 'SUSPENDED')",
            countQuery = "SELECT COUNT(b) FROM Board b JOIN b.member m LEFT JOIN b.school s " +
-                        "WHERE b.status = 'ACTIVE' AND b.boardType = :boardType " +
+                        "WHERE (b.status = 'ACTIVE' OR (:includeHidden = true AND b.status = 'HIDDEN')) AND b.boardType = :boardType " +
                         "AND ((:schoolId IS NULL AND s IS NULL) OR s.schoolId = :schoolId) " +
                         "AND (:includeSuspended = true OR m.status <> 'SUSPENDED')")
     Page<Board> findList(@Param("schoolId") Long schoolId, @Param("boardType") String boardType,
-                         @Param("includeSuspended") boolean includeSuspended, Pageable pageable);
+                         @Param("includeSuspended") boolean includeSuspended, @Param("includeHidden") boolean includeHidden, Pageable pageable);
 
     // 게시판 안에서 제목 또는 내용으로 검색
     @Query("SELECT b FROM Board b JOIN FETCH b.member m LEFT JOIN FETCH b.school s " +
-           "WHERE b.status = 'ACTIVE' AND b.boardType = :boardType " +
+           "WHERE (b.status = 'ACTIVE' OR (:includeHidden = true AND b.status = 'HIDDEN')) AND b.boardType = :boardType " +
            "AND ((:schoolId IS NULL AND s IS NULL) OR s.schoolId = :schoolId) " +
            "AND (b.title LIKE %:keyword% OR b.content LIKE %:keyword%) " +
            "AND (:includeSuspended = true OR m.status <> 'SUSPENDED') ORDER BY b.boardId DESC")
     List<Board> search(@Param("schoolId") Long schoolId, @Param("boardType") String boardType, @Param("keyword") String keyword,
-                       @Param("includeSuspended") boolean includeSuspended, Pageable pageable);
+                       @Param("includeSuspended") boolean includeSuspended, @Param("includeHidden") boolean includeHidden, Pageable pageable);
 
     // 댓글을 달 때 글 행 잠금 (댓글 수·익명 번호)
     @Lock(LockModeType.PESSIMISTIC_WRITE)

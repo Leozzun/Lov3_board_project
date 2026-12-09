@@ -285,12 +285,18 @@ class IdentityVerificationApiTest {
         board.setContent("c");
         board.setMember(me);
         board = boardRepository.save(board);
-        // U2부터 공개 배지는 학교 인증 여부 (본인확인 승인만으로는 배지 없음)
-        mockMvc.perform(get("/boards/" + board.getBoardId()).header("Authorization", testMembers.bearer("ROLE_USER")))
-                .andExpect(jsonPath("$.member.verified").value(false));
 
         request(bearer).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("이미 본인확인 배지가 있어요."));
         mockMvc.perform(post("/admin/verifications/" + id + "/approve").header("Authorization", admin())).andExpect(status().isBadRequest());
+
+        // U2부터 공개 배지는 학교 인증 여부 (본인확인 승인만으로는 배지 없음). 테스트 회원은 기본이 학교 인증이라 인증 전으로 되돌림
+        Member unverified = memberRepository.findById(me.getMemberNo()).orElseThrow();
+        unverified.setSchool(null);
+        unverified.setSchoolVerifiedDate(null);
+        unverified.setSchoolEmailHash(null);
+        memberRepository.save(unverified);
+        mockMvc.perform(get("/boards/" + board.getBoardId()).header("Authorization", testMembers.bearer("ROLE_USER")))
+                .andExpect(jsonPath("$.member.verified").value(false));
     }
 
     @Test

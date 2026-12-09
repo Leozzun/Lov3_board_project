@@ -27,6 +27,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // 같은 학교 메일을 다른 계정이 인증했는지 (학교 메일 HMAC 해시)
     boolean existsBySchoolEmailHashAndMemberNoNot(String schoolEmailHash, Long memberNo);
 
+    // 가입 코드 받기 전: 이 학교 메일로 인증한 계정이 있는지
+    boolean existsBySchoolEmailHash(String schoolEmailHash);
+
     // 학교별 인증 회원 수 (관리자 학교 관리)
     long countBySchool_SchoolId(Long schoolId);
 

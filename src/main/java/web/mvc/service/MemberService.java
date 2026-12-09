@@ -14,6 +14,9 @@ public interface MemberService {
 
     boolean checkDuplicateId(String id);
 
+    // 가입 인증 코드 발송: 이미 가입된 이메일(409)·사용 중인 학교 메일이 아님(422)·다른 계정이 인증한 학교 메일(409)이면 보내지 않음
+    void sendSignupCode(String email, String requestIp);
+
     MemberResDto getMyInfo(Long memberNo);
 
     MemberResDto updateMyInfo(Long memberNo, MemberReqDto dto);

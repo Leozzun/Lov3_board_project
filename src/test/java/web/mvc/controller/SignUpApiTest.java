@@ -49,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class SignUpApiTest {
 
-    private static final String DOMAIN = "@lov3-test.example";
+    private static final String DOMAIN = "@g.shingu.ac.kr";
     private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
     private static final Pattern CODE = Pattern.compile("(\\d{6})");
 
@@ -244,7 +244,9 @@ class SignUpApiTest {
 
     @Test
     void 이미_가입된_이메일은_가입_단계에서_거부하고_토큰은_사용되지_않는다() throws Exception {
+        // 보통은 코드 받기에서 409로 막힘. 코드를 받은 사이에 같은 메일로 가입된 경우도 가입 단계에서 다시 막음
         String email = newEmail();
+        String token = verifiedToken(email);
         Member existing = new Member();
         existing.setId("it" + random(8));
         existing.setPwd("x");
@@ -253,7 +255,6 @@ class SignUpApiTest {
         existing.setRole("ROLE_USER");
         memberRepository.save(existing);
 
-        String token = verifiedToken(email);
         signUp(validRequest(email, token))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("이미 가입된 이메일이에요. 로그인하거나 다른 이메일을 사용해 주세요."));

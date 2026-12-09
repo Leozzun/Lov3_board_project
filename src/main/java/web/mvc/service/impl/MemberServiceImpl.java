@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -169,7 +170,7 @@ public class MemberServiceImpl implements MemberService {
         } catch (DataIntegrityViolationException e) {
             throw new MemberException("이미 사용 중인 아이디·닉네임·이메일이 있어요. 다시 확인해 주세요.");
         }
-        // 학교 메일로 가입했으면 학교 인증까지 (가입 코드로 메일 주인임을 이미 확인함, U2)
+        // 가입 = 학교 인증 (학교 메일로만 가입, 가입 코드로 메일 주인임을 이미 확인함). 차단·중복이면 예외로 가입도 취소
         schoolVerificationService.verifyOnSignup(saved);
 
         LocalDateTime now = LocalDateTime.now(clock);
@@ -178,6 +179,17 @@ public class MemberServiceImpl implements MemberService {
         saveAgreement(saved, MemberAgreement.OVERSEAS_TRANSFER, overseasTransferVersion, now);
 
         return toResDto(saved);
+    }
+
+    // 코드를 보내기 전에 거절 (가입하기에서야 알려주지 않게). 발송 횟수 제한은 EmailVerificationService 그대로
+    @Override
+    public void sendSignupCode(String email, String requestIp) {
+        String normalized = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
+        if (memberRepository.existsByEmail(normalized)) {
+            throw new MemberException("이미 가입된 이메일이에요. 로그인해 주세요.", HttpStatus.CONFLICT);
+        }
+        schoolVerificationService.requireSignupSchoolEmail(normalized);
+        emailVerificationService.sendCode(normalized, requestIp);
     }
 
     @Override

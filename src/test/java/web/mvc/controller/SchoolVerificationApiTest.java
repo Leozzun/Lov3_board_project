@@ -89,7 +89,7 @@ class SchoolVerificationApiTest {
 
     @Test
     void 학교_메일로_코드를_받아_인증하면_학교가_저장되고_메일_원문은_남지_않는다() throws Exception {
-        Member me = testMembers.create("ROLE_USER");
+        Member me = testMembers.createUnverified();
         String bearer = testMembers.bearer(me);
         String email = shingu();
 
@@ -110,7 +110,7 @@ class SchoolVerificationApiTest {
 
     @Test
     void 지원_안_하는_학교_형식_오류_중복_메일은_거절() throws Exception {
-        String bearer = testMembers.bearer("ROLE_USER");
+        String bearer = testMembers.bearer(testMembers.createUnverified());
         sendCode(bearer, "u2t-a@gmail.com").andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.message").value("아직 지원하지 않는 학교예요 (gmail.com). 학교 메일이 맞는지 확인해 주세요."));
         sendCode(bearer, "u2t-a@x.g.shingu.ac.kr").andExpect(status().isUnprocessableEntity());   // 하위 도메인 (옵션 없음)
@@ -150,7 +150,7 @@ class SchoolVerificationApiTest {
 
     @Test
     void 가입_이메일이_학교_메일이면_한_번에_인증() throws Exception {
-        Member me = testMembers.create("ROLE_USER");
+        Member me = testMembers.createUnverified();
         String email = shingu();
         me.setEmail(email);
         memberRepository.save(me);
@@ -165,15 +165,18 @@ class SchoolVerificationApiTest {
                 .andExpect(jsonPath("$.signupEmailSchoolName").doesNotExist());      // 이미 그 메일로 인증함
 
         // 학교 메일이 아닌 가입 이메일은 거절
-        String other = testMembers.bearer("ROLE_USER");
+        Member nonSchool = testMembers.createUnverified();
+        nonSchool.setEmail("u2t-" + UUID.randomUUID().toString().substring(0, 8) + "@lov3-test.example");
+        memberRepository.save(nonSchool);
+        String other = testMembers.bearer(nonSchool);
         mockMvc.perform(post("/members/my/school/signup-email").header("Authorization", other)).andExpect(status().isBadRequest());
     }
 
     @Test
     void 글쓰기_수정은_학교_인증_후_관리자는_예외() throws Exception {
         Map<String, String> body = Map.of("title", "u2-test-글", "content", "내용");
-        json(post("/boards"), testMembers.bearer("ROLE_USER"), body).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("학교 인증을 하면 쓸 수 있어요. 마이페이지에서 학교 메일로 인증해 주세요."));
+        json(post("/boards"), testMembers.bearer(testMembers.createUnverified()), body).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("학교 인증을 먼저 해 주세요."));
 
         Member verified = testMembers.verifySchool(testMembers.create("ROLE_USER"), "신구대학교");
         String bearer = testMembers.bearer(verified);
@@ -186,8 +189,11 @@ class SchoolVerificationApiTest {
         json(put("/boards/" + boardId), bearer, Map.of("title", "u2-test-수정", "content", "c")).andExpect(status().isForbidden());
 
         json(post("/boards"), testMembers.bearer("ROLE_ADMIN"), body).andExpect(status().isCreated());
-        // 읽기는 학교 인증 없이도 (로그인만)
-        mockMvc.perform(get("/boards").header("Authorization", testMembers.bearer("ROLE_USER"))).andExpect(status().isOk());
+        // 학교 메일로만 가입 (2026-12-09): 인증 전 계정은 읽기도 막힘 (학교 인증·내 정보만)
+        String unverified = testMembers.bearer(testMembers.createUnverified());
+        mockMvc.perform(get("/boards").header("Authorization", unverified)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/members/my").header("Authorization", unverified)).andExpect(status().isOk());
+        mockMvc.perform(get("/members/my/school").header("Authorization", unverified)).andExpect(status().isOk());
     }
 
     @Test
@@ -205,7 +211,7 @@ class SchoolVerificationApiTest {
         assertThat(saved.getSchoolEmailHash()).isNull();
         assertThat(saved.getSchool()).isNull();
         clearInvocations(emailSender);
-        sendCode(testMembers.bearer("ROLE_USER"), email).andExpect(status().isBadRequest())
+        sendCode(testMembers.bearer(testMembers.createUnverified()), email).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("인증할 수 없는 학교 메일이에요."));
 
         String bearer = testMembers.bearer("ROLE_USER");

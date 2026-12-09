@@ -13,4 +13,5 @@ public class BoardReqDto {
     private String scope;          // SCHOOL(우리 학교) / ALL(전체, 기본)
     private String boardType;      // FREE(기본) / SECRET / INFO / MEETING_REVIEW. 전체는 FREE만
     private Boolean anonymous;     // 비밀 게시판은 항상 익명
+    private Long schoolId;         // 관리자가 우리 학교 게시판에 쓸 때 고른 학교 (회원은 무시하고 내 학교)
 }

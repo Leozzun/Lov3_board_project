@@ -11,6 +11,7 @@ import VerifiedBadge from '../profile/VerifiedBadge'
  * - 익명이면 "익명1·익명2"(같은 글 안에서 고정), 글쓴이가 익명으로 달면 "글쓴이"
  * - 지운·숨긴 댓글은 답글이 남아 있을 때만 "삭제된 댓글이에요" 자리
  * - 비밀 게시판은 항상 익명 (체크 없이 고정)
+ * - 신고로 숨긴 댓글은 관리자에게만 "신고로 숨김" 표시와 함께 옴 (답글·공감·신고 버튼 없음)
  * canWrite: 학교 인증(관리자 예외). 학교 게시판 권한은 서버가 다시 확인하고 안내 문구를 돌려줌
  */
 export default function CommentSection({ board, canWrite, showToast, onCount }) {
@@ -25,7 +26,7 @@ export default function CommentSection({ board, canWrite, showToast, onCount }) 
     getComments(board.boardId)
       .then(r => {
         setComments(r.data)
-        onCount?.(r.data.reduce((n, c) => n + (c.deleted ? 0 : 1) + c.replies.length, 0))
+        onCount?.(countOf(r.data))
       })
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -65,19 +66,13 @@ export default function CommentSection({ board, canWrite, showToast, onCount }) 
       onError={showToast} />
   )
 
-  const total = comments.reduce((n, c) => n + (c.deleted ? 0 : 1) + c.replies.length, 0)
+  const total = countOf(comments)
 
   return (
     <section aria-labelledby="comments-title" style={{ marginTop: '40px' }}>
       <h2 id="comments-title" style={{ fontSize: '16px', fontWeight: 800, marginBottom: '16px' }}>댓글 {total}</h2>
 
-      {canWrite ? (
-        <CommentForm secret={secret} onSubmit={submit} placeholder="댓글을 남겨 주세요" />
-      ) : (
-        <p style={{ fontSize: '13px', color: '#5a5a5a', background: '#f5f5f5', padding: '12px 14px', marginBottom: '16px' }}>
-          학교 메일로 인증하면 댓글을 쓸 수 있어요.
-        </p>
-      )}
+      {canWrite && <CommentForm secret={secret} onSubmit={submit} placeholder="댓글을 남겨 주세요" />}
 
       {loading ? (
         <div className="loading">불러오는 중</div>
@@ -112,6 +107,11 @@ export default function CommentSection({ board, canWrite, showToast, onCount }) 
   )
 }
 
+// 댓글 수: 보이는 댓글만 (자리만 남은 댓글·관리자에게만 오는 숨긴 댓글은 빼서 서버 commentCount와 같게)
+function countOf(list) {
+  return list.reduce((n, c) => n + (c.deleted || c.hidden ? 0 : 1) + c.replies.filter(r => !r.hidden).length, 0)
+}
+
 function CommentItem({ comment: c, isAdmin, canWrite, onReply, onDelete, onReport, onLike, onUnlike, onError }) {
   if (c.deleted) {
     return <p style={{ padding: '14px 0', fontSize: '14px', color: '#a0a0a0' }}>삭제된 댓글이에요.</p>
@@ -125,13 +125,14 @@ function CommentItem({ comment: c, isAdmin, canWrite, onReply, onDelete, onRepor
           {!c.anonymous && c.member?.verified && <VerifiedBadge size={13} schoolName={c.member.schoolName} />}
         </span>
         {c.mine && <span style={{ fontSize: '11px', color: '#a0a0a0' }}>(나)</span>}
+        {c.hidden && <span style={{ fontSize: '11px', fontWeight: 700, color: '#fff', background: '#c8102e', padding: '1px 6px' }}>신고로 숨김 (관리자만 보여요)</span>}
         <span style={{ fontSize: '11px', color: '#a0a0a0' }}>{shortDate(c.regDate)}</span>
       </div>
       <p style={{ fontSize: '14px', lineHeight: 1.7, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', marginBottom: '8px' }}>{c.content}</p>
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-        {canWrite && <button type="button" className="board-small-btn" onClick={onReply}>답글</button>}
-        <LikeButton liked={c.liked} count={c.likeCount} disabled={c.mine} onLike={onLike} onUnlike={onUnlike} onError={onError} />
-        {!c.mine && <button type="button" className="board-small-btn" onClick={onReport}>신고</button>}
+        {canWrite && !c.hidden && <button type="button" className="board-small-btn" onClick={onReply}>답글</button>}
+        {!c.hidden && <LikeButton liked={c.liked} count={c.likeCount} disabled={c.mine} onLike={onLike} onUnlike={onUnlike} onError={onError} />}
+        {!c.mine && !c.hidden && <button type="button" className="board-small-btn" onClick={onReport}>신고</button>}
         {(c.mine || isAdmin) && <button type="button" className="board-small-btn danger" onClick={onDelete}>삭제{!c.mine && ' (관리자)'}</button>}
       </div>
     </div>

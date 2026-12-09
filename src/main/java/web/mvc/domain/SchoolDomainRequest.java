@@ -8,6 +8,7 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 // 우리 학교 추가 요청 (지원 안 하는 메일 도메인, 회원당 도메인 1줄). 메일 원문은 저장하지 않음
+// 가입 화면에서 한 요청은 회원이 없음(member_no NULL, V33), 처리 전인 같은 도메인은 1줄만
 @Entity
 @Table(name = "school_domain_request")
 @Getter @Setter @NoArgsConstructor
@@ -26,7 +27,7 @@ public class SchoolDomainRequest {
     @Column(name = "domain", nullable = false, length = 100)
     private String domain;
 
-    @Column(name = "member_no", nullable = false)
+    @Column(name = "member_no")
     private Long memberNo;
 
     @Column(name = "status", nullable = false, length = 20)

@@ -1076,21 +1076,23 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 - `curl -s "localhost:8087/schools/lookup?domain=g.shingu.ac.kr"` → `{"schoolName":"신구대학교"}`, 같은 IP로 1분에 31번째부터 `429`
 - 운영 확인 (2026-12-09): 학교 메일로 가입하면 온보딩 학교 단계 없이 바로 학교 인증, 가입 화면 학교 메일/일반 메일 안내 정상, lookup 정상
 
-## 25. U3 배포 (게시판 개편, V28~V32) — Secret 추가 없음
+## 25. U3 배포 (게시판 개편 + 학교 메일로만 가입, V28~V33) — Secret 추가 없음
 
-게시판 종류·학교(우리 학교 / 전체), 익명 글, 삭제 30일 보관, 댓글·답글·익명 번호, 공감·인기글·조회수 하루 1번, 신고·자동 숨김·관리자 게시판 신고 탭을 운영에 반영한다. EC2에서 root로, **한 줄씩**.
+게시판 종류·학교(우리 학교 / 전체), 익명 글, 삭제 30일 보관, 댓글·답글·익명 번호, 공감·인기글·조회수 하루 1번, 신고·자동 숨김·관리자 게시판 신고 탭, **학교 메일로만 가입**(학교 인증 전 계정은 학교 인증 화면만)을 운영에 반영한다. EC2에서 root로, **한 줄씩**.
 
 ### 25-0. 전체 순서
 | 순서 | 할 일 | 어디서 |
 |---|---|---|
 | 1 | 배포 전 백업 + 행 수 (25-1) | EC2 |
 | 2 | main 머지 → GitHub Actions 배포 | 사용자 요청 시 |
-| 3 | 배포 확인: V28~V32, 표·컬럼, 기존 글, API (25-2) | EC2 |
+| 3 | 배포 확인: V28~V33, 표·컬럼, 기존 글, API (25-2) | EC2 |
 | 4 | 사이트 확인 (25-3) | 브라우저 |
 | 5 | 다음 날 04:30 정리 작업 로그 (25-4) | EC2 |
 - 바뀌는 것: `board`에 컬럼 추가(`board_type`·`school_id`·`anonymous`·`status`·`delete_date`·`comment_count`·`like_count`), **`board.place_id` 삭제**(U1에서 연결을 끊은 값, 되돌리려면 25-5 덤프). 새 표 7개: `board_comment`, `board_anonymous`, `board_like`, `board_comment_like`, `board_view`, `report`, `anonymous_reveal_log`
 - **기존 글은 모두 "전체 게시판 자유"로**(실명, `ACTIVE`). 지운 글은 30일 보관 뒤 04:30에 완전 삭제
-- 설정값(`application.properties`): 인기글 `board.popular.*`(공감×3·댓글×2·조회×0.1, 7일, 3개), 자동 숨김 `board.report.hide-threshold=3`
+- `school_domain_request.member_no`를 NULL 허용으로(V33, 가입 화면의 "우리 학교 추가 요청"은 회원이 없음)
+- **가입은 등록된 학교 메일로만**, 가입 = 학교 인증. **학교 인증 전 일반 회원은 로그인하면 학교 인증 화면만** 보이고 서버도 다른 API를 403으로 막음 (관리자는 예외). 25-1에서 그런 계정 수(`unverified_users`)를 미리 확인
+- 설정값(`application.properties`): 인기글 `board.popular.*`(공감×3·댓글×2·조회×0.1, 7일, 3개), 자동 숨김 `board.report.hide-threshold=3`, 가입 전 추가 요청 `school.request.ip-daily-limit`(기본 5, 코드 기본값)
 
 ### 25-1. 배포 전 백업
 ```
@@ -1100,9 +1102,10 @@ BK=~/backup/$(date +%Y%m%d-%H%M)-pre-u3 && mkdir -p $BK && echo $BK
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa' | gzip > $BK/jpa-full-pre-u3.sql.gz
 ```
 ```
-docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM member) members, (SELECT COUNT(*) FROM board) boards, (SELECT COUNT(*) FROM board WHERE place_id IS NOT NULL) boards_with_place, (SELECT MAX(version) FROM flyway_schema_history WHERE success = 1) version;"' | tee $BK/counts.txt
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM member) members, (SELECT COUNT(*) FROM board) boards, (SELECT COUNT(*) FROM board WHERE place_id IS NOT NULL) boards_with_place, (SELECT COUNT(*) FROM member WHERE role = \"ROLE_USER\" AND status = \"ACTIVE\" AND school_id IS NULL) unverified_users, (SELECT COUNT(*) FROM school_domain_request) school_requests, (SELECT MAX(version) FROM flyway_schema_history WHERE success = 1) version;"' | tee $BK/counts.txt
 ```
 → `version`이 `27`이어야 함 (아니면 멈추고 확인)
+→ `unverified_users`: 배포 뒤 로그인하면 학교 인증 화면만 보게 될 계정 수 (그 사람들은 학교 메일로 인증하면 그대로 씀)
 ```
 gunzip -t $BK/jpa-full-pre-u3.sql.gz && ls -lh $BK
 ```
@@ -1112,11 +1115,11 @@ gunzip -t $BK/jpa-full-pre-u3.sql.gz && ls -lh $BK
 ```
 docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 ```
-→ `"28 - board type school"`, `"29 - board comment"`, `"30 - board comment parent cascade"`, `"31 - board like view"`, `"32 - report"` 다섯 줄 + `Started ...`
+→ `"28 - board type school"`, `"29 - board comment"`, `"30 - board comment parent cascade"`, `"31 - board like view"`, `"32 - report"`, `"33 - school request without member"` 여섯 줄 + `Started ...`
 ```
-docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; SHOW COLUMNS FROM board LIKE \"place_id\"; SELECT board_type, school_id IS NULL global_board, anonymous, status, COUNT(*) FROM board GROUP BY 1,2,3,4; SELECT COUNT(*) new_tables FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (\"board_comment\",\"board_anonymous\",\"board_like\",\"board_comment_like\",\"board_view\",\"report\",\"anonymous_reveal_log\");"'
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; SHOW COLUMNS FROM board LIKE \"place_id\"; SELECT board_type, school_id IS NULL global_board, anonymous, status, COUNT(*) FROM board GROUP BY 1,2,3,4; SELECT COUNT(*) new_tables FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (\"board_comment\",\"board_anonymous\",\"board_like\",\"board_comment_like\",\"board_view\",\"report\",\"anonymous_reveal_log\"); SELECT is_nullable FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = \"school_domain_request\" AND column_name = \"member_no\";"'
 ```
-→ `32 1`, `place_id` 결과 비어 있음, 기존 글은 `FREE 1 0 ACTIVE <boards 수>` 한 줄(25-1 `boards`와 같은 수), `new_tables` 7
+→ `33 1`, `place_id` 결과 비어 있음, 기존 글은 `FREE 1 0 ACTIVE <boards 수>` 한 줄(25-1 `boards`와 같은 수), `new_tables` 7, `is_nullable` `YES`
 
 API (관리자 토큰은 19-1과 같은 방법, bash):
 ```
@@ -1136,8 +1139,19 @@ curl -s -o /dev/null -w "%{http_code}\n" "localhost:8087/boards"
 ```
 → `401` (비로그인은 게시판을 볼 수 없음)
 
+학교 메일로만 가입 (코드는 보내지 않고 거절만 확인, 발송 횟수에 안 셈):
+```
+curl -s -X POST -H "Content-Type: application/json" -d '{"email":"u3-deploy-check@gmail.com"}' localhost:8087/members/email-verifications
+```
+→ 응답에 `"error":"UNPROCESSABLE_ENTITY"`, `"message":"등록된 학교 메일로만 가입할 수 있어요."`
+```
+curl -s "localhost:8087/schools/lookup?domain=g.shignu.ac.kr"
+```
+→ `{"schoolName":null}` (오타 도메인)
+
 ### 25-3. 사이트 확인 (브라우저, 배포 전에 열어 둔 화면은 새로고침, 휴대폰 화면 기준)
-1. 학교 인증 계정 A로 게시판 → "우리 학교" 탭이 기본, 종류 칩(자유·비밀·정보·과팅 후기). "전체" 탭에 기존 글이 그대로
+0. 로그아웃 → 가입 화면 이메일 칸: 안내 문구, `학번@g.shingu.ac.kr` → 초록 "신구대학교 메일이에요", `g.shignu.ac.kr` → 빨강 안내. gmail로 코드 받기 → "등록된 학교 메일로만 가입할 수 있어요." + "우리 학교 추가 요청" 버튼. 이미 가입한 학교 메일로 코드 받기 → "이미 가입된 이메일이에요. 로그인해 주세요." (실제 가입은 하지 않아도 됨)
+1. 학교 인증 계정 A로 게시판 → "우리 학교" 탭이 기본, 종류 칩(자유·비밀·정보·과팅 후기). "전체" 탭에 기존 글이 그대로. 2쪽에서 글을 열고 "목록으로"(위·글 아래) → 같은 탭·종류·2쪽으로
 2. 우리 학교 비밀 게시판에 글쓰기 → 익명 체크가 켜진 채 잠김 → 목록·상세에 "익명", 작성자 사진·이름 없음, 수정·삭제 버튼은 보임
 3. 전체 게시판에 실명 글 → 목록에 "닉네임 · ○○대학교"
 4. 같은 학교 계정 B로 2번 글에 익명 댓글 → "익명1", A가 익명으로 답글 → "글쓴이"(빨간 글씨), B 댓글에 답글 달기·지우기 → "삭제된 댓글이에요" 자리
@@ -1147,7 +1161,8 @@ curl -s -o /dev/null -w "%{http_code}\n" "localhost:8087/boards"
 8. B로 A 글 신고(사유 고르기) → "신고했어요", 다시 신고 → "이미 신고했어요"
 9. 관리자 → "게시판 신고" 탭(빨간 숫자 1) → 카드에 신고 1(인증 1)·사유 → "문제 없음"으로 처리하면 "처리 완료"로 이동
 10. 익명 글 신고가 있으면 "작성자 확인" → 사유 입력 → 작성자 표시 → "작성자 확인 기록"에 남음
-11. 학교 인증 전 계정: "우리 학교" 탭은 인증 안내, 전체 게시판은 읽기만(글쓰기·댓글 대신 안내)
+11. 학교 인증 전 계정(있으면, 25-1 `unverified_users`): 로그인 → 학교 인증 화면만, 주소창으로 `/boards` 가도 같은 화면, 로그아웃 가능
+12. 관리자: 우리 학교 탭에서 학교 골라 글쓰기, 신고로 숨긴 글이 목록에 "신고로 숨김"으로 보이는지
 
 ### 25-4. 다음 날 04:30 정리 작업
 ```
@@ -1156,7 +1171,7 @@ docker logs backend --since 24h 2>&1 | grep "삭제 게시글 완전 삭제"
 → `삭제 게시글 완전 삭제 0건, 삭제 댓글 정리 0건, 지난 조회 기록 삭제 N건, 지워진 글·댓글의 신고 정리 0건` 한 줄 (첫 30일 동안 완전 삭제는 0건)
 
 ### 25-5. 되돌리기 (U3 배포가 잘못됐을 때)
-V28~V32가 적용된 DB에서는 옛 코드가 Flyway 검증에서 실패하므로 **DB를 먼저 덤프로 되돌리고** 코드를 되돌린다. 배포 뒤에 쓴 글·댓글·공감·신고는 사라짐.
+V28~V33이 적용된 DB에서는 옛 코드가 Flyway 검증에서 실패하므로 **DB를 먼저 덤프로 되돌리고** 코드를 되돌린다. 배포 뒤에 쓴 글·댓글·공감·신고, **배포 뒤 가입한 회원**, 가입 화면의 추가 요청은 사라짐. (`school_domain_request`는 덤프에 있으므로 복원하면 `member_no` NOT NULL로 돌아옴)
 ```
 docker stop backend
 ```

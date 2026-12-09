@@ -20,6 +20,7 @@ public class CommentResDto {
     private final MemberPublicResDto member; // 실명일 때만
     private final boolean mine;
     private final boolean deleted;           // "삭제된 댓글이에요" 자리
+    private final boolean hidden;            // 신고로 숨긴 댓글 (관리자에게만 내용과 함께 옴)
     private final int likeCount;
     private final boolean liked;             // 보는 사람이 공감했는지
     private final LocalDateTime regDate;
@@ -29,6 +30,7 @@ public class CommentResDto {
         this.commentId = c.getBoardCommentId();
         this.parentCommentId = c.getParentBoardCommentId();
         this.deleted = deleted;
+        this.hidden = !deleted && BoardComment.STATUS_HIDDEN.equals(c.getStatus());
         this.content = deleted ? null : c.getContent();
         this.anonymous = !deleted && c.isAnonymous();
         this.writerLabel = deleted || !c.isAnonymous() ? null : writerLabel;

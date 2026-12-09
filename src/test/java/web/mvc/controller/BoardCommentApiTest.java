@@ -118,7 +118,7 @@ class BoardCommentApiTest {
         comment(snu, schoolBoard, "x", null, null).andExpect(status().isForbidden());
 
         long allBoard = board(writer, "ALL", "FREE");
-        comment(testMembers.create("ROLE_USER"), allBoard, "x", null, null).andExpect(status().isForbidden());   // 학교 인증 전
+        comment(testMembers.createUnverified(), allBoard, "x", null, null).andExpect(status().isForbidden());   // 학교 인증 전
         comment(snu, allBoard, "카톡 abc123 주세요", null, null).andExpect(status().isBadRequest());
         comment(snu, allBoard, " ", null, null).andExpect(status().isBadRequest());
         comment(snu, allBoard, "가".repeat(1001), null, null).andExpect(status().isBadRequest());

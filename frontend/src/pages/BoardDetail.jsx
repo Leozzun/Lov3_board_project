@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { getBoard, updateBoard, deleteBoard, likeBoard, unlikeBoard } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import { boardLabel, writerName, errorMessage } from '../utils/board'
@@ -14,6 +14,7 @@ import CommentSection from '../components/board/CommentSection'
  * - 익명 글은 작성자 정보 없이 "익명" (수정·삭제 버튼은 mine으로)
  * - 공감(내 글은 불가), 신고(내 글 말고), 댓글·답글
  * - 다른 학교 글(403)·없는 글(404)은 안내만
+ * - "목록으로"(위·글 아래): 목록에서 왔으면 보던 탭·종류·쪽 그대로 (Link state.from), 아니면 그 글의 게시판 첫 쪽
  */
 export default function BoardDetail() {
   const { boardId } = useParams()
@@ -26,6 +27,8 @@ export default function BoardDetail() {
   const [toast, setToast] = useState('')
   const { member, isAdmin } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const from = location.state?.from
 
   useEffect(() => {
     setLoading(true)
@@ -37,7 +40,8 @@ export default function BoardDetail() {
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
-  const listPath = board ? `/boards?scope=${board.scope}${board.scope === 'SCHOOL' && board.boardType !== 'FREE' ? `&type=${board.boardType}` : ''}` : '/boards'
+  const boardPath = board ? `/boards?scope=${board.scope}${board.scope === 'SCHOOL' && board.boardType !== 'FREE' ? `&type=${board.boardType}` : ''}` : '/boards'
+  const listPath = typeof from === 'string' && from.startsWith('/boards') ? from : boardPath
 
   const handleDelete = async () => {
     if (!window.confirm('게시글을 삭제할까요?')) return
@@ -56,7 +60,7 @@ export default function BoardDetail() {
     <div className="page">
       <div className="container" style={{ padding: '64px 20px', maxWidth: '800px' }}>
         <p style={{ fontSize: '16px', fontWeight: 700, marginBottom: '16px' }}>{error}</p>
-        <Link to="/boards" className="btn btn-outline-dark" style={{ fontSize: '12px' }}>게시판으로</Link>
+        <Link to={typeof from === 'string' && from.startsWith('/boards') ? from : '/boards'} className="btn btn-dark" style={{ fontSize: '12px' }}>목록으로</Link>
       </div>
     </div>
   )
@@ -68,8 +72,9 @@ export default function BoardDetail() {
   return (
     <div className="page" style={{ background: '#fff' }}>
       <div className="container" style={{ maxWidth: '800px', padding: '24px 20px 64px' }}>
-        <nav aria-label="위치" style={{ fontSize: '12px', color: '#a0a0a0', marginBottom: '20px' }}>
-          <Link to={listPath} style={{ color: '#5a5a5a' }}>‹ {board.scope === 'SCHOOL' && board.schoolName ? `${board.schoolName} · ` : ''}{boardLabel(board.scope, board.boardType)}</Link>
+        <nav aria-label="위치" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}>
+          <Link to={listPath} className="btn btn-dark" style={{ fontSize: '12px', padding: '10px 18px' }}>목록으로</Link>
+          <span style={{ fontSize: '12px', color: '#5a5a5a' }}>{board.scope === 'SCHOOL' && board.schoolName ? `${board.schoolName} · ` : ''}{boardLabel(board.scope, board.boardType)}</span>
         </nav>
 
         {board.hidden && (
@@ -117,6 +122,10 @@ export default function BoardDetail() {
           {(board.mine || isAdmin) && (
             <button type="button" className="board-small-btn danger" onClick={handleDelete}>삭제{!board.mine && ' (관리자)'}</button>
           )}
+        </div>
+
+        <div style={{ marginTop: '16px' }}>
+          <Link to={listPath} className="btn btn-dark" style={{ fontSize: '12px', padding: '12px 18px', display: 'block', textAlign: 'center' }}>목록으로</Link>
         </div>
 
         <CommentSection board={board} canWrite={canComment} showToast={showToast}

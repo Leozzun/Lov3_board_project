@@ -135,8 +135,8 @@ class ReportApiTest {
         report(a, "BOARD", boardId, "CONTACT", null).andExpect(status().isConflict());                     // 같은 사람은 1번
         report(student("서울대학교"), "BOARD", boardId, "ETC", null).andExpect(status().isBadRequest());     // 기타는 내용 필수
         report(student("서울대학교"), "BOARD", boardId, "WHATEVER", null).andExpect(status().isBadRequest());
-        report(track(testMembers.create("ROLE_USER")), "BOARD", boardId, "ABUSE", null).andExpect(status().isCreated());  // 인증 전: 기록만
-        report(track(testMembers.create("ROLE_USER")), "BOARD", boardId, "ABUSE", null).andExpect(status().isCreated());
+        report(track(testMembers.createUnverified()), "BOARD", boardId, "ABUSE", null).andExpect(status().isForbidden());  // 인증 전 계정은 신고도 못 함
+        report(admin(), "BOARD", boardId, "ABUSE", null).andExpect(status().isCreated());                         // 학교 인증 없는 관리자: 기록만
         report(student("서울대학교"), "BOARD", boardId, "ETC", "광고 글이에요").andExpect(status().isCreated());
         assertThat(boardStatus(boardId)).isEqualTo("ACTIVE");                                                    // 인증 회원 2명
 
@@ -153,7 +153,7 @@ class ReportApiTest {
         Member admin = admin();
         JsonNode row = row(adminList(admin, "PENDING"), "BOARD", boardId);
         assertThat(row).isNotNull();
-        assertThat(row.get("reportCount").asInt()).isEqualTo(5);
+        assertThat(row.get("reportCount").asInt()).isEqualTo(4);
         assertThat(row.get("countedCount").asInt()).isEqualTo(3);
         assertThat(row.get("targetStatus").asText()).isEqualTo("HIDDEN");
         assertThat(row.get("writerNo").asLong()).isEqualTo(writer.getMemberNo());

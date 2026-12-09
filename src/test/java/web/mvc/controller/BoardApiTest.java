@@ -88,10 +88,10 @@ class BoardApiTest {
         // 전체 게시판 목록에는 안 나옴
         mockMvc.perform(get("/boards").header("Authorization", testMembers.bearer(shingu)))
                 .andExpect(jsonPath("$.content[*].title", not(hasItem("u3-학교글"))));
-        // 학교 인증 전: 우리 학교 게시판 403, 전체는 읽기
-        String unverified = testMembers.bearer("ROLE_USER");
+        // 학교 인증 전 계정(학교 메일로만 가입하기 전): 게시판 전부 403
+        String unverified = testMembers.bearer(testMembers.createUnverified());
         mockMvc.perform(get("/boards").param("scope", "SCHOOL").header("Authorization", unverified)).andExpect(status().isForbidden());
-        mockMvc.perform(get("/boards").header("Authorization", unverified)).andExpect(status().isOk());
+        mockMvc.perform(get("/boards").header("Authorization", unverified)).andExpect(status().isForbidden());
         // 관리자는 schoolId로
         Long shinguId = schoolRepository.findBySchoolName("신구대학교").orElseThrow().getSchoolId();
         String admin = testMembers.bearer("ROLE_ADMIN");
@@ -101,11 +101,41 @@ class BoardApiTest {
     }
 
     @Test
+    void 관리자는_학교_인증_없이_고른_학교_게시판에_쓰고_숨긴_글과_댓글도_본다() throws Exception {
+        Member admin = testMembers.create("ROLE_ADMIN");
+        long shinguId = schoolRepository.findBySchoolName("신구대학교").orElseThrow().getSchoolId();
+        Map<String, Object> b = body("u3-관리자글", "SCHOOL", "INFO", null);
+        b.put("schoolId", shinguId);
+        long boardId = id(write(admin, b).andExpect(status().isCreated()).andExpect(jsonPath("$.schoolName").value("신구대학교")));
+        mockMvc.perform(put("/boards/" + boardId).header("Authorization", testMembers.bearer(admin)).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body("u3-관리자글-수정", null, null, null)))).andExpect(status().isOk());
+        // 그 학교 회원에게 보임
+        mockMvc.perform(get("/boards/" + boardId).header("Authorization", testMembers.bearer(student("신구대학교")))).andExpect(status().isOk());
+
+        // 신고로 숨긴 글·댓글: 회원에게는 안 보이고 관리자에게는 hidden 표시와 함께 보임
+        long hiddenId = id(write(student("신구대학교"), body("u3-숨김글", "SCHOOL", "FREE", null)).andExpect(status().isCreated()));
+        mockMvc.perform(post("/boards/" + boardId + "/comments").header("Authorization", testMembers.bearer(student("신구대학교")))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"숨길 댓글\"}")).andExpect(status().isCreated());
+        jdbcTemplate.update("UPDATE board SET status = 'HIDDEN' WHERE board_id = ?", hiddenId);
+        jdbcTemplate.update("UPDATE board_comment SET status = 'HIDDEN' WHERE board_id = ?", boardId);
+        String adminBearer = testMembers.bearer(admin);
+        mockMvc.perform(get("/boards").param("scope", "SCHOOL").param("schoolId", String.valueOf(shinguId)).header("Authorization", adminBearer))
+                .andExpect(jsonPath("$.content[?(@.boardId == " + hiddenId + ")].hidden", hasItem(true)));
+        mockMvc.perform(get("/boards").param("scope", "SCHOOL").header("Authorization", testMembers.bearer(student("신구대학교"))))
+                .andExpect(jsonPath("$.content[*].title", not(hasItem("u3-숨김글"))));
+        mockMvc.perform(get("/boards/" + boardId + "/comments").header("Authorization", adminBearer))
+                .andExpect(jsonPath("$[0].hidden").value(true)).andExpect(jsonPath("$[0].content").value("숨길 댓글"));
+        mockMvc.perform(get("/boards/" + boardId + "/comments").header("Authorization", testMembers.bearer(student("신구대학교"))))
+                .andExpect(jsonPath("$.length()").value(0));
+        jdbcTemplate.update("DELETE FROM board_comment WHERE board_id = ?", boardId);
+    }
+
+    @Test
     void 게시판_종류_규칙과_익명() throws Exception {
         Member me = student("신구대학교");
         write(me, body("u3-x", "ALL", "INFO", null)).andExpect(status().isBadRequest());          // 전체는 자유만
         write(me, body("u3-x", "SCHOOL", "NOTICE", null)).andExpect(status().isBadRequest());
-        write(testMembers.create("ROLE_ADMIN"), body("u3-x", "SCHOOL", "FREE", null)).andExpect(status().isForbidden());   // 관리자는 학교 없음
+        write(testMembers.create("ROLE_ADMIN"), body("u3-x", "SCHOOL", "FREE", null)).andExpect(status().isBadRequest());  // 관리자는 학교를 골라야 함
 
         // 비밀은 항상 익명, 작성자 정보 없음, 본인에게만 mine=true
         long secret = id(write(me, body("u3-비밀", "SCHOOL", "SECRET", false)).andExpect(status().isCreated())

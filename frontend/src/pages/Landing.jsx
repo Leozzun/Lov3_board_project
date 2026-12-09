@@ -130,13 +130,13 @@ export default function Landing() {
           <div style={{ color: '#0a0a0a' }}><Icon name="mail" /></div>
           <div>
             <p className="section-label">School Email</p>
-            <h2 className="section-title" style={{ marginBottom: '16px' }}>학교 메일로 인증해요</h2>
+            <h2 className="section-title" style={{ marginBottom: '16px' }}>학교 메일로 가입해요</h2>
             <p style={{ fontSize: '15px', color: '#5a5a5a', lineHeight: 1.8, marginBottom: '16px' }}>
-              가입은 아무 이메일로나 하고, 학교 메일(예: <code style={{ background: '#f5f5f5', padding: '1px 6px' }}>학번@학교메일.ac.kr</code>)로 받은 인증 코드를 넣으면 우리 학교 회원이 돼요.
+              학교 메일(예: <code style={{ background: '#f5f5f5', padding: '1px 6px' }}>학번@학교메일.ac.kr</code>)로 받은 인증 코드를 넣으면 가입과 함께 우리 학교 회원이 돼요.
             </p>
             <ul style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.9, paddingLeft: '18px' }}>
-              <li>인증 전에도 시간표·학점 계산기는 쓸 수 있고, 전체 게시판은 읽을 수 있어요</li>
-              <li>인증하면 글쓰기, 우리 학교 게시판, 과팅·학팅 참여가 열려요</li>
+              <li>등록된 학교 메일로만 가입할 수 있어요. 우리 학교가 없으면 가입 화면에서 추가를 요청해 주세요</li>
+              <li>가입하면 바로 시간표·우리 학교 게시판·전체 게시판을 쓸 수 있어요</li>
               <li>과팅·학팅은 만 19세 이상, 연락처는 매칭이 확정된 상대에게만 공개돼요</li>
             </ul>
           </div>

@@ -100,8 +100,8 @@ class AdminSchoolApiTest {
         mockMvc.perform(post("/admin/schools/" + id + "/domains").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
                 .content(body(Map.of("domain", "no_dot")))).andExpect(status().isBadRequest());
 
-        // 하위 도메인 포함이라 mail.u2test.ac.kr로 코드 받기 가능
-        String user = testMembers.bearer("ROLE_USER");
+        // 하위 도메인 포함이라 mail.u2test.ac.kr로 코드 받기 가능 (학교 인증 전 계정)
+        String user = testMembers.bearer(testMembers.createUnverified());
         mockMvc.perform(post("/members/my/school/code").header("Authorization", user).contentType(MediaType.APPLICATION_JSON)
                 .content(body(Map.of("schoolEmail", "u2a-1@mail.u2test.ac.kr")))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.schoolName").value(NAME));

@@ -23,7 +23,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TestMembers {
 
-    public static final String EMAIL_DOMAIN = "@lov3-test.example";
+    public static final String EMAIL_DOMAIN = "@g.shingu.ac.kr";
 
     private final MemberRepository memberRepository;
     private final MemberAgreementRepository memberAgreementRepository;
@@ -36,12 +36,24 @@ public class TestMembers {
         return UUID.randomUUID().toString().replace("-", "").substring(0, length);
     }
 
-    // 생년월일이 있는 일반 상태(ACTIVE) 회원
+    public static final String DEFAULT_SCHOOL = "신구대학교";
+
+    // 생년월일이 있는 일반 상태(ACTIVE) 회원. 일반 회원은 학교 인증까지 (학교 메일로만 가입, 2026-12-09)
     public Member create(String role) {
         return create(role, LocalDate.of(2000, 1, 1), "x");
     }
 
     public Member create(String role, LocalDate birthDate, String encodedPwd) {
+        Member member = createUnverified(role, birthDate, encodedPwd);
+        return "ROLE_USER".equals(role) ? verifySchool(member, DEFAULT_SCHOOL) : member;
+    }
+
+    // 학교 인증 전 회원 (학교 메일로만 가입하기 전에 만든 계정)
+    public Member createUnverified() {
+        return createUnverified("ROLE_USER", LocalDate.of(2000, 1, 1), "x");
+    }
+
+    public Member createUnverified(String role, LocalDate birthDate, String encodedPwd) {
         Member member = new Member();
         member.setId("it" + random(8));
         member.setPwd(encodedPwd);

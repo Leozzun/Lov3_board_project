@@ -10,8 +10,8 @@ const PAGE_SIZE = 20
 /**
  * 게시판 목록 (U3-5, 모바일 먼저)
  * - 우리 학교(자유·비밀·정보·과팅 후기, 같은 학교 인증 회원만) / 전체(자유) 탭. 탭·종류·쪽은 주소(?scope&type&page)에 남겨서 뒤로 가기에도 그대로
- * - 관리자는 우리 학교 탭에서 학교를 골라서 봄 (?schoolId)
- * - 학교 인증 전: 전체 게시판 읽기만, 우리 학교 탭은 인증 안내
+ * - 관리자는 우리 학교 탭에서 학교를 골라서 봄 (?schoolId), 학교 인증 없이 쓰기·숨긴 글 보기
+ * - 학교 메일로만 가입해서 회원은 모두 학교 인증 (인증 전 계정은 App.jsx의 SchoolGate)
  * - 위쪽에 인기글(최근 7일 3개), 글쓰기는 익명 체크(비밀 게시판은 항상 익명)
  */
 export default function Boards() {
@@ -34,10 +34,9 @@ export default function Boards() {
   const [toast, setToast] = useState('')
   const [schools, setSchools] = useState([])
 
-  const blockedSchool = scope === 'SCHOOL' && !isAdmin && !verified    // 학교 인증 전
   const needsSchoolPick = scope === 'SCHOOL' && isAdmin && schoolId === null
-  // 글쓰기: 학교 인증 후 (전체 게시판은 관리자도), 우리 학교 게시판은 그 학교 회원만
-  const canWrite = scope === 'ALL' ? (isAdmin || verified) : verified
+  // 글쓰기: 학교 인증 회원 (우리 학교 게시판은 내 학교), 관리자는 고른 학교 게시판에도
+  const canWrite = isAdmin || verified
   const listParams = { scope, boardType: type, ...(schoolId ? { schoolId } : {}) }
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
@@ -50,7 +49,7 @@ export default function Boards() {
   }
 
   const load = async () => {
-    if (blockedSchool || needsSchoolPick) { setBoards([]); setLoading(false); return }
+    if (needsSchoolPick) { setBoards([]); setLoading(false); return }
     setLoading(true)
     setError('')
     try {
@@ -112,7 +111,7 @@ export default function Boards() {
           </div>
         )}
 
-        {scope === 'SCHOOL' && !blockedSchool && (
+        {scope === 'SCHOOL' && (
           <div className="board-type-chips" role="group" aria-label="게시판 종류" style={{ marginBottom: '16px' }}>
             {types.map(t => (
               <button key={t.key} type="button" aria-pressed={type === t.key} onClick={() => update({ type: t.key })}>{t.label}</button>
@@ -120,13 +119,7 @@ export default function Boards() {
           </div>
         )}
 
-        {blockedSchool ? (
-          <div style={{ padding: '24px 20px', background: '#f5f5f5' }}>
-            <p style={{ fontSize: '15px', fontWeight: 700, marginBottom: '8px' }}>우리 학교 게시판은 학교 인증 회원만 볼 수 있어요.</p>
-            <p style={{ fontSize: '13px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '16px' }}>학교 메일로 인증하면 자유·비밀·정보·과팅 후기 게시판이 열려요. 지금은 전체 게시판을 읽을 수 있어요.</p>
-            <Link to="/mypage" className="btn btn-dark" style={{ fontSize: '12px', padding: '10px 18px' }}>학교 인증하기</Link>
-          </div>
-        ) : needsSchoolPick ? (
+        {needsSchoolPick ? (
           <p style={{ fontSize: '14px', color: '#a0a0a0', padding: '24px 0' }}>볼 학교를 골라 주세요.</p>
         ) : (
           <>
@@ -145,11 +138,6 @@ export default function Boards() {
                 </button>
               )}
             </div>
-            {!canWrite && member && !isAdmin && (
-              <p style={{ fontSize: '13px', color: '#5a5a5a', margin: '8px 0 0' }}>
-                학교 메일로 인증하면 글을 쓸 수 있어요. <Link to="/mypage" style={{ textDecoration: 'underline' }}>학교 인증하기</Link>
-              </p>
-            )}
             {searched && (
               <p style={{ fontSize: '13px', color: '#5a5a5a', margin: '8px 0' }}>
                 '{searched}' 검색 결과 <button type="button" className="board-small-btn" onClick={() => { setSearched(''); setKeyword('') }}>검색 지우기</button>
@@ -157,7 +145,7 @@ export default function Boards() {
             )}
 
             {showForm && (
-              <BoardForm scope={scope} boardType={type}
+              <BoardForm scope={scope} boardType={type} schoolId={schoolId}
                 onCancel={() => setShowForm(false)}
                 onSaved={() => { setShowForm(false); showToast('등록했어요'); if (page === 0 && !searched) load(); else { setSearched(''); update({}) } }} />
             )}
@@ -172,8 +160,11 @@ export default function Boards() {
               <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
                 {boards.map(b => (
                   <li key={b.boardId} style={{ borderBottom: '1px solid #e8e8e8' }}>
-                    <Link to={`/boards/${b.boardId}`} className="board-card">
-                      <p className="board-card-title">{b.title}</p>
+                    <Link to={`/boards/${b.boardId}`} state={{ from: `/boards?${searchParams}` }} className="board-card">
+                      <p className="board-card-title">
+                        {b.hidden && <span style={{ fontSize: '11px', fontWeight: 700, color: '#fff', background: '#c8102e', padding: '1px 6px', marginRight: '6px', verticalAlign: '2px' }}>신고로 숨김</span>}
+                        {b.title}
+                      </p>
                       <p className="board-card-preview">{b.content}</p>
                       <div className="board-meta">
                         <span style={{ color: '#5a5a5a', fontWeight: 600 }}>
@@ -206,8 +197,8 @@ export default function Boards() {
   )
 }
 
-// 글쓰기: 지금 보고 있는 게시판(범위·종류)에 씀. 비밀 게시판은 항상 익명
-function BoardForm({ scope, boardType, onCancel, onSaved }) {
+// 글쓰기: 지금 보고 있는 게시판(범위·종류)에 씀. 비밀 게시판은 항상 익명. schoolId: 관리자가 고른 학교
+function BoardForm({ scope, boardType, schoolId, onCancel, onSaved }) {
   const secret = boardType === 'SECRET'
   const [form, setForm] = useState({ title: '', content: '', anonymous: false })
   const [error, setError] = useState('')
@@ -218,7 +209,7 @@ function BoardForm({ scope, boardType, onCancel, onSaved }) {
     setSaving(true)
     setError('')
     try {
-      await addBoard({ ...form, anonymous: secret || form.anonymous, scope, boardType })
+      await addBoard({ ...form, anonymous: secret || form.anonymous, scope, boardType, ...(schoolId ? { schoolId } : {}) })
       onSaved()
     } catch (err) {
       setError(errorMessage(err, '등록하지 못했어요.'))     // 예: 연락처가 들어간 글

@@ -13,6 +13,8 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+const SCHOOL_REQUIRED_MESSAGE = '학교 인증을 먼저 해 주세요.'
+
 // 응답 인터셉터: 401 시 로그아웃 처리
 // - 로그인 요청 자체의 401(아이디·비밀번호 틀림, 정지 계정)은 로그인 화면이 직접 안내하므로 이동하지 않음
 // - 그 밖의 401(토큰 만료, 사용 중 정지 등)은 이유를 잠깐 저장해 두고 로그인 화면에서 한 번 보여줌
@@ -27,6 +29,16 @@ api.interceptors.response.use(
         if (message) sessionStorage.setItem('authMessage', message)
       } catch { /* 저장 불가 환경이면 안내 없이 이동 */ }
       window.location.href = '/login'
+    }
+    // 학교 인증 전 계정(서버 JWTFilter 403): 저장된 로그인 정보를 고쳐서 학교 인증 화면으로 (App.jsx의 SchoolGate)
+    if (error.response?.status === 403 && error.response?.data?.message === SCHOOL_REQUIRED_MESSAGE) {
+      try {
+        const member = JSON.parse(localStorage.getItem('member') || 'null')
+        if (member && member.schoolVerified !== false) {
+          localStorage.setItem('member', JSON.stringify({ ...member, schoolVerified: false }))
+          window.location.href = '/'
+        }
+      } catch { /* 저장 불가 환경이면 그대로 */ }
     }
     return Promise.reject(error)
   }
@@ -73,6 +85,7 @@ export const requestSchool        = (schoolEmail) => api.post('/members/my/schoo
 
 // 가입 화면: 메일 도메인(@ 뒷부분만) → 사용 중인 학교 이름 { schoolName } (없으면 null, IP당 분당 제한)
 export const lookupSchool         = (domain) => api.get('/schools/lookup', { params: { domain } })
+export const requestSchoolBeforeSignup = (schoolEmail) => api.post('/schools/requests', { schoolEmail })   // 가입 화면 우리 학교 추가 요청 (로그인 전, IP 제한)
 
 // 켜고 꺼진 기능 { identityVerification }
 export const getFeatures          = () => api.get('/features')

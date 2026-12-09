@@ -1,0 +1,36 @@
+import { Link } from 'react-router-dom'
+import { useAuth } from '../contexts/AuthContext'
+import SchoolVerificationForm from '../components/school/SchoolVerificationForm'
+
+/**
+ * 학교 인증 전 계정 전용 화면 (2026-12-09: 학교 메일로만 가입)
+ * - 학교 메일로만 가입하기 전에 만든 계정(관리자 제외)은 로그인하면 이 화면만 보임 (App.jsx의 SchoolGate)
+ * - 서버도 학교 인증·내 정보·온보딩 필수 단계·탈퇴 외에는 403
+ * - 인증이 끝나면 SchoolVerificationForm이 로그인 정보(schoolVerified)를 바꿔서 원래 화면으로 돌아감
+ */
+export default function SchoolRequired() {
+  const { member, logout } = useAuth()
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#fff' }}>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid #e8e8e8' }}>
+        <span style={{ fontSize: '15px', fontWeight: 800, letterSpacing: '4px' }}>UNIV3</span>
+        <button type="button" onClick={logout} className="board-small-btn">로그아웃</button>
+      </header>
+      <main className="container" style={{ maxWidth: '480px', padding: '40px 20px 64px' }}>
+        <p style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '4px', color: '#a0a0a0', marginBottom: '12px' }}>SCHOOL EMAIL</p>
+        <h1 style={{ fontSize: 'clamp(24px, 6vw, 32px)', fontWeight: 800, letterSpacing: '-0.8px', lineHeight: 1.3, marginBottom: '16px' }}>
+          학교 메일로 인증해 주세요
+        </h1>
+        <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.8, marginBottom: '28px' }}>
+          UNIV3는 학교 메일로 인증한 대학생만 쓸 수 있게 바뀌었어요.
+          {member?.name ? ` ${member.name}님의 ` : ' 이 '}계정은 학교 인증을 마치면 시간표·게시판·과팅을 그대로 쓸 수 있어요.
+        </p>
+        <SchoolVerificationForm />
+        <p style={{ fontSize: '12px', color: '#a0a0a0', lineHeight: 1.7, marginTop: '32px' }}>
+          <Link to="/terms" style={{ textDecoration: 'underline' }}>이용약관</Link> · <Link to="/privacy" style={{ textDecoration: 'underline' }}>개인정보처리방침</Link>
+        </p>
+      </main>
+    </div>
+  )
+}

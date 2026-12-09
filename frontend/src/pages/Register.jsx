@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { signUp, checkId, sendEmailCode, verifyEmailCode, lookupSchool } from '../api/axios'
+import { signUp, checkId, sendEmailCode, verifyEmailCode, lookupSchool, requestSchoolBeforeSignup } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 
 // 서버와 같은 기준 (서버도 다시 검사함)
@@ -10,7 +10,7 @@ const RESEND_SECONDS = 60
 // 필수 약관 (전문은 U8에서 초안 작성. 지금은 /terms, /privacy에 요약)
 const AGREEMENTS = [
   { key: 'agreeTermsOfService', title: '서비스 이용약관 동의 (필수)', summary: 'UNIV3 서비스 이용 조건과 회원의 권리·의무에 동의합니다.', link: '/terms' },
-  { key: 'agreePrivacyCollection', title: '개인정보 수집·이용 동의 (필수)', summary: '아이디, 이메일, 닉네임, 성별, 생년월일을 회원 관리와 매칭에 사용합니다.', link: '/privacy' },
+  { key: 'agreePrivacyCollection', title: '개인정보 수집·이용 동의 (필수)', summary: '아이디, 학교 메일, 닉네임, 성별, 생년월일을 회원 관리와 매칭에 사용합니다.', link: '/privacy' },
   { key: 'agreeOverseasTransfer', title: '개인정보 국외 이전 동의 (필수)', summary: 'AI 기능 이용 시 자기소개 등 일부 정보가 미국 소재 서버(AWS)에서 처리될 수 있습니다.', link: '/privacy' },
 ]
 
@@ -56,8 +56,11 @@ export default function Register() {
   const [signupToken, setSignupToken] = useState('')
   const [emailMessage, setEmailMessage] = useState('')
   const [cooldown, setCooldown] = useState(0)
-  // 학교 메일 안내: 입력한 메일의 도메인이 학교 도메인인지 (도메인만 서버로 보냄, 입력이 멈추고 0.5초 뒤)
-  const [emailSchool, setEmailSchool] = useState(undefined)   // undefined = 아직 모름, null = 학교 메일 아님, '○○대학교'
+  // 학교 메일로만 가입 (2026-12-09): 입력한 메일의 도메인이 등록된 학교인지 바로 표시 (도메인만 서버로 보냄, 입력이 멈추고 0.5초 뒤)
+  const [emailSchool, setEmailSchool] = useState(undefined)   // undefined = 아직 모름, null = 등록 안 된 도메인, '○○대학교'
+  const [unsupported, setUnsupported] = useState(false)       // 코드 받기에서 422 → "우리 학교 추가 요청" 버튼
+  const [requestMessage, setRequestMessage] = useState('')
+  const [emailFailed, setEmailFailed] = useState(false)       // 코드 받기·확인 실패 문구는 빨간색
   useEffect(() => {
     const m = /^[^\s@]+@([^\s@]+\.[^\s@]{2,})$/.exec(form.email.trim())
     if (!m) { setEmailSchool(undefined); return }
@@ -92,6 +95,8 @@ export default function Register() {
   const handleSendCode = async () => {
     if (!form.email) return
     setEmailMessage('')
+    setUnsupported(false)
+    setEmailFailed(false)
     try {
       const res = await sendEmailCode(form.email)
       setEmailStep('sent')
@@ -99,7 +104,18 @@ export default function Register() {
       setCooldown(RESEND_SECONDS)
       setEmailMessage(`${res.data.message} 메일이 안 보이면 스팸함을 확인해 주세요.`)
     } catch (err) {
+      setEmailFailed(true)
+      setUnsupported(err.response?.status === 422)      // 등록 안 된 학교 메일 (409는 이미 가입된 메일·이미 인증된 학교 메일)
       setEmailMessage(err.response?.data?.message || '인증 코드를 보내지 못했어요.')
+    }
+  }
+
+  const handleRequestSchool = async () => {
+    try {
+      const res = await requestSchoolBeforeSignup(form.email)
+      setRequestMessage(res.data.message)
+    } catch (err) {
+      setRequestMessage(err.response?.data?.message || '요청하지 못했어요. 잠시 후 다시 시도해 주세요.')
     }
   }
 
@@ -109,8 +125,10 @@ export default function Register() {
       const res = await verifyEmailCode(form.email, code)
       setSignupToken(res.data.signupToken)
       setEmailStep('verified')
+      setEmailFailed(false)
       setEmailMessage(res.data.message)
     } catch (err) {
+      setEmailFailed(true)
       setEmailMessage(err.response?.data?.message || '인증에 실패했어요.')
     }
   }
@@ -211,6 +229,8 @@ export default function Register() {
       setSignupToken('')
       setCode('')
       setEmailMessage('')
+      setUnsupported(false)
+      setRequestMessage('')
     }
   }
 
@@ -314,10 +334,12 @@ export default function Register() {
             {/* 3단계: 이메일 인증 */}
             {revealed >= 3 && (
             <div className="form-group reveal-step">
-              <label>이메일</label>
+              <label>학교 메일</label>
+              <span style={{ fontSize: '12px', color: '#5a5a5a' }}>학교 메일로 가입해요 (예: 학번@학교메일.ac.kr)</span>
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px' }}>
-                <input ref={el => { stepRefs.current[3] = el }} type="email" placeholder="이메일" value={form.email} onChange={set('email')} required
-                  style={{ flex: 1, borderBottomColor: emailStep === 'verified' ? '#155724' : undefined }} />
+                <input ref={el => { stepRefs.current[3] = el }} type="email" placeholder="학번@학교메일.ac.kr" value={form.email} onChange={set('email')} required
+                  autoComplete="email" aria-describedby="signup-email-school"
+                  style={{ flex: 1, borderBottomColor: emailStep === 'verified' || emailSchool ? '#155724' : emailSchool === null ? '#c8102e' : undefined }} />
                 {emailStep !== 'verified' && (
                   <button type="button" onClick={handleSendCode} disabled={cooldown > 0} style={{
                     ...linkButtonStyle,
@@ -336,12 +358,26 @@ export default function Register() {
                 </div>
               )}
               {emailMessage && (
-                <span style={{ fontSize: '12px', color: emailStep === 'verified' ? '#155724' : '#5a5a5a' }}>{emailMessage}</span>
+                <span role={emailFailed ? 'alert' : undefined} style={{ fontSize: '12px', color: emailStep === 'verified' ? '#155724' : emailFailed ? '#c8102e' : '#5a5a5a' }}>{emailMessage}</span>
               )}
-              {emailSchool !== undefined && (
-                <span style={{ fontSize: '11px', color: emailSchool ? '#155724' : '#a0a0a0' }}>
-                  {emailSchool ? `${emailSchool} 메일이에요. 가입하면 학교 인증도 같이 돼요.` : '학교 메일로 가입하면 학교 인증까지 한 번에 끝나요.'}
-                </span>
+              <span id="signup-email-school" aria-live="polite" style={{ fontSize: '12px', fontWeight: 600, color: emailSchool ? '#155724' : '#c8102e' }}>
+                {emailSchool ? `${emailSchool} 메일이에요` : emailSchool === null ? '등록되지 않은 학교 메일이에요. 주소를 다시 확인해 주세요' : ''}
+              </span>
+              {unsupported && (
+                <div style={{ marginTop: '4px', padding: '12px 14px', background: '#f5f5f5' }}>
+                  {requestMessage ? (
+                    <p role="status" style={{ fontSize: '13px' }}>{requestMessage}</p>
+                  ) : (
+                    <>
+                      <p style={{ fontSize: '12px', color: '#5a5a5a', lineHeight: 1.6, marginBottom: '8px' }}>
+                        주소가 맞는데 우리 학교가 없나요? 요청하면 학교 메일 주소를 확인한 뒤 추가해요. 메일 주소는 저장하지 않고 @ 뒷부분만 기록해요.
+                      </p>
+                      <button type="button" onClick={handleRequestSchool} className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '8px 16px' }}>
+                        우리 학교 추가 요청
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
               {!emailMessage && emailStep !== 'verified' && revealed > 3 && (
                 <span style={warnStyle}>이메일을 바꿨어요. 인증을 다시 해주세요.</span>

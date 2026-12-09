@@ -94,10 +94,14 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
             throw new MemberException("이미 인증할 수 있는 학교예요. 인증 코드를 받아 주세요.");
         }
         String done = "추가 요청을 받았어요. 학교 메일 주소를 확인한 뒤 추가할게요.";
-        if (schoolDomainRequestRepository.existsByDomainAndMemberNo(domain, memberNo)) {
-            return done;                                                  // 같은 회원·같은 도메인은 1번만 셈
+        // 같은 회원·같은 도메인은 1번만 셈. 가입 전 요청은 처리 전인 같은 도메인이 있으면 1번만
+        boolean exists = memberNo == null
+                ? schoolDomainRequestRepository.existsByDomainAndMemberNoIsNullAndStatus(domain, SchoolDomainRequest.STATUS_PENDING)
+                : schoolDomainRequestRepository.existsByDomainAndMemberNo(domain, memberNo);
+        if (exists) {
+            return done;
         }
-        if (schoolDomainRequestRepository.countByMemberNoAndRegDateAfter(memberNo, LocalDateTime.now(clock).minusDays(1)) >= REQUEST_DAILY_LIMIT) {
+        if (memberNo != null && schoolDomainRequestRepository.countByMemberNoAndRegDateAfter(memberNo, LocalDateTime.now(clock).minusDays(1)) >= REQUEST_DAILY_LIMIT) {
             throw new MemberException("오늘은 추가 요청을 더 할 수 없어요. 내일 다시 시도해 주세요.", HttpStatus.TOO_MANY_REQUESTS);
         }
         SchoolDomainRequest request = new SchoolDomainRequest();
@@ -110,6 +114,22 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
             return done;
         }
         return done;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String requireSignupSchoolEmail(String email) {
+        String normalized = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
+        if (normalized.length() > EMAIL_MAX_LENGTH || !EMAIL_FORMAT.matcher(normalized).matches()) {
+            throw new MemberException("이메일 형식이 올바르지 않아요.");
+        }
+        if (findSchool(SchoolDomainMatcher.domainOf(normalized)) == null) {
+            throw new MemberException("등록된 학교 메일로만 가입할 수 있어요.", HttpStatus.UNPROCESSABLE_ENTITY);   // 422: 화면이 "우리 학교 추가 요청" 버튼
+        }
+        if (memberRepository.existsBySchoolEmailHash(emailHasher.hash(EmailHasher.SCHOOL_EMAIL, normalized))) {
+            throw new MemberException("이미 다른 계정에서 인증한 학교 메일이에요.", HttpStatus.CONFLICT);
+        }
+        return normalized;
     }
 
     @Override
@@ -136,20 +156,28 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
     }
 
     @Override
-    public boolean verifyOnSignup(Member member) {
-        if (member.getEmail() == null) return false;
-        String email = member.getEmail().strip().toLowerCase(Locale.ROOT);
+    public void verifyOnSignup(Member member) {
+        String email = member.getEmail() == null ? "" : member.getEmail().strip().toLowerCase(Locale.ROOT);
         School school = findSchool(SchoolDomainMatcher.domainOf(email));
-        if (school == null) return false;
+        if (school == null) {
+            throw new MemberException("등록된 학교 메일로만 가입할 수 있어요.", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
         String hash = emailHasher.hash(EmailHasher.SCHOOL_EMAIL, email);
-        // 차단된 학교 메일이거나 다른 계정이 이미 인증한 메일이면 가입만 하고 학교 인증은 하지 않음 (가입을 막지 않음)
-        if (blockedEmailService.isSchoolEmailBlocked(hash) || memberRepository.existsBySchoolEmailHashAndMemberNoNot(hash, member.getMemberNo())) {
-            return false;
+        // 차단된 학교 메일이거나 다른 계정이 이미 인증한 메일이면 가입 자체를 막음 (예외 → 가입 트랜잭션 롤백)
+        if (blockedEmailService.isSchoolEmailBlocked(hash)) {
+            throw new MemberException("가입할 수 없는 학교 메일이에요.");
+        }
+        if (memberRepository.existsBySchoolEmailHashAndMemberNoNot(hash, member.getMemberNo())) {
+            throw new MemberException("이미 다른 계정에서 인증한 학교 메일이에요.", HttpStatus.CONFLICT);
         }
         member.setSchool(school);
         member.setSchoolVerifiedDate(LocalDateTime.now(clock));
         member.setSchoolEmailHash(hash);
-        return true;
+        try {
+            memberRepository.flush();
+        } catch (DataIntegrityViolationException e) {      // 동시에 같은 메일로 인증한 경우 (유니크 제약)
+            throw new MemberException("이미 다른 계정에서 인증한 학교 메일이에요.", HttpStatus.CONFLICT);
+        }
     }
 
     @Override

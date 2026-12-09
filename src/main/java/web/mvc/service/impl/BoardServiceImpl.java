@@ -93,7 +93,8 @@ public class BoardServiceImpl implements BoardService {
         String type = boardType(scope, boardType);
         Long listSchoolId = listSchoolId(scope, schoolId, viewer);
         PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50), Sort.by(Sort.Direction.DESC, "boardId"));
-        Page<Board> boards = boardRepository.findList(listSchoolId, type, BoardAccess.isAdmin(viewer), pageable);
+        boolean admin = BoardAccess.isAdmin(viewer);                 // 관리자는 정지 회원 글·숨긴 글도 봄
+        Page<Board> boards = boardRepository.findList(listSchoolId, type, admin, admin, pageable);
         Set<Long> liked = likedIds(boards.getContent(), viewerNo);
         return boards.map(b -> toResDto(b, viewerNo, liked));
     }
@@ -127,7 +128,8 @@ public class BoardServiceImpl implements BoardService {
         Long listSchoolId = listSchoolId(scope, schoolId, viewer);
         String word = keyword == null ? "" : keyword.strip();
         if (word.isEmpty()) return List.of();
-        List<Board> boards = boardRepository.search(listSchoolId, type, word, BoardAccess.isAdmin(viewer), PageRequest.of(0, SEARCH_MAX));
+        boolean admin = BoardAccess.isAdmin(viewer);
+        List<Board> boards = boardRepository.search(listSchoolId, type, word, admin, admin, PageRequest.of(0, SEARCH_MAX));
         Set<Long> liked = likedIds(boards, viewerNo);
         return boards.stream().map(b -> toResDto(b, viewerNo, liked)).toList();
     }
@@ -141,7 +143,11 @@ public class BoardServiceImpl implements BoardService {
         String scope = scope(dto.getScope());
         String type = boardType(scope, dto.getBoardType());
         School school = null;
-        if (SCOPE_SCHOOL.equals(scope)) {
+        if (SCOPE_SCHOOL.equals(scope) && BoardAccess.isAdmin(member)) {
+            // 관리자는 학교 인증 없이 고른 학교 게시판에 씀
+            if (dto.getSchoolId() == null) throw new BoardException("학교를 골라 주세요.");
+            school = schoolRepository.findById(dto.getSchoolId()).orElseThrow(() -> new BoardException("학교를 골라 주세요."));
+        } else if (SCOPE_SCHOOL.equals(scope)) {
             if (member.getSchool() == null) {
                 throw new BoardException("우리 학교 게시판은 학교 인증 회원만 쓸 수 있어요.", HttpStatus.FORBIDDEN);
             }
@@ -170,7 +176,7 @@ public class BoardServiceImpl implements BoardService {
             throw new BoardException("본인 게시글만 수정 가능");
         }
         schoolVerificationService.requireSchoolVerified(board.getMember());   // 수정도 학교 인증 후 (U2)
-        if (board.getSchool() != null && !BoardAccess.sameSchool(board.getSchool(), board.getMember().getSchool())) {
+        if (board.getSchool() != null && !BoardAccess.isAdmin(board.getMember()) && !BoardAccess.sameSchool(board.getSchool(), board.getMember().getSchool())) {
             throw new BoardException("이전 학교 게시판 글은 삭제만 할 수 있어요.", HttpStatus.FORBIDDEN);
         }
 

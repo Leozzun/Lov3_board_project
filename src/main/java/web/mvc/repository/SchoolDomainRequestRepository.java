@@ -14,6 +14,9 @@ public interface SchoolDomainRequestRepository extends JpaRepository<SchoolDomai
 
     boolean existsByDomainAndMemberNo(String domain, Long memberNo);
 
+    // 가입 전(회원 없음) 요청: 처리 전인 같은 도메인이 이미 있는지
+    boolean existsByDomainAndMemberNoIsNullAndStatus(String domain, String status);
+
     // 기간 안에 이 회원이 새로 요청한 수 (회원당 하루 제한)
     long countByMemberNoAndRegDateAfter(Long memberNo, LocalDateTime after);
 

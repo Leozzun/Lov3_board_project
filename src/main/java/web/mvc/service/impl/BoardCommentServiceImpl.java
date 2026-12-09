@@ -157,9 +157,9 @@ public class BoardCommentServiceImpl implements BoardCommentService {
         boardRepository.recountComments(boardIds);
     }
 
-    // 화면에 낼 댓글: 보이는 상태, 정지 회원 댓글 아님 (관리자는 정지 회원 댓글도 봄)
+    // 화면에 낼 댓글: 보이는 상태, 정지 회원 댓글 아님 (관리자는 신고로 숨긴 댓글·정지 회원 댓글도 봄)
     private boolean visible(BoardComment c, boolean admin) {
-        return BoardComment.STATUS_ACTIVE.equals(c.getStatus())
+        return (BoardComment.STATUS_ACTIVE.equals(c.getStatus()) || (admin && BoardComment.STATUS_HIDDEN.equals(c.getStatus())))
                 && (admin || !Member.STATUS_SUSPENDED.equals(c.getMember().getStatus()));
     }
 
