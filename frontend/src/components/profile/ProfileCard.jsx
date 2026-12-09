@@ -9,6 +9,7 @@ export const genderLabel = (g) => g === 'MALE' ? '남성' : g === 'FEMALE' ? '�
  *   비로그인이면 photos·introduce가 없음 → 사진 대신 이름 첫 글자 + 로그인 안내
  * - 위 큰 사진은 보기 전용, 아래 사진을 누르면 위 사진이 바뀜
  * - 4-2: 한 줄 메시지(headline), 취향 태그(tags)가 오면 표시
+ * - 대표 사진은 화면 높이의 40%까지만 (.profile-main-photo): 어떤 화면에서도 소개·태그까지 한 화면에 보이게 (2026-12-09)
  */
 export default function ProfileCard({ profile }) {
   const photos = profile?.photos || []
@@ -20,7 +21,7 @@ export default function ProfileCard({ profile }) {
   return (
     <div>
       {/* 대표(선택한) 사진 */}
-      <div className="photo-frame" style={{ maxWidth: '320px', margin: '0 auto' }}>
+      <div className="photo-frame profile-main-photo">
         {main ? (
           <img src={main} alt={`${profile?.name} 사진`} />
         ) : (
@@ -35,10 +36,10 @@ export default function ProfileCard({ profile }) {
 
       {/* 사진 목록 */}
       {photos.length > 1 && (
-        <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', marginTop: '10px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', marginTop: '8px', flexWrap: 'wrap' }}>
           {photos.map((url, i) => (
             <button key={url + i} type="button" onClick={() => setSelected(i)} aria-label={`${i + 1}번째 사진 보기`}
-              style={{ width: '44px', padding: 0, border: `2px solid ${i === selected ? '#0a0a0a' : 'transparent'}`, background: 'none', cursor: 'pointer' }}>
+              style={{ width: '36px', minHeight: '44px', padding: 0, border: `2px solid ${i === selected ? '#0a0a0a' : 'transparent'}`, background: 'none', cursor: 'pointer' }}>
               <div className="photo-frame"><img src={url} alt="" /></div>
             </button>
           ))}
@@ -46,23 +47,23 @@ export default function ProfileCard({ profile }) {
       )}
 
       {/* 정보 */}
-      <div style={{ textAlign: 'center', marginTop: '20px' }}>
-        <h2 style={{ fontSize: '22px', fontWeight: '800', letterSpacing: '-0.5px' }}>
+      <div style={{ textAlign: 'center', marginTop: '12px' }}>
+        <h2 style={{ fontSize: '20px', fontWeight: '800', letterSpacing: '-0.5px' }}>
           {profile?.name}
           {profile?.verified && <VerifiedBadge size={18} schoolName={profile.schoolName} />}
         </h2>
         {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
-        {profile?.headline && <p style={{ fontSize: '14px', marginTop: '10px' }}>{profile.headline}</p>}
+        {profile?.headline && <p style={{ fontSize: '14px', marginTop: '6px' }}>{profile.headline}</p>}
       </div>
 
       {loggedInView && (
-        <div style={{ borderTop: '1px solid #e8e8e8', marginTop: '24px', paddingTop: '20px' }}>
-          <p style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '1.5px', color: '#a0a0a0', marginBottom: '8px' }}>자기소개</p>
+        <div style={{ borderTop: '1px solid #e8e8e8', marginTop: '14px', paddingTop: '12px' }}>
+          <p style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '1.5px', color: '#a0a0a0', marginBottom: '6px' }}>자기소개</p>
           <p style={{ fontSize: '14px', lineHeight: 1.7, whiteSpace: 'pre-wrap', color: profile?.introduce ? '#0a0a0a' : '#a0a0a0' }}>
             {profile?.introduce || '아직 자기소개가 없어요'}
           </p>
           {profile?.tags?.length > 0 && (
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '16px' }}>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '10px' }}>
               {profile.tags.map(t => <span key={t} style={{ fontSize: '12px', padding: '4px 10px', border: '1px solid #e0e0e0' }}>{t}</span>)}
             </div>
           )}

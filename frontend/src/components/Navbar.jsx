@@ -1,29 +1,46 @@
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useState } from 'react'
+import Icon from './Icon'
 
-// 사용자 메뉴 (UNIV3). 탭을 추가하려면 여기에 한 줄
+// 사용자 메뉴 (UNIV3). 탭을 추가하려면 여기에 한 줄. label: 하단 탭(짧게), topLabel: 넓은 화면 위쪽 메뉴
 const TABS = [
-  { to: '/', label: '홈', end: true },
-  { to: '/timetable', label: '시간표' },
-  { to: '/boards', label: '게시판' },
-  { to: '/meetings', label: '과팅·학팅' },
-  { to: '/mypage', label: '마이페이지' },
+  { to: '/', label: '홈', icon: 'home', end: true },
+  { to: '/timetable', label: '시간표', icon: 'timetable' },
+  { to: '/boards', label: '게시판', icon: 'board' },
+  { to: '/meetings', label: '미팅', icon: 'meeting' },
+  { to: '/mypage', label: '마이', topLabel: '마이페이지', icon: 'my' },
 ]
+const ADMIN_TAB = { to: '/admin', label: '관리자', icon: 'admin' }
+
+// 모바일 상단 바 제목. back: 뒤로 가기 버튼과 돌아갈 곳(앞 화면 기록이 없을 때)
+function screenOf(pathname) {
+  if (pathname === '/') return { title: null }
+  if (/^\/boards\/\d+/.test(pathname)) return { title: '게시글', back: '/boards' }
+  const titles = {
+    '/timetable': { title: '시간표' }, '/boards': { title: '게시판' }, '/meetings': { title: '미팅' },
+    '/mypage': { title: '마이' }, '/admin': { title: '관리자' }, '/onboarding': { title: '시작하기' },
+    '/terms': { title: '이용약관', back: '/' }, '/privacy': { title: '개인정보처리방침', back: '/' },
+  }
+  return titles[pathname] || { title: null }
+}
 
 /**
- * 메뉴 (2026-12-09 결정)
- * - 넓은 화면: 위쪽 가로 바에 로고 + 메뉴 + 로그인/로그아웃
- * - 768px 이하: 위쪽은 로고 + 로그인/로그아웃만, 메뉴는 화면 아래 고정 탭
+ * 메뉴 (2026-12-09 화면 개편)
+ * - 넓은 화면(769px 이상): 위쪽 가로 바에 로고 + 메뉴 + 로그인/로그아웃 (지금처럼)
+ * - 모바일(768px 이하, 로그인): 앱처럼 위쪽은 화면 제목(필요하면 뒤로 가기), 아래는 아이콘 + 작은 글자 탭. 아이폰 홈 바·노치는 safe-area만큼 띄움
+ *   로그아웃은 마이 화면에 있음
  * - 관리자에게만 "관리자" 탭
  * - 비로그인: 메뉴·하단 탭 없이 로고 + 로그인·가입만 (시작 페이지)
  */
 export default function Navbar() {
   const { member, logout, isAdmin } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [toast, setToast] = useState('')
 
-  const tabs = isAdmin ? [...TABS, { to: '/admin', label: '관리자' }] : TABS
+  const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
+  const screen = screenOf(location.pathname)
 
   const handleLogout = () => {
     logout()
@@ -32,32 +49,46 @@ export default function Navbar() {
     setTimeout(() => setToast(''), 3000)
   }
 
+  // 앱 안에서 넘어온 화면이면 진짜 뒤로, 주소로 바로 열었으면 정해진 화면으로
+  const goBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1)
+    else navigate(screen.back)
+  }
+
   const topLink = ({ isActive }) => ({
     fontSize: '14px', fontWeight: isActive ? 700 : 500, color: '#0a0a0a',
     opacity: isActive ? 1 : 0.55, padding: '8px 0',
     borderBottom: isActive ? '2px solid #0a0a0a' : '2px solid transparent',
   })
 
+  const appBar = member && screen.title   // 모바일에서 로고 대신 화면 제목
+
   return (
     <>
-      <nav aria-label="상단 메뉴" style={{
-        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, height: '64px',
-        display: 'flex', alignItems: 'center',
-        background: 'rgba(255,255,255,0.97)', borderBottom: '1px solid #e8e8e8', backdropFilter: 'blur(12px)',
-      }}>
-        <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '24px' }}>
-          <Link to="/" style={{ fontSize: '20px', fontWeight: '800', letterSpacing: '4px', color: '#0a0a0a' }}>
-            UNIV3
-          </Link>
-
-          {/* 넓은 화면: 메뉴 (로그인했을 때만) */}
-          {member && (
-            <div className="nav-top-menu" style={{ display: 'flex', alignItems: 'center', gap: '28px', flex: 1, justifyContent: 'center' }}>
-              {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} style={topLink}>{t.label}</NavLink>)}
+      <nav aria-label="상단 메뉴" className="nav-top">
+        <div className="container nav-top-inner">
+          {/* 모바일 앱 바: 뒤로 가기 + 제목 */}
+          {appBar && (
+            <div className="nav-mobile-only nav-appbar-title">
+              {screen.back && (
+                <button type="button" onClick={goBack} className="nav-icon-btn" aria-label="뒤로 가기">
+                  <Icon name="back" />
+                </button>
+              )}
+              <h1>{screen.title}</h1>
             </div>
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <Link to="/" className={appBar ? 'nav-logo nav-desktop-only' : 'nav-logo'}>UNIV3</Link>
+
+          {/* 넓은 화면: 메뉴 (로그인했을 때만) */}
+          {member && (
+            <div className="nav-top-menu">
+              {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} style={topLink}>{t.topLabel || t.label}</NavLink>)}
+            </div>
+          )}
+
+          <div className={member ? 'nav-desktop-only' : undefined} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {member ? (
               <button onClick={handleLogout} className="btn btn-outline-dark nav-auth-btn">
                 로그아웃
@@ -77,7 +108,8 @@ export default function Navbar() {
         <nav aria-label="하단 메뉴" className="nav-bottom" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
           {tabs.map(t => (
             <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => isActive ? 'nav-bottom-tab active' : 'nav-bottom-tab'}>
-              {t.label}
+              <Icon name={t.icon} size={24} />
+              <span>{t.label}</span>
             </NavLink>
           ))}
         </nav>

@@ -15,7 +15,7 @@ export default function SchoolRequired() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#fff' }}>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid #e8e8e8' }}>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(12px + env(safe-area-inset-top)) 20px 12px', minHeight: '56px', borderBottom: '1px solid #e8e8e8' }}>
         <span style={{ fontSize: '15px', fontWeight: 800, letterSpacing: '4px' }}>UNIV3</span>
         <button type="button" onClick={logout} className="board-small-btn">로그아웃</button>
       </header>

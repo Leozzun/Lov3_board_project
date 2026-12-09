@@ -85,7 +85,7 @@ function TimetableArt() {
 
 export default function Landing() {
   return (
-    <div style={{ paddingTop: '64px' }}>
+    <div style={{ paddingTop: 'calc(var(--nav-top-h) + env(safe-area-inset-top))' }}>
       {/* ── 첫 화면 ── */}
       <section style={{ background: '#0a0a0a', color: '#fff', padding: '56px 20px 72px' }}>
         <div className="container landing-hero" style={{ padding: 0 }}>

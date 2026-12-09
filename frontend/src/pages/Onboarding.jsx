@@ -233,7 +233,7 @@ export default function Onboarding() {
     else setOptionalIndex(i => i + 1)
   }
 
-  const page = { maxWidth: '460px', margin: '0 auto', padding: '140px 24px 80px' }
+  const page = { maxWidth: '460px', margin: '0 auto', padding: 'calc(var(--nav-top-h) + env(safe-area-inset-top) + 48px) 24px calc(var(--nav-bottom-h) + env(safe-area-inset-bottom) + 48px)' }
 
   // 필수 단계도 선택 단계도 없음 (예: 이미 다 마친 회원이 주소로 직접 들어옴)
   if (!currentRequired && !currentOptional) {
