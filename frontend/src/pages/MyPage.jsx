@@ -135,10 +135,12 @@ function MyBoardsTab() {
           }}
             onMouseEnter={e => e.currentTarget.style.opacity = '0.5'}
             onMouseLeave={e => e.currentTarget.style.opacity = '1'}
+            onClick={e => { if (board.hidden) e.preventDefault() }}   // 숨겨진 글은 관리자만 열 수 있음
           >
             <div>
               <p style={{ fontSize: '16px', fontWeight: '600', letterSpacing: '-0.2px', marginBottom: '4px' }}>
                 {board.title}
+                {board.hidden && <span style={{ marginLeft: '8px', fontSize: '11px', fontWeight: 700, color: '#c8102e' }}>신고로 숨겨짐</span>}
               </p>
               <p style={{ fontSize: '13px', color: '#a0a0a0' }}>
                 {board.regDate?.slice(0, 10)}

@@ -1,120 +1,141 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { getBoard, updateBoard, deleteBoard } from '../api/axios'
+import { getBoard, updateBoard, deleteBoard, likeBoard, unlikeBoard } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
+import { boardLabel, writerName, errorMessage } from '../utils/board'
 import ProfileModal from '../components/profile/ProfileModal'
+import VerifiedBadge from '../components/profile/VerifiedBadge'
+import LikeButton from '../components/board/LikeButton'
+import ReportModal from '../components/board/ReportModal'
+import CommentSection from '../components/board/CommentSection'
 
+/**
+ * 글 상세 (U3-5, 모바일 먼저)
+ * - 익명 글은 작성자 정보 없이 "익명" (수정·삭제 버튼은 mine으로)
+ * - 공감(내 글은 불가), 신고(내 글 말고), 댓글·답글
+ * - 다른 학교 글(403)·없는 글(404)은 안내만
+ */
 export default function BoardDetail() {
   const { boardId } = useParams()
   const [board, setBoard] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [showEditModal, setShowEditModal] = useState(false)
   const [showProfileModal, setShowProfileModal] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const [toast, setToast] = useState('')
   const { member, isAdmin } = useAuth()
   const navigate = useNavigate()
 
-  const fetchBoard = () =>
+  useEffect(() => {
+    setLoading(true)
     getBoard(boardId)
-      .then(r => setBoard(r.data))
-      .catch(() => navigate('/boards'))
+      .then(r => { setBoard(r.data); setError('') })
+      .catch(err => setError(err.response?.status === 403 ? errorMessage(err, '볼 수 없는 글이에요.') : '없거나 지워진 글이에요.'))
       .finally(() => setLoading(false))
-
-  useEffect(() => { fetchBoard() }, [boardId])
+  }, [boardId])
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
+  const listPath = board ? `/boards?scope=${board.scope}${board.scope === 'SCHOOL' && board.boardType !== 'FREE' ? `&type=${board.boardType}` : ''}` : '/boards'
+
   const handleDelete = async () => {
     if (!window.confirm('게시글을 삭제할까요?')) return
-    await deleteBoard(boardId)
-    showToast('삭제되었습니다')
-    setTimeout(() => navigate('/boards'), 1200)
+    try {
+      await deleteBoard(boardId)
+    } catch (err) {
+      showToast(errorMessage(err, '삭제하지 못했어요.'))
+      return
+    }
+    showToast('삭제했어요')
+    setTimeout(() => navigate(listPath), 1000)
   }
 
-  const isOwner = member && board && member.memberNo === board.member?.memberNo
-  const canDelete = isOwner || isAdmin
-  const author = board?.member
-
   if (loading) return <div className="page loading">불러오는 중</div>
-  if (!board) return null
+  if (error || !board) return (
+    <div className="page">
+      <div className="container" style={{ padding: '64px 20px', maxWidth: '800px' }}>
+        <p style={{ fontSize: '16px', fontWeight: 700, marginBottom: '16px' }}>{error}</p>
+        <Link to="/boards" className="btn btn-outline-dark" style={{ fontSize: '12px' }}>게시판으로</Link>
+      </div>
+    </div>
+  )
+
+  const author = board.member
+  const canComment = isAdmin || member?.schoolVerified === true
+  const setLike = ({ liked, likeCount }) => setBoard(b => ({ ...b, liked, likeCount }))
 
   return (
     <div className="page" style={{ background: '#fff' }}>
+      <div className="container" style={{ maxWidth: '800px', padding: '24px 20px 64px' }}>
+        <nav aria-label="위치" style={{ fontSize: '12px', color: '#a0a0a0', marginBottom: '20px' }}>
+          <Link to={listPath} style={{ color: '#5a5a5a' }}>‹ {board.scope === 'SCHOOL' && board.schoolName ? `${board.schoolName} · ` : ''}{boardLabel(board.scope, board.boardType)}</Link>
+        </nav>
 
-      <div className="container" style={{ maxWidth: '800px', padding: '64px 40px' }}>
-        {/* Breadcrumb */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#a0a0a0', marginBottom: '48px' }}>
-          <Link to="/boards" style={{ color: '#a0a0a0' }}>게시판</Link>
-          <span>/</span>
-          <span style={{ color: '#0a0a0a' }}>상세</span>
-        </div>
+        {board.hidden && (
+          <p role="status" style={{ fontSize: '13px', fontWeight: 600, background: '#fff4f4', color: '#c8102e', padding: '10px 12px', marginBottom: '16px' }}>
+            신고로 숨겨진 글이에요 (관리자만 보여요).
+          </p>
+        )}
 
-        {/* 제목 */}
-        <h1 style={{ fontSize: 'clamp(26px, 4vw, 44px)', fontWeight: '800', letterSpacing: '-1px', lineHeight: 1.1, marginBottom: '36px' }}>
+        <h1 style={{ fontSize: 'clamp(22px, 5vw, 36px)', fontWeight: 800, letterSpacing: '-0.8px', lineHeight: 1.25, marginBottom: '16px', overflowWrap: 'anywhere' }}>
           {board.title}
         </h1>
 
-        {/* 메타 */}
-        <div style={{ display: 'flex', gap: '32px', flexWrap: 'wrap', paddingBottom: '36px', borderBottom: '1px solid #e8e8e8', marginBottom: '52px' }}>
-          {/* 작성자 — 클릭 시 프로필 모달 */}
-          <div
-            onClick={() => setShowProfileModal(true)}
-            style={{ cursor: 'pointer' }}
-          >
-            <p style={{ fontSize: '10px', fontWeight: '700', letterSpacing: '2px', textTransform: 'uppercase', color: '#c0c0c0', marginBottom: '6px' }}>작성자</p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              {author?.profileImg ? (
-                <img src={author.profileImg} alt="" style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover', border: '1px solid #e8e8e8' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', paddingBottom: '16px', borderBottom: '1px solid #e8e8e8', marginBottom: '24px', fontSize: '13px', color: '#a0a0a0' }}>
+          {board.anonymous || !author ? (
+            <span style={{ fontWeight: 700, color: '#0a0a0a' }}>{writerName(board)}{board.mine && ' (나)'}</span>
+          ) : (
+            <button type="button" onClick={() => setShowProfileModal(true)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: '13px', fontWeight: 700, color: '#0a0a0a' }}>
+              {author.profileImg ? (
+                <img src={author.profileImg} alt="" style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }} />
               ) : (
-                <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#0a0a0a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <span style={{ fontSize: '11px', color: '#fff', fontWeight: '700' }}>{author?.name?.[0]}</span>
-                </div>
+                <span aria-hidden="true" style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#0a0a0a', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px' }}>{author.name?.[0]}</span>
               )}
-              <p style={{ fontSize: '14px', fontWeight: '600', color: '#0a0a0a', borderBottom: '1px solid #0a0a0a' }}>{author?.name}</p>
-            </div>
-          </div>
-
-          {[
-            { label: '조회', value: `${board.viewCount || 0}회` },
-            { label: '작성일', value: board.regDate?.slice(0, 10) },
-          ].map(({ label, value }) => (
-            <div key={label}>
-              <p style={{ fontSize: '10px', fontWeight: '700', letterSpacing: '2px', textTransform: 'uppercase', color: '#c0c0c0', marginBottom: '6px' }}>{label}</p>
-              <p style={{ fontSize: '14px', fontWeight: '600', color: '#0a0a0a' }}>{value}</p>
-            </div>
-          ))}
+              <span style={{ borderBottom: '1px solid #0a0a0a' }}>{writerName(board)}</span>
+              {author.verified && <VerifiedBadge size={14} schoolName={author.schoolName} />}
+              {board.scope === 'ALL' && author.schoolName && <span style={{ fontWeight: 500, color: '#5a5a5a' }}>{author.schoolName}</span>}
+            </button>
+          )}
+          <span>{board.regDate?.slice(0, 16).replace('T', ' ')}</span>
+          <span>조회 {board.viewCount}</span>
         </div>
 
-        {/* 본문 */}
-        <div style={{ fontSize: '16px', lineHeight: 2, color: '#1a1a1a', marginBottom: '80px', whiteSpace: 'pre-wrap' }}>
+        <div style={{ fontSize: '16px', lineHeight: 1.9, color: '#1a1a1a', marginBottom: '32px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
           {board.content}
         </div>
 
-        {/* 액션 */}
-        <div style={{ display: 'flex', gap: '12px', paddingTop: '40px', borderTop: '1px solid #e8e8e8' }}>
-          {isOwner ? (
-            <>
-              <button onClick={() => setShowEditModal(true)} className="btn btn-dark" style={{ fontSize: '12px' }}>수정</button>
-              <button onClick={handleDelete} className="btn btn-outline-dark" style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }}>삭제</button>
-            </>
-          ) : canDelete ? (
-            <button onClick={handleDelete} className="btn btn-outline-dark" style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }}>삭제 (관리자)</button>
-          ) : null}
-          <Link to="/boards" className="btn btn-outline-dark" style={{ fontSize: '12px' }}>목록</Link>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', paddingBottom: '20px', borderBottom: '2px solid #0a0a0a' }}>
+          <LikeButton liked={board.liked} count={board.likeCount} disabled={board.mine}
+            onLike={async () => setLike((await likeBoard(board.boardId)).data)}
+            onUnlike={async () => setLike((await unlikeBoard(board.boardId)).data)}
+            onError={showToast} />
+          {!board.mine && <button type="button" className="board-small-btn" onClick={() => setReporting(true)}>신고</button>}
+          <span style={{ flex: 1 }} />
+          {board.mine && <button type="button" className="board-small-btn" onClick={() => setShowEditModal(true)}>수정</button>}
+          {(board.mine || isAdmin) && (
+            <button type="button" className="board-small-btn danger" onClick={handleDelete}>삭제{!board.mine && ' (관리자)'}</button>
+          )}
         </div>
+
+        <CommentSection board={board} canWrite={canComment} showToast={showToast}
+          onCount={(n) => setBoard(b => (b.commentCount === n ? b : { ...b, commentCount: n }))} />
       </div>
 
-      {/* 작성자 프로필 모달 (비로그인이면 사진·자기소개 없이 로그인 안내) */}
-      {showProfileModal && (
-        <ProfileModal profile={author} onClose={() => setShowProfileModal(false)} />
+      {showProfileModal && author && <ProfileModal profile={author} onClose={() => setShowProfileModal(false)} />}
+
+      {reporting && (
+        <ReportModal target={{ targetType: 'BOARD', targetId: board.boardId, title: '글' }}
+          onClose={() => setReporting(false)}
+          onDone={(msg) => { setReporting(false); showToast(msg) }} />
       )}
 
-      {/* 게시글 수정 모달 */}
       {showEditModal && (
         <EditModal
           board={board}
           onClose={() => setShowEditModal(false)}
-          onSaved={(updated) => { setBoard(updated); setShowEditModal(false); showToast('수정했습니다') }}
+          onSaved={(updated) => { setBoard(updated); setShowEditModal(false); showToast('수정했어요') }}
         />
       )}
 
@@ -123,8 +144,10 @@ export default function BoardDetail() {
   )
 }
 
+// 글 수정: 제목·내용·익명 여부 (비밀 게시판은 항상 익명이라 체크 없음). 이전 학교 게시판 글은 서버가 막고 안내
 function EditModal({ board, onClose, onSaved }) {
-  const [form, setForm] = useState({ title: board.title, content: board.content })
+  const secret = board.boardType === 'SECRET'
+  const [form, setForm] = useState({ title: board.title, content: board.content, anonymous: board.anonymous })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -133,10 +156,10 @@ function EditModal({ board, onClose, onSaved }) {
     setSaving(true)
     setError('')
     try {
-      const res = await updateBoard(board.boardId, form)
+      const res = await updateBoard(board.boardId, secret ? { title: form.title, content: form.content } : form)
       onSaved(res.data)
     } catch (err) {
-      setError(err.response?.data?.message || '수정하지 못했어요.')   // 예: 학교 인증 전 (U2)
+      setError(errorMessage(err, '수정하지 못했어요.'))
     } finally {
       setSaving(false)
     }
@@ -144,24 +167,27 @@ function EditModal({ board, onClose, onSaved }) {
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '560px' }}>
-        <p style={{ fontSize: '11px', letterSpacing: '2px', color: '#a0a0a0', textTransform: 'uppercase', marginBottom: '16px' }}>Edit Post</p>
-        <h2 className="modal-title" style={{ marginBottom: '32px' }}>게시글 수정</h2>
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="edit-title" onClick={e => e.stopPropagation()} style={{ maxWidth: '560px' }}>
+        <h2 id="edit-title" className="modal-title" style={{ marginBottom: '24px' }}>게시글 수정</h2>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div className="form-group">
-            <label>제목</label>
-            <input value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} required />
+            <label htmlFor="edit-board-title">제목</label>
+            <input id="edit-board-title" value={form.title} maxLength={100} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} required />
           </div>
           <div className="form-group">
-            <label>내용</label>
-            <textarea value={form.content} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} required style={{ minHeight: '140px' }} />
+            <label htmlFor="edit-board-content">내용</label>
+            <textarea id="edit-board-content" value={form.content} maxLength={2000} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} required style={{ minHeight: '160px' }} />
           </div>
+          {!secret && (
+            <label className="board-check">
+              <input type="checkbox" checked={form.anonymous} onChange={e => setForm(p => ({ ...p, anonymous: e.target.checked }))} />
+              익명으로 쓰기
+            </label>
+          )}
           {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>}
           <div className="modal-actions">
             <button type="button" onClick={onClose} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>취소</button>
-            <button type="submit" disabled={saving} className="btn btn-dark" style={{ fontSize: '12px' }}>
-              {saving ? '저장 중...' : '저장'}
-            </button>
+            <button type="submit" disabled={saving} className="btn btn-dark" style={{ fontSize: '12px' }}>{saving ? '저장 중...' : '저장'}</button>
           </div>
         </form>
       </div>

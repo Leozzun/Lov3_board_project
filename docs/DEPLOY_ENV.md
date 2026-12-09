@@ -1075,3 +1075,97 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 - 가입 화면 이메일 칸: 학교 메일이면 "○○대학교 메일이에요. 가입하면 학교 인증도 같이 돼요", 일반 메일이면 "학교 메일로 가입하면 학교 인증까지 한 번에 끝나요"
 - `curl -s "localhost:8087/schools/lookup?domain=g.shingu.ac.kr"` → `{"schoolName":"신구대학교"}`, 같은 IP로 1분에 31번째부터 `429`
 - 운영 확인 (2026-12-09): 학교 메일로 가입하면 온보딩 학교 단계 없이 바로 학교 인증, 가입 화면 학교 메일/일반 메일 안내 정상, lookup 정상
+
+## 25. U3 배포 (게시판 개편, V28~V32) — Secret 추가 없음
+
+게시판 종류·학교(우리 학교 / 전체), 익명 글, 삭제 30일 보관, 댓글·답글·익명 번호, 공감·인기글·조회수 하루 1번, 신고·자동 숨김·관리자 게시판 신고 탭을 운영에 반영한다. EC2에서 root로, **한 줄씩**.
+
+### 25-0. 전체 순서
+| 순서 | 할 일 | 어디서 |
+|---|---|---|
+| 1 | 배포 전 백업 + 행 수 (25-1) | EC2 |
+| 2 | main 머지 → GitHub Actions 배포 | 사용자 요청 시 |
+| 3 | 배포 확인: V28~V32, 표·컬럼, 기존 글, API (25-2) | EC2 |
+| 4 | 사이트 확인 (25-3) | 브라우저 |
+| 5 | 다음 날 04:30 정리 작업 로그 (25-4) | EC2 |
+- 바뀌는 것: `board`에 컬럼 추가(`board_type`·`school_id`·`anonymous`·`status`·`delete_date`·`comment_count`·`like_count`), **`board.place_id` 삭제**(U1에서 연결을 끊은 값, 되돌리려면 25-5 덤프). 새 표 7개: `board_comment`, `board_anonymous`, `board_like`, `board_comment_like`, `board_view`, `report`, `anonymous_reveal_log`
+- **기존 글은 모두 "전체 게시판 자유"로**(실명, `ACTIVE`). 지운 글은 30일 보관 뒤 04:30에 완전 삭제
+- 설정값(`application.properties`): 인기글 `board.popular.*`(공감×3·댓글×2·조회×0.1, 7일, 3개), 자동 숨김 `board.report.hide-threshold=3`
+
+### 25-1. 배포 전 백업
+```
+BK=~/backup/$(date +%Y%m%d-%H%M)-pre-u3 && mkdir -p $BK && echo $BK
+```
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa' | gzip > $BK/jpa-full-pre-u3.sql.gz
+```
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM member) members, (SELECT COUNT(*) FROM board) boards, (SELECT COUNT(*) FROM board WHERE place_id IS NOT NULL) boards_with_place, (SELECT MAX(version) FROM flyway_schema_history WHERE success = 1) version;"' | tee $BK/counts.txt
+```
+→ `version`이 `27`이어야 함 (아니면 멈추고 확인)
+```
+gunzip -t $BK/jpa-full-pre-u3.sql.gz && ls -lh $BK
+```
+- 24-2의 `pre-u2` 백업은 U3 확인이 끝나면 지워도 됨. `pre-u3`는 U4 배포까지 보관
+
+### 25-2. 배포 후 확인
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+```
+→ `"28 - board type school"`, `"29 - board comment"`, `"30 - board comment parent cascade"`, `"31 - board like view"`, `"32 - report"` 다섯 줄 + `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; SHOW COLUMNS FROM board LIKE \"place_id\"; SELECT board_type, school_id IS NULL global_board, anonymous, status, COUNT(*) FROM board GROUP BY 1,2,3,4; SELECT COUNT(*) new_tables FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (\"board_comment\",\"board_anonymous\",\"board_like\",\"board_comment_like\",\"board_view\",\"report\",\"anonymous_reveal_log\");"'
+```
+→ `32 1`, `place_id` 결과 비어 있음, 기존 글은 `FREE 1 0 ACTIVE <boards 수>` 한 줄(25-1 `boards`와 같은 수), `new_tables` 7
+
+API (관리자 토큰은 19-1과 같은 방법, bash):
+```
+curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" "localhost:8087/boards?scope=ALL"
+```
+→ `200`
+```
+curl -s -H "Authorization: Bearer $TOKEN" "localhost:8087/boards/popular?scope=ALL"
+```
+→ `[...]` (최근 7일 글이 없으면 `[]`)
+```
+curl -s -H "Authorization: Bearer $TOKEN" localhost:8087/admin/reports
+```
+→ `[]`
+```
+curl -s -o /dev/null -w "%{http_code}\n" "localhost:8087/boards"
+```
+→ `401` (비로그인은 게시판을 볼 수 없음)
+
+### 25-3. 사이트 확인 (브라우저, 배포 전에 열어 둔 화면은 새로고침, 휴대폰 화면 기준)
+1. 학교 인증 계정 A로 게시판 → "우리 학교" 탭이 기본, 종류 칩(자유·비밀·정보·과팅 후기). "전체" 탭에 기존 글이 그대로
+2. 우리 학교 비밀 게시판에 글쓰기 → 익명 체크가 켜진 채 잠김 → 목록·상세에 "익명", 작성자 사진·이름 없음, 수정·삭제 버튼은 보임
+3. 전체 게시판에 실명 글 → 목록에 "닉네임 · ○○대학교"
+4. 같은 학교 계정 B로 2번 글에 익명 댓글 → "익명1", A가 익명으로 답글 → "글쓴이"(빨간 글씨), B 댓글에 답글 달기·지우기 → "삭제된 댓글이에요" 자리
+5. B로 A 글 공감 → ♥ 1, 다시 누르면 취소. A 본인 글은 공감 버튼이 잠김
+6. 다른 학교 계정 C로 2번 글 주소를 직접 열기 → "같은 학교 회원만 볼 수 있어요."
+7. 연락처 검사: 글·댓글에 오픈채팅 링크 → 거절 문구, 뉴스 기사 링크 → 등록
+8. B로 A 글 신고(사유 고르기) → "신고했어요", 다시 신고 → "이미 신고했어요"
+9. 관리자 → "게시판 신고" 탭(빨간 숫자 1) → 카드에 신고 1(인증 1)·사유 → "문제 없음"으로 처리하면 "처리 완료"로 이동
+10. 익명 글 신고가 있으면 "작성자 확인" → 사유 입력 → 작성자 표시 → "작성자 확인 기록"에 남음
+11. 학교 인증 전 계정: "우리 학교" 탭은 인증 안내, 전체 게시판은 읽기만(글쓰기·댓글 대신 안내)
+
+### 25-4. 다음 날 04:30 정리 작업
+```
+docker logs backend --since 24h 2>&1 | grep "삭제 게시글 완전 삭제"
+```
+→ `삭제 게시글 완전 삭제 0건, 삭제 댓글 정리 0건, 지난 조회 기록 삭제 N건, 지워진 글·댓글의 신고 정리 0건` 한 줄 (첫 30일 동안 완전 삭제는 0건)
+
+### 25-5. 되돌리기 (U3 배포가 잘못됐을 때)
+V28~V32가 적용된 DB에서는 옛 코드가 Flyway 검증에서 실패하므로 **DB를 먼저 덤프로 되돌리고** 코드를 되돌린다. 배포 뒤에 쓴 글·댓글·공감·신고는 사라짐.
+```
+docker stop backend
+```
+덤프에 없는 새 표를 먼저 지움 (`board`를 다시 만들 때 FK가 걸리지 않게):
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SET FOREIGN_KEY_CHECKS=0; DROP TABLE IF EXISTS board_comment_like, board_like, board_view, board_anonymous, board_comment, report, anonymous_reveal_log; SET FOREIGN_KEY_CHECKS=1;"'
+```
+```
+gunzip < $BK/jpa-full-pre-u3.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" jpa'
+```
+→ 25-1의 행 수 명령으로 `counts.txt`와 같은지(`version` 27, `place_id` 컬럼 돌아옴) 확인
+- 코드: 작업 브랜치에서 U3 커밋들을 `git revert`로 되돌린 커밋을 main에 올림 (강제 푸시 안 함)

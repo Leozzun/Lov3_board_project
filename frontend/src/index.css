@@ -371,3 +371,32 @@ img { max-width: 100%; display: block; }
   .nav-auth-btn { min-height: 40px; padding: 9px 14px !important; font-size: 13px !important; }
 }
 
+
+/* 게시판 (U3-5, 모바일 먼저): 학교/전체 탭, 종류 칩, 글 카드, 작은 버튼 */
+.board-scope-tabs { display: flex; gap: 4px; }
+.board-scope-tabs button {
+  flex: 1; min-height: 44px; font-size: 14px; font-weight: 600; border: none; cursor: pointer;
+  background: transparent; color: rgba(255,255,255,0.6);
+}
+.board-scope-tabs button[aria-selected="true"] { background: #fff; color: var(--black); font-weight: 800; }
+.board-scope-tabs button:disabled { color: rgba(255,255,255,0.3); cursor: default; }
+.board-type-chips { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.board-type-chips::-webkit-scrollbar { display: none; }
+.board-type-chips button {
+  flex-shrink: 0; white-space: nowrap; min-height: 36px; padding: 0 14px; font-size: 13px; font-weight: 600;
+  border: 1.5px solid var(--gray-200); background: #fff; color: var(--gray-600); border-radius: 999px; cursor: pointer;
+}
+.board-type-chips button[aria-pressed="true"] { border-color: var(--black); background: var(--black); color: #fff; }
+.board-card { display: block; padding: 18px 0; color: var(--black); }
+.board-card-title { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 4px; overflow-wrap: anywhere; }
+.board-card-preview { font-size: 13px; color: var(--gray-400); line-height: 1.5; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--gray-400); }
+.board-small-btn {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--gray-200); background: #fff; color: var(--gray-600); cursor: pointer; border-radius: var(--radius);
+}
+.board-small-btn:disabled { opacity: 0.45; cursor: default; }
+.board-small-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.board-small-btn.danger { color: var(--accent); }
+.board-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.board-check input { width: 18px; height: 18px; }

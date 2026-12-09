@@ -129,12 +129,30 @@ export const updatePlace   = (id, data) => api.put(`/places/${id}`, data)
 export const deletePlace   = (id) => api.delete(`/places/${id}`)
 
 // 게시글
-export const getBoards     = (page = 0, size = 10) => api.get(`/boards?page=${page}&size=${size}`)
+// 게시판 params: { scope: SCHOOL|ALL, boardType, schoolId(관리자만), page, size } (U3)
+export const getBoards     = (params) => api.get('/boards', { params })
 export const getMyBoards   = () => api.get('/boards/my')
 export const getBoard      = (id) => api.get(`/boards/${id}`)
-export const searchBoards  = (keyword) => api.get(`/boards/search?keyword=${keyword}`)
-export const addBoard      = (data) => api.post('/boards', data)
+export const searchBoards  = (keyword, params) => api.get('/boards/search', { params: { keyword, ...params } })
+export const getPopularBoards = (params) => api.get('/boards/popular', { params })   // { scope, schoolId } → 최대 3개
+export const addBoard      = (data) => api.post('/boards', data)       // { title, content, scope, boardType, anonymous }
 export const updateBoard   = (id, data) => api.put(`/boards/${id}`, data)
 export const deleteBoard   = (id) => api.delete(`/boards/${id}`)
+
+// 댓글·공감·신고 (U3-2~U3-4)
+export const getComments   = (boardId) => api.get(`/boards/${boardId}/comments`)
+export const addComment    = (boardId, data) => api.post(`/boards/${boardId}/comments`, data)   // { content, anonymous, parentCommentId }
+export const deleteComment = (boardId, commentId) => api.delete(`/boards/${boardId}/comments/${commentId}`)
+export const likeBoard     = (boardId) => api.post(`/boards/${boardId}/likes`)      // → { liked, likeCount }
+export const unlikeBoard   = (boardId) => api.delete(`/boards/${boardId}/likes`)
+export const likeComment   = (boardId, commentId) => api.post(`/boards/${boardId}/comments/${commentId}/likes`)
+export const unlikeComment = (boardId, commentId) => api.delete(`/boards/${boardId}/comments/${commentId}/likes`)
+export const reportTarget  = (data) => api.post('/reports', data)       // { targetType: BOARD|COMMENT|MEMBER, targetId, reason, detail }
+
+// 관리자 게시판 신고 (U3-4)
+export const adminGetReports    = (status = 'PENDING') => api.get('/admin/reports', { params: { status } })
+export const adminHandleReport  = (data) => api.post('/admin/reports/handle', data)   // { targetType, targetId, action: HIDE|RESTORE|DELETE|DISMISS }
+export const adminRevealWriter  = (data) => api.post('/admin/reports/reveal', data)   // { targetType, targetId, reason } → { writerNo, writerName, writerStatus, schoolName }
+export const adminGetRevealLogs = () => api.get('/admin/reports/reveal-logs')
 
 export default api

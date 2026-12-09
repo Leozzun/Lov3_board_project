@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { adminGetVerifications, adminGetPhotoReviews } from '../api/axios'
+import { adminGetVerifications, adminGetPhotoReviews, adminGetReports } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import MemberManager from '../components/admin/MemberManager'
 import PlaceExtractor from '../components/admin/PlaceExtractor'
@@ -9,6 +9,7 @@ import VerificationReview from '../components/admin/VerificationReview'
 import PhotoChangeReview from '../components/admin/PhotoChangeReview'
 import TagManager from '../components/admin/TagManager'
 import SchoolManager from '../components/admin/SchoolManager'
+import ReportManager from '../components/admin/ReportManager'
 import { loadFeatures } from '../utils/features'
 
 /**
@@ -19,6 +20,7 @@ import { loadFeatures } from '../utils/features'
 const TABS = [
   { key: 'members', label: '회원 관리', Component: MemberManager },
   { key: 'schools', label: '학교 관리', Component: SchoolManager },
+  { key: 'reports', label: '게시판 신고', Component: ReportManager, countKey: 'reports' },
   { key: 'place-ai', label: 'AI 장소 추출', Component: PlaceExtractor },
   { key: 'places', label: '장소 관리', Component: PlaceManager },
   { key: 'verifications', label: '본인확인 검수', Component: VerificationReview, countKey: 'verifications', feature: 'identityVerification' },
@@ -28,6 +30,7 @@ const TABS = [
 
 // 탭 배지용 대기 건수 (feature: 그 기능이 켜졌을 때만 셈)
 const COUNT_LOADERS = {
+  reports: { load: () => adminGetReports('PENDING') },
   verifications: { load: adminGetVerifications, feature: 'identityVerification' },
   photoReviews: { load: adminGetPhotoReviews, feature: 'identityVerification' },
 }
