@@ -1516,6 +1516,7 @@ gunzip < $BK/jpa-full-pre-u4.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="
 - 2026-12-10 main 머지(`1cd05ad`, fast-forward). **첫 GitHub Actions 실행(48346743415)은 "Maven 빌드" 단계에서 `mvnw`가 Maven 배포 파일(`apache-maven-3.9.16-bin.zip`)을 내려받지 못해 실패**(일시 오류, 빌드 전이라 EC2는 그대로) → 실패한 작업 재실행으로 성공. 01:18 운영 적용
 - 27-4: 마이그레이션 `35 - timetable`·`36 - grade` + `Started`, `version` 36, 새 표 4개, `SPRING_PROFILES_ACTIVE` prod, 원문 로그(`AI 출력 원문`) 0줄, `/admin/ai/ping` ok·`lov3-ai-prod`·`timetable_parse`·`timetable_parse:image` 모두 Haiku 4.5
 - 27-5 사진(베타): 신구대 두 번째 캡처에서 오후 줄(6~9교시)은 맞고 오전 줄(2~4교시) 두 과목이 하루씩 밀림 → 모델 한계로 확인(SPEC 7-2, `TimetableRealOutputTest`)
+- 2026-12-10 U4 후속 배포: main `ed30118`(fast-forward, 마이그레이션 없음 → 백업 생략), GitHub Actions(48353586062) 한 번에 성공, 01:49 완료. 시간표 버튼 줄(붙여넣기·사진 베타·+ 과목·휴지통 한 줄, 이 학기 지우기는 휴지통 아이콘), 강의실 여러 줄 공백 이어 붙이기(30자 넘으면 첫 줄), 테스트·Lambda 예시의 교수 이름 가짜로 교체. dev·prod Lambda는 사용자가 최신 코드로 다시 배포
 
 ## 28. (예정) U5 배포 — 연락처 데이터 삭제가 들어가는 배포
 U5 구현 때 이 장을 채운다. **연락처(`member_contact`) 삭제 마이그레이션을 운영에 적용하기 전에 반드시 아래 백업부터** (2026-12-09 결정, SPEC 9-5):
