@@ -15,6 +15,9 @@ export default function SchoolManager({ showToast }) {
   const [domainForms, setDomainForms] = useState({})    // schoolId → { domain, includeSubdomains }
   const [busy, setBusy] = useState(false)
   const [requests, setRequests] = useState([])          // 우리 학교 추가 요청 (처리 전, 도메인별)
+  const [query, setQuery] = useState('')                // 학교 이름·도메인 일부 (대소문자·공백 무시)
+  const [onlyMeeting, setOnlyMeeting] = useState(false)
+  const [onlyActive, setOnlyActive] = useState(false)
   const [handling, setHandling] = useState(null)        // { domain, mode: 'link'|'create', schoolId, schoolName, regionId, includeSubdomains }
 
   useEffect(() => {
@@ -24,6 +27,11 @@ export default function SchoolManager({ showToast }) {
   }, [])
 
   const sidoList = [...new Set(regions.map(r => r.sido))]
+  // 화면에서 거르기 (학교 116곳 정도라 서버 페이징 없이)
+  const norm = (v) => (v || '').toLowerCase().replace(/\s+/g, '')
+  const q = norm(query)
+  const shownSchools = schools.filter(s => (!onlyMeeting || s.meetingEnabled) && (!onlyActive || s.active)
+    && (!q || norm(s.schoolName).includes(q) || s.domains.some(d => norm(d.domain).includes(q))))
   const replace = (updated) => setSchools(s => s.map(x => x.schoolId === updated.schoolId ? updated : x))
 
   // 미팅 켜기 (U5-1): 켠 학교만 매주 과팅 초안 생성. 이미 만든 초안·모임은 그대로
@@ -180,8 +188,23 @@ export default function SchoolManager({ showToast }) {
         <button type="submit" className="btn btn-dark" disabled={busy} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>학교 추가</button>
       </form>
 
+      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '12px' }}>
+        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="학교 이름이나 도메인으로 찾기"
+          aria-label="학교 찾기" style={{ flex: '1 1 220px', minHeight: '40px' }} />
+        <label style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
+          <input type="checkbox" checked={onlyMeeting} onChange={e => setOnlyMeeting(e.target.checked)} /> 미팅 켬만
+        </label>
+        <label style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
+          <input type="checkbox" checked={onlyActive} onChange={e => setOnlyActive(e.target.checked)} /> 사용 중만
+        </label>
+        <span role="status" style={{ fontSize: '12px', color: '#5a5a5a' }}>{shownSchools.length} / {schools.length}곳</span>
+      </div>
+
       <div style={{ borderTop: '2px solid #0a0a0a' }}>
-        {schools.map(school => (
+        {shownSchools.length === 0 && schools.length > 0 && (
+          <p style={{ fontSize: '13px', color: '#a0a0a0', padding: '20px 0' }}>찾는 학교가 없어요.</p>
+        )}
+        {shownSchools.map(school => (
           <div key={school.schoolId} style={{ padding: '20px 0', borderBottom: '1px solid #e8e8e8', opacity: school.active ? 1 : 0.6 }}>
             {editing?.schoolId === school.schoolId ? (
               <form onSubmit={handleSaveEdit} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '12px' }}>
