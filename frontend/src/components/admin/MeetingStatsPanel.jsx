@@ -1,0 +1,37 @@
+import { useEffect, useState } from 'react'
+import { adminGetMeetingStats } from '../../api/axios'
+
+const APP_LABEL = { WAITING: '짝 찾는 중', MATCHED: '매칭됨', CANCELED: '취소', EXPIRED: '만료' }
+const MATCH_LABEL = { PENDING_LINK: '링크 기다림', CONFIRMED: '확정', CANCELED: '취소' }
+
+// 관리자 숫자 화면 (U5-2, 운영도): 누가 신청했는지는 보이지 않고 숫자만. 신고 때 그 매칭만 여는 기능은 U5-4
+export default function MeetingStatsPanel({ meetingId, dept }) {
+  const [s, setS] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    adminGetMeetingStats(meetingId).then(r => setS(r.data)).catch(err => setError(err.response?.data?.message || '숫자를 불러오지 못했어요.'))
+  }, [meetingId])
+  if (error) return <p role="alert" style={{ fontSize: '12px', color: '#c8102e' }}>{error}</p>
+  if (!s) return <div className="loading">불러오는 중</div>
+  const cell = { fontSize: '12px', padding: '4px 8px', background: '#fff', border: '1px solid #e0e0e0' }
+  return (
+    <div style={{ padding: '12px', background: '#f5f5f5', marginBottom: '8px', display: 'grid', gap: '8px' }}>
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        <span style={cell}>대기 남 <b>{s.waitingMale}</b></span>
+        <span style={cell}>대기 여 <b>{s.waitingFemale}</b></span>
+      </div>
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        {Object.entries(APP_LABEL).map(([k, l]) => <span key={k} style={cell}>신청 {l} <b>{s.applications[k] || 0}</b></span>)}
+      </div>
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        {Object.entries(MATCH_LABEL).map(([k, l]) => <span key={k} style={cell}>매칭 {l} <b>{s.matches[k] || 0}</b></span>)}
+      </div>
+      {s.waitingGroups.length > 0 && (
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+          {s.waitingGroups.map(g => <span key={g.label} style={{ ...cell, color: '#5a5a5a' }}>{dept ? '' : '학교 '}{g.label} {g.count}</span>)}
+        </div>
+      )}
+      <p style={{ fontSize: '11px', color: '#a0a0a0', margin: 0 }}>숫자만 보여요. 신청한 사람·매칭된 사람 목록은 볼 수 없어요(신고 처리 때만, U5-4).</p>
+    </div>
+  )
+}

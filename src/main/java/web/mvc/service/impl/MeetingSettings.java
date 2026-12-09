@@ -19,6 +19,8 @@ public class MeetingSettings {
     private final int genderCap2;
     private final int genderCap3;
     private final int genderCap4;
+    private final int linkHours;              // 오픈채팅 링크 마감 = min(매칭 + N시간, 모임 M시간 전)
+    private final int linkBeforeHours;
 
     public MeetingSettings(@Value("${meeting.draft.meet-day:FRIDAY}") DayOfWeek meetDay,
                            @Value("${meeting.draft.meet-time:18:00}") LocalTime meetTime,
@@ -26,7 +28,9 @@ public class MeetingSettings {
                            @Value("${meeting.duration-minutes:120}") int durationMinutes,
                            @Value("${meeting.gender-cap.2:16}") int genderCap2,
                            @Value("${meeting.gender-cap.3:24}") int genderCap3,
-                           @Value("${meeting.gender-cap.4:32}") int genderCap4) {
+                           @Value("${meeting.gender-cap.4:32}") int genderCap4,
+                           @Value("${meeting.link-hours:12}") int linkHours,
+                           @Value("${meeting.link-before-hours:24}") int linkBeforeHours) {
         this.meetDay = meetDay;
         this.meetTime = meetTime;
         this.applyCloseHours = applyCloseHours;
@@ -34,6 +38,8 @@ public class MeetingSettings {
         this.genderCap2 = genderCap2;
         this.genderCap3 = genderCap3;
         this.genderCap4 = genderCap4;
+        this.linkHours = linkHours;
+        this.linkBeforeHours = linkBeforeHours;
     }
 
     public int genderCap(int teamSize) {

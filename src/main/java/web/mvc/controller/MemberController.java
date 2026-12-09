@@ -20,6 +20,9 @@ import org.springframework.web.multipart.MultipartFile;
 import web.mvc.dto.member.WithdrawReqDto;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
+import web.mvc.exception.MemberException;
+import web.mvc.domain.Member;
+import web.mvc.dto.member.BirthDateReqDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
 import web.mvc.security.CustomMemberDetails;
 import web.mvc.service.MemberService;
@@ -72,6 +75,16 @@ public class MemberController {
     public ResponseEntity<MemberResDto> enterGender(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody GenderReqDto dto) {
 
         return ResponseEntity.ok(memberService.enterGender(memberDetails.getMember().getMemberNo(), dto.getGender()));
+    }
+
+    // 미팅 첫 신청 때 생년월일 (한 번만, U5-2). 만 14세 미만이면 정지가 저장된 뒤 403 (서비스 트랜잭션이 끝난 뒤 던지므로 정지는 그대로 남음)
+    @PutMapping("/my/birth-date")
+    public ResponseEntity<MemberResDto> enterBirthDate(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody BirthDateReqDto dto) {
+        MemberResDto result = memberService.enterBirthDate(memberDetails.getMember().getMemberNo(), dto.getBirthDate());
+        if (Member.STATUS_SUSPENDED.equals(result.getStatus())) {
+            throw new MemberException("만 14세 미만은 UNIV3를 이용할 수 없어요. 계정이 이용 정지됐어요.", HttpStatus.FORBIDDEN);
+        }
+        return ResponseEntity.ok(result);
     }
 
     // 온보딩: 활동 지역 (1~3개)

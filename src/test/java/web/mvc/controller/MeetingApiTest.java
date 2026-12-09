@@ -213,17 +213,17 @@ class MeetingApiTest {
         Long draft = createDept("2026-12-25T18:00:00");
         mockMvc.perform(post("/admin/meetings/" + open + "/open").header("Authorization", admin)).andExpect(status().isOk());
 
-        assertThat(meetingAdminService.updateStatuses()).containsExactly(0, 0, 0);
+        assertThat(meetingAdminService.updateStatuses()).containsExactly(0, 0, 0, 0);
         at(LocalDateTime.of(2026, 12, 23, 18, 0));                                          // 마감 시각
-        assertThat(meetingAdminService.updateStatuses()).containsExactly(1, 0, 1);
-        assertThat(meetingAdminService.updateStatuses()).containsExactly(0, 0, 0);
+        assertThat(meetingAdminService.updateStatuses()).containsExactly(1, 0, 1, 0);
+        assertThat(meetingAdminService.updateStatuses()).containsExactly(0, 0, 0, 0);
         assertThat(jdbcTemplate.queryForObject("SELECT status FROM meeting WHERE meeting_id = ?", String.class, draft)).isEqualTo("CANCELED");
         mockMvc.perform(post("/admin/meetings/" + draft + "/open").header("Authorization", admin)).andExpect(status().isConflict());
 
         at(LocalDateTime.of(2026, 12, 25, 19, 59));
-        assertThat(meetingAdminService.updateStatuses()).containsExactly(0, 0, 0);
+        assertThat(meetingAdminService.updateStatuses()).containsExactly(0, 0, 0, 0);
         at(LocalDateTime.of(2026, 12, 25, 20, 0));                                          // 끝 = 만나는 시각 + 2시간
-        assertThat(meetingAdminService.updateStatuses()).containsExactly(0, 1, 0);
+        assertThat(meetingAdminService.updateStatuses()).containsExactly(0, 1, 0, 0);
         assertThat(jdbcTemplate.queryForObject("SELECT status FROM meeting WHERE meeting_id = ?", String.class, open)).isEqualTo("DONE");
     }
 }

@@ -1,6 +1,8 @@
 package web.mvc.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,6 +15,11 @@ import java.util.List;
 public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 
     boolean existsByAutoKey(String autoKey);
+
+    // 신청·취소·매칭은 이 모임(풀) 행을 잠그고 차례로 (U5-2 동시성 ①). 다른 모임은 막히지 않음
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM Meeting m WHERE m.meetingId = :id")
+    java.util.Optional<Meeting> findForUpdate(@Param("id") Long id);
 
     // 관리자 목록: 상태별 (학교까지 한 번에), 만나는 시각·종류·형태 순
     @Query("SELECT DISTINCT m FROM Meeting m LEFT JOIN FETCH m.schools WHERE m.status = :status ORDER BY m.meetAt, m.kind, m.teamSize")

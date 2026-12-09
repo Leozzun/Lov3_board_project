@@ -1,0 +1,69 @@
+package web.mvc.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import web.mvc.domain.MeetingApplication;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+
+public interface MeetingApplicationRepository extends JpaRepository<MeetingApplication, Long> {
+
+    // 매칭 후보: 그 모임의 짝 찾는 중 신청 (정상 회원만), 신청 순서대로
+    @Query("SELECT a FROM MeetingApplication a JOIN FETCH a.member m WHERE a.meeting.meetingId = :meetingId AND a.status = 'WAITING' "
+            + "AND m.status = 'ACTIVE' ORDER BY a.applyDate, a.meetingApplicationId")
+    List<MeetingApplication> findWaitingForMatch(@Param("meetingId") Long meetingId);
+
+    // 성별 정원: 짝이 없는 WAITING만 셈
+    long countByMeeting_MeetingIdAndStatusAndGender(Long meetingId, String status, String gender);
+
+    // 한 사람 한 주에 하나 (DB UNIQUE가 최종 방어, 이건 친절한 안내용)
+    @Query("SELECT COUNT(a) > 0 FROM MeetingApplication a WHERE a.member.memberNo = :memberNo AND a.weekStart = :weekStart AND a.status IN ('WAITING', 'MATCHED')")
+    boolean existsActiveInWeek(@Param("memberNo") Long memberNo, @Param("weekStart") LocalDate weekStart);
+
+    // 매칭: 아직 WAITING인 것만 MATCHED로 (바뀐 행 수가 사람 수와 다르면 서비스가 롤백)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE MeetingApplication a SET a.status = 'MATCHED', a.meetingMatchId = :matchId, a.modDate = :now "
+            + "WHERE a.meetingApplicationId IN :ids AND a.status = 'WAITING'")
+    int markMatched(@Param("ids") Collection<Long> ids, @Param("matchId") Long matchId, @Param("now") LocalDateTime now);
+
+    // 짝 전 본인 취소 (조건부)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE MeetingApplication a SET a.status = 'CANCELED', a.cancelReason = :reason, a.modDate = :now "
+            + "WHERE a.meetingApplicationId = :id AND a.status = 'WAITING'")
+    int cancelWaiting(@Param("id") Long id, @Param("reason") String reason, @Param("now") LocalDateTime now);
+
+    // 관리자가 모임 취소 → 그 모임의 짝 찾는 중 신청 모두 취소
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE MeetingApplication a SET a.status = 'CANCELED', a.cancelReason = :reason, a.modDate = :now "
+            + "WHERE a.meeting.meetingId = :meetingId AND a.status = 'WAITING'")
+    int cancelWaitingByMeeting(@Param("meetingId") Long meetingId, @Param("reason") String reason, @Param("now") LocalDateTime now);
+
+    // 마감(기본 모임 이틀 전)까지 짝이 안 생긴 신청 → EXPIRED (조건부, 여러 번 돌아도 한 번만)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE MeetingApplication a SET a.status = 'EXPIRED', a.cancelReason = 'NO_MATCH', a.modDate = :now "
+            + "WHERE a.status = 'WAITING' AND a.meeting.meetingId IN (SELECT m.meetingId FROM Meeting m WHERE m.applyEnd <= :now)")
+    int expireUnmatched(@Param("now") LocalDateTime now);
+
+    // 내 신청 (모임이 끝난 지 7일 안), 최근 것부터
+    @Query("SELECT a FROM MeetingApplication a JOIN FETCH a.meeting m WHERE a.member.memberNo = :memberNo AND m.endAt >= :since "
+            + "ORDER BY a.applyDate DESC")
+    List<MeetingApplication> findMine(@Param("memberNo") Long memberNo, @Param("since") LocalDateTime since);
+
+    // 신청 인원: 그 모임의 WAITING을 성별·학과·학교별로 [gender, department, schoolId, count]
+    @Query("SELECT a.gender, a.department, a.schoolId, COUNT(a) FROM MeetingApplication a "
+            + "WHERE a.meeting.meetingId = :meetingId AND a.status = 'WAITING' GROUP BY a.gender, a.department, a.schoolId")
+    List<Object[]> countWaitingGroups(@Param("meetingId") Long meetingId);
+
+    // 관리자 숫자: 상태별 [status, count]
+    @Query("SELECT a.status, COUNT(a) FROM MeetingApplication a WHERE a.meeting.meetingId = :meetingId GROUP BY a.status")
+    List<Object[]> countByStatus(@Param("meetingId") Long meetingId);
+
+    // dev 신청 목록 (운영 화면에서는 쓰지 않음)
+    @Query("SELECT a FROM MeetingApplication a JOIN FETCH a.member WHERE a.meeting.meetingId = :meetingId ORDER BY a.applyDate, a.meetingApplicationId")
+    List<MeetingApplication> findAllForDev(@Param("meetingId") Long meetingId);
+}

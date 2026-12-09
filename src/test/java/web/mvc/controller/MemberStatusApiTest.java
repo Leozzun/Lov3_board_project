@@ -119,7 +119,7 @@ class MemberStatusApiTest {
     // ---------- 생년월일 미입력 회원 (2026-12-09: 가입·온보딩에서 받지 않음, 과팅 첫 참여 때 U5) ----------
 
     @Test
-    void 생년월일이_없어도_쓰기가_막히지_않고_입력_API는_없다() throws Exception {
+    void 생년월일이_없어도_쓰기가_막히지_않고_입력은_미팅_첫_신청_때_한_번만() throws Exception {
         Member member = testMembers.create("ROLE_USER", null, "x");
         String bearer = testMembers.bearer(member);
 
@@ -127,7 +127,9 @@ class MemberStatusApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.onboardingSteps", not(hasItem("BIRTH_DATE"))));
         json(put("/members/my"), bearer, Map.of("name", member.getName())).andExpect(status().isOk());
-        json(put("/members/my/birth-date"), bearer, Map.of("birthDate", "1995-05-05")).andExpect(status().is4xxClientError());
+        // U5-2: 미팅 첫 신청 때 한 번만 입력 (이미 있으면 다시 못 바꿈)
+        json(put("/members/my/birth-date"), bearer, Map.of("birthDate", "1995-05-05")).andExpect(status().isOk());
+        json(put("/members/my/birth-date"), bearer, Map.of("birthDate", "1996-05-05")).andExpect(status().is4xxClientError());
     }
 
     // ---------- 로그인 ----------

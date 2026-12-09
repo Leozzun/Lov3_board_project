@@ -6,7 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import web.mvc.service.MeetingAdminService;
 
-// 미팅 스케줄러 (U5-1, SPEC 9-2): 매주 과팅 초안 생성, 10분마다 상태 전환
+// 미팅 스케줄러 (U5-1, SPEC 9-2): 매주 과팅 초안 생성, 10분마다 상태 전환 + 마감까지 짝 없는 신청 만료(U5-2)
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -22,6 +22,8 @@ public class MeetingScheduler {
     @Scheduled(cron = "${meeting.status.cron:0 */10 * * * *}", zone = "Asia/Seoul")
     public void updateStatuses() {
         int[] n = meetingAdminService.updateStatuses();
-        if (n[0] + n[1] + n[2] > 0) log.info("미팅 상태 전환: 마감 {}건, 끝 {}건, 승인 안 된 초안 취소 {}건", n[0], n[1], n[2]);
+        if (n[0] + n[1] + n[2] + n[3] > 0) {
+            log.info("미팅 상태 전환: 마감 {}건, 끝 {}건, 승인 안 된 초안 취소 {}건, 짝 없는 신청 만료 {}건", n[0], n[1], n[2], n[3]);
+        }
     }
 }

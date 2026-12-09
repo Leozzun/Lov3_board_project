@@ -12,6 +12,8 @@ import { Terms, Privacy } from './pages/Policy'
 import Admin from './pages/Admin'
 import Onboarding from './pages/Onboarding'
 import Meetings from './pages/Meetings'
+import MeetingMatch from './pages/MeetingMatch'
+import DevSwitchBanner from './components/admin/DevSwitchBanner'
 import Timetable from './pages/Timetable'
 import SchoolRequired from './pages/SchoolRequired'
 
@@ -61,6 +63,7 @@ function AppRoutes() {
     <OnboardingGate>
       <SchoolGate>
         <Navbar />
+        <DevSwitchBanner />
         <Routes>
           <Route path="/" element={<HomeOrLanding />} />
           <Route path="/terms" element={<Terms />} />
@@ -71,6 +74,7 @@ function AppRoutes() {
           <Route path="/boards" element={<PrivateRoute><Boards /></PrivateRoute>} />
           <Route path="/boards/:boardId" element={<PrivateRoute><BoardDetail /></PrivateRoute>} />
           <Route path="/meetings" element={<PrivateRoute><Meetings /></PrivateRoute>} />
+          <Route path="/meetings/matches/:matchId" element={<PrivateRoute><MeetingMatch /></PrivateRoute>} />
           <Route path="/mypage" element={<PrivateRoute><MyPage /></PrivateRoute>} />
           <Route path="/settings" element={<Navigate to="/mypage" replace />} />
           <Route path="/places/*" element={<Navigate to="/" replace />} />

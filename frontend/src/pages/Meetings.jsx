@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { getMeetings } from '../api/axios'
+import { getMeetings, getMyMeetings, cancelMeetingApplication } from '../api/axios'
 import { formatMeetingTime, parseServerTime, deadlineLabel, dateBlock, schoolColor, schoolInitial } from '../utils/meeting'
 import Icon from '../components/Icon'
+import ApplySheet from '../components/meeting/ApplySheet'
+import ProgressSteps from '../components/meeting/ProgressSteps'
+import { useAuth } from '../contexts/AuthContext'
 
 const KINDS = [
   { key: 'DEPT', label: '과팅', description: '우리 학교 다른 학과 사람들과 2:2·3:3·4:4로 만나요. 혼자 신청하면 같은 과 사람들끼리 한 팀이 되고, 다른 과 팀과 바로 이어져요.' },
@@ -21,6 +24,15 @@ export default function Meetings() {
   const [error, setError] = useState('')
   const [offset, setOffset] = useState(0)            // 서버 시각 - 휴대폰 시각 (ms)
   const [nowMs, setNowMs] = useState(Date.now())
+  const [mine, setMine] = useState([])                // 내 신청 (최근 2주, U5-2)
+  const [applying, setApplying] = useState(null)      // 신청 창을 연 모임
+  const [toast, setToast] = useState('')
+  const [reload, setReload] = useState(0)
+  const { member } = useAuth()
+
+  useEffect(() => {
+    getMyMeetings().then(r => setMine(r.data)).catch(() => setMine([]))
+  }, [reload])
 
   useEffect(() => {
     setMeetings(null)
@@ -31,7 +43,7 @@ export default function Meetings() {
       setNowMs(Date.now() + diff)
       setMeetings(r.data.meetings)
     }).catch(err => { setMeetings([]); setError(err.response?.data?.message || '모임을 불러오지 못했어요.') })
-  }, [kind.key])
+  }, [kind.key, reload])
 
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now() + offset), 30000)
@@ -52,6 +64,8 @@ export default function Meetings() {
         <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '6px' }}>{kind.description}</p>
         <p style={{ fontSize: '12px', color: '#a0a0a0', lineHeight: 1.7, marginBottom: '24px' }}>만 19세 이상, 한 주에 미팅 하나만 신청할 수 있어요. 매칭되면 대표가 올린 오픈채팅방에서 만나요.</p>
 
+        <MyApplications mine={mine} />
+
         {meetings === null ? (
           <div className="loading">불러오는 중</div>
         ) : error ? (
@@ -60,16 +74,25 @@ export default function Meetings() {
           <EmptyState kindLabel={kind.label} />
         ) : (
           <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '12px' }}>
-            {meetings.map(m => <MeetingCard key={m.meetingId} meeting={m} nowMs={nowMs} />)}
+            {meetings.map(m => (
+              <MeetingCard key={m.meetingId} meeting={m} nowMs={nowMs} mine={mine.find(a => a.meeting.meetingId === m.meetingId)}
+                weekTaken={mine.some(a => a.meeting.meetingId !== m.meetingId && ['WAITING', 'MATCHED'].includes(a.status) && sameWeek(a.meeting.meetAt, m.meetAt))}
+                canApply={member?.schoolVerified} onApply={() => setApplying(m)} />
+            ))}
           </ul>
         )}
       </div>
+      {applying && (
+        <ApplySheet meeting={applying} onClose={() => setApplying(null)}
+          onDone={(msg) => { setApplying(null); setReload(n => n + 1); if (msg) { setToast(msg); setTimeout(() => setToast(''), 3000) } }} />
+      )}
+      {toast && <div className="toast">{toast}</div>}
     </div>
   )
 }
 
 // 모임 카드: 왼쪽 달력 블록 + 형태(사람 아이콘) + 마감 카운트다운 + 학팅 학교 배지 + 소개글 두 줄
-function MeetingCard({ meeting: m, nowMs }) {
+function MeetingCard({ meeting: m, nowMs, mine, weekTaken, canApply, onApply }) {
   const block = dateBlock(m.meetAt)
   const deadline = deadlineLabel(m.applyEnd, nowMs)
   return (
@@ -101,7 +124,18 @@ function MeetingCard({ meeting: m, nowMs }) {
         )}
         {m.intro && <Intro text={m.intro} />}
         <p style={{ fontSize: '12px', color: '#5a5a5a', margin: '8px 0 10px' }}>신청 마감 {formatMeetingTime(m.applyEnd)}</p>
-        <button type="button" className="btn btn-outline-dark" disabled style={{ fontSize: '12px', padding: '0 14px', height: '40px' }}>신청은 곧 열려요</button>
+        {mine && mine.step > 0 ? (
+          <div>
+            <ProgressSteps step={mine.step} />
+            {mine.matchId && <Link to={`/meetings/matches/${mine.matchId}`} className="btn btn-dark" style={{ fontSize: '12px', padding: '0 14px', height: '40px', marginTop: '10px', display: 'inline-flex', alignItems: 'center' }}>매칭 결과 보기</Link>}
+          </div>
+        ) : !canApply ? (
+          <Link to="/mypage" className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '0 14px', height: '40px', display: 'inline-flex', alignItems: 'center' }}>학교 인증하고 신청하기</Link>
+        ) : (
+          <button type="button" className="btn btn-dark" disabled={deadline.closed || weekTaken} onClick={onApply} style={{ fontSize: '12px', padding: '0 14px', height: '40px' }}>
+            {deadline.closed ? '신청 마감' : weekTaken ? '이번 주는 이미 신청했어요' : mine ? '다시 신청하기' : '신청하기'}
+          </button>
+        )}
       </div>
     </li>
   )
@@ -173,3 +207,51 @@ function EmptyState({ kindLabel }) {
   )
 }
 
+
+// 같은 주(월~일)인지: 한 주에 하나만 신청 (서버도 막음)
+function weekStart(t) {
+  const d = parseServerTime(t)
+  const day = (d.getDay() + 6) % 7
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - day).getTime()
+}
+function sameWeek(a, b) {
+  return weekStart(a) === weekStart(b)
+}
+
+// 내 신청: 진행 단계(취소·만료면 이유 한 줄)
+function MyApplications({ mine }) {
+  if (!mine.length) return null
+  return (
+    <section aria-labelledby="my-apps" style={{ marginBottom: '24px' }}>
+      <h2 id="my-apps" style={{ fontSize: '14px', fontWeight: 800, marginBottom: '10px' }}>내 신청</h2>
+      <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+        {mine.map(a => (
+          <li key={a.applicationId} style={{ padding: '12px', background: '#f5f5f5' }}>
+            <p style={{ fontSize: '13px', fontWeight: 700, marginBottom: '8px' }}>
+              {a.meeting.teamSize}:{a.meeting.teamSize} {a.meeting.kind === 'DEPT' ? '과팅' : '학팅'} · {formatMeetingTime(a.meeting.meetAt)}
+            </p>
+            <ProgressSteps step={a.step} cancelReason={a.cancelReason} />
+            {a.status === 'WAITING' && <CancelButton applicationId={a.applicationId} />}
+            {a.matchId && <Link to={`/meetings/matches/${a.matchId}`} style={{ display: 'inline-block', fontSize: '12px', fontWeight: 700, marginTop: '8px' }}>매칭 결과 보기 →</Link>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function CancelButton({ applicationId }) {
+  const [busy, setBusy] = useState(false)
+  const cancel = async () => {
+    if (!window.confirm('신청을 취소할까요? 같은 주 다른 미팅에 다시 신청할 수 있어요.')) return
+    setBusy(true)
+    try {
+      await cancelMeetingApplication(applicationId)
+      window.location.reload()
+    } catch (err) {
+      alert(err.response?.data?.message || '취소하지 못했어요.')
+      setBusy(false)
+    }
+  }
+  return <button type="button" className="board-small-btn" disabled={busy} onClick={cancel} style={{ marginTop: '8px', minHeight: '36px' }}>신청 취소</button>
+}

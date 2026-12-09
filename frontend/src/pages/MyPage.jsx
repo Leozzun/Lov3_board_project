@@ -12,6 +12,7 @@ import { genderLabel } from '../components/profile/ProfileCard'
 import VerifiedBadge from '../components/profile/VerifiedBadge'
 import VerificationCard from '../components/profile/VerificationCard'
 import SchoolCard from '../components/profile/SchoolCard'
+import BlockList from '../components/profile/BlockList'
 import { loadFeatures } from '../utils/features'
 
 const REVEAL_LABELS = { KAKAO: '카카오톡', INSTAGRAM: '인스타그램' }
@@ -444,6 +445,8 @@ function ProfileTab({ showToast, onLogout }) {
           }
         />
       </div>
+
+      <BlockList showToast={showToast} />
 
       {/* 회원 탈퇴 */}
       <div style={{ marginTop: '64px' }}>

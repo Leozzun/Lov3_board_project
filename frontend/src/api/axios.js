@@ -122,6 +122,25 @@ export const adminUpdateMeeting   = (id, data) => api.put(`/admin/meetings/${id}
 export const adminOpenMeeting     = (id) => api.post(`/admin/meetings/${id}/open`)
 export const adminCancelMeeting   = (id) => api.post(`/admin/meetings/${id}/cancel`)
 export const adminCreateMeetingDrafts = () => api.post('/admin/meetings/drafts')               // { created }
+export const adminGetMeetingStats  = (id) => api.get(`/admin/meetings/${id}/stats`)            // 숫자만 (운영도)
+
+// 미팅 신청·매칭 (U5-2)
+export const applyMeeting         = (meetingId) => api.post(`/meetings/${meetingId}/applications`)    // { applicationId, status, matchId, classNotice }
+export const cancelMeetingApplication = (applicationId) => api.delete(`/meetings/applications/${applicationId}`)
+export const getMeetingStats      = (meetingId) => api.get(`/meetings/${meetingId}/stats`)
+export const getMyMeetings        = () => api.get('/meetings/my')
+export const getMeetingMatch      = (matchId) => api.get(`/meetings/matches/${matchId}`)
+export const enterBirthDate       = (birthDate) => api.put('/members/my/birth-date', { birthDate })   // 한 번만
+export const getBlocks            = () => api.get('/blocks')
+export const blockMember          = (memberNo) => api.post('/blocks', { memberNo })
+export const unblockMember        = (memberNo) => api.delete(`/blocks/${memberNo}`)
+
+// dev 전용 (운영에는 주소가 없음, /features devTools로 버튼 표시)
+export const devCreateTestMembers = (groups) => api.post('/admin/dev/test-members', { groups })   // [{ school, department, gender, count }]
+export const devListTestMembers   = () => api.get('/admin/dev/test-members')
+export const devDeleteTestMembers = () => api.delete('/admin/dev/test-members')
+export const devTestMemberToken   = (memberNo) => api.post(`/admin/dev/test-members/${memberNo}/token`)
+export const devMeetingApplications = (meetingId) => api.get(`/admin/dev/meetings/${meetingId}/applications`)
 export const adminGetTags         = () => api.get('/admin/tags')
 export const adminAddTag          = (name) => api.post('/admin/tags', { name })
 export const adminUpdateTag       = (tagId, data) => api.patch(`/admin/tags/${tagId}`, data)   // { name } 또는 { active }

@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react'
+import { devCreateTestMembers, devListTestMembers, devDeleteTestMembers, devTestMemberToken, devMeetingApplications, adminGetSchools } from '../../api/axios'
+import { formatMeetingTime } from '../../utils/meeting'
+
+/**
+ * dev 전용 도구 (U5-2). GET /features의 devTools가 true일 때만 보임. 운영에는 서버 주소 자체가 없음
+ * - 테스트 회원 한 번에 만들기(학교·학과·성별·인원): 학교 인증·생년월일·대표 사진까지 갖춤
+ * - "이 계정으로 보기": 관리자 토큰을 잠시 넣어 두고 테스트 계정으로 바꿈. 돌아오기는 상단 띠
+ * - 한 번에 지우기
+ */
+export default function DevPanel({ showToast }) {
+  const [open, setOpen] = useState(false)
+  const [schools, setSchools] = useState([])
+  const [rows, setRows] = useState([{ school: '', department: '', gender: 'MALE', count: 2 }])
+  const [members, setMembers] = useState([])
+  const [busy, setBusy] = useState(false)
+
+  const refresh = () => devListTestMembers().then(r => setMembers(r.data)).catch(() => {})
+  useEffect(() => {
+    if (!open) return
+    refresh()
+    adminGetSchools().then(r => setSchools(r.data.filter(s => s.active))).catch(() => {})
+  }, [open])
+
+  const run = async (fn, msg) => {
+    setBusy(true)
+    try { await fn(); if (msg) showToast(msg); await refresh() } catch (err) { showToast(err.response?.data?.message || '실패했어요') } finally { setBusy(false) }
+  }
+  const setRow = (i, k, v) => setRows(rs => rs.map((r, j) => j === i ? { ...r, [k]: v } : r))
+
+  const switchTo = async (m) => {
+    const { data } = await devTestMemberToken(m.memberNo)
+    if (!localStorage.getItem('devAdminToken')) {
+      localStorage.setItem('devAdminToken', localStorage.getItem('token'))
+      localStorage.setItem('devAdminMember', localStorage.getItem('member'))
+    }
+    localStorage.setItem('token', data.token)
+    localStorage.setItem('member', JSON.stringify(data.member))
+    window.location.href = '/meetings'
+  }
+
+  const small = { fontSize: '12px', padding: '0 10px', height: '32px' }
+  return (
+    <div style={{ border: '1px dashed #8a3b0a', padding: '12px', marginBottom: '16px', background: '#fffaf2' }}>
+      <button type="button" className="btn btn-outline-dark" style={small} onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        {open ? 'dev 도구 닫기' : 'dev 도구: 테스트 계정'}
+      </button>
+      <span style={{ fontSize: '11px', color: '#8a3b0a', marginLeft: '8px' }}>로컬(dev)에서만 보여요</span>
+      {open && (
+        <div style={{ marginTop: '12px', display: 'grid', gap: '8px' }}>
+          <datalist id="dev-schools">{schools.map(s => <option key={s.schoolId} value={s.schoolName} />)}</datalist>
+          {rows.map((r, i) => (
+            <div key={i} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input list="dev-schools" placeholder="학교" aria-label="학교" value={r.school} onChange={e => setRow(i, 'school', e.target.value)} style={{ width: '160px' }} />
+              <input placeholder="학과 (학팅은 비워도 됨)" aria-label="학과" value={r.department} onChange={e => setRow(i, 'department', e.target.value)} style={{ width: '160px' }} />
+              <select aria-label="성별" value={r.gender} onChange={e => setRow(i, 'gender', e.target.value)}>
+                <option value="MALE">남</option><option value="FEMALE">여</option>
+              </select>
+              <input type="number" min={1} max={50} aria-label="인원" value={r.count} onChange={e => setRow(i, 'count', Number(e.target.value))} style={{ width: '64px' }} />
+              {rows.length > 1 && <button type="button" className="board-small-btn" onClick={() => setRows(rs => rs.filter((_, j) => j !== i))}>빼기</button>}
+            </div>
+          ))}
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-outline-dark" style={small} onClick={() => setRows(rs => [...rs, { ...rs[rs.length - 1] }])}>+ 줄 추가</button>
+            <button type="button" className="btn btn-dark" style={small} disabled={busy}
+              onClick={() => run(async () => { const r = await devCreateTestMembers(rows); showToast(`${r.data.length}명을 만들었어요`) })}>만들기</button>
+            <button type="button" className="btn btn-outline-dark" style={{ ...small, color: '#c8102e' }} disabled={busy || members.length === 0}
+              onClick={() => window.confirm(`테스트 계정 ${members.length}명과 그 신청·매칭을 모두 지울까요?`) && run(async () => { const r = await devDeleteTestMembers(); showToast(`${r.data.deleted}명을 지웠어요`) })}>모두 지우기</button>
+          </div>
+          {members.length > 0 && (
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, maxHeight: '240px', overflowY: 'auto', borderTop: '1px solid #eee' }}>
+              {members.map(m => (
+                <li key={m.memberNo} style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px', padding: '4px 0', borderBottom: '1px solid #eee' }}>
+                  <span style={{ flex: 1 }}>{m.name} · {m.gender === 'MALE' ? '남' : '여'} · {m.schoolName}{m.department ? ` · ${m.department}` : ''}</span>
+                  <button type="button" className="board-small-btn" onClick={() => switchTo(m)}>이 계정으로 보기</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const APP_LABEL = { WAITING: '짝 찾는 중', MATCHED: '매칭됨', CANCELED: '취소', EXPIRED: '만료' }
+
+// dev 전용: 모임별 개인 신청 목록·매칭 결과 (운영 관리자는 숫자만)
+export function DevMeetingDetail({ meetingId }) {
+  const [d, setD] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    devMeetingApplications(meetingId).then(r => setD(r.data)).catch(err => setError(err.response?.data?.message || '불러오지 못했어요.'))
+  }, [meetingId])
+  if (error) return <p role="alert" style={{ fontSize: '12px', color: '#c8102e' }}>{error}</p>
+  if (!d) return <div className="loading">불러오는 중</div>
+  return (
+    <div style={{ border: '1px dashed #8a3b0a', padding: '10px', marginBottom: '8px', fontSize: '12px', background: '#fffaf2' }}>
+      <p style={{ fontWeight: 700, marginBottom: '6px' }}>매칭 {d.matches.length}개</p>
+      {d.matches.map(mt => (
+        <p key={mt.matchId} style={{ margin: '0 0 4px' }}>
+          #{mt.matchId} [{mt.status}] {mt.teamAKey}: {mt.teamA.join(', ')} ↔ {mt.teamBKey}: {mt.teamB.join(', ')} · 링크 마감 {formatMeetingTime(mt.linkDeadline)}
+        </p>
+      ))}
+      <p style={{ fontWeight: 700, margin: '10px 0 6px' }}>신청 {d.applications.length}건</p>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead><tr style={{ textAlign: 'left', color: '#5a5a5a' }}><th>#</th><th>이름</th><th>성별</th><th>과·학교</th><th>상태</th><th>신청</th><th>매칭</th></tr></thead>
+        <tbody>
+          {d.applications.map(a => (
+            <tr key={a.applicationId} style={{ borderTop: '1px solid #eee' }}>
+              <td>{a.applicationId}</td><td>{a.name}</td><td>{a.gender === 'MALE' ? '남' : '여'}</td><td>{a.department || a.schoolId}</td>
+              <td>{APP_LABEL[a.status]}{a.cancelReason ? ` (${a.cancelReason})` : ''}</td><td>{formatMeetingTime(a.applyDate)}</td><td>{a.matchId || ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

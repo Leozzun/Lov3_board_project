@@ -1,9 +1,32 @@
 package web.mvc.service;
 
+import web.mvc.dto.meeting.ApplyResDto;
+import web.mvc.dto.meeting.BlockResDto;
+import web.mvc.dto.meeting.MatchResDto;
 import web.mvc.dto.meeting.MeetingListResDto;
+import web.mvc.dto.meeting.MeetingStatsResDto;
+import web.mvc.dto.meeting.MyMeetingResDto;
 
-// 사용자 미팅 (U5-1: 모집 중 목록. 신청·매칭은 U5-2)
+import java.util.List;
+
+// 사용자 미팅 (U5-1 목록, U5-2 신청·매칭·인원·내 신청·매칭 결과·차단)
 public interface MeetingService {
 
     MeetingListResDto getOpenMeetings(Long memberNo, String kind);
+
+    ApplyResDto apply(Long memberNo, Long meetingId);
+
+    void cancel(Long memberNo, Long applicationId);
+
+    MeetingStatsResDto getStats(Long memberNo, Long meetingId);
+
+    List<MyMeetingResDto> getMine(Long memberNo);
+
+    MatchResDto getMatch(Long memberNo, Long matchId);
+
+    void block(Long memberNo, Long targetNo);
+
+    void unblock(Long memberNo, Long targetNo);
+
+    List<BlockResDto> getBlocks(Long memberNo);
 }

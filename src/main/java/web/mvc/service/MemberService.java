@@ -26,6 +26,9 @@ public interface MemberService {
     // 온보딩: 성별 (한 번만, MALE/FEMALE)
     MemberResDto enterGender(Long memberNo, String gender);
 
+    // 미팅 첫 신청 때 생년월일 (한 번만, U5-2). 만 14세 미만이면 정지까지 저장하고 결과의 status가 SUSPENDED
+    MemberResDto enterBirthDate(Long memberNo, java.time.LocalDate birthDate);
+
     // 내 사진 저장 (최대 6장, 순서 = 표시 순서)
     MemberResDto updateMyPhotos(Long memberNo, List<String> keys);
 

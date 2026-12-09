@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import web.mvc.dto.meeting.MeetingAdminResDto;
+import web.mvc.dto.meeting.MeetingAdminStatsResDto;
 import web.mvc.dto.meeting.MeetingReqDto;
 import web.mvc.security.CustomMemberDetails;
 import web.mvc.service.MeetingAdminService;
@@ -44,6 +45,12 @@ public class AdminMeetingController {
     @PostMapping("/{meetingId}/cancel")
     public ResponseEntity<MeetingAdminResDto> cancel(@PathVariable Long meetingId) {
         return ResponseEntity.ok(meetingAdminService.cancel(meetingId));
+    }
+
+    // 신청 현황 숫자만 (운영도). 개인 신청자 목록은 dev 전용(/admin/dev/...)이고, 운영에서는 신고 처리 때 그 매칭만 열람(U5-4)
+    @GetMapping("/{meetingId}/stats")
+    public ResponseEntity<MeetingAdminStatsResDto> getStats(@PathVariable Long meetingId) {
+        return ResponseEntity.ok(meetingAdminService.getStats(meetingId));
     }
 
     // 다음 주 과팅 초안을 지금 만들기 (월요일 09:00 자동 생성과 같음, 이미 있으면 건너뜀)

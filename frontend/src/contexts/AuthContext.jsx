@@ -20,6 +20,8 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     localStorage.removeItem('token')
     localStorage.removeItem('member')
+    localStorage.removeItem('devAdminToken')     // dev "이 계정으로 보기" 정리 (U5-2)
+    localStorage.removeItem('devAdminMember')
     setMember(null)
   }, [])
 

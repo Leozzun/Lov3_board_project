@@ -3,6 +3,9 @@ import {
   adminGetMeetings, adminCreateMeeting, adminUpdateMeeting, adminOpenMeeting, adminCancelMeeting, adminCreateMeetingDrafts, adminGetSchools,
 } from '../../api/axios'
 import { formatMeetingTime } from '../../utils/meeting'
+import { loadFeatures } from '../../utils/features'
+import DevPanel, { DevMeetingDetail } from './DevPanel'
+import MeetingStatsPanel from './MeetingStatsPanel'
 
 // 관리자: 미팅 모임 (U5-1, SPEC 9-2)
 // - 과팅 초안은 매주 월요일 09:00에 "미팅 켜기"한 학교마다 자동 생성(2:2·3:3·4:4) → 여기서 고치고 승인하면 모집 시작
@@ -23,6 +26,11 @@ export default function MeetingManager({ showToast }) {
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(null)          // { meetingId, status, meetAt, applyEnd, genderCap, intro }
   const [creating, setCreating] = useState(false)
+  const [devTools, setDevTools] = useState(false)       // dev 프로필에서만 (GET /features)
+  const [statsOpen, setStatsOpen] = useState(null)      // 숫자를 펼친 모임
+  const [devOpen, setDevOpen] = useState(null)          // dev: 신청·매칭 목록을 펼친 모임
+
+  useEffect(() => { loadFeatures().then(f => setDevTools(!!f.devTools)) }, [])
 
   const load = (f = filter) => {
     setLoading(true)
@@ -80,6 +88,8 @@ export default function MeetingManager({ showToast }) {
         <button type="button" className="btn btn-outline-dark" disabled={busy} style={small} onClick={() => setCreating(c => !c)}>{creating ? '등록 닫기' : '+ 학팅·과팅 직접 등록'}</button>
       </div>
 
+      {devTools && <DevPanel showToast={showToast} />}
+
       {creating && <CreateForm busy={busy} onCancel={() => setCreating(false)}
         onSubmit={(data) => run(async () => { await adminCreateMeeting(data); setCreating(false) }, '초안으로 등록했습니다. 확인 후 승인해 주세요')} />}
 
@@ -105,6 +115,18 @@ export default function MeetingManager({ showToast }) {
                 만남 {formatMeetingTime(m.meetAt)} · 마감 {formatMeetingTime(m.applyEnd)} · 성별 정원 {m.genderCap}명
               </p>
               {m.intro && <p style={{ fontSize: '13px', color: '#333', marginBottom: '8px', whiteSpace: 'pre-wrap' }}>{m.intro}</p>}
+              {m.status !== 'DRAFT' && (
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                  <button type="button" className="btn btn-outline-dark" style={small} aria-expanded={statsOpen === m.meetingId}
+                    onClick={() => setStatsOpen(o => o === m.meetingId ? null : m.meetingId)}>{statsOpen === m.meetingId ? '숫자 닫기' : '신청·매칭 숫자'}</button>
+                  {devTools && (
+                    <button type="button" className="btn btn-outline-dark" style={{ ...small, borderStyle: 'dashed' }} aria-expanded={devOpen === m.meetingId}
+                      onClick={() => setDevOpen(o => o === m.meetingId ? null : m.meetingId)}>{devOpen === m.meetingId ? 'dev 목록 닫기' : 'dev: 신청·매칭 목록'}</button>
+                  )}
+                </div>
+              )}
+              {statsOpen === m.meetingId && <MeetingStatsPanel meetingId={m.meetingId} dept={m.kind === 'DEPT'} />}
+              {devTools && devOpen === m.meetingId && <DevMeetingDetail meetingId={m.meetingId} />}
 
               {editing?.meetingId === m.meetingId ? (
                 <form onSubmit={save} style={{ display: 'grid', gap: '8px', padding: '12px', background: '#f5f5f5' }}>

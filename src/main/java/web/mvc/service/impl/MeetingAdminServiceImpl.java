@@ -3,10 +3,16 @@ package web.mvc.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.Meeting;
 import web.mvc.domain.School;
+import web.mvc.domain.MeetingApplication;
 import web.mvc.dto.meeting.MeetingAdminResDto;
+import web.mvc.dto.meeting.MeetingAdminStatsResDto;
+import web.mvc.dto.meeting.MeetingStatsResDto;
+import web.mvc.repository.MeetingApplicationRepository;
+import web.mvc.repository.MeetingMatchRepository;
 import web.mvc.dto.meeting.MeetingReqDto;
 import web.mvc.exception.MeetingException;
 import web.mvc.repository.MeetingRepository;
@@ -18,7 +24,11 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.List;
 import java.util.Set;
 
@@ -38,6 +48,8 @@ public class MeetingAdminServiceImpl implements MeetingAdminService {
 
     private final MeetingRepository meetingRepository;
     private final SchoolRepository schoolRepository;
+    private final MeetingApplicationRepository applicationRepository;
+    private final MeetingMatchRepository matchRepository;
     private final MeetingSettings settings;
     private final Clock clock;
 
@@ -111,14 +123,22 @@ public class MeetingAdminServiceImpl implements MeetingAdminService {
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public MeetingAdminResDto cancel(Long meetingId) {
-        Meeting m = meeting(meetingId);
-        // 모집 중 취소 때 신청자 처리·안내는 U5-2에서 붙임
+        // 신청·매칭과 겹치지 않게 모임 행을 잠그고
+        Meeting m = meetingRepository.findForUpdate(meetingId).orElseThrow(() -> new MeetingException("없는 모임이에요.", HttpStatus.NOT_FOUND));
         if (!Meeting.STATUS_DRAFT.equals(m.getStatus()) && !Meeting.STATUS_OPEN.equals(m.getStatus())) {
             throw new MeetingException("초안이나 모집 중인 모임만 취소할 수 있어요.", HttpStatus.CONFLICT);
         }
+        // 이미 매칭된 사람이 있으면 취소하지 않음 (매칭 취소·안내는 U5-4)
+        if (matchRepository.countByStatus(meetingId).stream().anyMatch(r -> !"CANCELED".equals(r[0]))) {
+            throw new MeetingException("이미 매칭된 팀이 있는 모임은 취소할 수 없어요.", HttpStatus.CONFLICT);
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        applicationRepository.cancelWaitingByMeeting(meetingId, MeetingApplication.REASON_MEETING_CANCELED, now);
+        m = meeting(meetingId);
         m.setStatus(Meeting.STATUS_CANCELED);
-        m.setModDate(LocalDateTime.now(clock));
+        m.setModDate(now);
         return new MeetingAdminResDto(m);
     }
 
@@ -155,7 +175,34 @@ public class MeetingAdminServiceImpl implements MeetingAdminService {
     @Override
     public int[] updateStatuses() {
         LocalDateTime now = LocalDateTime.now(clock);
-        return new int[]{meetingRepository.closeExpired(now), meetingRepository.finishEnded(now), meetingRepository.cancelUnapprovedDrafts(now)};
+        return new int[]{meetingRepository.closeExpired(now), meetingRepository.finishEnded(now), meetingRepository.cancelUnapprovedDrafts(now),
+                applicationRepository.expireUnmatched(now)};
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MeetingAdminStatsResDto getStats(Long meetingId) {
+        Meeting m = meeting(meetingId);
+        boolean dept = Meeting.KIND_DEPT.equals(m.getKind());
+        Map<Long, String> schoolNames = new HashMap<>();
+        m.getSchools().forEach(s -> schoolNames.put(s.getSchoolId(), s.getSchoolName()));
+        long male = 0, female = 0;
+        Map<String, Long> groups = new TreeMap<>();
+        for (Object[] r : applicationRepository.countWaitingGroups(meetingId)) {
+            long n = ((Number) r[3]).longValue();
+            if ("MALE".equals(r[0])) male += n; else if ("FEMALE".equals(r[0])) female += n;
+            String label = dept ? (r[1] == null ? "(학과 없음)" : (String) r[1]) : schoolNames.getOrDefault(((Number) r[2]).longValue(), "?");
+            groups.merge(label, n, Long::sum);
+        }
+        List<MeetingStatsResDto.Group> list = new ArrayList<>();
+        groups.forEach((k, v) -> list.add(new MeetingStatsResDto.Group(k, v)));
+        return new MeetingAdminStatsResDto(male, female, list, toMap(applicationRepository.countByStatus(meetingId)), toMap(matchRepository.countByStatus(meetingId)));
+    }
+
+    private static Map<String, Long> toMap(List<Object[]> rows) {
+        Map<String, Long> map = new TreeMap<>();
+        rows.forEach(r -> map.put((String) r[0], ((Number) r[1]).longValue()));
+        return map;
     }
 
     static LocalDate weekStartOf(LocalDate date) {

@@ -284,6 +284,22 @@ public class MemberServiceImpl implements MemberService {
         return toResDto(member);
     }
 
+    // 미팅 첫 신청 때 생년월일 (한 번만, U5-2, SPEC 9-3). 만 14세 미만은 이용 정지(관리자 규칙과 같음) → 컨트롤러가 403으로 알림
+    @Override
+    public MemberResDto enterBirthDate(Long memberNo, LocalDate birthDate) {
+        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
+        if (member.getBirthDate() != null) {
+            throw new MemberException("생년월일은 이미 입력했어요. 바꾸려면 관리자에게 문의해 주세요.");
+        }
+        checkBirthDate(birthDate);
+        member.setBirthDate(birthDate);
+        if (isUnderAge(birthDate) && !"ROLE_ADMIN".equals(member.getRole())) {
+            member.setStatus(Member.STATUS_SUSPENDED);
+            member.setStatusReason(Member.REASON_UNDER_AGE);
+        }
+        return toResDto(member);
+    }
+
     // 내 취향 태그: 보낸 목록으로 교체 (최대 5개, 보이는 태그만 고를 수 있음, 숨긴 태그는 그대로 둠)
     @Override
     public MemberResDto updateMyTags(Long memberNo, List<Long> tagIds) {

@@ -1,6 +1,7 @@
 package web.mvc.service;
 
 import web.mvc.dto.meeting.MeetingAdminResDto;
+import web.mvc.dto.meeting.MeetingAdminStatsResDto;
 import web.mvc.dto.meeting.MeetingReqDto;
 
 import java.util.List;
@@ -22,6 +23,9 @@ public interface MeetingAdminService {
     // 미팅을 켠 학교마다 다음 주 과팅 초안(2:2·3:3·4:4). 이미 있으면 건너뜀 → 만든 개수
     int createWeeklyDrafts();
 
-    // 모집 마감·끝·승인 안 된 초안 취소 (조건부 UPDATE) → 바뀐 개수 [마감, 끝, 취소]
+    // 모집 마감·끝·승인 안 된 초안 취소·짝 없는 신청 만료 (조건부 UPDATE) → 바뀐 개수 [마감, 끝, 취소, 신청 만료]
     int[] updateStatuses();
+
+    // 숫자만 (운영 관리자도). 개인 신청자 목록은 없음
+    MeetingAdminStatsResDto getStats(Long meetingId);
 }
