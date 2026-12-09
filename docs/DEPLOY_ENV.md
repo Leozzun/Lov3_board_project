@@ -1338,3 +1338,11 @@ Google Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보 → `lov3-
 - 26-6 Google 브라우저 키 리퍼러: 지도 기능이 꺼져 있어서 **나중에 추가** (지도를 다시 켤 때 `https://univ3.n-e.kr/*`)
 - 옛 인증서 `lov3.n-e.kr`은 되돌리기용으로 남아 있음, 26-8 정리 때 삭제
 
+## 27. (예정) U5 배포 — 연락처 데이터 삭제가 들어가는 배포
+U5 구현 때 이 장을 채운다. **연락처(`member_contact`) 삭제 마이그레이션을 운영에 적용하기 전에 반드시 아래 백업부터** (2026-12-09 결정, SPEC 9-5):
+1. 전체 덤프 (25-1과 같은 방식, 폴더 이름 `pre-u5`)
+2. `member_contact`만 따로 덤프: `mysqldump ... jpa member_contact` → `member-contact-pre-u5.sql.gz` (값은 암호화된 상태로 들어 있음, `CONTACT_ENCRYPTION_KEY`가 없으면 읽을 수 없음)
+3. 행 수 기록: `SELECT COUNT(*) FROM member_contact;` → `counts.txt`
+4. `gunzip -t`로 두 덤프 확인 → 그다음 머지·배포
+- 되돌리기: 삭제 전 덤프로 표 복원 (키는 GitHub Secret에 그대로 있어야 함 — 키를 지우는 건 복원 기간이 지난 뒤)
+
