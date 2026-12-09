@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { addTimetableCourses } from '../../api/axios'
-import { hhmm, periodsToTimes } from '../../utils/timetable'
+import { hhmm, periodsToTimes, dayLabel } from '../../utils/timetable'
 import CourseFields from './CourseFields'
 
-const norm = (name) => name.trim().toLowerCase().replace(/\s+/g, ' ')
+// 같은 과목인지: 공백은 모두 빼고 대소문자 무시 (서버 TimetableDraftParser와 같음)
+const norm = (name) => name.replace(/\s+/g, '').toLowerCase()
 
 // 서버 초안 → 미리보기 상태 (같은 이름이 이미 있으면 "넣기"를 기본으로 끔)
 export function toDrafts(courses, existingCourses) {
@@ -24,7 +25,7 @@ export function toDrafts(courses, existingCourses) {
 
 /**
  * AI 초안 미리보기 → 고치기 → 한 번에 저장 (U4-4 글 붙여넣기·U4-5 사진 공용)
- * - 과목마다 "넣기" 체크 + 못 읽은 칸 안내 + 과목 입력 칸(CourseFields)
+ * - 과목마다 "넣기" 체크 + 요일·시간을 크게(사진에서 요일이 밀리지 않았는지 바로 확인) + 못 읽은 칸 안내 + 과목 입력 칸(CourseFields)
  * - 교시만 있는 과목은 "교시 → 시각" 도우미(1교시 시작·한 교시 길이)
  * - thumbnail: 사진 미리보기 URL (브라우저 메모리에만 있음, 비교용)
  * - 저장은 batch(전부 또는 하나도), 기존 학기에 더함
@@ -97,6 +98,15 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
                   넣기 · {d.form.name || '(이름 없음)'}
                   {d.duplicate && <span style={{ fontSize: '11px', fontWeight: 600, color: '#8a3b0a' }}> 이미 있어요</span>}
                 </label>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', margin: '2px 0 6px' }} aria-label="요일과 시간">
+                  {d.form.times.length === 0 ? (
+                    <span style={{ fontSize: '14px', color: '#5a5a5a' }}>시간 없음</span>
+                  ) : d.form.times.map((t, i) => (
+                    <span key={i} style={{ fontSize: '16px', fontWeight: 800, background: '#f0f0f0', padding: '4px 10px' }}>
+                      {dayLabel(Number(t.dayOfWeek))} <span style={{ fontWeight: 600 }}>{t.startTime}~{t.endTime}</span>
+                    </span>
+                  ))}
+                </div>
                 {d.problems.map(p => <p key={p} style={{ fontSize: '12px', color: '#c8102e', margin: '2px 0' }}>• {p}</p>)}
                 {d.periods && (
                   <p style={{ fontSize: '12px', margin: '6px 0', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -105,7 +115,7 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
                   </p>
                 )}
                 <details open={d.problems.length > 0} style={{ marginTop: '6px' }}>
-                  <summary style={{ fontSize: '12px', cursor: 'pointer', minHeight: '32px', display: 'flex', alignItems: 'center' }}>내용 고치기</summary>
+                  <summary style={{ fontSize: '13px', cursor: 'pointer', minHeight: '36px', display: 'flex', alignItems: 'center' }}>요일·시간·내용 고치기</summary>
                   <div style={{ paddingTop: '8px' }}>
                     <CourseFields value={d.form} onChange={form => update(d.key, { form })} idPrefix={`draft-${d.key}`} />
                   </div>

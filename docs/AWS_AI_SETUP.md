@@ -293,4 +293,6 @@ Bedrock은 모델을 처음 호출할 때 **호출한 역할 권한으로** Mark
   3. 실제 사진 확인은 로컬 화면에서 (콘솔 테스트 이벤트에 base64 사진을 붙이기 번거로움)
   4. CloudWatch 로그에 `{"task": "timetable_parse", ..., "inputTokens": ...}`만 있고 base64·모델 출력이 없는지
 - 사진 1장 입력 토큰은 대략 1,500~2,500 (긴 변 1600px 기준) → 글 붙여넣기보다 몇 배라서 한도를 따로 둠
+- **사진만 다른 모델로 (선택, 2026-12-09)**: 환경변수 `MODEL_TIMETABLE_IMAGE`를 넣으면 사진(`mode: image`)만 그 모델을 씀, 없으면 `MODEL_TIMETABLE_PARSE`. `{"task":"ping"}`의 `models["timetable_parse:image"]`에 실제로 쓰는 모델이 보임
+  - Sonnet 같은 **다른 모델로 바꾸려면 실행 역할 `lov3-ai-lambda-role`의 Bedrock 정책에 그 모델의 global 프로필 ARN과 foundation-model ARN을 먼저 추가**해야 함(②와 같은 방식). 안 하면 `AccessDeniedException` → 화면은 "지금은 사진을 읽을 수 없어요"
 

@@ -44,7 +44,7 @@ export default function PasteSheet({ year, term, existingCourses, onClose, onSav
         {step !== 'preview' ? (
           <>
             <p style={{ fontSize: '12px', color: '#5a5a5a', lineHeight: 1.6, background: '#f5f5f5', padding: '10px 12px', marginBottom: '12px' }}>
-              학교 포털의 시간표 화면을 복사해서 붙여넣어 주세요. 붙여넣은 글은 AI(해외 리전에서 처리될 수 있음)로 과목만 뽑고 저장하지 않아요.
+              학교 포털의 시간표 화면을 복사해서 붙여넣어 주세요. 붙여넣은 글은 AI로 과목만 뽑고 저장하지 않아요.
               이름·학번은 지우고 붙여넣어 주세요. (메일·전화번호·학번 같은 긴 숫자는 보내기 전에 가려요)
             </p>
             {usage && (usage.remainingToday > 0 ? (

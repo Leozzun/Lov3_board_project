@@ -74,4 +74,64 @@ class TimetableDraftParserTest {
         assertThat(r.courses()).hasSize(30);
         assertThat(r.notices()).containsExactly("과목은 30개까지만 가져왔어요. (2개 제외)");
     }
+
+    private static String slot(String name, String day, String start, String end) {
+        return "{\"name\":\"" + name + "\",\"professor\":\"김교수\",\"room\":\"공학관 501\",\"credit\":null,"
+                + "\"times\":[{\"day\":\"" + day + "\",\"start\":\"" + start + "\",\"end\":\"" + end + "\"}],\"periods\":null}";
+    }
+
+    // 실제 포털 캡처: 교시(45분, 5분 쉬는 시간)마다 같은 과목이 칸마다 반복 → 한 과목, 한 덩어리
+    @Test
+    void 교시마다_반복된_같은_과목은_하나로_이어진_시간도_하나로() {
+        String json = "{\"columns\":[\"시간\",\"월\",\"화\",\"수\",\"목\",\"금\",\"토\"],\"courses\":["
+                + slot("현장S/W개발", "TUE", "18:20", "19:05") + ","
+                + slot("현장S/W개발", "TUE", "19:10", "19:55") + ","
+                + slot("현장 S/W개발", "TUE", "20:00", "20:45") + ","                      // 공백 차이
+                + slot("현장S/W개발", "TUE", "20:50", "21:35") + ","
+                + slot("실무 알고리즘 응용", "WED", "19:10", "19:55") + ","
+                + slot("실무 알고리즘 응용", "WED", "20:00", "20:45") + ","
+                + slot("실무 알고리즘 응용", "WED", "20:50", "21:35") + ","
+                + slot("IT신기술세미나", "THU", "20:50", "21:35") + ","                    // 순서가 섞여도
+                + slot("IT신기술세미나", "THU", "19:10", "19:55") + ","
+                + slot("IT신기술세미나", "THU", "20:00", "20:45") + "]}";
+        TimetableDraftParser.Result r = TimetableDraftParser.parse(json, 15);
+        assertThat(r.courses()).hasSize(3);
+
+        CourseDraftDto sw = r.courses().get(0);
+        assertThat(sw.getName()).isEqualTo("현장S/W개발");
+        assertThat(sw.getProfessor()).isEqualTo("김교수");
+        assertThat(sw.getRoom()).isEqualTo("공학관 501");
+        assertThat(sw.getTimes()).hasSize(1);
+        assertThat(sw.getTimes().get(0).getDayOfWeek()).isEqualTo(2);
+        assertThat(sw.getTimes().get(0).getStartTime()).isEqualTo(LocalTime.of(18, 20));
+        assertThat(sw.getTimes().get(0).getEndTime()).isEqualTo(LocalTime.of(21, 35));
+        assertThat(sw.getProblems()).isEmpty();
+
+        assertThat(r.courses().get(1).getTimes()).singleElement()
+                .satisfies(t -> { assertThat(t.getDayOfWeek()).isEqualTo(3); assertThat(t.getStartTime()).isEqualTo(LocalTime.of(19, 10)); assertThat(t.getEndTime()).isEqualTo(LocalTime.of(21, 35)); });
+        assertThat(r.courses().get(2).getTimes()).singleElement()
+                .satisfies(t -> { assertThat(t.getDayOfWeek()).isEqualTo(4); assertThat(t.getStartTime()).isEqualTo(LocalTime.of(19, 10)); assertThat(t.getEndTime()).isEqualTo(LocalTime.of(21, 35)); });
+    }
+
+    @Test
+    void 간격이_설정값보다_크거나_다른_요일이면_따로() {
+        String json = "{\"courses\":[" + slot("자료구조", "MON", "09:00", "10:15") + "," + slot("자료구조", "MON", "10:35", "11:50") + ","
+                + slot("자료구조", "WED", "09:00", "10:15") + "]}";
+        assertThat(TimetableDraftParser.parse(json, 15).courses().get(0).getTimes()).hasSize(3);       // 20분 간격 → 따로
+        assertThat(TimetableDraftParser.parse(json, 20).courses().get(0).getTimes()).hasSize(2);       // 설정 20분 → 월요일은 하나로
+        assertThat(TimetableDraftParser.parse(json, 20).courses().get(0).getTimes().get(0).getEndTime()).isEqualTo(LocalTime.of(11, 50));
+    }
+
+    @Test
+    void 교시도_같은_요일끼리_합친다() {
+        String json = "{\"courses\":["
+                + "{\"name\":\"현장S/W개발\",\"times\":[],\"periods\":\"화 2\"},"
+                + "{\"name\":\"현장S/W개발\",\"times\":[],\"periods\":\"화 3-4\"},"
+                + "{\"name\":\"현장S/W개발\",\"credit\":3,\"times\":[],\"periods\":\"화 5, 목 1\"}]}";
+        CourseDraftDto c = TimetableDraftParser.parse(json, 15).courses().get(0);
+        assertThat(c.getPeriods()).isEqualTo("화 2-5, 목 1");
+        assertThat(c.getCredit()).isEqualByComparingTo("3.0");                                           // 학점은 있는 값
+        assertThat(TimetableDraftParser.mergePeriods(java.util.List.of("월1,3", "월 4"))).isEqualTo("월 1,3-4");
+    }
 }
+

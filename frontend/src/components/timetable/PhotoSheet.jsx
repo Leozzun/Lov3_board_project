@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { parseTimetableImage, getTimetablePhotoUsage, consentTimetablePhoto } from '../../api/axios'
 import { semesterLabel } from '../../utils/timetable'
 import { resizeToJpeg } from '../../utils/imageResize'
@@ -6,7 +7,7 @@ import DraftPreview, { toDrafts } from './DraftPreview'
 
 /**
  * 시간표 사진 → AI 인식 → 미리보기 → 한 번에 저장 (U4-5, SPEC 7-2)
- * - 처음 한 번 동의(서버에 기록), 매번 "이름·학번은 가리고" 안내 (가리기 도구는 없음)
+ * - 처음 한 번 동의: "동의하고 계속"을 누르면 바로 기록(체크박스 없음), "자세히 보기"는 /privacy. 매번 "이름·학번은 가리고" 안내 (가리기 도구는 없음)
  * - 브라우저에서 긴 변 1600px JPEG로 줄여서 올림 (서버도 한 번 더 줄이고 사진 정보를 지움). 사진은 어디에도 저장 안 됨
  * - 회원당 하루 3번(글 붙여넣기와 따로). 다 쓰면 빨간 안내 + 직접 추가
  * - 미리보기 위에 올린 사진 썸네일(브라우저 메모리에서만, 창을 닫으면 사라짐)
@@ -15,7 +16,6 @@ export default function PhotoSheet({ year, term, existingCourses, onClose, onSav
   const [step, setStep] = useState('select')       // consent | select | loading | preview
   const [usage, setUsage] = useState(null)
   const [error, setError] = useState('')
-  const [agree, setAgree] = useState(false)
   const [blob, setBlob] = useState(null)
   const [thumb, setThumb] = useState(null)
   const [result, setResult] = useState(null)
@@ -78,16 +78,16 @@ export default function PhotoSheet({ year, term, existingCourses, onClose, onSav
           <>
             <div style={{ fontSize: '14px', lineHeight: 1.7, background: '#f5f5f5', padding: '12px 14px', marginBottom: '12px' }}>
               <p style={{ fontWeight: 700, marginBottom: '6px' }}>처음 한 번만 확인해 주세요</p>
-              <p>시간표 사진을 AI(해외 리전에서 처리될 수 있음)로 읽어서 과목만 뽑아요. 사진은 저장하지 않고 바로 지워요.</p>
+              <p>시간표 사진을 AI로 읽어서 과목만 뽑아요. 사진은 저장하지 않고 바로 지워요.</p>
+              <p style={{ fontSize: '13px', marginTop: '6px' }}>
+                "동의하고 계속"을 누르면 동의한 것으로 기록돼요.{' '}
+                <Link to="/privacy" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>자세히 보기</Link>
+              </p>
             </div>
-            <label className="board-check" style={{ fontSize: '14px', minHeight: '44px' }}>
-              <input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />
-              위 내용에 동의해요
-            </label>
             {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e', marginTop: '8px' }}>{error}</p>}
             <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '12px' }}>
               <button type="button" onClick={onClose} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>취소</button>
-              <button type="button" onClick={handleConsent} disabled={!agree} className="btn btn-dark" style={{ fontSize: '12px' }}>동의하고 계속</button>
+              <button type="button" onClick={handleConsent} className="btn btn-dark" style={{ fontSize: '12px', minHeight: '44px' }}>동의하고 계속</button>
             </div>
           </>
         )}

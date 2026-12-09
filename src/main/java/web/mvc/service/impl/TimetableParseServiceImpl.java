@@ -63,13 +63,15 @@ public class TimetableParseServiceImpl implements TimetableParseService {
     private final int textPerMember;
     private final int imagePerMember;
     private final String photoAgreementVersion;
+    private final int mergeGapMinutes;
 
     public TimetableParseServiceImpl(AiClient aiClient, MemberDailyUsageRepository memberUsageRepository,
                                      MemberAgreementRepository agreementRepository, MemberRepository memberRepository,
                                      ImageProcessor imageProcessor, Clock clock,
                                      @Value("${ai.limit.timetable-text-per-member:10}") int textPerMember,
                                      @Value("${ai.limit.timetable-image-per-member:3}") int imagePerMember,
-                                     @Value("${agreement.version.timetable-photo-ai:v1}") String photoAgreementVersion) {
+                                     @Value("${agreement.version.timetable-photo-ai:v1}") String photoAgreementVersion,
+                                     @Value("${timetable.ai.merge-gap-minutes:15}") int mergeGapMinutes) {
         this.aiClient = aiClient;
         this.memberUsageRepository = memberUsageRepository;
         this.agreementRepository = agreementRepository;
@@ -79,6 +81,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
         this.textPerMember = textPerMember;
         this.imagePerMember = imagePerMember;
         this.photoAgreementVersion = photoAgreementVersion;
+        this.mergeGapMinutes = mergeGapMinutes;
     }
 
     @Override
@@ -152,7 +155,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
 
     private TimetableDraftParser.Result parse(JsonNode body, String logLabel, String failMessage) {
         try {
-            TimetableDraftParser.Result result = TimetableDraftParser.parse(body.path("text").asText(""));
+            TimetableDraftParser.Result result = TimetableDraftParser.parse(body.path("text").asText(""), mergeGapMinutes);
             log.info("시간표 AI 정리: {} → {}과목", logLabel, result.courses().size());
             return result;
         } catch (TimetableDraftParser.FormatException e) {
