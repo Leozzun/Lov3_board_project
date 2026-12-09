@@ -1524,6 +1524,8 @@ U5 구현 때 이 장을 채운다. **연락처(`member_contact`) 삭제 마이�
 2. `member_contact`만 따로 덤프: `mysqldump ... jpa member_contact` → `member-contact-pre-u5.sql.gz` (값은 암호화된 상태로 들어 있음, `CONTACT_ENCRYPTION_KEY`가 없으면 읽을 수 없음)
 3. 행 수 기록: `SELECT COUNT(*) FROM member_contact;` → `counts.txt`
 4. `gunzip -t`로 두 덤프 확인 → 그다음 머지·배포
+5. **Google Cloud 콘솔에서 Places API (New)의 `SearchNearbyRequest per day`를 0 → 100으로 열기** (GOOGLE_PLACES_SETUP ⑪). 안 열면 카페 추천이 비고 검색만 됨
+6. 배포 후 30일이 지나면 GitHub Secret `CONTACT_ENCRYPTION_KEY` 삭제 + `member-contact-pre-u5.sql.gz` 삭제 (아래, **30일로 확정**)
 - 되돌리기: 삭제 전 덤프로 표 복원 (키는 GitHub Secret에 그대로 있어야 함 — 키를 지우는 건 복원 기간이 지난 뒤)
-- **`CONTACT_ENCRYPTION_KEY` 정리 (2026-12-10 결정)**: U5 코드에서는 키 설정(properties·`docker-compose.yml`·`deploy.yml`)을 지우지만, **GitHub Secret의 키 값은 바로 지우지 않음**. 연락처 백업(`member-contact-pre-u5.sql.gz`)을 복원할 일이 없다고 판단되는 기간(제안: U5 운영 적용 후 30일)이 지나면 그때 GitHub → Settings → Secrets에서 `CONTACT_ENCRYPTION_KEY` 삭제 + 백업 파일도 함께 삭제. 키 값은 화면·파일·로그에 꺼내지 않음
+- **`CONTACT_ENCRYPTION_KEY` 정리 (2026-12-10 결정)**: U5 코드에서는 키 설정(properties·`docker-compose.yml`·`deploy.yml`)을 지우지만, **GitHub Secret의 키 값은 바로 지우지 않음**. 연락처 백업(`member-contact-pre-u5.sql.gz`)을 복원할 일이 없다고 판단되는 기간(**U5 운영 적용 후 30일로 확정**, 2026-12-10)이 지나면 그때 GitHub → Settings → Secrets에서 `CONTACT_ENCRYPTION_KEY` 삭제 + 백업 파일도 함께 삭제. 키 값은 화면·파일·로그에 꺼내지 않음
 

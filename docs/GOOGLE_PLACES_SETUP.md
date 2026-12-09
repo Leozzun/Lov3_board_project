@@ -94,7 +94,7 @@ Google Cloud 콘솔(console.cloud.google.com) → 위쪽 프로젝트 선택 메
 | `GetPlaceRequest per day` | **400** | Place Details (앱 한도 300보다 조금 크게) |
 | `GetPlaceRequest per minute` | **60** | |
 | `AutocompletePlacesRequest per day` | **0** (0이 안 되면 1) | 쓰지 않음 |
-| `SearchNearbyRequest per day` | **0** (0이 안 되면 1) | 쓰지 않음 |
+| `SearchNearbyRequest per day` | **0** (0이 안 되면 1) → **U5 배포 전에 100** | U5 미팅 카페 추천 3곳 (SPEC 9-7). 모임 승인 때 학교마다 주 1회, 앱 하루 한도 80보다 조금 크게. FieldMask `places.id,places.displayName` → Nearby Search Pro |
 | `GetPhotoMediaRequest per day` | **0** (0이 안 되면 1) → 사진 기능(U1-a) 배포 전에 **앱 사진 전체 한도보다 조금 크게** (예: 앱 100 → 120, 앱 30 → 40) | 장소 대표 사진 (SPEC 19). 사진 1장 = 1회, Place Details Photos SKU 월 1,000건 무료 |
 
 - **실제 하루 방어선은 앱의 하루 호출 제한** (`ai_daily_usage`의 `GOOGLE_TEXT_SEARCH` 150, `GOOGLE_DETAILS` 300, 7-2). 콘솔 한도는 앱 버그나 키 유출 때의 보조.
@@ -144,6 +144,8 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 | SKU | 무료(월) | 1,000건당 | LOV3에서 |
 |---|---|---|---|
 | Text Search Essentials (IDs Only) | 무제한 | 무료 | ⑦ 확인용 |
+| Nearby Search Pro | 5,000 | $32 | U5 미팅 카페 추천(`places.id`·`places.displayName`). Nearby Search에는 IDs Only 무료 등급 없음 (2026-12-10 공식 문서 확인) |
+| Nearby Search Enterprise | 1,000 | $35 | 쓰지 않음 (`rating`·`userRatingCount`를 요청하면 이 등급) |
 | **Text Search Pro** | **5,000** | **$32** | 관리자 장소 추출 검색 (이름·주소·좌표·유형) |
 | Text Search Enterprise | 1,000 | $35 | 쓰지 않음 (평점·전화·영업시간) |
 | **Place Details Essentials** | **10,000** | **$5** | 장소 탭 상세 (주소·좌표, 7-4) |
@@ -195,3 +197,11 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 | 상세 지도 칸에 "API project is not authorized to use this API" | ④-2 `Maps Embed API` 사용 설정·API 제한 |
 | 상세에 지도 칸 자체가 없음 | 빌드 때 `VITE_GOOGLE_MAPS_EMBED_KEY`가 비었음 (운영: Secret `GOOGLE_MAPS_EMBED_KEY`, 로컬: `frontend/.env.local` 후 dev 서버 재시작) |
 | 앱에서 "Google Places API 키가 설정되지 않았어요" | 환경변수 `GOOGLE_PLACES_API_KEY`가 백엔드 프로세스에 전달됐는지 (로컬: 같은 터미널/IntelliJ 실행 구성, 운영: `.env`·compose) |
+
+## ⑪ U5 미팅 카페 (2026-12-10)
+- **콘솔에서 `SearchNearbyRequest per day`를 0 → 100으로 열기** (⑤의 방법 그대로: 할당량 → `Places API (New)` → 항목 체크 → 수정 → 100 → 요청 제출). U5 배포 전에 (DEPLOY_ENV 28장)
+- 카페 추천: Nearby Search, FieldMask `places.id,places.displayName`만 (Pro). 평점·리뷰 수 필드는 요청하지 않음 (Enterprise로 올라감)
+- 호출 수: 과팅은 학교마다 주 1회(같은 주 세 형태가 같은 3곳을 씀), 학팅은 모임마다 1회. 학교 20곳이면 월 약 86회 → 무료 5,000건 안. 앱 하루 한도 80
+- 추천 밖 카페 검색: Text Search, 회원당 하루 10회, 전체는 관리자 장소 추출과 같은 `GOOGLE_TEXT_SEARCH` 하루 150회 (콘솔 200)
+- 카페 이름·주소는 저장하지 않고 볼 때 Place Details(`displayName` 때문에 Pro). 기존 `GOOGLE_DETAILS` 하루 300·회원당 50을 같이 셈
+
