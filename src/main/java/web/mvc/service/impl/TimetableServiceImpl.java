@@ -28,7 +28,7 @@ import java.util.*;
  * - 학기는 첫 과목을 넣을 때 만들어짐. 회원·연도·학기마다 1개
  * - 과목 시간대는 요일 1~7, 5분 단위, 시작 < 끝. 시간대 없는 과목도 됨
  * - 시간이 겹쳐도 저장하고 겹치는 과목 번호만 알려줌 (화면 경고)
- * - 과목 검사(checkCourse)는 AI 미리보기 저장(U4-4)에서도 같이 씀
+ * - 과목 검사(apply)는 AI 미리보기 저장(addCourses, U4-4)에서도 같이 씀
  */
 @Service
 @RequiredArgsConstructor
@@ -45,6 +45,7 @@ public class TimetableServiceImpl implements TimetableService {
     static final BigDecimal DEFAULT_CREDIT = new BigDecimal("3.0");
     static final BigDecimal MAX_CREDIT = BigDecimal.TEN;
     static final BigDecimal HALF = new BigDecimal("0.5");
+    static final Set<String> SOURCES = Set.of(TimetableCourse.SOURCE_MANUAL, TimetableCourse.SOURCE_AI_TEXT);   // AI_IMAGE는 U4-5
 
     private final TimetableSemesterRepository semesterRepository;
     private final TimetableCourseRepository courseRepository;
@@ -93,6 +94,39 @@ public class TimetableServiceImpl implements TimetableService {
         courseRepository.save(course);
 
         return responseOf(course, semester);
+    }
+
+    @Override
+    public SemesterResDto addCourses(Long memberNo, int year, String term, String source, List<CourseReqDto> dtos) {
+        String t = checkYearTerm(year, term);
+        String src = source == null ? TimetableCourse.SOURCE_MANUAL : source.strip().toUpperCase(Locale.ROOT);
+        if (!SOURCES.contains(src)) throw new TimetableException("저장 방식이 올바르지 않아요.");
+        if (dtos == null || dtos.isEmpty()) throw new TimetableException("저장할 과목이 없어요.");
+
+        TimetableSemester semester = semesterOf(memberNo, year, t);
+        List<TimetableCourse> existing = courseRepository.findAllOfSemester(semester.getTimetableSemesterId());
+        if (existing.size() + dtos.size() > MAX_COURSES) {
+            throw new TimetableException("한 학기에 과목은 " + MAX_COURSES + "개까지 넣을 수 있어요. (지금 " + existing.size() + "개, 저장하려는 " + dtos.size() + "개)");
+        }
+        List<TimetableCourse> all = new ArrayList<>(existing);
+        LocalDateTime now = LocalDateTime.now(clock);
+        for (int i = 0; i < dtos.size(); i++) {
+            CourseReqDto dto = dtos.get(i);
+            TimetableCourse course = new TimetableCourse();
+            course.setSemester(semester);
+            course.setSource(src);
+            course.setRegDate(now);
+            try {
+                if (dto == null) throw new TimetableException("과목 내용이 없어요.");
+                course.setColorIndex(dto.getColorIndex() != null ? checkColor(dto.getColorIndex()) : nextColor(all));
+                apply(course, dto, now);
+            } catch (TimetableException e) {
+                throw new TimetableException((i + 1) + "번째 과목: " + e.getMessage(), e.getStatus());   // 트랜잭션 롤백 → 하나도 저장 안 됨
+            }
+            all.add(course);
+            courseRepository.save(course);
+        }
+        return new SemesterResDto(year, t, withOverlaps(courseRepository.findAllOfSemester(semester.getTimetableSemesterId())));
     }
 
     @Override

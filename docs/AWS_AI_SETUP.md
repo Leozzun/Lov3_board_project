@@ -94,6 +94,7 @@ Lambda 콘솔 → **함수 생성**
    | 키 | 값 |
    |---|---|
    | `MODEL_PLACE_EXTRACT` | `global.anthropic.claude-haiku-4-5-20251001-v1:0` |
+   | `MODEL_TIMETABLE_PARSE` | `global.anthropic.claude-haiku-4-5-20251001-v1:0` (U4-4 시간표 글 정리, 2026-12-09 추가) |
 
    (`MODEL_SAFETY_CHECK`, `MODEL_SELFIE_SCREEN`, `MODEL_GROUP_INTRO`는 해당 단계에서 추가. 없으면 그 task는 `MODEL_NOT_CONFIGURED`)
 7. **구성** 탭 → **동시성** → 편집 → **동시성 예약** → prod **5**, dev **2** → 저장
@@ -272,3 +273,15 @@ Bedrock은 모델을 처음 호출할 때 **호출한 역할 권한으로** Mark
 4. 다시 `place` 테스트 → 성공하면 끝 (구독은 계정에 남아 있어서 권한 없이도 호출됨)
 - **모델마다 한 번** 필요: Haiku 5.5로 바꿀 때, Sonnet을 추가할 때 같은 순서 반복 (⑦)
 - 구독은 월정액 없이 토큰 사용량만 청구 (⑧)
+
+## ⑩ U4-4 시간표 글 정리 task 추가 (`timetable_parse`, 2026-12-09)
+- **새 함수·IAM 없음**: 기존 `lov3-ai-dev`/`lov3-ai-prod`에 task만 추가. 실행 역할 `lov3-ai-lambda-role`이 이미 Haiku 4.5 global 프로필 호출을 허용하고, Spring의 호출 권한도 함수 단위라 그대로
+- 순서 (dev 먼저, prod는 U4 배포 때 DEPLOY_ENV에서):
+  1. Lambda → 함수 → **코드** 탭: 저장소 `lambda/lov3_ai/lambda_function.py` 전체를 붙여넣기 → **Deploy**
+  2. **구성 → 환경 변수 → 편집 → 환경 변수 추가**: `MODEL_TIMETABLE_PARSE` = `global.anthropic.claude-haiku-4-5-20251001-v1:0` → 저장
+  3. **테스트** 탭: `{"task":"ping"}` → body `models`에 `"timetable_parse": "global.anthropic.claude-haiku-4-5-20251001-v1:0"`
+  4. **테스트** 탭: `{"task":"timetable_parse","mode":"text","text":"자료구조 김교수 월 09:00-10:15 공학관101 3학점"}` → `statusCode` 200, body `text`에 `{"courses":[{"name":"자료구조",...}]}`
+  5. 실행 결과의 로그: `{"task": "timetable_parse", "model": ..., "inputTokens": ..., "outputTokens": ..., "ms": ...}`만 있고 붙여넣은 글·모델 출력이 없는지
+- 제한 시간 30초·메모리 256MB·예약 동시성은 그대로 (같은 동시성을 나눠 씀)
+- Spring 쪽 한도: 전체 하루 `ai.limit.timetable-text`(300), 회원당 `ai.limit.timetable-text-per-member`(10)
+

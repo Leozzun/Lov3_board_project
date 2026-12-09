@@ -30,6 +30,12 @@ public class MemberDailyUsageRepository {
                 date, memberNo, feature, limit) == 1;
     }
 
+    // 미리 더한 1을 되돌림 (서버가 AI를 부르기 전에 거절한 경우, U4-4)
+    public void decrement(LocalDate date, Long memberNo, String feature) {
+        jdbcTemplate.update("UPDATE member_daily_usage SET call_count = call_count - 1 WHERE usage_date = ? AND member_no = ? AND feature = ? AND call_count > 0",
+                date, memberNo, feature);
+    }
+
     public int count(LocalDate date, Long memberNo, String feature) {
         List<Integer> c = jdbcTemplate.queryForList("SELECT call_count FROM member_daily_usage WHERE usage_date = ? AND member_no = ? AND feature = ?",
                 Integer.class, date, memberNo, feature);

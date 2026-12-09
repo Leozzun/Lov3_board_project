@@ -175,6 +175,9 @@ export const addTimetableCourse = (year, term, data) => api.post(`/timetables/${
 export const updateTimetableCourse = (courseId, data) => api.put(`/timetables/courses/${courseId}`, data)
 export const deleteTimetableCourse = (courseId) => api.delete(`/timetables/courses/${courseId}`)
 export const deleteTimetableSemester = (year, term) => api.delete(`/timetables/${year}/${term}`)
+export const addTimetableCourses = (year, term, data) => api.post(`/timetables/${year}/${term}/courses/batch`, data)   // { source: 'AI_TEXT', courses: [...] } 전부 또는 하나도
+export const parseTimetableText = (text) => api.post('/timetables/parse-text', { text }, { timeout: 45000 })   // AI 초안 (저장 안 함)
+export const getTimetableParseUsage = () => api.get('/timetables/parse-text/usage')                        // { remainingToday, dailyLimit, maxChars }
 
 // ===== 학점 계산기 (U4-3, 나만 보기). 성적을 바꾸면 다시 계산한 전체 결과가 옴 =====
 export const getGrades          = () => api.get('/grades')

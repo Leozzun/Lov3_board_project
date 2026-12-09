@@ -5,6 +5,8 @@ import web.mvc.dto.timetable.CourseResDto;
 import web.mvc.dto.timetable.SemesterListResDto;
 import web.mvc.dto.timetable.SemesterResDto;
 
+import java.util.List;
+
 // 시간표 (U4-1, SPEC 7). 모두 내 시간표만 (남의 과목 번호는 404)
 public interface TimetableService {
 
@@ -14,6 +16,9 @@ public interface TimetableService {
 
     // 학기가 없으면 만들고 과목 추가 → 겹치는 과목 번호와 함께 응답 (겹쳐도 저장)
     CourseResDto addCourse(Long memberNo, int year, String term, CourseReqDto dto);
+
+    // 여러 과목 한 번에 (U4-4 AI 미리보기 저장). 전부 저장되거나 전부 안 됨, 학기가 없으면 만듦, 기존 과목에 더함
+    SemesterResDto addCourses(Long memberNo, int year, String term, String source, List<CourseReqDto> courses);
 
     CourseResDto updateCourse(Long memberNo, Long courseId, CourseReqDto dto);
 

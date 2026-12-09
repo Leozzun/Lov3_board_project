@@ -108,6 +108,52 @@ class LambdaTest(unittest.TestCase):
         self.assertNotIn("010-1234-5678", joined)
         self.assertNotIn("awsMessage", result["body"])                 # 응답에는 넣지 않음 (로그에만)
 
+    # ---------- timetable_parse (U4-4) ----------
+
+    @mock.patch.dict(os.environ, {"MODEL_TIMETABLE_PARSE": "tt-model-id"})
+    def test_timetable_parse_returns_model_text_with_own_model(self):
+        fake = self.use(FakeBedrock(text='{"courses":[]}'))
+        result = fn.lambda_handler({"task": "timetable_parse", "mode": "text", "text": "자료구조 월 09:00-10:15"}, None)
+
+        self.assertEqual(result["statusCode"], 200)
+        self.assertEqual(body(result)["text"], '{"courses":[]}')
+        call = fake.calls[0]
+        self.assertEqual(call["modelId"], "tt-model-id")
+        self.assertEqual(call["inferenceConfig"]["maxTokens"], fn.TIMETABLE_MAX_TOKENS)
+        self.assertIn("<글>\n자료구조 월 09:00-10:15\n</글>", call["messages"][0]["content"][0]["text"])
+        self.assertIn("교시를 시각으로 바꾸지 않는다", call["system"][0]["text"])
+
+    @mock.patch.dict(os.environ, {"MODEL_TIMETABLE_PARSE": "tt-model-id"})
+    def test_timetable_parse_bad_requests(self):
+        fake = self.use(FakeBedrock())
+        for event, code in [
+            ({"task": "timetable_parse", "text": "x"}, "MODE_NOT_SUPPORTED"),
+            ({"task": "timetable_parse", "mode": "image", "text": "x"}, "MODE_NOT_SUPPORTED"),
+            ({"task": "timetable_parse", "mode": "text", "text": "  "}, "TEXT_REQUIRED"),
+            ({"task": "timetable_parse", "mode": "text", "text": "가" * (fn.TIMETABLE_MAX_INPUT_CHARS + 1)}, "TEXT_TOO_LONG"),
+        ]:
+            result = fn.lambda_handler(event, None)
+            self.assertEqual(result["statusCode"], 400)
+            self.assertEqual(body(result)["error"], code)
+        self.assertEqual(fake.calls, [])
+
+    def test_timetable_parse_without_model_env(self):
+        result = fn.lambda_handler({"task": "timetable_parse", "mode": "text", "text": "x"}, None)
+        self.assertEqual(result["statusCode"], 500)
+        self.assertEqual(body(result)["error"], "MODEL_NOT_CONFIGURED")
+        self.assertEqual(body(fn.lambda_handler({"task": "ping"}, None))["models"]["timetable_parse"], "")
+
+    @mock.patch.dict(os.environ, {"MODEL_TIMETABLE_PARSE": "tt-model-id"})
+    def test_timetable_parse_logs_do_not_contain_user_text_or_model_output(self):
+        self.use(FakeBedrock(text='{"courses":[{"name":"비밀과목"}]}'))
+        with self.assertLogs(fn.logger, level="INFO") as logs:
+            fn.lambda_handler({"task": "timetable_parse", "mode": "text", "text": "홍길동 운영체제 화 13:00-14:15"}, None)
+        joined = "\n".join(logs.output)
+        self.assertIn("timetable_parse", joined)
+        self.assertNotIn("홍길동", joined)
+        self.assertNotIn("운영체제", joined)
+        self.assertNotIn("비밀과목", joined)
+
     def test_bedrock_client_has_no_retry_and_fits_lambda_timeout(self):
         with mock.patch.object(fn, "_bedrock", None):
             config = fn.bedrock().meta.config

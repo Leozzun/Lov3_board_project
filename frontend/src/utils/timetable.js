@@ -35,3 +35,33 @@ export function overlapsOthers(times, courses, selfId) {
     t.dayOfWeek && t.startTime && t.endTime && Number(t.dayOfWeek) === o.dayOfWeek
     && toMinutes(t.startTime) < toMinutes(o.endTime) && toMinutes(o.startTime) < toMinutes(t.endTime))))
 }
+
+// "월 1-2, 수 3" + 1교시 시작·한 교시 길이 → 시간대 (U4-4 "교시 → 시각" 도우미). 이어진 교시는 한 칸으로
+export function periodsToTimes(periods, firstStart, periodMinutes) {
+  const base = toMinutes(firstStart)
+  const len = Number(periodMinutes)
+  if (!periods || Number.isNaN(base) || !(len > 0)) return []
+  const pad = (n) => String(n).padStart(2, '0')
+  const at = (m) => { const v = Math.min(m, 23 * 60 + 55); return `${pad(Math.floor(v / 60))}:${pad(v % 60)}` }
+  const times = []
+  for (const [, day, nums] of periods.matchAll(/([월화수목금토일])\s*([0-9][0-9,~\-\s]*)/g)) {
+    const set = new Set()
+    for (const part of nums.split(',')) {
+      const [a, b] = part.split(/[-~]/).map(x => parseInt(x, 10))
+      if (Number.isNaN(a)) continue
+      const end = Number.isInteger(b) ? b : a          // "3"처럼 하나만 있으면 그 교시만
+      for (let p = a; p <= end && p - a < 20; p++) set.add(p)
+    }
+    const sorted = [...set].sort((x, y) => x - y)
+    let runStart = null
+    sorted.forEach((p, i) => {
+      if (runStart === null) runStart = p
+      if (sorted[i + 1] !== p + 1) {
+        times.push({ dayOfWeek: DAYS.indexOf(day) + 1, startTime: at(base + (runStart - 1) * len), endTime: at(base + p * len) })
+        runStart = null
+      }
+    })
+  }
+  return times.slice(0, 7)
+}
+
