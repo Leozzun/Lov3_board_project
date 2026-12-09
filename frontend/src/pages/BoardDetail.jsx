@@ -8,13 +8,16 @@ import VerifiedBadge from '../components/profile/VerifiedBadge'
 import LikeButton from '../components/board/LikeButton'
 import ReportModal from '../components/board/ReportModal'
 import CommentSection from '../components/board/CommentSection'
+import Icon from '../components/Icon'
 
 /**
  * 글 상세 (U3-5, 모바일 먼저)
  * - 익명 글은 작성자 정보 없이 "익명" (수정·삭제 버튼은 mine으로)
  * - 공감(내 글은 불가), 신고(내 글 말고), 댓글·답글
  * - 다른 학교 글(403)·없는 글(404)은 안내만
- * - "목록으로"(위·글 아래): 목록에서 왔으면 보던 탭·종류·쪽 그대로 (Link state.from), 아니면 그 글의 게시판 첫 쪽
+ * - 목록으로 돌아가기: 목록에서 왔으면 보던 탭·종류·쪽 그대로 (Link state.from), 아니면 그 글의 게시판 첫 쪽
+ *   위쪽은 "<" 아이콘(넓은 화면만, 모바일은 앱 바 뒤로 가기가 같은 곳으로), 글 아래는 큰 "목록으로" 버튼
+ *   앱 바(Navbar)도 같은 곳으로 가도록 글을 불러오면 history state.from에 목록 주소를 넣어 둠
  */
 export default function BoardDetail() {
   const { boardId } = useParams()
@@ -42,6 +45,11 @@ export default function BoardDetail() {
 
   const boardPath = board ? `/boards?scope=${board.scope}${board.scope === 'SCHOOL' && board.boardType !== 'FREE' ? `&type=${board.boardType}` : ''}` : '/boards'
   const listPath = typeof from === 'string' && from.startsWith('/boards') ? from : boardPath
+
+  // 앱 바 뒤로 가기(Navbar)가 같은 목록으로 가게: 주소로 바로 열어서 state.from이 없으면 그 글의 게시판 주소를 넣어 둠
+  useEffect(() => {
+    if (board && listPath !== from) navigate(location.pathname + location.search, { replace: true, state: { ...location.state, from: listPath } })
+  }, [board, listPath])
 
   const handleDelete = async () => {
     if (!window.confirm('게시글을 삭제할까요?')) return
@@ -73,7 +81,7 @@ export default function BoardDetail() {
     <div className="page" style={{ background: '#fff' }}>
       <div className="container" style={{ maxWidth: '800px', padding: '24px 20px 64px' }}>
         <nav aria-label="위치" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}>
-          <Link to={listPath} className="btn btn-dark" style={{ fontSize: '12px', padding: '10px 18px' }}>목록으로</Link>
+          <Link to={listPath} className="nav-icon-btn nav-desktop-only" aria-label="목록으로" style={{ marginLeft: '-12px' }}><Icon name="back" /></Link>
           <span style={{ fontSize: '12px', color: '#5a5a5a' }}>{board.scope === 'SCHOOL' && board.schoolName ? `${board.schoolName} · ` : ''}{boardLabel(board.scope, board.boardType)}</span>
         </nav>
 

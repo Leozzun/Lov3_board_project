@@ -16,7 +16,7 @@ import { loadFeatures } from '../utils/features'
 
 const REVEAL_LABELS = { KAKAO: '카카오톡', INSTAGRAM: '인스타그램' }
 
-// 마이페이지 탭 (UNIV3: 하단 탭 "마이페이지". 학교 인증은 내 프로필 탭의 카드(U2), 차단·알림은 이후 단계에서 추가)
+// 프로필 탭 (UNIV3: 하단 탭 "프로필" /mypage, 2026-12-09 "마이페이지"에서 이름 변경. 학교 인증은 내 프로필 탭의 카드(U2), 차단·알림은 이후 단계에서 추가)
 const tabs = [
   { key: 'profile',  label: '내 프로필' },
   { key: 'boards',   label: '내 게시글' },
@@ -40,7 +40,7 @@ export default function MyPage() {
             fontSize: '11px', fontWeight: '700', letterSpacing: '4px',
             color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', marginBottom: '20px',
           }}>
-            My Page
+            Profile
           </p>
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '24px' }}>
             <div>

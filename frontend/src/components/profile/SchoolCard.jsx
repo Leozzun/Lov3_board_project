@@ -4,7 +4,7 @@ import ProfileSection, { Field, EditActions } from './ProfileSection'
 import SchoolVerificationForm from '../school/SchoolVerificationForm'
 
 /**
- * 마이페이지 학교 인증 카드 (U2)
+ * 프로필 탭 학교 인증 카드 (U2)
  * - 인증 전: 학교 인증 폼 (가입 메일이 학교 메일이면 "이 메일로 학교 인증")
  * - 인증 후: 학교·인증일·학과(톱니로 수정), "학교 메일 다시 인증 / 학교 변경" (다른 학교는 30일에 한 번)
  */

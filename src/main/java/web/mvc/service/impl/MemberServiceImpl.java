@@ -254,7 +254,7 @@ public class MemberServiceImpl implements MemberService {
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
 
         if (member.getName() != null) {
-            throw new MemberException("닉네임은 이미 정했어요. 마이페이지에서 바꿀 수 있어요.");
+            throw new MemberException("닉네임은 이미 정했어요. 프로필에서 바꿀 수 있어요.");
         }
         member.setName(checkName(name, memberNo));
         try {

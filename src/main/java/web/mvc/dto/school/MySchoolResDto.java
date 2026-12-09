@@ -5,7 +5,7 @@ import lombok.Getter;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-// 내 학교 인증 상태 (마이페이지 학교 인증 카드)
+// 내 학교 인증 상태 (프로필 탭 학교 인증 카드)
 @Getter
 public class MySchoolResDto {
 

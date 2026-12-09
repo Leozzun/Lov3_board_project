@@ -8,7 +8,7 @@ import web.mvc.config.FeatureFlags;
 
 import java.util.Map;
 
-// 화면이 켜고 꺼진 기능을 알 수 있게 (누구나, 값만). 예: 본인확인이 꺼져 있으면 마이페이지 카드·관리자 탭 숨김
+// 화면이 켜고 꺼진 기능을 알 수 있게 (누구나, 값만). 예: 본인확인이 꺼져 있으면 프로필 탭 카드·관리자 탭 숨김
 @RestController
 @RequiredArgsConstructor
 public class FeatureController {

@@ -151,7 +151,7 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
             return;
         }
         if (!member.isSchoolVerified()) {
-            throw new MemberException("학교 인증을 하면 쓸 수 있어요. 마이페이지에서 학교 메일로 인증해 주세요.", HttpStatus.FORBIDDEN);
+            throw new MemberException("학교 인증을 하면 쓸 수 있어요. 프로필에서 학교 메일로 인증해 주세요.", HttpStatus.FORBIDDEN);
         }
     }
 

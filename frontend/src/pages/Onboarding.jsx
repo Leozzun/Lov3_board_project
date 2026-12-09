@@ -29,7 +29,7 @@ const errorText = { fontSize: '13px', color: '#c8102e' }
 
 // ---------- 필수 단계 ----------
 
-// 닉네임: 서버가 길이(2~10자)·중복·연락처(엄격 모드)를 검사. 나중에 마이페이지에서 바꿀 수 있음
+// 닉네임: 서버가 길이(2~10자)·중복·연락처(엄격 모드)를 검사. 나중에 프로필에서 바꿀 수 있음
 function NameStep({ onDone }) {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -54,7 +54,7 @@ function NameStep({ onDone }) {
   return (
     <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7 }}>
-        게시판 실명 글과 프로필에 보이는 이름이에요. 전화번호·메신저 ID는 넣을 수 없어요. 나중에 마이페이지에서 바꿀 수 있어요.
+        게시판 실명 글과 프로필에 보이는 이름이에요. 전화번호·메신저 ID는 넣을 수 없어요. 나중에 프로필에서 바꿀 수 있어요.
       </p>
       <div className="form-group">
         <label htmlFor="onboarding-name">닉네임</label>

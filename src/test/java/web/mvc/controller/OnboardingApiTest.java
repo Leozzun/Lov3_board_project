@@ -109,7 +109,7 @@ class OnboardingApiTest {
                 .andExpect(jsonPath("$.onboardingSteps", empty()));
         json(put("/members/my/name"), bearer, Map.of("name", "다른이름"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("닉네임은 이미 정했어요. 마이페이지에서 바꿀 수 있어요."));
+                .andExpect(jsonPath("$.message").value("닉네임은 이미 정했어요. 프로필에서 바꿀 수 있어요."));
     }
 
     @Test

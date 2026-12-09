@@ -3,7 +3,7 @@ import { getMySchool, sendSchoolCode, verifySchoolCode, verifyWithSignupEmail, r
 import { useAuth } from '../../contexts/AuthContext'
 
 /**
- * 학교 인증 폼 (학교 인증 전 계정 화면·마이페이지 학교 카드 공용, U2)
+ * 학교 인증 폼 (학교 인증 전 계정 화면·프로필 학교 카드 공용, U2)
  * - 가입 이메일이 학교 메일이면 "이 메일로 학교 인증" 버튼 (코드 없이)
  * - 아니면 학교 메일 입력 → 코드 받기 → 코드 입력
  * - 지원 안 하는 학교(서버 422)면 "추가 요청하기" (메일의 @ 뒷부분만 기록)

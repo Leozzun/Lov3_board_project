@@ -78,7 +78,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
                 LocalDateTime.now(clock).minusDays(1)) >= EMAIL_DAILY_LIMIT) {
             throw new EmailVerificationException("오늘은 학교 인증 코드를 더 받을 수 없어요. 내일 다시 시도해 주세요.", HttpStatus.TOO_MANY_REQUESTS);
         }
-        issue(normalized, requestIp, EmailVerification.PURPOSE_SCHOOL, memberNo, "[UNIV3] 학교 인증 코드", "학교 인증", "마이페이지 학교 인증 화면");
+        issue(normalized, requestIp, EmailVerification.PURPOSE_SCHOOL, memberNo, "[UNIV3] 학교 인증 코드", "학교 인증", "프로필 학교 인증 화면");
     }
 
     // 코드 발급·저장·발송 (가입·학교 인증 공통)

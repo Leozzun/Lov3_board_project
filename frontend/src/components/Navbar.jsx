@@ -3,13 +3,13 @@ import { useAuth } from '../contexts/AuthContext'
 import { useState } from 'react'
 import Icon from './Icon'
 
-// 사용자 메뉴 (UNIV3). 탭을 추가하려면 여기에 한 줄. label: 하단 탭(짧게), topLabel: 넓은 화면 위쪽 메뉴
+// 사용자 메뉴 (UNIV3). 탭을 추가하려면 여기에 한 줄. label: 하단 탭·위쪽 메뉴, topLabel: 넓은 화면 위쪽 메뉴만 다르게 쓸 때
 const TABS = [
   { to: '/', label: '홈', icon: 'home', end: true },
   { to: '/timetable', label: '시간표', icon: 'timetable' },
   { to: '/boards', label: '게시판', icon: 'board' },
   { to: '/meetings', label: '미팅', icon: 'meeting' },
-  { to: '/mypage', label: '마이', topLabel: '마이페이지', icon: 'my' },
+  { to: '/mypage', label: '프로필', icon: 'my' },
 ]
 const ADMIN_TAB = { to: '/admin', label: '관리자', icon: 'admin' }
 
@@ -19,7 +19,7 @@ function screenOf(pathname) {
   if (/^\/boards\/\d+/.test(pathname)) return { title: '게시글', back: '/boards' }
   const titles = {
     '/timetable': { title: '시간표' }, '/boards': { title: '게시판' }, '/meetings': { title: '미팅' },
-    '/mypage': { title: '마이' }, '/admin': { title: '관리자' }, '/onboarding': { title: '시작하기' },
+    '/mypage': { title: '프로필' }, '/admin': { title: '관리자' }, '/onboarding': { title: '시작하기' },
     '/terms': { title: '이용약관', back: '/' }, '/privacy': { title: '개인정보처리방침', back: '/' },
   }
   return titles[pathname] || { title: null }
@@ -29,7 +29,7 @@ function screenOf(pathname) {
  * 메뉴 (2026-12-09 화면 개편)
  * - 넓은 화면(769px 이상): 위쪽 가로 바에 로고 + 메뉴 + 로그인/로그아웃 (지금처럼)
  * - 모바일(768px 이하, 로그인): 앱처럼 위쪽은 화면 제목(필요하면 뒤로 가기), 아래는 아이콘 + 작은 글자 탭. 아이폰 홈 바·노치는 safe-area만큼 띄움
- *   로그아웃은 마이 화면에 있음
+ *   로그아웃은 프로필 화면에 있음
  * - 관리자에게만 "관리자" 탭
  * - 비로그인: 메뉴·하단 탭 없이 로고 + 로그인·가입만 (시작 페이지)
  */
@@ -49,9 +49,11 @@ export default function Navbar() {
     setTimeout(() => setToast(''), 3000)
   }
 
-  // 앱 안에서 넘어온 화면이면 진짜 뒤로, 주소로 바로 열었으면 정해진 화면으로
+  // 글 상세는 보던 목록(BoardDetail이 넣어 둔 state.from)으로, 그 밖에는 앱 안에서 넘어왔으면 진짜 뒤로, 아니면 정해진 화면으로
   const goBack = () => {
-    if (window.history.state?.idx > 0) navigate(-1)
+    const from = location.state?.from
+    if (screen.back === '/boards' && typeof from === 'string' && from.startsWith('/boards')) navigate(from)
+    else if (window.history.state?.idx > 0) navigate(-1)
     else navigate(screen.back)
   }
 
