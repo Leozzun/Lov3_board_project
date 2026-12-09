@@ -30,6 +30,7 @@ public class AiUsageLimiter {
                           @Value("${ai.limit.selfie-screen}") int selfieScreen,
                           @Value("${ai.limit.group-intro}") int groupIntro,
                           @Value("${ai.limit.timetable-text:300}") int timetableText,
+                          @Value("${ai.limit.timetable-image:100}") int timetableImage,
                           @Value("${ai.limit.total}") int totalLimit) {
         this.usageRepository = usageRepository;
         this.clock = clock;
@@ -38,6 +39,7 @@ public class AiUsageLimiter {
         limits.put(AiFeature.SELFIE_SCREEN, selfieScreen);
         limits.put(AiFeature.GROUP_INTRO, groupIntro);
         limits.put(AiFeature.TIMETABLE_TEXT, timetableText);
+        limits.put(AiFeature.TIMETABLE_IMAGE, timetableImage);
         this.totalLimit = totalLimit;
     }
 

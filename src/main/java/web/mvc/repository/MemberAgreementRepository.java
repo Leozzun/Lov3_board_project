@@ -12,6 +12,8 @@ public interface MemberAgreementRepository extends JpaRepository<MemberAgreement
 
     List<MemberAgreement> findByMember_MemberNo(Long memberNo);
 
+    boolean existsByMember_MemberNoAndAgreementType(Long memberNo, String agreementType);
+
     @Modifying
     @Query("DELETE FROM MemberAgreement a WHERE a.member.memberNo = :memberNo")
     void deleteByMemberNo(@Param("memberNo") Long memberNo);

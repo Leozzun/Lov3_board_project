@@ -6,12 +6,13 @@ import WeekGrid from '../components/timetable/WeekGrid'
 import CourseSheet from '../components/timetable/CourseSheet'
 import GradesView from '../components/timetable/GradesView'
 import PasteSheet from '../components/timetable/PasteSheet'
+import PhotoSheet from '../components/timetable/PhotoSheet'
 
 /**
  * 시간표 (U4-1, 모바일 먼저, 나만 보기)
  * - 학기: 주소(?year&term)에 남김. 없으면 서버가 날짜로 정한 기본 학기
  * - 주간 표 + 시간 없는 과목 목록 + 학점 합계, 과목을 누르면 수정 창
- * - 빈 학기: 직접 추가 / 글 붙여넣기(U4-4, AI 초안 → 미리보기 → 한 번에 저장) / 시간표 사진(U4-5)
+ * - 빈 학기: 직접 추가 / 글 붙여넣기(U4-4) / 시간표 사진(U4-5) — AI 초안 → 미리보기 → 한 번에 저장
  * - 위쪽 "시간표 | 학점" 전환 (?view=grades): 학점 계산기(U4-3)
  */
 export default function Timetable() {
@@ -23,6 +24,7 @@ export default function Timetable() {
   const [sheet, setSheet] = useState(null)          // { course } (course 없으면 새 과목)
   const [picking, setPicking] = useState(false)
   const [pasting, setPasting] = useState(false)
+  const [photo, setPhoto] = useState(false)
   const [toast, setToast] = useState('')
 
   const year = Number(params.get('year')) || list?.currentYear
@@ -98,6 +100,7 @@ export default function Timetable() {
           <span style={{ fontSize: '13px', color: '#5a5a5a' }}>{courses.length}과목 · {credits}학점</span>
           <span style={{ flex: 1 }} />
           <button type="button" onClick={() => setPasting(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '10px 12px', minHeight: '44px' }}>붙여넣기</button>
+          <button type="button" onClick={() => setPhoto(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '10px 12px', minHeight: '44px' }}>사진</button>
           <button type="button" onClick={() => setSheet({})} className="btn btn-dark" style={{ fontSize: '12px', padding: '10px 16px', minHeight: '44px' }}>+ 과목</button>
         </div>
 
@@ -143,7 +146,7 @@ export default function Timetable() {
             <div style={{ display: 'grid', gap: '8px' }}>
               <button type="button" className="btn btn-dark" style={{ minHeight: '52px', fontSize: '14px' }} onClick={() => setSheet({})}>직접 추가</button>
               <button type="button" className="btn btn-outline-dark" style={{ minHeight: '52px', fontSize: '14px' }} onClick={() => setPasting(true)}>글 붙여넣기 (AI로 정리)</button>
-              <button type="button" className="btn btn-outline-dark" disabled style={{ minHeight: '52px', fontSize: '14px', opacity: 0.45 }}>시간표 사진 (준비 중)</button>
+              <button type="button" className="btn btn-outline-dark" style={{ minHeight: '52px', fontSize: '14px' }} onClick={() => setPhoto(true)}>시간표 사진 (AI로 읽기)</button>
             </div>
           </div>
         ) : (
@@ -183,6 +186,11 @@ export default function Timetable() {
         <PasteSheet year={year} term={term} existingCourses={courses}
           onClose={() => setPasting(false)} onSaved={(msg) => { setPasting(false); afterSave(msg) }}
           onDirect={() => { setPasting(false); setSheet({}) }} />
+      )}
+      {photo && (
+        <PhotoSheet year={year} term={term} existingCourses={courses}
+          onClose={() => setPhoto(false)} onSaved={(msg) => { setPhoto(false); afterSave(msg) }}
+          onDirect={() => { setPhoto(false); setSheet({}) }} onPaste={() => { setPhoto(false); setPasting(true) }} />
       )}
       {toast && <div className="toast">{toast}</div>}
     </div>

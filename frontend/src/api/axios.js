@@ -178,6 +178,14 @@ export const deleteTimetableSemester = (year, term) => api.delete(`/timetables/$
 export const addTimetableCourses = (year, term, data) => api.post(`/timetables/${year}/${term}/courses/batch`, data)   // { source: 'AI_TEXT', courses: [...] } 전부 또는 하나도
 export const parseTimetableText = (text) => api.post('/timetables/parse-text', { text }, { timeout: 45000 })   // AI 초안 (저장 안 함)
 export const getTimetableParseUsage = () => api.get('/timetables/parse-text/usage')                        // { remainingToday, dailyLimit, maxChars }
+// 시간표 사진 → AI 초안 (U4-5, 저장 안 함). 브라우저에서 1600px JPEG로 줄인 Blob을 보냄
+export const parseTimetableImage = (blob) => {
+  const form = new FormData()
+  form.append('image', blob, 'timetable.jpg')
+  return api.post('/timetables/parse-image', form, { timeout: 45000 })
+}
+export const getTimetablePhotoUsage = () => api.get('/timetables/parse-image/usage')   // { remainingToday, dailyLimit, maxBytes, consented }
+export const consentTimetablePhoto  = () => api.post('/timetables/parse-image/consent')
 
 // ===== 학점 계산기 (U4-3, 나만 보기). 성적을 바꾸면 다시 계산한 전체 결과가 옴 =====
 export const getGrades          = () => api.get('/grades')

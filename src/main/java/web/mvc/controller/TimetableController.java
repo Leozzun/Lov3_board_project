@@ -10,6 +10,10 @@ import web.mvc.dto.timetable.CourseReqDto;
 import web.mvc.dto.timetable.ParseTextReqDto;
 import web.mvc.dto.timetable.ParseTextResDto;
 import web.mvc.dto.timetable.ParseUsageResDto;
+import web.mvc.dto.timetable.PhotoUsageResDto;
+import org.springframework.web.multipart.MultipartFile;
+import web.mvc.exception.TimetableException;
+import java.io.IOException;
 import web.mvc.dto.timetable.CourseResDto;
 import web.mvc.dto.timetable.FreeTimeResDto;
 import web.mvc.dto.timetable.SemesterListResDto;
@@ -72,6 +76,30 @@ public class TimetableController {
     @GetMapping("/parse-text/usage")
     public ResponseEntity<ParseUsageResDto> parseUsage(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
         return ResponseEntity.ok(timetableParseService.usage(memberDetails.getMember().getMemberNo()));
+    }
+
+    // 시간표 사진 → AI 초안 (U4-5, 저장 안 함, 사진은 메모리에서만). 회원당 하루 3번, 처음 한 번 동의 필요
+    @PostMapping("/parse-image")
+    public ResponseEntity<ParseTextResDto> parseImage(@RequestParam("image") MultipartFile image, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        byte[] bytes;
+        try {
+            bytes = image.getBytes();
+        } catch (IOException e) {
+            throw new TimetableException("사진을 읽을 수 없어요.");
+        }
+        return ResponseEntity.ok(timetableParseService.parseImage(memberDetails.getMember().getMemberNo(), bytes));
+    }
+
+    @GetMapping("/parse-image/usage")
+    public ResponseEntity<PhotoUsageResDto> photoUsage(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        return ResponseEntity.ok(timetableParseService.photoUsage(memberDetails.getMember().getMemberNo()));
+    }
+
+    // 시간표 사진 AI 인식 동의 (처음 한 번 기록, 이미 있으면 그대로)
+    @PostMapping("/parse-image/consent")
+    public ResponseEntity<Void> consentPhoto(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        timetableParseService.consentPhoto(memberDetails.getMember().getMemberNo());
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/courses/{courseId}")

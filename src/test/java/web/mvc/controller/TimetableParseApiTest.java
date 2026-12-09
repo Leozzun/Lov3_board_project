@@ -167,7 +167,7 @@ class TimetableParseApiTest {
                 .andExpect(jsonPath("$.courses[0].source").value("AI_TEXT"))
                 .andExpect(jsonPath("$.courses[1].colorIndex").value(1));
 
-        json(post("/timetables/2027/SPRING/courses/batch"), me, Map.of("source", "AI_IMAGE", "courses", List.of(ok))).andExpect(status().isBadRequest());
+        json(post("/timetables/2027/SPRING/courses/batch"), me, Map.of("source", "AI_VIDEO", "courses", List.of(ok))).andExpect(status().isBadRequest());
         json(post("/timetables/2027/SPRING/courses/batch"), me, Map.of("source", "AI_TEXT", "courses", List.of())).andExpect(status().isBadRequest());
         List<Object> many = new ArrayList<>();
         for (int i = 0; i < 29; i++) many.add(course("과목" + i));

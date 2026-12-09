@@ -1,6 +1,6 @@
 # lov3_ai Lambda
 
-함수 하나 + `task`로 구분 (`ping`, `place_extract`, `timetable_parse`(U4-4, `mode: text`. `image`는 U4-5), 이후 `safety_check`, `selfie_screen`, `group_intro`).
+함수 하나 + `task`로 구분 (`ping`, `place_extract`, `timetable_parse`(`mode: text` U4-4, `mode: image` U4-5 — 같은 모델 환경변수), 이후 `safety_check`, `selfie_screen`, `group_intro`).
 콘솔 생성·권한·환경변수는 `docs/AWS_AI_SETUP.md`.
 
 테스트 (Bedrock은 가짜, AWS 호출 없음, boto3 필요):

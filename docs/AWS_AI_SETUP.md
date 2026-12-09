@@ -285,3 +285,12 @@ Bedrock은 모델을 처음 호출할 때 **호출한 역할 권한으로** Mark
 - 제한 시간 30초·메모리 256MB·예약 동시성은 그대로 (같은 동시성을 나눠 씀)
 - Spring 쪽 한도: 전체 하루 `ai.limit.timetable-text`(300), 회원당 `ai.limit.timetable-text-per-member`(10)
 
+## ⑪ U4-5 시간표 사진 인식 (`timetable_parse`의 `mode: "image"`, 2026-12-09)
+- **환경변수 추가 없음**: 사진도 `MODEL_TIMETABLE_PARSE`(Haiku 4.5, 이미지 입력 가능)를 같이 씀. IAM·동시성·제한 시간 그대로
+- 순서 (dev 먼저):
+  1. Lambda → `lov3-ai-dev` → **코드** 탭: 저장소 `lambda/lov3_ai/lambda_function.py` 전체를 붙여넣기 → **Deploy**
+  2. **테스트** 탭: `{"task":"timetable_parse","mode":"image","format":"jpeg","image":"!!!"}` → `statusCode` 400, `{"error": "IMAGE_INVALID"}` (Bedrock 호출 없이 검사만, 비용 없음)
+  3. 실제 사진 확인은 로컬 화면에서 (콘솔 테스트 이벤트에 base64 사진을 붙이기 번거로움)
+  4. CloudWatch 로그에 `{"task": "timetable_parse", ..., "inputTokens": ...}`만 있고 base64·모델 출력이 없는지
+- 사진 1장 입력 토큰은 대략 1,500~2,500 (긴 변 1600px 기준) → 글 붙여넣기보다 몇 배라서 한도를 따로 둠
+

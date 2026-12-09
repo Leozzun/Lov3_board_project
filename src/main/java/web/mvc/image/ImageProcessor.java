@@ -46,7 +46,6 @@ public class ImageProcessor {
 
     public static final int MAX_DIMENSION = 10000;     // 원본 가로·세로 한도
     public static final int OUTPUT_MAX_SIDE = 1080;    // 저장 크기 (긴 변)
-    private static final int DECODE_MAX_SIDE = OUTPUT_MAX_SIDE * 2;
     private static final float JPEG_QUALITY = 0.85f;
 
     private final Semaphore permits;
@@ -58,8 +57,13 @@ public class ImageProcessor {
         this.waitSeconds = waitSeconds;
     }
 
-    // 원본 바이트 → 처리된 JPEG 바이트
+    // 원본 바이트 → 처리된 JPEG 바이트 (긴 변 1080px, 프로필 사진 등)
     public byte[] toJpeg(byte[] original) {
+        return toJpeg(original, OUTPUT_MAX_SIDE);
+    }
+
+    // 긴 변을 정해서 처리 (U4-5 시간표 사진은 1600px로 AI에 보냄, 저장 안 함)
+    public byte[] toJpeg(byte[] original, int maxSide) {
         try {
             if (!permits.tryAcquire(waitSeconds, TimeUnit.SECONDS)) {
                 throw new FileException("사진 처리 요청이 많아요. 잠시 후 다시 시도해 주세요.", HttpStatus.SERVICE_UNAVAILABLE);
@@ -69,9 +73,9 @@ public class ImageProcessor {
             throw new FileException("사진 처리 요청이 많아요. 잠시 후 다시 시도해 주세요.", HttpStatus.SERVICE_UNAVAILABLE);
         }
         try {
-            BufferedImage decoded = decodeSmall(original);
+            BufferedImage decoded = decodeSmall(original, maxSide * 2);
             BufferedImage oriented = applyOrientation(decoded, readOrientation(original));
-            BufferedImage resized = resize(oriented);
+            BufferedImage resized = resize(oriented, maxSide);
             return writeJpeg(resized);
         } catch (IOException e) {
             throw new FileException("이미지를 읽을 수 없어요. 다른 사진으로 올려주세요.");
@@ -80,8 +84,8 @@ public class ImageProcessor {
         }
     }
 
-    // 헤더로 크기 확인 후, 긴 변이 DECODE_MAX_SIDE 이하가 되도록 건너뛰며 읽기
-    private BufferedImage decodeSmall(byte[] original) throws IOException {
+    // 헤더로 크기 확인 후, 긴 변이 decodeMaxSide(출력의 2배) 이하가 되도록 건너뛰며 읽기
+    private BufferedImage decodeSmall(byte[] original, int decodeMaxSide) throws IOException {
         try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(original))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
             if (input == null || !readers.hasNext()) {
@@ -96,7 +100,7 @@ public class ImageProcessor {
                     throw new FileException("이미지가 너무 커요. 가로·세로 " + MAX_DIMENSION + "px 이하로 올려주세요.");
                 }
                 int longSide = Math.max(width, height);
-                int step = Math.max(1, (longSide + DECODE_MAX_SIDE - 1) / DECODE_MAX_SIDE);   // 올림 나눗셈
+                int step = Math.max(1, (longSide + decodeMaxSide - 1) / decodeMaxSide);   // 올림 나눗셈
                 ImageReadParam param = reader.getDefaultReadParam();
                 param.setSourceSubsampling(step, step, 0, 0);
                 return reader.read(0, param);
@@ -149,12 +153,12 @@ public class ImageProcessor {
         return out;
     }
 
-    // 긴 변이 1080px보다 크면 줄임 (작은 사진은 키우지 않음)
-    private BufferedImage resize(BufferedImage image) throws IOException {
-        if (Math.max(image.getWidth(), image.getHeight()) <= OUTPUT_MAX_SIDE) {
+    // 긴 변이 maxSide보다 크면 줄임 (작은 사진은 키우지 않음)
+    private BufferedImage resize(BufferedImage image, int maxSide) throws IOException {
+        if (Math.max(image.getWidth(), image.getHeight()) <= maxSide) {
             return image;
         }
-        return Thumbnails.of(image).size(OUTPUT_MAX_SIDE, OUTPUT_MAX_SIDE).keepAspectRatio(true).asBufferedImage();
+        return Thumbnails.of(image).size(maxSide, maxSide).keepAspectRatio(true).asBufferedImage();
     }
 
     // 메타데이터 없이 JPEG로 저장

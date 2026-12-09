@@ -45,7 +45,7 @@ public class TimetableServiceImpl implements TimetableService {
     static final BigDecimal DEFAULT_CREDIT = new BigDecimal("3.0");
     static final BigDecimal MAX_CREDIT = BigDecimal.TEN;
     static final BigDecimal HALF = new BigDecimal("0.5");
-    static final Set<String> SOURCES = Set.of(TimetableCourse.SOURCE_MANUAL, TimetableCourse.SOURCE_AI_TEXT);   // AI_IMAGE는 U4-5
+    static final Set<String> SOURCES = Set.of(TimetableCourse.SOURCE_MANUAL, TimetableCourse.SOURCE_AI_TEXT, TimetableCourse.SOURCE_AI_IMAGE);
 
     private final TimetableSemesterRepository semesterRepository;
     private final TimetableCourseRepository courseRepository;
