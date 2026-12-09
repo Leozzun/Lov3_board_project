@@ -21,7 +21,9 @@ import java.util.regex.Pattern;
  *     나머지 줄은 순서와 상관없이 숫자 없는 사람 이름 = 교수, 숫자가 있거나 관·호·동·실로 끝나는 첫 줄 = 강의실
  *   · 이름이 과목코드 모양이면 이름으로 쓰지 않고 칸의 다른 값에서 이름을 찾음 (과목코드는 저장 안 함, 다른 값이 없으면 그대로 둠)
  * - 목록형(한 행 = 한 과목): header에 요일이 없고 "과목명"·"교과목명"·"강의시간" 같은 열이 있으면 열 이름으로 과목을 만듦
- *   강의시간 칸의 "화(1) 교양관 210호 / 목(1) 교양관 210호" → periods "화 1, 목 1" + 강의실, "화 09:00-10:15"처럼 시각이면 times, 학점 "3(3)" → 3
+ *   강의시간 칸은 글자 그대로 schedule로 넘김 → TimetableDraftParser가 TimetableScheduleReader로 요일·교시·강의실 계산, 학점 "3(3)" → 3
+ * - 격자형 행 맞추기 (2026-12-10): 머리글 맨 끝 빈·잘린 열 무시, 행 앞에 칸이 하나 더(빈 칸·시간 두 칸·머리글에 "시간" 없음)면 한 칸 당기고 경고,
+ *   칸 객체의 col(바로 위 머리글 글자)이 위치로 정한 요일과 다르면 col을 믿고 경고
  * - 결과는 TimetableDraftParser의 courses 형식이라 그다음 합치기(같은 이름, 15분 이하 간격)를 그대로 거침
  * - 요일 확인 경고(checkDays): 행의 칸 수가 header와 다름, header에 요일이 없음, 요일이 순서대로가 아니거나 중간에 빠짐
  */
@@ -45,9 +47,6 @@ public final class TimetableGridParser {
     private static final Pattern DIGIT = Pattern.compile(".*\\d.*");
     // 과목코드: 영문 2~5자 + 숫자 3~4자 (+ 영문 1자), 뒤에 분반 (예: PHIL154 - 04, BUSS416-00, COSE101)
     private static final Pattern CODE = Pattern.compile("^[A-Za-z]{2,5}\\s*\\d{3,4}[A-Za-z]?(\\s*[-–—_]\\s*[A-Za-z0-9]{1,3})?$");
-    // 목록형 강의시간: 요일(교시) 강의실 / 요일 시각~시각 강의실
-    private static final Pattern LIST_SLOT = Pattern.compile(
-            "([월화수목금토일])\\s*(?:\\(\\s*([0-9][0-9,~\\-\\s]*)\\)|(\\d{1,2}:\\d{2})\\s*[~\\-–—]\\s*(\\d{1,2}:\\d{2}))\\s*([^/\\n,]*?)\\s*(?=$|[/\\n,]|[월화수목금토일]\\s*(?:\\(|\\d{1,2}:))");
     private static final Pattern LEADING_NUMBER = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)?)");
 
     public record Grid(ArrayNode courses, boolean checkDays) {
@@ -67,26 +66,62 @@ public final class TimetableGridParser {
         if (dayOfColumn.isEmpty() && isListHeader(head)) return new Grid(listCourses(head, rows), false);
         boolean checkDays = dayOfColumn.isEmpty() || !inOrderWithoutGap(new ArrayList<>(dayOfColumn.values()));
         int timeColumn = timeColumn(head, dayOfColumn.keySet());
+        // 맨 끝의 빈 머리글·잘린 열은 무시: 행이 그 열까지 있든 없든 경고하지 않음
+        int usedColumns = Math.max(timeColumn, dayOfColumn.keySet().stream().max(Integer::compare).orElse(-1)) + 1;
 
         ArrayNode courses = JsonNodeFactory.instance.arrayNode();
         for (JsonNode row : rows) {
             if (!row.isArray()) { checkDays = true; continue; }
-            if (row.size() != head.size()) checkDays = true;             // 칸이 밀렸을 수 있음 → 버리지 않고 계산하되 경고
-            List<String> timeLines = timeColumn >= 0 && timeColumn < row.size() ? lines(row.get(timeColumn).asText("")) : List.of();
+            List<JsonNode> cells = new ArrayList<>();
+            row.forEach(cells::add);
+            if (cells.size() != head.size() && cells.size() != usedColumns) checkDays = true;   // 칸이 밀렸을 수 있음 → 계산하되 경고
+
+            // 행 맞추기 (2026-12-10 신구대 캡처: 과목이 하루씩 오른쪽으로 밀림): 행 앞에 칸이 하나 더 들어온 경우 한 칸 당김
+            int offset = 0;
+            String timeText = timeColumn >= 0 && timeColumn < cells.size() ? plain(cells.get(timeColumn)) : "";
+            if (cells.size() > usedColumns && cells.size() >= 2) {
+                String first = plain(cells.get(0)), second = plain(cells.get(1));
+                if (timeColumn < 0 && timeLike(first)) {                                  // 머리글에 "시간"이 빠졌는데 행에는 시간 칸이 있음
+                    offset = 1; timeText = first;
+                } else if (timeColumn == 0 && first.isBlank() && timeLike(second)) {      // 행 맨 앞에 빈 칸이 하나 더
+                    offset = 1; timeText = second;
+                } else if (timeColumn == 0 && PERIOD_NO.matcher(first).matches() && TIME_RANGE.matcher(second).find()
+                        && !cells.get(1).isObject()) {                                    // "2"와 "09:55~10:45"를 두 칸으로 나눔
+                    offset = 1; timeText = first + "\n" + second;
+                }
+                if (offset > 0) checkDays = true;
+            }
+            List<String> timeLines = lines(timeText);
             String[] range = timeRange(timeLines);
             Integer period = periodNo(timeLines);
 
             for (Map.Entry<Integer, Integer> col : dayOfColumn.entrySet()) {
-                if (col.getKey() >= row.size()) continue;
-                Cell cell = cell(row.get(col.getKey()));
+                int index = col.getKey() + offset;
+                if (index >= cells.size()) continue;
+                Cell cell = cell(cells.get(index));
                 if (cell == null) continue;
-                courses.add(course(cell, col.getValue(), range, period));
+                int day = col.getValue();
+                // 칸 객체의 col(바로 위 머리글 글자)이 위치로 정한 요일과 다르면 col을 믿고 경고
+                Integer colDay = dayOf(cell.col());
+                if (colDay != null && colDay != day) { day = colDay; checkDays = true; }
+                courses.add(course(cell, day, range, period));
             }
         }
         return new Grid(courses, checkDays);
     }
 
-    private record Cell(String name, String professor, String room) {
+    private static String plain(JsonNode node) {
+        return node == null || node.isContainerNode() || node.isNull() ? "" : node.asText("").strip();
+    }
+
+    // 시간 칸 모양: "2", "2교시", "09:55~10:45", "2\n09:55~10:45"
+    private static boolean timeLike(String text) {
+        List<String> l = lines(text);
+        return !l.isEmpty() && l.stream().allMatch(x -> PERIOD_NO.matcher(x).matches() || TIME_RANGE.matcher(x).find());
+    }
+
+    // col: AI가 적은 그 칸 바로 위 머리글 글자 (없으면 null)
+    private record Cell(String name, String professor, String room, String col) {
     }
 
     // 칸 하나 → 이름·교수·강의실. 빈 칸이면 null
@@ -115,7 +150,7 @@ public final class TimetableGridParser {
         }
         if (name == null) name = code;                                    // 다른 값이 없으면 과목코드라도 (미리보기에서 고침)
         if (name == null) return null;
-        return new Cell(name, professor, room);
+        return new Cell(name, professor, room, value(node.path("col")));
     }
 
     // 줄로 나눈 칸: 과목코드 줄은 버리고 첫 줄 = 이름, 나머지는 순서와 상관없이 교수·강의실
@@ -126,7 +161,7 @@ public final class TimetableGridParser {
         for (String l : lines) {
             if (isCode(l)) { if (code == null) code = l; } else rest.add(l);
         }
-        if (rest.isEmpty()) return new Cell(code, null, null);            // 과목코드뿐이면 그대로 (미리보기에서 고침)
+        if (rest.isEmpty()) return new Cell(code, null, null, null);            // 과목코드뿐이면 그대로 (미리보기에서 고침)
         String name = rest.remove(0);
         String professor = null, room = null;
         // 교수: 숫자 없는 사람 이름 모양 (강성관처럼 '관'으로 끝나는 이름도 교수로 먼저 봄), 강의실: 숫자가 있거나 관·호·동·실로 끝나는 첫 줄
@@ -135,7 +170,7 @@ public final class TimetableGridParser {
             if (professor == null && !digit && PERSON.matcher(l).matches()) professor = l;
             else if (room == null && ROOM.matcher(l).matches()) room = l;
         }
-        return new Cell(name, professor, room);
+        return new Cell(name, professor, room, null);
     }
 
     static boolean isCode(String value) {
@@ -207,56 +242,12 @@ public final class TimetableGridParser {
             Matcher cm = creditText == null ? null : LEADING_NUMBER.matcher(creditText);
             if (cm != null && cm.find()) c.put("credit", cm.group(1)); else c.putNull("credit");
 
-            ArrayNode times = c.putArray("times");
-            String room = at(row, roomCol);
-            Slots slots = slots(at(row, timeCol));
-            for (String[] t : slots.times()) {
-                ObjectNode tn = times.addObject();
-                tn.put("day", t[0]);
-                tn.put("start", t[1]);
-                tn.put("end", t[2]);
-            }
-            List<String> periods = slots.periods();
-            if (room == null) room = slots.room();
-            putOrNull(c, "room", room);
-            putOrNull(c, "periods", periods.isEmpty() ? null : String.join(", ", periods));
+            c.putArray("times");
+            c.putNull("periods");
+            putOrNull(c, "room", at(row, roomCol));                         // 따로 있는 강의실 열만
+            putOrNull(c, "schedule", at(row, timeCol));                     // 강의시간 칸 글자 그대로 → TimetableDraftParser가 TimetableScheduleReader로 계산
         }
         return courses;
-    }
-
-    /**
-     * "화(1) 교양관 210호 / 목(1) 교양관 210호", "금(2-4) 법학관신관 201호", "월 09:00-10:15 공학관 101" 같은 글에서
-     * 요일·교시(periods "화 1")·시각(times [MON, 09:00, 10:15])·첫 강의실을 뽑음. 묶음이 없으면 빈 결과 (TimetableDraftParser도 씀)
-     */
-    public record Slots(List<String> periods, List<String[]> times, String room) {
-        public boolean isEmpty() {
-            return periods.isEmpty() && times.isEmpty();
-        }
-    }
-
-    public static Slots slots(String text) {
-        List<String> periods = new ArrayList<>();
-        List<String[]> times = new ArrayList<>();
-        String room = null;
-        if (text != null) {
-            Matcher m = LIST_SLOT.matcher(text);
-            while (m.find()) {
-                String day = m.group(1);
-                if (m.group(2) != null) {
-                    periods.add(day + " " + m.group(2).replaceAll("\\s+", ""));
-                } else {
-                    times.add(new String[]{DAY_CODES.get(KOREAN_DAYS.indexOf(day)), hhmm(m.group(3)), hhmm(m.group(4))});
-                }
-                String slotRoom = m.group(5) == null ? "" : m.group(5).strip();
-                if (room == null && !slotRoom.isEmpty()) room = slotRoom;
-            }
-        }
-        return new Slots(periods, times, room);
-    }
-
-    private static String hhmm(String t) {
-        String[] p = t.split(":");
-        return pad(p[0]) + ":" + p[1];
     }
 
     private static String at(JsonNode row, int col) {
@@ -296,7 +287,8 @@ public final class TimetableGridParser {
         for (int i = 0; i < head.size(); i++) {
             if (!dayColumns.contains(i) && (head.get(i).contains("시간") || head.get(i).contains("교시"))) return i;
         }
-        for (int i = 0; i < head.size(); i++) {
+        int firstDay = dayColumns.stream().min(Integer::compare).orElse(head.size());
+        for (int i = 0; i < firstDay; i++) {                              // 요일 왼쪽에서만 (오른쪽 끝 빈 열·잘린 열은 시간 열 아님)
             if (!dayColumns.contains(i)) return i;
         }
         return -1;

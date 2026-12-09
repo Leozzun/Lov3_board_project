@@ -91,6 +91,9 @@ public final class TimetableDraftParser {
             readPeriods(c.path("periods"), periods, d);
             readPeriods(c.path("period"), periods, d);
             readTimes(c.path("times"), periods, times, d);
+            // schedule: AI가 강의시간 칸을 글자 그대로 적은 것 (2026-12-10) → 요일·교시·시각·강의실을 여기서 계산
+            String schedule = text(c.path("schedule"));
+            if (schedule != null && !addSlots(schedule, periods, times, d)) d.badTime = true;
             // 시간·교시가 다 비었는데 강의실이나 다른 값에 "화(1) 교양관 210호" 묶음이 있으면 거기서 뽑음 (강의실은 강의실만 남김)
             if (periods.isEmpty() && times.isEmpty()) fromOtherFields(c, periods, times, d);
             d.periods.addAll(periods);
@@ -111,8 +114,8 @@ public final class TimetableDraftParser {
             }
             String professor = shorten(d.professor, "교수", problems);
             String rawRoom = d.room;
-            TimetableGridParser.Slots inRoom = TimetableGridParser.slots(rawRoom);
-            if (!inRoom.isEmpty()) rawRoom = inRoom.room();                   // 강의실에 "화(1) 교양관 210호"가 남았으면 강의실만
+            TimetableScheduleReader.Result inRoom = TimetableScheduleReader.read(rawRoom);
+            if (!inRoom.isEmpty() && !inRoom.unreadable()) rawRoom = inRoom.room();   // 강의실에 "화(1) 교양관 210호"가 남았으면 강의실만
             String room = shorten(rawRoom, "강의실", problems);
             BigDecimal credit = credit(d.creditNode, problems);
             String periods = d.periods.isEmpty() ? null : cut(mergePeriods(d.periods), PERIODS_MAX);
@@ -122,6 +125,8 @@ public final class TimetableDraftParser {
             if (times.size() > 7) { times = new ArrayList<>(times.subList(0, 7)); badTime = true; }
             if (badTime) problems.add("읽지 못한 시간이 있어요. 요일과 시간을 확인해 주세요.");
             if (d.rounded) problems.add("시간을 5분 단위로 맞췄어요.");
+            if (d.dayCheck) problems.add("요일을 확인해 주세요.");
+            if (d.periodUnreadable) problems.add("교시를 읽지 못했어요. 요일·교시를 확인해 주세요.");
             if (times.isEmpty() && periods != null) problems.add("교시만 있어서 시간을 못 넣었어요. '교시 → 시각'으로 채워 주세요.");
             else if (times.isEmpty() && !badTime) problems.add("시간이 없어요. 온라인 강의가 아니면 시간을 넣어 주세요.");
 
@@ -141,6 +146,8 @@ public final class TimetableDraftParser {
         final List<CourseTimeDto> times = new ArrayList<>();
         boolean badTime;
         boolean rounded;
+        boolean dayCheck;          // 요일 글자를 보정했거나(폭 → 목) 요일을 못 읽음
+        boolean periodUnreadable;  // 붙여 쓴 교시가 연속으로 안 쪼개짐
 
         Draft(String name) {
             this.name = name;
@@ -153,9 +160,10 @@ public final class TimetableDraftParser {
         if (node.isArray()) { node.forEach(n -> readPeriods(n, out, d)); return; }
         String p = text(node);
         if (p == null) return;
-        TimetableGridParser.Slots slots = TimetableGridParser.slots(p);
+        TimetableScheduleReader.Result slots = TimetableScheduleReader.read(p);
         if (!slots.periods().isEmpty()) {
             out.addAll(slots.periods());
+            flags(slots, d);
             if (d.room == null) d.room = slots.room();
         } else {
             out.add(p);
@@ -177,6 +185,10 @@ public final class TimetableDraftParser {
             }
             String dayText = text(t.path("day"));
             Integer day = TimetableGridParser.dayOf(dayText);
+            if (day == null && dayText != null && dayText.length() == 1 && TimetableScheduleReader.DAY_FIX.containsKey(dayText.charAt(0))) {
+                day = KOREAN_DAYS.indexOf(String.valueOf(TimetableScheduleReader.DAY_FIX.get(dayText.charAt(0)))) + 1;   // "폭" → 목
+                d.dayCheck = true;
+            }
             String startText = text(t.path("start"));
             String endText = text(t.path("end"));
             String tp = text(t.path("periods")) != null ? text(t.path("periods")) : text(t.path("period"));
@@ -202,10 +214,11 @@ public final class TimetableDraftParser {
         }
     }
 
-    // 글 속 "요일(교시) 강의실"·"요일 시각~시각" 묶음 → periods·times. 하나라도 뽑으면 true
+    // 글 속 "요일(교시) 강의실"·"화123(강의실)"·"요일 시각~시각" 묶음 → periods·times (TimetableScheduleReader). 하나라도 뽑으면 true
     private static boolean addSlots(String value, List<String> periods, List<CourseTimeDto> out, Draft d) {
-        TimetableGridParser.Slots slots = TimetableGridParser.slots(value);
+        TimetableScheduleReader.Result slots = TimetableScheduleReader.read(value);
         if (slots.isEmpty()) return false;
+        flags(slots, d);
         periods.addAll(slots.periods());
         for (String[] t : slots.times()) {
             LocalTime start = time(t[1]), end = time(t[2]);
@@ -217,11 +230,16 @@ public final class TimetableDraftParser {
         return true;
     }
 
+    private static void flags(TimetableScheduleReader.Result r, Draft d) {
+        if (r.dayCorrected() || r.dayUnknown()) d.dayCheck = true;
+        if (r.unreadable()) d.periodUnreadable = true;
+    }
+
     // 강의실 → 그 밖의 글 값(name·professor 제외) → 교수 순으로 묶음을 찾음. 강의실에서 찾으면 강의실은 묶음 속 강의실만
     private static void fromOtherFields(JsonNode c, List<String> periods, List<CourseTimeDto> times, Draft d) {
         String room = text(c.path("room"));
         if (room != null && room.equals(d.room)) {
-            TimetableGridParser.Slots slots = TimetableGridParser.slots(room);
+            TimetableScheduleReader.Result slots = TimetableScheduleReader.read(room);
             if (!slots.isEmpty()) {
                 d.room = slots.room();
                 addSlots(room, periods, times, d);
@@ -231,7 +249,7 @@ public final class TimetableDraftParser {
         List<String> keys = new ArrayList<>();
         c.fieldNames().forEachRemaining(keys::add);
         for (String key : keys) {
-            if (Set.of("name", "professor", "room", "credit", "times", "periods", "period").contains(key)) continue;
+            if (Set.of("name", "professor", "room", "credit", "times", "periods", "period", "schedule", "code").contains(key)) continue;
             String v = text(c.path(key));
             if (v != null && addSlots(v, periods, times, d)) return;
         }
@@ -261,22 +279,12 @@ public final class TimetableDraftParser {
     // "화 2", "화 3-4", "화 5" → "화 2-5" (요일 순, 이어진 교시는 범위로). 읽을 수 없으면 원문을 겹치지 않게 이어 붙임
     static String mergePeriods(List<String> periods) {
         Map<Integer, TreeSet<Integer>> byDay = new TreeMap<>();
+        LinkedHashSet<String> raw = new LinkedHashSet<>();           // 읽을 수 없는 것("목135", 요일 없는 "7-9")은 원문 그대로 뒤에 붙임
         for (String p : periods) {
-            Matcher m = PERIOD.matcher(p);
-            while (m.find()) {
-                int day = KOREAN_DAYS.indexOf(m.group(1));
-                for (String part : m.group(2).split(",")) {
-                    String[] range = part.strip().split("[-~]");
-                    try {
-                        int a = Integer.parseInt(range[0].strip());
-                        int b = range.length > 1 && !range[1].isBlank() ? Integer.parseInt(range[1].strip()) : a;
-                        for (int n = a; n <= b && n - a < 20; n++) byDay.computeIfAbsent(day, k -> new TreeSet<>()).add(n);
-                    } catch (NumberFormatException ignored) {
-                    }
-                }
-            }
+            Map<Integer, TreeSet<Integer>> one = new TreeMap<>();
+            if (!readPeriodText(p, one)) { raw.add(p.strip()); continue; }
+            one.forEach((day, nums) -> byDay.computeIfAbsent(day, k -> new TreeSet<>()).addAll(nums));
         }
-        if (byDay.isEmpty()) return String.join(", ", new LinkedHashSet<>(periods));
         List<String> out = new ArrayList<>();
         byDay.forEach((day, nums) -> {
             List<String> runs = new ArrayList<>();
@@ -289,7 +297,36 @@ public final class TimetableDraftParser {
             runs.add(run(runStart, prev));
             out.add(KOREAN_DAYS.get(day) + " " + String.join(",", runs));
         });
+        out.addAll(raw);
         return String.join(", ", out);
+    }
+
+    // "화 1, 목 2-4" 같은 글을 모두 읽을 수 있으면 true (요일 + 1~20교시만, 그 밖의 글자가 남으면 false)
+    private static boolean readPeriodText(String p, Map<Integer, TreeSet<Integer>> out) {
+        Matcher m = PERIOD.matcher(p);
+        boolean any = false;
+        StringBuilder rest = new StringBuilder();
+        int last = 0;
+        while (m.find()) {
+            rest.append(p, last, m.start());
+            last = m.end();
+            int day = KOREAN_DAYS.indexOf(m.group(1));
+            for (String part : m.group(2).split(",")) {
+                if (part.isBlank()) continue;
+                String[] range = part.strip().split("\\s*[-~]\\s*");
+                try {
+                    int a = Integer.parseInt(range[0].strip());
+                    int b = range.length > 1 && !range[1].isBlank() ? Integer.parseInt(range[1].strip()) : a;
+                    if (a < 1 || b > 20 || b < a) return false;
+                    for (int n = a; n <= b; n++) out.computeIfAbsent(day, k -> new TreeSet<>()).add(n);
+                    any = true;
+                } catch (NumberFormatException e) {
+                    return false;
+                }
+            }
+        }
+        rest.append(p.substring(last));
+        return any && rest.toString().replaceAll("[\\s,/]", "").isEmpty();
     }
 
     private static String run(int a, int b) {

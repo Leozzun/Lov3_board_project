@@ -26,7 +26,7 @@ export function toDrafts(courses, existingCourses) {
 /**
  * AI 초안 미리보기 → 고치기 → 한 번에 저장 (U4-4 글 붙여넣기·U4-5 사진 공용)
  * - 과목마다 "넣기" 체크 + 요일·시간을 크게(사진에서 요일이 밀리지 않았는지 바로 확인) + 못 읽은 칸 안내 + 과목 입력 칸(CourseFields)
- * - 교시만 있는 과목은 "교시 → 시각" 도우미(1교시 시작·한 교시 길이)
+ * - 교시만 있는 과목은 "교시 → 시각" 도우미(1교시 시작·수업 길이·쉬는 시간, 기본 09:00·50분·10분)
  * - thumbnail: 사진 미리보기 URL (브라우저 메모리에만 있음, 비교용)
  * - onPaste·onDirect(사진에서만): 과목을 하나도 못 찾으면 "글 붙여넣기나 직접 추가" 안내와 버튼
  * - checkDays: 서버가 사진 표에서 요일을 잘못 읽었을 수 있다고 알려 줌 → 맨 위 주황 띠. 카드의 요일은 "고치기"를 안 열어도 드롭다운으로 바로 바꿈
@@ -34,13 +34,13 @@ export function toDrafts(courses, existingCourses) {
  */
 export default function DraftPreview({ year, term, initialDrafts, notices, source, thumbnail, checkDays, onBack, backLabel, onSaved, onPaste, onDirect }) {
   const [drafts, setDrafts] = useState(initialDrafts)
-  const [period, setPeriod] = useState({ start: '09:00', minutes: 60 })
+  const [period, setPeriod] = useState({ start: '09:00', minutes: 50, breakMinutes: 10 })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   const update = (key, changes) => setDrafts(list => list.map(d => (d.key === key ? { ...d, ...changes } : d)))
   const fillPeriods = (d) => {
-    const times = periodsToTimes(d.periods, period.start, period.minutes)
+    const times = periodsToTimes(d.periods, period.start, period.minutes, period.breakMinutes)
     if (times.length) update(d.key, { form: { ...d.form, times } })
   }
   const setDay = (d, index, day) => update(d.key, { form: { ...d.form, times: d.form.times.map((t, i) => (i === index ? { ...t, dayOfWeek: day } : t)) } })
@@ -103,8 +103,12 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
                 <input id="period-start" type="time" step="300" value={period.start} onChange={e => setPeriod(p => ({ ...p, start: e.target.value }))} style={{ minHeight: '44px' }} />
               </div>
               <div className="form-group" style={{ width: '110px' }}>
-                <label htmlFor="period-minutes" style={{ fontSize: '12px' }}>한 교시(분)</label>
+                <label htmlFor="period-minutes" style={{ fontSize: '12px' }}>수업 길이(분)</label>
                 <input id="period-minutes" type="number" min="10" max="180" step="5" value={period.minutes} onChange={e => setPeriod(p => ({ ...p, minutes: e.target.value }))} style={{ minHeight: '44px' }} />
+              </div>
+              <div className="form-group" style={{ width: '110px' }}>
+                <label htmlFor="period-break" style={{ fontSize: '12px' }}>쉬는 시간(분)</label>
+                <input id="period-break" type="number" min="0" max="60" step="5" value={period.breakMinutes} onChange={e => setPeriod(p => ({ ...p, breakMinutes: e.target.value }))} style={{ minHeight: '44px' }} />
               </div>
             </div>
           )}

@@ -233,4 +233,140 @@ class TimetableGridParserTest {
         assertThat(c.getTimes()).extracting(t -> t.getDayOfWeek()).containsExactly(1, 3);
         assertThat(c.getTimes().get(1).getStartTime()).isEqualTo(LocalTime.of(9, 0));
     }
+
+    // ---- 신구대 두 번째 캡처 (2026-12-10): 머리글 시간·월~금 + 오른쪽 끝 잘린 열, 과목이 하루씩 오른쪽으로 밀렸던 표 ----
+
+    private static final String ENG = "IT영어이해\n장준국\n남관 409호\n기본소생술(BLS)실습실";
+    private static final String FW = "애플리케이션프레임워크\n조동일\n남관 412호\nIT IoT 실습실";
+    private static final String APP = "IT응용\n안해리\n남관 403호\nIT 데이터베이스 실습실";
+    private static final String UI = "프로젝트UI개선\n곽민정\n남관 413호\nIT웹프로그래밍실습실";
+    private static final String PKG = "프로젝트패키징(캡스톤디자인)\n박신성\n남관 111호\nPBL Room";
+    private static final String[] TIMES = {"1", "2\n09:55~10:45", "3\n10:50~11:40", "4\n11:45~12:35", "5",
+            "6\n13:35~14:25", "7\n14:30~15:20", "8\n15:25~16:15", "9\n16:20~17:10"};
+
+    // 행마다 [시간, 월, 화, 수, 목, 금] (+ 잘린 열 "")
+    private static List<List<Object>> shinguRows(boolean cutColumn) {
+        List<List<Object>> rows = new ArrayList<>();
+        for (int p = 1; p <= 9; p++) {
+            List<Object> row = new ArrayList<>();
+            row.add(TIMES[p - 1]);
+            row.add(p >= 6 && p <= 8 ? APP : "");
+            row.add(p >= 6 && p <= 8 ? UI : "");
+            row.add(p >= 2 && p <= 4 ? ENG : p >= 6 ? PKG : "");
+            row.add(p >= 2 && p <= 4 ? FW : "");
+            row.add("");
+            if (cutColumn) row.add("");
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private static final List<String> SHINGU_HEADER = List.of("시간", "월", "화", "수", "목", "금", "");
+
+    private static void assertShingu(TimetableDraftParser.Result r) {
+        assertThat(r.courses()).extracting(CourseDraftDto::getName)
+                .containsExactly("IT영어이해", "애플리케이션프레임워크", "IT응용", "프로젝트UI개선", "프로젝트패키징(캡스톤디자인)");
+        Map<String, int[]> expected = Map.of(                                                   // 요일, 시작·끝(분)
+                "IT영어이해", new int[]{3, 9 * 60 + 55, 12 * 60 + 35},
+                "애플리케이션프레임워크", new int[]{4, 9 * 60 + 55, 12 * 60 + 35},
+                "IT응용", new int[]{1, 13 * 60 + 35, 16 * 60 + 15},
+                "프로젝트UI개선", new int[]{2, 13 * 60 + 35, 16 * 60 + 15},
+                "프로젝트패키징(캡스톤디자인)", new int[]{3, 13 * 60 + 35, 17 * 60 + 10});
+        for (CourseDraftDto c : r.courses()) {
+            int[] e = expected.get(c.getName());
+            assertThat(c.getTimes()).as(c.getName()).singleElement().satisfies(t -> {
+                assertThat(t.getDayOfWeek()).as(c.getName()).isEqualTo(e[0]);
+                assertThat(t.getStartTime()).isEqualTo(LocalTime.of(e[1] / 60, e[1] % 60));
+                assertThat(t.getEndTime()).isEqualTo(LocalTime.of(e[2] / 60, e[2] % 60));
+            });
+        }
+        assertThat(r.courses().get(0).getProfessor()).isEqualTo("장준국");
+        assertThat(r.courses().get(0).getRoom()).isEqualTo("남관 409호");
+    }
+
+    @Test
+    void 신구대_잘린_열까지_있는_원문은_요일이_맞고_경고_없음() throws Exception {
+        TimetableDraftParser.Result r = parseObjects(SHINGU_HEADER, shinguRows(true));
+        assertShingu(r);
+        assertThat(r.checkDays()).isFalse();
+        assertThat(parseObjects(SHINGU_HEADER, shinguRows(false)).checkDays()).isFalse();   // 잘린 열 칸을 안 적어도 경고 없음
+    }
+
+    @Test
+    void 신구대_행_맨_앞에_빈_칸이_하나_더_들어가면_한_칸_당기고_경고() throws Exception {
+        List<List<Object>> rows = shinguRows(false);
+        rows.forEach(row -> row.add(0, ""));
+        TimetableDraftParser.Result r = parseObjects(SHINGU_HEADER, rows);
+        assertShingu(r);
+        assertThat(r.checkDays()).isTrue();
+    }
+
+    @Test
+    void 신구대_시간_칸을_두_칸으로_나누면_합치고_경고() throws Exception {
+        List<List<Object>> rows = shinguRows(false);
+        for (List<Object> row : rows) {
+            String[] parts = ((String) row.get(0)).split("\n");
+            row.set(0, parts[0]);
+            row.add(1, parts.length > 1 ? parts[1] : "");
+        }
+        TimetableDraftParser.Result r = parseObjects(SHINGU_HEADER, rows);
+        assertShingu(r);
+        assertThat(r.checkDays()).isTrue();
+    }
+
+    @Test
+    void 신구대_머리글에_시간이_빠지면_행의_첫_칸을_시간으로() throws Exception {
+        TimetableDraftParser.Result r = parseObjects(List.of("월", "화", "수", "목", "금", ""), shinguRows(false));
+        assertShingu(r);
+        assertThat(r.checkDays()).isTrue();
+    }
+
+    @Test
+    void 오른쪽_끝에_빈_열이_더_있으면_무시하고_경고() throws Exception {
+        List<List<Object>> rows = shinguRows(true);
+        rows.forEach(row -> row.add(""));
+        TimetableDraftParser.Result r = parseObjects(SHINGU_HEADER, rows);
+        assertShingu(r);
+        assertThat(r.checkDays()).isTrue();                                       // 칸 수가 header보다 많음
+    }
+
+    @Test
+    void 칸의_col이_위치와_다르면_col을_믿고_경고() throws Exception {
+        List<List<Object>> rows = shinguRows(true);
+        for (List<Object> row : rows) {
+            // 모델이 칸을 한 칸씩 오른쪽에 적었지만 col에는 바로 위 머리글 글자를 맞게 적은 경우
+            Object mon = row.get(1), tue = row.get(2), wed = row.get(3), thu = row.get(4);
+            row.set(1, "");
+            row.set(2, obj(mon, "월"));
+            row.set(3, obj(tue, "화"));
+            row.set(4, obj(wed, "수"));
+            row.set(5, obj(thu, "목"));
+        }
+        TimetableDraftParser.Result r = parseObjects(SHINGU_HEADER, rows);
+        assertShingu(r);
+        assertThat(r.checkDays()).isTrue();
+    }
+
+    @Test
+    void col이_요일이_아니면_위치대로() throws Exception {
+        List<List<Object>> rows = shinguRows(true);
+        for (List<Object> row : rows) for (int i = 1; i <= 5; i++) row.set(i, obj(row.get(i), "?"));
+        TimetableDraftParser.Result r = parseObjects(SHINGU_HEADER, rows);
+        assertShingu(r);
+        assertThat(r.checkDays()).isFalse();
+    }
+
+    // "이름\n교수\n강의실\n…" 문자열 칸 → {"code","name","professor","room","col"} 객체 칸
+    private static Object obj(Object text, String col) {
+        String t = (String) text;
+        if (t.isEmpty()) return "";
+        String[] l = t.split("\n");
+        Map<String, Object> o = new java.util.HashMap<>();
+        o.put("code", null);
+        o.put("name", l[0]);
+        o.put("professor", l[1]);
+        o.put("room", l[2]);
+        o.put("col", col);
+        return o;
+    }
 }

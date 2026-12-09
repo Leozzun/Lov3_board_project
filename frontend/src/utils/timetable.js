@@ -36,11 +36,14 @@ export function overlapsOthers(times, courses, selfId) {
     && toMinutes(t.startTime) < toMinutes(o.endTime) && toMinutes(o.startTime) < toMinutes(t.endTime))))
 }
 
-// "월 1-2, 수 3" + 1교시 시작·한 교시 길이 → 시간대 (U4-4 "교시 → 시각" 도우미). 이어진 교시는 한 칸으로
-export function periodsToTimes(periods, firstStart, periodMinutes) {
+// "월 1-2, 수 3" + 1교시 시작·수업 길이·쉬는 시간 → 시간대 (U4-4 "교시 → 시각" 도우미, 2026-12-10 쉬는 시간 추가)
+// n교시 시작 = 1교시 시작 + (n-1)×(수업+쉬는 시간), 이어진 교시는 마지막 교시 끝(시작+수업 길이)까지 한 칸
+export function periodsToTimes(periods, firstStart, classMinutes, breakMinutes = 0) {
   const base = toMinutes(firstStart)
-  const len = Number(periodMinutes)
-  if (!periods || Number.isNaN(base) || !(len > 0)) return []
+  const len = Number(classMinutes)
+  const gap = Number(breakMinutes) || 0
+  if (!periods || Number.isNaN(base) || !(len > 0) || gap < 0) return []
+  const startOf = (n) => base + (n - 1) * (len + gap)
   const pad = (n) => String(n).padStart(2, '0')
   const at = (m) => { const v = Math.min(m, 23 * 60 + 55); return `${pad(Math.floor(v / 60))}:${pad(v % 60)}` }
   const times = []
@@ -57,7 +60,7 @@ export function periodsToTimes(periods, firstStart, periodMinutes) {
     sorted.forEach((p, i) => {
       if (runStart === null) runStart = p
       if (sorted[i + 1] !== p + 1) {
-        times.push({ dayOfWeek: DAYS.indexOf(day) + 1, startTime: at(base + (runStart - 1) * len), endTime: at(base + p * len) })
+        times.push({ dayOfWeek: DAYS.indexOf(day) + 1, startTime: at(startOf(runStart)), endTime: at(startOf(p) + len) })
         runStart = null
       }
     })

@@ -4,6 +4,7 @@ import { parseTimetableImage, getTimetablePhotoUsage, consentTimetablePhoto } fr
 import { semesterLabel } from '../../utils/timetable'
 import { resizeToJpeg } from '../../utils/imageResize'
 import DraftPreview, { toDrafts } from './DraftPreview'
+import PhotoExample from './PhotoExample'
 
 /**
  * 시간표 사진 → AI 인식 → 미리보기 → 한 번에 저장 (U4-5, SPEC 7-2)
@@ -11,6 +12,7 @@ import DraftPreview, { toDrafts } from './DraftPreview'
  * - 브라우저에서 긴 변 1600px JPEG로 줄여서 올림 (서버도 한 번 더 줄이고 사진 정보를 지움). 사진은 어디에도 저장 안 됨
  * - 회원당 하루 3번(글 붙여넣기와 따로). 다 쓰면 빨간 안내 + 직접 추가
  * - 미리보기 위에 올린 사진 썸네일(브라우저 메모리에서만, 창을 닫으면 사라짐)
+ * - 사진을 고르기 전에는 "이렇게 찍으면 잘 돼요" 예시(PhotoExample, 가짜 과목으로 그린 그림)
  * - 안내: 글 붙여넣기가 더 정확하다는 것, 목록형(수강신청 내역) 화면이 더 정확하다는 것. 과목을 못 찾으면 미리보기에서 글 붙여넣기·직접 추가 버튼
  */
 export default function PhotoSheet({ year, term, existingCourses, onClose, onSaved, onDirect, onPaste }) {
@@ -116,6 +118,7 @@ export default function PhotoSheet({ year, term, existingCourses, onClose, onSav
               <li>포털에서 시간표 글을 복사할 수 있으면 '글 붙여넣기'가 더 정확해요.</li>
               <li>수강신청 내역처럼 과목이 줄로 나열된 화면이 있으면 그 화면을 찍는 게 더 정확해요.</li>
             </ul>
+            {!thumb && <PhotoExample />}
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/*" onChange={handleFile} className="sr-only" id="photo-file" />
             {thumb ? (
               <div style={{ marginBottom: '12px' }}>
