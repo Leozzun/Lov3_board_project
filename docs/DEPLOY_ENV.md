@@ -1512,7 +1512,10 @@ gunzip < $BK/jpa-full-pre-u4.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="
 - prod Lambda는 되돌리지 않아도 됨 (새 코드가 `place_extract`를 그대로 처리, `MODEL_TIMETABLE_PARSE`는 남아도 무해)
 
 ### 27-7. 운영 확인 기록
-- (배포 후 채움)
+- 2026-12-10 27-1 로컬 테스트(456개 중 454 통과, S3 2개 건너뜀)·프런트 빌드·`npm test` 통과, 27-2 prod Lambda(`lov3-ai-prod`) 코드 Deploy·`MODEL_TIMETABLE_PARSE` 추가·테스트, 27-3 백업(`version` 34, timetable 표 0개)
+- 2026-12-10 main 머지(`1cd05ad`, fast-forward). **첫 GitHub Actions 실행(48346743415)은 "Maven 빌드" 단계에서 `mvnw`가 Maven 배포 파일(`apache-maven-3.9.16-bin.zip`)을 내려받지 못해 실패**(일시 오류, 빌드 전이라 EC2는 그대로) → 실패한 작업 재실행으로 성공. 01:18 운영 적용
+- 27-4: 마이그레이션 `35 - timetable`·`36 - grade` + `Started`, `version` 36, 새 표 4개, `SPRING_PROFILES_ACTIVE` prod, 원문 로그(`AI 출력 원문`) 0줄, `/admin/ai/ping` ok·`lov3-ai-prod`·`timetable_parse`·`timetable_parse:image` 모두 Haiku 4.5
+- 27-5 사진(베타): 신구대 두 번째 캡처에서 오후 줄(6~9교시)은 맞고 오전 줄(2~4교시) 두 과목이 하루씩 밀림 → 모델 한계로 확인(SPEC 7-2, `TimetableRealOutputTest`)
 
 ## 28. (예정) U5 배포 — 연락처 데이터 삭제가 들어가는 배포
 U5 구현 때 이 장을 채운다. **연락처(`member_contact`) 삭제 마이그레이션을 운영에 적용하기 전에 반드시 아래 백업부터** (2026-12-09 결정, SPEC 9-5):
