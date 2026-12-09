@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
  * - 이름이 같은 과목(공백 유무·대소문자 차이 무시)은 한 과목으로 묶음: 교수·강의실은 처음 값, 학점은 있는 값, 시간대는 모아서
  *   같은 요일에 이어지거나 mergeGapMinutes(기본 15분) 이하로 붙은 시간대는 하나로, periods도 "화 2-5"처럼 합침 (2026-12-09)
  * - 과목은 최대 30개 (합친 뒤 기준, 넘으면 버리고 notices에 안내)
+ * - 강의실이 여러 줄이면 공백으로 이어 붙이고, 30자를 넘으면 첫 줄만 (2026-12-10, 글·사진·격자·목록형 공통)
  * - 목록형 시간표를 받으려고 넓힘 (2026-12-09): times.day는 화·화요일·TUE·Tue 모두, periods는 문자열·배열·"화(1)",
  *   times 안의 {"day":"금","start":null,"end":null,"periods":"2-4"} → "금 2-4", 시간·교시가 다 비었으면 강의실·다른 값의 "화(1) 교양관 210호"에서 뽑음
  */
@@ -116,6 +117,7 @@ public final class TimetableDraftParser {
             String rawRoom = d.room;
             TimetableScheduleReader.Result inRoom = TimetableScheduleReader.read(rawRoom);
             if (!inRoom.isEmpty() && !inRoom.unreadable()) rawRoom = inRoom.room();   // 강의실에 "화(1) 교양관 210호"가 남았으면 강의실만
+            rawRoom = joinRoomLines(rawRoom);                                  // 여러 줄이면 공백으로 (30자 넘으면 첫 줄만)
             String room = shorten(rawRoom, "강의실", problems);
             BigDecimal credit = credit(d.creditNode, problems);
             String periods = d.periods.isEmpty() ? null : cut(mergePeriods(d.periods), PERIODS_MAX);
@@ -357,6 +359,19 @@ public final class TimetableDraftParser {
         if (node == null || node.isNull() || node.isMissingNode()) return null;
         String v = node.asText("").strip();
         return v.isEmpty() || "null".equalsIgnoreCase(v) ? null : v;
+    }
+
+    // 강의실이 여러 줄("남관 409호\n기본소성실(BLS)실습실")이면 공백으로 이어 붙임. 이어 붙인 게 30자를 넘으면 첫 줄만 (2026-12-10)
+    static String joinRoomLines(String room) {
+        if (room == null) return null;
+        List<String> lines = new ArrayList<>();
+        for (String line : room.split("\\r?\\n")) {
+            String l = line.strip();
+            if (!l.isEmpty()) lines.add(l);
+        }
+        if (lines.isEmpty()) return null;
+        String joined = String.join(" ", lines);
+        return joined.codePointCount(0, joined.length()) > TEXT_MAX ? lines.get(0) : joined;
     }
 
     private static String shorten(String value, String label, List<String> problems) {
