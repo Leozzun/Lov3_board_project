@@ -14,6 +14,8 @@ import web.mvc.dto.meeting.MeetingStatsResDto;
 import web.mvc.dto.meeting.MyMeetingResDto;
 import web.mvc.security.CustomMemberDetails;
 import web.mvc.dto.meeting.CafeChoiceReqDto;
+import web.mvc.dto.meeting.LeaveResDto;
+import web.mvc.dto.meeting.NoShowReqDto;
 import web.mvc.dto.meeting.CafeHitResDto;
 import web.mvc.dto.meeting.CafePhotoResDto;
 import web.mvc.dto.meeting.CafeResDto;
@@ -95,6 +97,20 @@ public class MeetingController {
     public ResponseEntity<Void> postOpenChat(@PathVariable Long matchId, @RequestBody OpenChatReqDto req,
                                              @AuthenticationPrincipal CustomMemberDetails memberDetails) {
         matchService.postOpenChat(no(memberDetails), matchId, req.openChatUrl());
+        return ResponseEntity.noContent().build();
+    }
+
+    // 매칭 후 취소 (U5-4): 미팅 전까지. 24시간 안이면 경고 1회 → {"warned": true}
+    @PostMapping("/meetings/matches/{matchId}/leave")
+    public ResponseEntity<LeaveResDto> leave(@PathVariable Long matchId, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        return ResponseEntity.ok(matchService.leave(no(memberDetails), matchId));
+    }
+
+    // 노쇼 신고 (U5-4): 같은 매칭 사람만, 미팅 시각부터 24시간 안. 누가 신고했는지는 상대에게 알리지 않음
+    @PostMapping("/meetings/matches/{matchId}/noshow")
+    public ResponseEntity<Void> reportNoShow(@PathVariable Long matchId, @RequestBody NoShowReqDto req,
+                                             @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        matchService.reportNoShow(no(memberDetails), matchId, req.targetMemberNo());
         return ResponseEntity.noContent().build();
     }
 

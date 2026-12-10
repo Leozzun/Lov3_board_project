@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { remainText, pickMatchGuide, pendingLeaderLink, canDeleteMeeting, canHideMeeting } from './meeting.js'
+import { remainText, pickMatchGuide, pendingLeaderLink, canDeleteMeeting, canHideMeeting, warningLabel } from './meeting.js'
 
 test('남은 시간 한 줄', () => {
   const now = new Date('2026-12-16T10:00:00').getTime()
@@ -39,4 +39,10 @@ test('숨기기 버튼은 매칭이 있었던 취소 모임에만, 숨긴 뒤에
   assert.equal(canHideMeeting({ status: 'CANCELED', matchCount: 0 }), false)
   assert.equal(canHideMeeting({ status: 'CANCELED', matchCount: 1, hiddenDate: '2026-12-10T10:00:00' }), false)
   for (const status of ['DRAFT', 'OPEN', 'CLOSED', 'DONE']) assert.equal(canHideMeeting({ status, matchCount: 3 }), false)
+})
+
+test('경고 이유 표시', () => {
+  assert.equal(warningLabel('LATE_CANCEL'), '24시간 안 취소')
+  assert.equal(warningLabel('NO_SHOW'), '노쇼 확정')
+  assert.equal(warningLabel('X'), 'X')
 })

@@ -202,6 +202,24 @@ public class DevTestMemberService {
         return matchService.expireLink(matchId);
     }
 
+    // dev: 모임 시각 당기기 (U5-4). LATE_CANCEL = 지금 + 12시간(늦은 취소 경고 확인), REPORT_OPEN = 1시간 전(노쇼 신고 가능),
+    // REPORT_CLOSED = 25시간 전(신고 마감). 끝 시각은 + 2시간, 모집 마감은 기존 값과 (미팅 - 48시간) 중 이른 쪽. 노쇼 신고는 링크가 올라간(확정) 매칭만
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public Map<String, Object> shiftMeetingTime(Long meetingId, String mode) {
+        guard.require();
+        LocalDateTime now = LocalDateTime.now(clock).withNano(0);
+        LocalDateTime meetAt = switch (mode == null ? "" : mode) {
+            case "LATE_CANCEL" -> now.plusHours(12);
+            case "REPORT_OPEN" -> now.minusHours(1);
+            case "REPORT_CLOSED" -> now.minusHours(25);
+            default -> throw new MeetingException("mode는 LATE_CANCEL, REPORT_OPEN, REPORT_CLOSED 중 하나예요.");
+        };
+        int n = jdbcTemplate.update("UPDATE meeting SET meet_at = ?, end_at = ?, apply_end = LEAST(apply_end, ?), mod_date = ? WHERE meeting_id = ?",
+                meetAt, meetAt.plusHours(2), meetAt.minusHours(48), now, meetingId);
+        if (n == 0) throw new MeetingException("없는 모임이에요.", HttpStatus.NOT_FOUND);
+        return Map.of("meetingId", meetingId, "meetAt", meetAt.toString());
+    }
+
     private String uniqueName() {
         for (int i = 0; i < 20; i++) {
             String name = "테스트" + (1000 + (int) (Math.random() * 9000));

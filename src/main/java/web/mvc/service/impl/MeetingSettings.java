@@ -25,6 +25,8 @@ public class MeetingSettings {
     private final int linkQuietStart;         // 마감이 [시작, 끝) 시에 걸리면 그날 linkDeferTo 시로 미룸 (서울 시각, U5-3)
     private final int linkQuietEnd;
     private final int linkDeferTo;
+    private final int lateCancelHours;        // 매칭 후 취소가 이 시간 안이면 경고 1회 (U5-4)
+    private final int noShowReportHours;      // 노쇼 신고는 미팅 시각부터 이 시간 안 (U5-4)
 
     public MeetingSettings(@Value("${meeting.draft.meet-day:FRIDAY}") DayOfWeek meetDay,
                            @Value("${meeting.draft.meet-time:18:00}") LocalTime meetTime,
@@ -37,7 +39,9 @@ public class MeetingSettings {
                            @Value("${meeting.link-before-hours:24}") int linkBeforeHours,
                            @Value("${meeting.link-quiet-start:0}") int linkQuietStart,
                            @Value("${meeting.link-quiet-end:9}") int linkQuietEnd,
-                           @Value("${meeting.link-defer-to:12}") int linkDeferTo) {
+                           @Value("${meeting.link-defer-to:12}") int linkDeferTo,
+                           @Value("${meeting.late-cancel-hours:24}") int lateCancelHours,
+                           @Value("${meeting.noshow.report-hours:24}") int noShowReportHours) {
         this.meetDay = meetDay;
         this.meetTime = meetTime;
         this.applyCloseHours = applyCloseHours;
@@ -50,6 +54,22 @@ public class MeetingSettings {
         this.linkQuietStart = linkQuietStart;
         this.linkQuietEnd = linkQuietEnd;
         this.linkDeferTo = linkDeferTo;
+        this.lateCancelHours = lateCancelHours;
+        this.noShowReportHours = noShowReportHours;
+    }
+
+    // 늦은 취소 (SPEC 9-10): 미팅 24시간 전이 지난 뒤. 딱 24시간 전은 경고 없음
+    public boolean isLateCancel(LocalDateTime meetAt, LocalDateTime now) {
+        return now.isAfter(meetAt.minusHours(lateCancelHours));
+    }
+
+    // 노쇼 신고 가능: 미팅 시각부터 24시간 안 [meetAt, meetAt + 24h)
+    public boolean isNoShowReportOpen(LocalDateTime meetAt, LocalDateTime now) {
+        return !now.isBefore(meetAt) && now.isBefore(noShowReportUntil(meetAt));
+    }
+
+    public LocalDateTime noShowReportUntil(LocalDateTime meetAt) {
+        return meetAt.plusHours(noShowReportHours);
     }
 
     // 오픈채팅 링크 마감 (SPEC 9-5): 매칭 + N시간, 새벽(0~9시)에 걸리면 그날 12:00으로 미룸, 단 모임 M시간 전을 넘지 않음

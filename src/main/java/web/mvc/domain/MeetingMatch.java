@@ -20,6 +20,7 @@ public class MeetingMatch {
     public static final String STATUS_CANCELED = "CANCELED";
 
     public static final String CANCEL_LINK_MISSED = "LINK_MISSED";     // 마감까지 링크 없음 (U5-3)
+    public static final String CANCEL_MEMBER_LEFT = "MEMBER_LEFT";     // 참가자가 매칭 후 취소 (U5-4)
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

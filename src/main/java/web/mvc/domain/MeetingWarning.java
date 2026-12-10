@@ -7,7 +7,7 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-// 미팅 경고 (U5-3부터 쌓음, SPEC 9-10). 90일 안 합이 3회면 30일 신청 제한 (적용은 U5-4)
+// 미팅 경고 (U5-3부터 쌓음, SPEC 9-10). 90일 안 합이 3회면 30일 신청 제한 (MeetingWarningService, U5-4)
 @Entity
 @Table(name = "meeting_warning")
 @Getter @Setter @NoArgsConstructor

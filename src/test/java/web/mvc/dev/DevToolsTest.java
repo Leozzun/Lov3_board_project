@@ -172,4 +172,21 @@ class DevToolsTest {
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM meeting_warning WHERE meeting_match_id = ?", Integer.class, matchId)).isEqualTo(1);
         mockMvc.perform(post("/admin/dev/matches/" + matchId + "/expire-link").header("Authorization", admin)).andExpect(status().isConflict());
     }
+
+    @Test
+    void 모임_시각_당기기_늦은_취소_신고_가능_신고_마감() throws Exception {
+        String admin = testMembers.bearer("ROLE_ADMIN");
+        Long meetingId = fx.openMeeting("DEPT", 2, List.of("신구대학교"), LocalDateTime.now().plusDays(5).withNano(0), null);
+        mockMvc.perform(post("/admin/dev/meetings/" + meetingId + "/shift-time").param("mode", "REPORT_OPEN").header("Authorization", admin))
+                .andExpect(status().isOk());
+        LocalDateTime meetAt = jdbcTemplate.queryForObject("SELECT meet_at FROM meeting WHERE meeting_id = ?", LocalDateTime.class, meetingId);
+        assertThat(meetAt).isBetween(LocalDateTime.now().minusMinutes(62), LocalDateTime.now().minusMinutes(58));
+        assertThat(jdbcTemplate.queryForObject("SELECT apply_end FROM meeting WHERE meeting_id = ?", LocalDateTime.class, meetingId)).isBefore(meetAt);
+        mockMvc.perform(post("/admin/dev/meetings/" + meetingId + "/shift-time").param("mode", "LATE_CANCEL").header("Authorization", admin)).andExpect(status().isOk());
+        assertThat(jdbcTemplate.queryForObject("SELECT meet_at FROM meeting WHERE meeting_id = ?", LocalDateTime.class, meetingId))
+                .isBetween(LocalDateTime.now().plusHours(11), LocalDateTime.now().plusHours(13));
+        mockMvc.perform(post("/admin/dev/meetings/" + meetingId + "/shift-time").param("mode", "NOPE").header("Authorization", admin)).andExpect(status().isBadRequest());
+        mockMvc.perform(post("/admin/dev/meetings/" + meetingId + "/shift-time").param("mode", "REPORT_OPEN").header("Authorization", testMembers.bearer("ROLE_USER")))
+                .andExpect(status().isForbidden());
+    }
 }

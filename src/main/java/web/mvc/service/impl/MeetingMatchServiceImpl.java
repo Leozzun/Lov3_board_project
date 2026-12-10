@@ -1,6 +1,5 @@
 package web.mvc.service.impl;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -11,6 +10,9 @@ import web.mvc.domain.MeetingApplication;
 import web.mvc.domain.MeetingMatch;
 import web.mvc.domain.MeetingMatchMember;
 import web.mvc.domain.MeetingWarning;
+import web.mvc.domain.Member;
+import web.mvc.dto.meeting.LeaveResDto;
+import web.mvc.repository.MeetingNoShowReportRepository;
 import web.mvc.dto.meeting.CafeHitResDto;
 import web.mvc.dto.meeting.CafePhotoResDto;
 import web.mvc.dto.meeting.CafeResDto;
@@ -35,11 +37,12 @@ import java.util.regex.Pattern;
  * - 링크 마감 처리: 모임 행 잠금 + 조건부 UPDATE(PENDING_LINK이고 마감 지남)로 한 번만.
  *   대표 신청은 취소 + 경고 1회, 나머지는 모임 이틀 전(모집 마감) 전이면 처음 신청 시각 그대로 풀로 → 바로 다시 매칭, 지났으면 신청 취소
  * - 링크 등록과 마감 처리가 겹치면 모임 잠금으로 차례로, 조건부 UPDATE로 둘 중 하나만
+ * - U5-4 참가자 취소: 미팅 전까지, 24시간 안이면 경고 1회. 매칭 취소(MEMBER_LEFT) + 남은 사람은 링크 마감 때와 같이 풀로/취소, 취소한 사람은 그 주 재신청 불가
+ * - U5-4 노쇼 신고: 미팅 시각부터 24시간 안, 같은 매칭 사람만(본인 제외), 서로 다른 신고자 2명 → 경고 2회. 확정 안 된 신고는 기록만
  */
 @Slf4j
 @Service
 @Transactional
-@RequiredArgsConstructor
 public class MeetingMatchServiceImpl implements MeetingMatchService {
 
     // 카카오 오픈채팅 주소만 (예: https://open.kakao.com/o/gAbC123)
@@ -53,7 +56,30 @@ public class MeetingMatchServiceImpl implements MeetingMatchService {
     private final MeetingMatchingService matchingService;
     private final MeetingCafeService cafeService;
     private final MeetingNotifier notifier;
+    private final MeetingWarningService warningService;
+    private final MeetingNoShowReportRepository noShowRepository;
+    private final MeetingSettings settings;
     private final Clock clock;
+
+    static final int NO_SHOW_REPORTERS = 2;     // 서로 다른 신고자 2명 이상이면 노쇼 확정 (SPEC 9-10)
+
+    public MeetingMatchServiceImpl(MeetingRepository meetingRepository, MeetingMatchRepository matchRepository,
+                                   MeetingApplicationRepository applicationRepository, MeetingWarningRepository warningRepository,
+                                   MeetingMatchingService matchingService, MeetingCafeService cafeService, MeetingNotifier notifier,
+                                   MeetingWarningService warningService, MeetingNoShowReportRepository noShowRepository,
+                                   MeetingSettings settings, Clock clock) {
+        this.meetingRepository = meetingRepository;
+        this.matchRepository = matchRepository;
+        this.applicationRepository = applicationRepository;
+        this.warningRepository = warningRepository;
+        this.matchingService = matchingService;
+        this.cafeService = cafeService;
+        this.notifier = notifier;
+        this.warningService = warningService;
+        this.noShowRepository = noShowRepository;
+        this.settings = settings;
+        this.clock = clock;
+    }
 
     @Override
     public void ackLeader(Long memberNo, Long matchId) {
@@ -152,31 +178,92 @@ public class MeetingMatchServiceImpl implements MeetingMatchService {
         MeetingMatch match = matchRepository.findWithMembers(matchId).orElseThrow();
         Meeting meeting = meetingRepository.findById(meetingId).orElseThrow();
         Long leaderNo = match.getLeaderMemberNo();
-        List<Long> others = new ArrayList<>();
-        List<MeetingNotifier.CancelRecipient> mails = new ArrayList<>();
-        boolean repool = Meeting.STATUS_OPEN.equals(meeting.getStatus()) && now.isBefore(meeting.getApplyEnd());
-        for (MeetingMatchMember mm : match.getMembers()) {
-            Long no = mm.getMember().getMemberNo();
-            if (no.equals(leaderNo)) {
-                mails.add(new MeetingNotifier.CancelRecipient(mm.getMember().getEmail(), MeetingNotifier.CancelOutcome.LEADER_WARNED));
-            } else {
-                others.add(no);
-                mails.add(new MeetingNotifier.CancelRecipient(mm.getMember().getEmail(),
-                        repool ? MeetingNotifier.CancelOutcome.BACK_TO_POOL : MeetingNotifier.CancelOutcome.APPLICATION_CANCELED));
+        Member leader = memberOf(match, leaderNo);
+        applicationRepository.cancelMatched(matchId, List.of(leaderNo), MeetingApplication.REASON_LINK_MISSED, now);
+        Released r = releaseOthers(match, meeting, leaderNo, now);
+        List<MeetingNotifier.CancelRecipient> mails = new ArrayList<>(r.mails());
+        mails.add(0, new MeetingNotifier.CancelRecipient(leader.getEmail(), MeetingNotifier.CancelOutcome.LEADER_WARNED));
+        notifier.linkMissed(mails, meeting.getMeetAt());
+        warningService.add(leaderNo, leader.getEmail(), MeetingWarning.REASON_LINK_MISSED, 1, matchId, now);
+        log.info("링크 마감 매칭 취소 match={} meeting={} 풀로={}명", matchId, meetingId, r.repool() ? r.count() : 0);
+        if (r.repool()) matchingService.run(meeting, now);          // 돌아간 사람으로 바로 다시 매칭 (이번 상대와는 다시 안 묶임)
+        return true;
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public LeaveResDto leave(Long memberNo, Long matchId) {
+        // 링크 마감·다른 취소·신청과 겹치지 않게 모임 행을 먼저 잠그고, 매칭은 조건부 UPDATE로 한 번만 취소
+        Long meetingId = meetingIdOf(matchId);
+        meetingRepository.findForUpdate(meetingId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        MeetingMatch match = participant(memberNo, matchId);
+        Meeting meeting = meetingRepository.findById(meetingId).orElseThrow();
+        if (!now.isBefore(meeting.getMeetAt())) throw new MeetingException("미팅 시각이 지나서 취소할 수 없어요.", HttpStatus.CONFLICT);
+        boolean late = settings.isLateCancel(meeting.getMeetAt(), now);
+        if (matchRepository.cancelActive(matchId, MeetingMatch.CANCEL_MEMBER_LEFT, now) != 1) {
+            throw new MeetingException("이미 취소된 매칭이에요.", HttpStatus.CONFLICT);
+        }
+        match = matchRepository.findWithMembers(matchId).orElseThrow();
+        Member me = memberOf(match, memberNo);
+        applicationRepository.cancelMatched(matchId, List.of(memberNo), MeetingApplication.REASON_MATCH_LEFT, now);
+        Released r = releaseOthers(match, meeting, memberNo, now);
+        notifier.memberLeft(r.mails(), meeting.getMeetAt());                 // 남은 사람에게만, 누가 취소했는지는 안 씀
+        boolean warned = late && warningService.add(memberNo, me.getEmail(), MeetingWarning.REASON_LATE_CANCEL, 1, matchId, now);
+        log.info("참가자 매칭 취소 match={} meeting={} 늦은취소={} 풀로={}명", matchId, meetingId, late, r.repool() ? r.count() : 0);
+        if (r.repool()) matchingService.run(meeting, now);
+        return new LeaveResDto(warned);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void reportNoShow(Long reporterNo, Long matchId, Long targetNo) {
+        // 같은 매칭의 신고는 모임 행 잠금으로 차례로 → 확정 판단이 겹치지 않음. 넣기·경고는 INSERT IGNORE라 겹쳐도 한 줄
+        Long meetingId = meetingIdOf(matchId);
+        meetingRepository.findForUpdate(meetingId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        MeetingMatch match = participant(reporterNo, matchId);
+        if (targetNo == null || targetNo.equals(reporterNo)) throw new MeetingException("본인은 신고할 수 없어요.");
+        if (match.getMembers().stream().noneMatch(mm -> mm.getMember().getMemberNo().equals(targetNo))) {
+            throw new MeetingException("같은 매칭에 들어간 사람만 신고할 수 있어요.", HttpStatus.FORBIDDEN);
+        }
+        if (!MeetingMatch.STATUS_CONFIRMED.equals(match.getStatus())) throw new MeetingException("만남이 확정된 매칭만 신고할 수 있어요.", HttpStatus.CONFLICT);
+        if (!settings.isNoShowReportOpen(match.getMeeting().getMeetAt(), now)) {
+            throw new MeetingException("노쇼 신고는 미팅 시각부터 " + settings.getNoShowReportHours() + "시간 안에만 할 수 있어요.", HttpStatus.CONFLICT);
+        }
+        if (noShowRepository.insertIgnore(matchId, reporterNo, targetNo, now) == 0) return;    // 같은 대상 두 번째 신고 = 1명으로 셈
+        if (noShowRepository.countReporters(matchId, targetNo) >= NO_SHOW_REPORTERS) {
+            Member target = memberOf(match, targetNo);
+            if (warningService.add(targetNo, target.getEmail(), MeetingWarning.REASON_NO_SHOW, 2, matchId, now)) {
+                log.info("노쇼 확정 match={} target={}", matchId, targetNo);
             }
         }
-        applicationRepository.cancelMatched(matchId, List.of(leaderNo), MeetingApplication.REASON_LINK_MISSED, now);
+    }
+
+    private record Released(boolean repool, int count, List<MeetingNotifier.CancelRecipient> mails) {
+    }
+
+    // 매칭 취소 뒤 남은 사람: 모집 마감(이틀 전) 전이면 처음 신청 시각 그대로 풀로, 지났으면 신청 취소 (링크 마감·참가자 취소 공통)
+    private Released releaseOthers(MeetingMatch match, Meeting meeting, Long exceptNo, LocalDateTime now) {
+        boolean repool = Meeting.STATUS_OPEN.equals(meeting.getStatus()) && now.isBefore(meeting.getApplyEnd());
+        List<Long> others = new ArrayList<>();
+        List<MeetingNotifier.CancelRecipient> mails = new ArrayList<>();
+        for (MeetingMatchMember mm : match.getMembers()) {
+            Long no = mm.getMember().getMemberNo();
+            if (no.equals(exceptNo)) continue;
+            others.add(no);
+            mails.add(new MeetingNotifier.CancelRecipient(mm.getMember().getEmail(),
+                    repool ? MeetingNotifier.CancelOutcome.BACK_TO_POOL : MeetingNotifier.CancelOutcome.APPLICATION_CANCELED));
+        }
         if (!others.isEmpty()) {
-            if (repool) applicationRepository.repool(matchId, others, now);
-            else applicationRepository.cancelMatched(matchId, others, MeetingApplication.REASON_MATCH_CANCELED, now);
+            if (repool) applicationRepository.repool(match.getMeetingMatchId(), others, now);
+            else applicationRepository.cancelMatched(match.getMeetingMatchId(), others, MeetingApplication.REASON_MATCH_CANCELED, now);
         }
-        if (!warningRepository.existsByMemberNoAndMeetingMatchIdAndReason(leaderNo, matchId, MeetingWarning.REASON_LINK_MISSED)) {
-            warningRepository.save(new MeetingWarning(leaderNo, MeetingWarning.REASON_LINK_MISSED, 1, matchId, now));
-        }
-        notifier.linkMissed(mails, meeting.getMeetAt());
-        log.info("링크 마감 매칭 취소 match={} meeting={} 풀로={}명", matchId, meetingId, repool ? others.size() : 0);
-        if (repool) matchingService.run(meeting, now);          // 돌아간 사람으로 바로 다시 매칭 (이번 상대와는 다시 안 묶임)
-        return true;
+        return new Released(repool, others.size(), mails);
+    }
+
+    private static Member memberOf(MeetingMatch match, Long memberNo) {
+        return match.getMembers().stream().map(MeetingMatchMember::getMember).filter(m -> m.getMemberNo().equals(memberNo)).findFirst().orElseThrow();
     }
 
     private Long meetingIdOf(Long matchId) {

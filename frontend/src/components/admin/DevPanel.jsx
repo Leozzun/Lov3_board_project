@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { devCreateTestMembers, devListTestMembers, devDeleteTestMembers, devTestMemberToken, devMeetingApplications, devExpireMatchLink, adminGetSchools } from '../../api/axios'
+import { devCreateTestMembers, devListTestMembers, devDeleteTestMembers, devTestMemberToken, devMeetingApplications, devExpireMatchLink, devShiftMeetingTime, adminGetSchools } from '../../api/axios'
 import { formatMeetingTime } from '../../utils/meeting'
 import { switchToTestAccount, testAccountLabel } from '../../utils/devSwitch'
 
@@ -84,12 +84,29 @@ export default function DevPanel({ showToast }) {
 const APP_LABEL = { WAITING: '짝 찾는 중', MATCHED: '매칭됨', CANCELED: '취소', EXPIRED: '만료' }
 
 // dev 전용: 모임별 개인 신청 목록·매칭 결과 (운영 관리자는 숫자만)
+// dev: 미팅 시각 당기기 모드 (U5-4)
+const SHIFTS = [
+  { mode: 'LATE_CANCEL', label: '12시간 뒤로', help: '지금 취소하면 24시간 안 취소 경고' },
+  { mode: 'REPORT_OPEN', label: '1시간 전으로', help: '노쇼 신고 가능 (링크 올린 매칭만)' },
+  { mode: 'REPORT_CLOSED', label: '25시간 전으로', help: '노쇼 신고 마감' },
+]
+
 export function DevMeetingDetail({ meetingId }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
   const load = () => devMeetingApplications(meetingId).then(r => setD(r.data)).catch(err => setError(err.response?.data?.message || '불러오지 못했어요.'))
   useEffect(() => { load() }, [meetingId])   // eslint-disable-line react-hooks/exhaustive-deps
+  // U5-4: 미팅 시각 당기기 (늦은 취소 경고·노쇼 신고 확인용)
+  const shift = async (s) => {
+    try {
+      const { data } = await devShiftMeetingTime(meetingId, s.mode)
+      setNote(`미팅 시각을 ${data.meetAt.replace('T', ' ').slice(0, 16)}로 바꿨어요 · ${s.help}`)
+      load()
+    } catch (err) {
+      setNote(err.response?.data?.message || '실패했어요')
+    }
+  }
   // U5-3: 링크 마감 취소 흐름 확인용 (마감을 지금으로 당기고 바로 처리)
   const expire = async (matchId) => {
     if (!window.confirm(`매칭 #${matchId}의 링크 마감을 지금으로 당길까요? 바로 매칭이 취소되고 대표에게 경고 1회가 쌓여요.`)) return
@@ -106,6 +123,12 @@ export function DevMeetingDetail({ meetingId }) {
   return (
     <div style={{ border: '1px dashed #8a3b0a', padding: '10px', marginBottom: '8px', fontSize: '12px', background: '#fffaf2' }}>
       {note && <p role="status" style={{ color: '#8a3b0a', marginBottom: '6px' }}>{note}</p>}
+      <p style={{ margin: '0 0 8px', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ fontWeight: 700 }}>미팅 시각 당기기 (U5-4)</span>
+        {SHIFTS.map(s => (
+          <button key={s.mode} type="button" className="board-small-btn" title={s.help} onClick={() => shift(s)}>{s.label}</button>
+        ))}
+      </p>
       <p style={{ fontWeight: 700, marginBottom: '6px' }}>매칭 {d.matches.length}개</p>
       {d.matches.map(mt => (
         <p key={mt.matchId} style={{ margin: '0 0 4px' }}>

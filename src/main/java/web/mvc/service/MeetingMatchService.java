@@ -3,6 +3,7 @@ package web.mvc.service;
 import web.mvc.dto.meeting.CafeHitResDto;
 import web.mvc.dto.meeting.CafePhotoResDto;
 import web.mvc.dto.meeting.CafeResDto;
+import web.mvc.dto.meeting.LeaveResDto;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,4 +29,10 @@ public interface MeetingMatchService {
 
     // 마감 처리 한 건: 매칭 취소, 대표 신청 취소 + 경고 1회, 나머지는 풀로(이틀 전 전) 또는 신청 취소. 이미 처리됐으면 false
     boolean expireLink(Long matchId);
+
+    // 참가자가 매칭 후 취소 (U5-4). 24시간 안이면 경고 1회 → warned
+    LeaveResDto leave(Long memberNo, Long matchId);
+
+    // 노쇼 신고 (U5-4). 같은 대상 두 번은 한 번으로, 서로 다른 2명이면 대상 경고 2회
+    void reportNoShow(Long reporterNo, Long matchId, Long targetNo);
 }

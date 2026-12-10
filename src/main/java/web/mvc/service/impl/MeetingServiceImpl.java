@@ -17,6 +17,7 @@ import web.mvc.dto.meeting.ApplyResDto;
 import web.mvc.dto.meeting.BlockResDto;
 import web.mvc.dto.meeting.MatchResDto;
 import web.mvc.dto.meeting.MeetingListResDto;
+import web.mvc.dto.meeting.MeetingRestrictionResDto;
 import web.mvc.dto.meeting.MeetingResDto;
 import web.mvc.dto.meeting.MeetingStatsResDto;
 import web.mvc.dto.meeting.MyMeetingResDto;
@@ -67,6 +68,8 @@ public class MeetingServiceImpl implements MeetingService {
     private final FreeTimeService freeTimeService;
     private final MeetingMatchingService matchingService;
     private final MeetingSettings settings;
+    private final MeetingWarningService warningService;
+    private final web.mvc.repository.MeetingNoShowReportRepository noShowRepository;
     private final S3FileService s3FileService;
     private final MeetingCafeService cafeService;
     private final Clock clock;
@@ -79,8 +82,9 @@ public class MeetingServiceImpl implements MeetingService {
         Member member = member(memberNo);
         schoolVerificationService.requireSchoolVerified(member);
         LocalDateTime now = LocalDateTime.now(clock);
-        if (member.getSchool() == null) return new MeetingListResDto(now, List.of());      // 관리자(학교 없음)
-        return new MeetingListResDto(now, meetingRepository.findOpenBySchool(member.getSchool().getSchoolId(), k).stream().map(MeetingResDto::new).toList());
+        MeetingRestrictionResDto restriction = MeetingRestrictionResDto.of(warningService.restriction(memberNo, now));
+        if (member.getSchool() == null) return new MeetingListResDto(now, List.of(), restriction);      // 관리자(학교 없음)
+        return new MeetingListResDto(now, meetingRepository.findOpenBySchool(member.getSchool().getSchoolId(), k).stream().map(MeetingResDto::new).toList(), restriction);
     }
 
     @Override
@@ -94,6 +98,9 @@ public class MeetingServiceImpl implements MeetingService {
         String gender = member.getGender();
         if (applicationRepository.countByMeeting_MeetingIdAndStatusAndGender(meetingId, MeetingApplication.STATUS_WAITING, gender) >= meeting.getGenderCap()) {
             throw new MeetingException("이 모임은 " + ("MALE".equals(gender) ? "남성" : "여성") + " 신청이 마감됐어요. 다른 형태를 골라 보세요.", HttpStatus.CONFLICT);
+        }
+        if (applicationRepository.existsLeftInWeek(memberNo, meeting.getWeekStart())) {
+            throw new MeetingException("이번 주에 매칭된 미팅을 취소해서 이번 주에는 다시 신청할 수 없어요. 다음 주 모임에 신청해 주세요.", HttpStatus.CONFLICT);
         }
         if (applicationRepository.existsActiveInWeek(memberNo, meeting.getWeekStart())) {
             throw new MeetingException("이번 주에 이미 신청한 미팅이 있어요. 한 주에 하나만 신청할 수 있어요.", HttpStatus.CONFLICT);
@@ -146,6 +153,12 @@ public class MeetingServiceImpl implements MeetingService {
             throw new MeetingException("미팅은 성별이 남성 또는 여성인 회원만 신청할 수 있어요.", HttpStatus.FORBIDDEN);
         }
         if (member.getPhotos().isEmpty()) throw new MeetingException("대표 사진을 먼저 올려 주세요.");
+        // 경고 제한 (U5-4): 90일 안 경고 3회가 쌓인 시각부터 30일
+        MeetingWarningService.Restriction r = warningService.restriction(member.getMemberNo(), now);
+        if (r.until() != null) {
+            throw new MeetingException("최근 경고가 " + r.limit() + "회 이상 쌓여 " + r.until().format(java.time.format.DateTimeFormatter.ofPattern("M월 d일 HH:mm"))
+                    + "까지 미팅을 신청할 수 없어요.", HttpStatus.FORBIDDEN);
+        }
         if (Meeting.KIND_DEPT.equals(meeting.getKind()) && (member.getDepartment() == null || member.getDepartment().isBlank())) {
             throw new MeetingException("과팅은 학과를 먼저 입력해 주세요.");
         }
@@ -238,11 +251,17 @@ public class MeetingServiceImpl implements MeetingService {
         }
         boolean leader = memberNo.equals(match.getLeaderMemberNo());
         boolean canceled = MeetingMatch.STATUS_CANCELED.equals(match.getStatus());
+        LocalDateTime now = LocalDateTime.now(clock);
+        boolean reportOpen = MeetingMatch.STATUS_CONFIRMED.equals(match.getStatus()) && settings.isNoShowReportOpen(match.getMeeting().getMeetAt(), now);
         return new MatchResDto(match.getMeetingMatchId(), new MeetingResDto(match.getMeeting()), match.getStatus(), match.getLeaderMemberNo(),
                 match.getLinkDeadline(), me.get().getTeam(), a, b,
                 canceled ? null : match.getOpenChatUrl(), match.getLinkDate(), canceled ? null : match.getCafePlaceId(),
                 leader && !canceled ? cafeService.recommended(match.getMeeting().getMeetingId()) : List.of(),
-                match.getCancelReason(), leaderAcked(match));
+                match.getCancelReason(), leaderAcked(match),
+                !canceled && now.isBefore(match.getMeeting().getMeetAt()),
+                !canceled && settings.isLateCancel(match.getMeeting().getMeetAt(), now),
+                reportOpen, settings.noShowReportUntil(match.getMeeting().getMeetAt()),
+                reportOpen || MeetingMatch.STATUS_CONFIRMED.equals(match.getStatus()) ? noShowRepository.findTargetsByReporter(matchId, memberNo) : List.of());
     }
 
     private static boolean leaderAcked(MeetingMatch match) {

@@ -72,4 +72,8 @@ export const canDeleteMeeting = (m) => !!m && m.status === 'CANCELED' && Number(
 // 목록에서 숨기기 버튼: 매칭이 있었던 취소 모임 (경고 기록 근거라 지우지 않음, V40)
 export const canHideMeeting = (m) => !!m && m.status === 'CANCELED' && Number(m.matchCount || 0) > 0 && !m.hiddenDate
 
+// 미팅 경고 이유 (U5-4, SPEC 9-10)
+export const WARNING_REASON = { LINK_MISSED: '링크 미등록', LATE_CANCEL: '24시간 안 취소', NO_SHOW: '노쇼 확정' }
+export const warningLabel = (reason) => WARNING_REASON[reason] || reason
+
 export const pendingLeaderLink = (mine) => (mine || []).find(a => a.status === 'MATCHED' && a.leader && a.matchStatus === 'PENDING_LINK') || null

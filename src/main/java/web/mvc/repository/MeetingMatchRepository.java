@@ -48,4 +48,10 @@ public interface MeetingMatchRepository extends JpaRepository<MeetingMatch, Long
     @Query("UPDATE MeetingMatch mt SET mt.status = 'CONFIRMED', mt.openChatUrl = :url, mt.linkDate = :now, mt.modDate = :now "
             + "WHERE mt.meetingMatchId = :id AND mt.status = 'PENDING_LINK' AND mt.linkDeadline > :now")
     int confirmLink(@Param("id") Long id, @Param("url") String url, @Param("now") LocalDateTime now);
+
+    // 참가자 취소 (U5-4): 아직 살아 있는 매칭(링크 전·확정)일 때만 → 바뀐 행 수
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE MeetingMatch mt SET mt.status = 'CANCELED', mt.cancelReason = :reason, mt.cancelDate = :now, mt.modDate = :now "
+            + "WHERE mt.meetingMatchId = :id AND mt.status IN ('PENDING_LINK', 'CONFIRMED')")
+    int cancelActive(@Param("id") Long id, @Param("reason") String reason, @Param("now") LocalDateTime now);
 }

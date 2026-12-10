@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
  * 미팅 안내 메일 (SPEC 9-5-1)
  * - 트랜잭션이 커밋된 뒤 따로 스레드에서 보냄 → 메일이 느리거나 실패해도 매칭 처리는 막지 않음. 실패는 재시도 없이 로그만
  * - 본문에 상대방 개인정보(이름·학과·사진)를 넣지 않음. "미팅 탭에서 확인하세요" 링크만
- * - U5-2: 매칭됐을 때. U5-3: 링크가 올라왔을 때, 링크 마감으로 매칭이 취소됐을 때 (참가자 취소는 U5-4)
+ * - U5-2: 매칭됐을 때. U5-3: 링크가 올라왔을 때, 링크 마감으로 매칭이 취소됐을 때. U5-4: 참가자가 취소했을 때(누가 취소했는지 안 씀), 경고를 받았을 때
  */
 @Slf4j
 @Component
@@ -81,6 +81,31 @@ public class MeetingNotifier {
             };
             afterCommit(r.email(), "[UNIV3] 미팅 매칭이 취소됐어요", body + "만나기로 했던 시각: " + meetAt.format(TIME) + "\n\n미팅 탭에서 확인하세요: " + link);
         }
+    }
+
+    // 참가자 한 명이 매칭을 취소했을 때: 남은 사람에게만. 누가 취소했는지는 쓰지 않음 (U5-4)
+    public void memberLeft(List<CancelRecipient> recipients, LocalDateTime meetAt) {
+        String link = baseUrl + "/meetings";
+        for (CancelRecipient r : recipients) {
+            String body = r.outcome() == CancelOutcome.BACK_TO_POOL
+                    ? "참가자 한 명이 사정이 생겨 미팅 매칭이 취소됐어요.\n회원님의 신청은 다시 짝 찾는 중으로 돌아갔어요. 새 짝이 생기면 알려 드릴게요.\n"
+                    : "참가자 한 명이 사정이 생겨 미팅 매칭이 취소됐어요.\n모임까지 시간이 얼마 남지 않아 이번 신청은 취소됐어요. 회원님께 경고는 없어요.\n";
+            afterCommit(r.email(), "[UNIV3] 미팅 매칭이 취소됐어요", body + "만나기로 했던 시각: " + meetAt.format(TIME) + "\n\n미팅 탭에서 확인하세요: " + link);
+        }
+    }
+
+    // 경고를 받았을 때: 이유와 지금 누적 횟수만 (매칭·상대·신고자 정보 없음, U5-4)
+    public void warned(String email, String reason, int count, long total, int limit, LocalDateTime restrictedUntil) {
+        String why = switch (reason) {
+            case "LINK_MISSED" -> "대표로서 정해진 시간까지 오픈채팅 링크를 올리지 않았어요";
+            case "LATE_CANCEL" -> "미팅 24시간 안에 매칭을 취소했어요";
+            case "NO_SHOW" -> "미팅에 나오지 않았다는 신고가 확정됐어요";
+            default -> "미팅 규칙을 지키지 않았어요";
+        };
+        String text = "미팅 경고 " + count + "회가 쌓였어요.\n이유: " + why + "\n최근 90일 경고: " + total + "회 (" + limit + "회가 되면 30일 동안 미팅을 신청할 수 없어요)\n"
+                + (restrictedUntil != null ? "\n" + restrictedUntil.format(TIME) + "까지 미팅을 신청할 수 없어요.\n" : "")
+                + "\n경고가 잘못됐다고 생각하면 고객 문의로 알려 주세요. 미팅 탭: " + baseUrl + "/meetings";
+        afterCommit(email, "[UNIV3] 미팅 경고가 쌓였어요", text);
     }
 
     private void afterCommit(String to, String subject, String text) {

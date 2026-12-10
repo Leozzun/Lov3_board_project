@@ -142,6 +142,16 @@ export const unblockMember        = (memberNo) => api.delete(`/blocks/${memberNo
 export const ackMatchLeader       = (matchId) => api.post(`/meetings/matches/${matchId}/leader-ack`)
 export const postOpenChat         = (matchId, openChatUrl) => api.put(`/meetings/matches/${matchId}/open-chat`, { openChatUrl })
 export const chooseMatchCafe      = (matchId, placeId) => api.put(`/meetings/matches/${matchId}/cafe`, { placeId })
+// U5-4: 매칭 후 취소(24시간 안이면 경고 1회 → { warned }), 노쇼 신고(같은 매칭 사람, 미팅 시각부터 24시간)
+export const leaveMatch           = (matchId) => api.post(`/meetings/matches/${matchId}/leave`)
+export const reportNoShow         = (matchId, targetMemberNo) => api.post(`/meetings/matches/${matchId}/noshow`, { targetMemberNo })
+// U5-4 관리자: 미팅 경고 목록·취소, 노쇼 신고 들어온 매칭(숫자) → 하나 열어 보기(열람 기록), 열람 기록
+export const adminGetMeetingWarnings   = (memberNo) => api.get('/admin/meeting-warnings', { params: memberNo ? { memberNo } : {} })
+export const adminCancelMeetingWarning = (id) => api.post(`/admin/meeting-warnings/${id}/cancel`)
+export const adminGetNoShowMatches     = () => api.get('/admin/meeting-noshow')
+export const adminOpenNoShowMatch      = (matchId) => api.get(`/admin/meeting-noshow/${matchId}`)
+export const adminGetMatchAccessLogs   = () => api.get('/admin/meeting-noshow/access-logs')
+export const devShiftMeetingTime       = (meetingId, mode) => api.post(`/admin/dev/meetings/${meetingId}/shift-time`, null, { params: { mode } })   // dev: LATE_CANCEL | REPORT_OPEN | REPORT_CLOSED
 export const searchMatchCafes     = (matchId, q) => api.get(`/meetings/matches/${matchId}/cafes/search`, { params: { q } })
 export const getMatchCafe         = (matchId, placeId) => api.get(`/meetings/matches/${matchId}/cafes/${placeId}`)        // { name, address, mapsUrl, available }
 export const getMatchCafePhoto    = (matchId, placeId) => api.get(`/meetings/matches/${matchId}/cafes/${placeId}/photo`)  // 204 = 사진 없음

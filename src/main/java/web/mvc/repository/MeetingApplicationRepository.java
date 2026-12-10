@@ -25,6 +25,11 @@ public interface MeetingApplicationRepository extends JpaRepository<MeetingAppli
     @Query("SELECT COUNT(a) > 0 FROM MeetingApplication a WHERE a.member.memberNo = :memberNo AND a.weekStart = :weekStart AND a.status IN ('WAITING', 'MATCHED')")
     boolean existsActiveInWeek(@Param("memberNo") Long memberNo, @Param("weekStart") LocalDate weekStart);
 
+    // 이번 주에 매칭 후 본인이 취소한 신청이 있으면 그 주는 다시 신청 못 함 (U5-4)
+    @Query("SELECT COUNT(a) > 0 FROM MeetingApplication a WHERE a.member.memberNo = :memberNo AND a.weekStart = :weekStart "
+            + "AND a.status = 'CANCELED' AND a.cancelReason = 'MATCH_LEFT'")
+    boolean existsLeftInWeek(@Param("memberNo") Long memberNo, @Param("weekStart") LocalDate weekStart);
+
     // 매칭: 아직 WAITING인 것만 MATCHED로 (바뀐 행 수가 사람 수와 다르면 서비스가 롤백)
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE MeetingApplication a SET a.status = 'MATCHED', a.meetingMatchId = :matchId, a.modDate = :now "

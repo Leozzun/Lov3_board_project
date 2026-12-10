@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { getMeetings, getMyMeetings, cancelMeetingApplication } from '../api/axios'
 import { formatMeetingTime, parseServerTime, deadlineLabel, dateBlock, schoolColor, schoolInitial } from '../utils/meeting'
 import Icon from '../components/Icon'
 import ApplySheet from '../components/meeting/ApplySheet'
 import ProgressSteps from '../components/meeting/ProgressSteps'
 import LeaderLinkBanner from '../components/meeting/LeaderLinkBanner'
+import RestrictionNotice from '../components/meeting/RestrictionNotice'
 import { useAuth } from '../contexts/AuthContext'
 
 const KINDS = [
@@ -29,6 +30,19 @@ export default function Meetings() {
   const [applying, setApplying] = useState(null)      // 신청 창을 연 모임
   const [toast, setToast] = useState('')
   const [reload, setReload] = useState(0)
+  const [restriction, setRestriction] = useState(null)  // 내 경고·신청 제한 (U5-4)
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  // 매칭 결과 화면에서 미팅을 취소하고 돌아오면 안내 한 번 (U5-4)
+  useEffect(() => {
+    const msg = location.state?.toast
+    if (!msg) return
+    setToast(msg)
+    const t = setTimeout(() => setToast(''), 3000)
+    navigate(location.pathname + location.search, { replace: true, state: null })
+    return () => clearTimeout(t)
+  }, [location.state])   // eslint-disable-line react-hooks/exhaustive-deps
   const { member } = useAuth()
 
   useEffect(() => {
@@ -43,6 +57,7 @@ export default function Meetings() {
       setOffset(diff)
       setNowMs(Date.now() + diff)
       setMeetings(r.data.meetings)
+      setRestriction(r.data.restriction || null)
     }).catch(err => { setMeetings([]); setError(err.response?.data?.message || '모임을 불러오지 못했어요.') })
   }, [kind.key, reload])
 
@@ -66,6 +81,7 @@ export default function Meetings() {
         <p style={{ fontSize: '12px', color: '#a0a0a0', lineHeight: 1.7, marginBottom: '24px' }}>만 19세 이상, 한 주에 미팅 하나만 신청할 수 있어요. 매칭되면 대표가 올린 오픈채팅방에서 만나요.</p>
 
         <LeaderLinkBanner mine={mine} />
+        <RestrictionNotice restriction={restriction} />
         <MyApplications mine={mine} />
 
         {meetings === null ? (

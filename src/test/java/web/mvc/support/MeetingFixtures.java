@@ -52,6 +52,7 @@ public class MeetingFixtures {
 
     public void cleanUp() {
         jdbcTemplate.update("DELETE FROM meeting_warning");
+        jdbcTemplate.update("DELETE FROM meeting_match_access_log");
         jdbcTemplate.update("DELETE FROM meeting");
         jdbcTemplate.update("UPDATE school SET google_place_id = NULL");
         jdbcTemplate.update("UPDATE school SET meeting_enabled = 0");

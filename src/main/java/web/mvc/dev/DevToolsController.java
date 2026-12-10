@@ -46,6 +46,12 @@ public class DevToolsController {
         return ResponseEntity.ok(Map.of("expired", service.expireLinkNow(matchId)));
     }
 
+    // U5-4: 모임 시각 당기기 (mode = LATE_CANCEL | REPORT_OPEN | REPORT_CLOSED)
+    @PostMapping("/meetings/{meetingId}/shift-time")
+    public ResponseEntity<Map<String, Object>> shiftMeetingTime(@PathVariable Long meetingId, @RequestParam String mode) {
+        return ResponseEntity.ok(service.shiftMeetingTime(meetingId, mode));
+    }
+
     @GetMapping("/meetings/{meetingId}/applications")
     public ResponseEntity<DevTestMemberService.DevMeetingDetail> meetingDetail(@PathVariable Long meetingId) {
         return ResponseEntity.ok(service.meetingDetail(meetingId));

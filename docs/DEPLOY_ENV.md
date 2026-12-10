@@ -1519,13 +1519,15 @@ gunzip < $BK/jpa-full-pre-u4.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="
 - 2026-12-10 U4 후속 배포: main `ed30118`(fast-forward, 마이그레이션 없음 → 백업 생략), GitHub Actions(48353586062) 한 번에 성공, 01:49 완료. 시간표 버튼 줄(붙여넣기·사진 베타·+ 과목·휴지통 한 줄, 이 학기 지우기는 휴지통 아이콘), 강의실 여러 줄 공백 이어 붙이기(30자 넘으면 첫 줄), 테스트·Lambda 예시의 교수 이름 가짜로 교체. dev·prod Lambda는 사용자가 최신 코드로 다시 배포
 
 ## 28. (예정) U5 배포 — 연락처 데이터 삭제가 들어가는 배포
-U5 구현 때 이 장을 채운다. **연락처(`member_contact`) 삭제 마이그레이션을 운영에 적용하기 전에 반드시 아래 백업부터** (2026-12-09 결정, SPEC 9-5):
+U5 구현 때 이 장을 채운다. **연락처(`member_contact`) 삭제 마이그레이션(U5-5, **V42**)을 운영에 적용하기 전에 반드시 아래 백업부터** (2026-12-09 결정, SPEC 9-5). 마이그레이션 번호: V37·V38(U5-1·2), V39·V40(U5-3), **V41(U5-4 노쇼 신고·매칭 열람 기록)**, **V42(U5-5 `member_contact` 삭제)**:
 1. 전체 덤프 (25-1과 같은 방식, 폴더 이름 `pre-u5`)
 2. `member_contact`만 따로 덤프: `mysqldump ... jpa member_contact` → `member-contact-pre-u5.sql.gz` (값은 암호화된 상태로 들어 있음, `CONTACT_ENCRYPTION_KEY`가 없으면 읽을 수 없음)
 3. 행 수 기록: `SELECT COUNT(*) FROM member_contact;` → `counts.txt`
 4. `gunzip -t`로 두 덤프 확인 → 그다음 머지·배포
 5. **Google Cloud 콘솔 할당량** (GOOGLE_PLACES_SETUP ⑪-2, 프로젝트 단위라 로컬 확인 때 이미 열었으면 확인만): `SearchNearbyRequest per day` **40**, `GetPhotoMediaRequest per day` **40**. 안 열면 카페 추천이 비고(검색만), 사진은 기본 그림. 운영 키 `lov3-places-prod`의 API 제한(`Places API (New)`만)·IP 제한 확인 (⑪-3)
    - **V40**(`meeting.hidden_date`, 관리자 목록 숨기기)도 같이 적용됨. 칸 추가만
+   - **V41**(U5-4: `meeting_noshow_report`, `meeting_match_access_log`)도 같이 적용됨. 표 추가만
+   - **V42**(U5-5: `member_contact` 삭제)는 위 1~4 백업을 끝낸 뒤에만 들어가는 배포에 포함
    - **V39**(U5-3: `school.google_place_id`, `meeting_cafe`, `meeting_match` 링크·카페·취소 칸, `meeting_match_member.leader_ack_date`, `meeting_warning`)가 같이 적용됨. 표·칸 추가만이라 기존 데이터는 그대로
    - 배포 뒤: 관리자 → 학교 관리 → 미팅 켠 학교마다 **학교 위치 → 정하기**(학교 이름으로 Google 검색 → 고르기). 위치가 없는 학교의 모임은 추천 카페 없이 대표 검색만
 6. 배포 후 30일이 지나면 GitHub Secret `CONTACT_ENCRYPTION_KEY` 삭제 + `member-contact-pre-u5.sql.gz` 삭제 (아래, **30일로 확정**)
