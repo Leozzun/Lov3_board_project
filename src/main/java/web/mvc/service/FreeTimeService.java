@@ -2,6 +2,9 @@ package web.mvc.service;
 
 import web.mvc.dto.timetable.FreeTimeResDto;
 
+import web.mvc.util.SemesterCalendar;
+
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -18,6 +21,9 @@ public interface FreeTimeService {
 
     // 미팅 경고용: 모임 시각부터 설정한 길이(timetable.meeting-check-minutes, 기본 2시간) 동안
     ClassCheck hasClassAtMeeting(Long memberNo, LocalDateTime start);
+
+    // 날짜가 실제로 속한 학기 (계절학기 포함, 설정값 timetable.term.*). 홈 오늘 시간표(U6)도 같은 기준
+    SemesterCalendar.YearTerm termOf(LocalDate date);
 
     // hasTimetable=false면 그 학기 시간표를 안 넣은 것 → 경고하지 않음
     record ClassCheck(boolean hasTimetable, boolean hasClass) {

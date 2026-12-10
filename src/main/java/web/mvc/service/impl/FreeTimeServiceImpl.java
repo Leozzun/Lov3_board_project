@@ -15,6 +15,7 @@ import web.mvc.service.FreeTimeService;
 import web.mvc.util.FreeTimeCalculator;
 import web.mvc.util.SemesterCalendar;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.MonthDay;
@@ -73,6 +74,11 @@ public class FreeTimeServiceImpl implements FreeTimeService {
                 .toList();
         FreeTimeResDto.Rules r = new FreeTimeResDto.Rules(rules.weekdayStart(), rules.weekdayEnd(), rules.weekendStart(), rules.weekendEnd(), rules.unitMinutes());
         return new FreeTimeResDto(year, t, hasTimetable, r, days);
+    }
+
+    @Override
+    public SemesterCalendar.YearTerm termOf(LocalDate date) {
+        return SemesterCalendar.termOf(date, termStarts);
     }
 
     @Override

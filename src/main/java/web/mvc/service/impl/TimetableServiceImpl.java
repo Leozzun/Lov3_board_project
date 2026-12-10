@@ -8,10 +8,12 @@ import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.TimetableCourse;
 import web.mvc.domain.TimetableCourseTime;
 import web.mvc.domain.TimetableSemester;
+import web.mvc.dto.home.TodayTimetableResDto;
 import web.mvc.dto.timetable.*;
 import web.mvc.exception.TimetableException;
 import web.mvc.repository.TimetableCourseRepository;
 import web.mvc.repository.TimetableSemesterRepository;
+import web.mvc.service.FreeTimeService;
 import web.mvc.service.TimetableService;
 import web.mvc.util.SemesterCalendar;
 import web.mvc.util.TimetableOverlap;
@@ -49,6 +51,7 @@ public class TimetableServiceImpl implements TimetableService {
 
     private final TimetableSemesterRepository semesterRepository;
     private final TimetableCourseRepository courseRepository;
+    private final FreeTimeService freeTimeService;
     private final Clock clock;
 
     @Override
@@ -73,6 +76,24 @@ public class TimetableServiceImpl implements TimetableService {
         return semesterRepository.findByMemberNoAndYearAndTerm(memberNo, year, t)
                 .map(s -> new SemesterResDto(year, t, withOverlaps(courseRepository.findAllOfSemester(s.getTimetableSemesterId()))))
                 .orElseGet(() -> new SemesterResDto(year, t, List.of()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TodayTimetableResDto getToday(Long memberNo, LocalDate date) {
+        SemesterCalendar.YearTerm yt = freeTimeService.termOf(date);
+        int day = date.getDayOfWeek().getValue();
+        Optional<TimetableSemester> semester = semesterRepository.findByMemberNoAndYearAndTerm(memberNo, yt.year(), yt.term());
+        List<TodayTimetableResDto.Course> courses = semester
+                .map(s -> courseRepository.findAllOfSemester(s.getTimetableSemesterId()).stream()
+                        .flatMap(c -> c.getTimes().stream()
+                                .filter(t -> t.getDayOfWeek() == day)
+                                .map(t -> new TodayTimetableResDto.Course(c.getTimetableCourseId(), c.getName(), c.getRoom(),
+                                        t.getStartTime(), t.getEndTime(), c.getColorIndex())))
+                        .sorted(Comparator.comparing(TodayTimetableResDto.Course::startTime).thenComparing(TodayTimetableResDto.Course::courseId))
+                        .toList())
+                .orElse(List.of());
+        return new TodayTimetableResDto(date, day, yt.year(), yt.term(), semester.isPresent(), courses);
     }
 
     @Override

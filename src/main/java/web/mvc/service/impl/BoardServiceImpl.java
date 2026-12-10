@@ -28,6 +28,7 @@ import web.mvc.text.ContactPatternChecker;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.List;
@@ -212,6 +213,18 @@ public class BoardServiceImpl implements BoardService {
         Long popularSchoolId = listSchoolId(scope, schoolId, viewer);
         List<Board> boards = boardRepository.findPopular(popularSchoolId, LocalDateTime.now(clock).minusDays(popularDays),
                 popularLikeWeight, popularCommentWeight, popularViewWeight, PageRequest.of(0, popularSize));
+        Set<Long> liked = likedIds(boards, viewerNo);
+        return boards.stream().map(b -> toResDto(b, viewerNo, liked)).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BoardResDto> getSchoolLatest(Long viewerNo, Collection<Long> excludeIds, int size) {
+        Member viewer = member(viewerNo);
+        if (viewer.getSchool() == null || size <= 0) return List.of();
+        // 제외할 글만큼 더 받아서 거른 뒤 size개 (NOT IN 빈 목록 문제도 피함)
+        List<Board> boards = boardRepository.findLatestOfSchool(viewer.getSchool().getSchoolId(), PageRequest.of(0, size + excludeIds.size()))
+                .stream().filter(b -> !excludeIds.contains(b.getBoardId())).limit(size).toList();
         Set<Long> liked = likedIds(boards, viewerNo);
         return boards.stream().map(b -> toResDto(b, viewerNo, liked)).toList();
     }

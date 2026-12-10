@@ -31,6 +31,11 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     Page<Board> findList(@Param("schoolId") Long schoolId, @Param("boardType") String boardType,
                          @Param("includeSuspended") boolean includeSuspended, @Param("includeHidden") boolean includeHidden, Pageable pageable);
 
+    // 우리 학교 최신글 (홈, U6): 그 학교 모든 종류를 섞어서 최신순. 보이는 글만, 정지 회원 글 제외 (목록과 같은 규칙)
+    @Query("SELECT b FROM Board b JOIN FETCH b.member m JOIN FETCH b.school s " +
+           "WHERE b.status = 'ACTIVE' AND s.schoolId = :schoolId AND m.status <> 'SUSPENDED' ORDER BY b.boardId DESC")
+    List<Board> findLatestOfSchool(@Param("schoolId") Long schoolId, Pageable pageable);
+
     // 게시판 안에서 제목 또는 내용으로 검색
     @Query("SELECT b FROM Board b JOIN FETCH b.member m LEFT JOIN FETCH b.school s " +
            "WHERE (b.status = 'ACTIVE' OR (:includeHidden = true AND b.status = 'HIDDEN')) AND b.boardType = :boardType " +

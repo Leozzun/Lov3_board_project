@@ -1,6 +1,8 @@
 package web.mvc.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import web.mvc.domain.Member;
 
 import java.util.Optional;
@@ -36,4 +38,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // 이메일 중복 확인 (가입 완료 단계에서만 사용)
     boolean existsByEmail(String email);
 
+
+    // 홈(U6): 역할만 (엔티티를 꺼내지 않음)
+    @Query("SELECT m.role FROM Member m WHERE m.memberNo = :memberNo")
+    Optional<String> findRoleByMemberNo(@Param("memberNo") Long memberNo);
 }
