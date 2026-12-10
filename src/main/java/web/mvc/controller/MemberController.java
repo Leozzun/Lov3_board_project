@@ -10,9 +10,6 @@ import web.mvc.dto.member.NameReqDto;
 import web.mvc.dto.member.GenderReqDto;
 import web.mvc.dto.member.PhotosReqDto;
 import web.mvc.dto.member.TagsReqDto;
-import web.mvc.dto.contact.ContactReqDto;
-import web.mvc.dto.contact.ContactResDto;
-import web.mvc.service.MemberContactService;
 import web.mvc.dto.verification.MyVerificationResDto;
 import web.mvc.service.IdentityVerificationService;
 import web.mvc.config.FeatureFlags;
@@ -33,7 +30,6 @@ import web.mvc.service.MemberService;
 public class MemberController {
 
     private final MemberService memberService;
-    private final MemberContactService memberContactService;
     private final IdentityVerificationService identityVerificationService;
     private final FeatureFlags featureFlags;
 
@@ -109,19 +105,6 @@ public class MemberController {
         featureFlags.requireIdentityVerification();
 
         return ResponseEntity.ok(identityVerificationService.submitSelfie(memberDetails.getMember().getMemberNo(), file));
-    }
-
-    // 내 연락처 (본인만. 상대에게 공개는 5·6장)
-    @GetMapping("/my/contact")
-    public ResponseEntity<ContactResDto> getMyContact(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
-
-        return ResponseEntity.ok(memberContactService.getMyContact(memberDetails.getMember().getMemberNo()));
-    }
-
-    @PutMapping("/my/contact")
-    public ResponseEntity<ContactResDto> updateMyContact(@AuthenticationPrincipal CustomMemberDetails memberDetails, @RequestBody ContactReqDto dto) {
-
-        return ResponseEntity.ok(memberContactService.updateMyContact(memberDetails.getMember().getMemberNo(), dto));
     }
 
     @PutMapping("/my/tags")

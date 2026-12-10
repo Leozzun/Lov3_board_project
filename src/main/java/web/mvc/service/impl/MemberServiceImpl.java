@@ -23,7 +23,6 @@ import web.mvc.repository.BoardRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.SchoolDomainRequestRepository;
 import web.mvc.repository.MemberAgreementRepository;
-import web.mvc.repository.MemberContactRepository;
 import web.mvc.repository.MemberPhotoRepository;
 import web.mvc.repository.MemberTasteTagRepository;
 import web.mvc.repository.TasteTagRepository;
@@ -94,7 +93,6 @@ public class MemberServiceImpl implements MemberService {
     private final BlockedEmailService blockedEmailService;
     private final MemberPhotoRepository memberPhotoRepository;
     private final MemberTasteTagRepository memberTasteTagRepository;
-    private final MemberContactRepository memberContactRepository;
     private final IdentityVerificationService identityVerificationService;
     private final FeatureFlags featureFlags;
     private final SchoolDomainRequestRepository schoolDomainRequestRepository;
@@ -451,7 +449,6 @@ public class MemberServiceImpl implements MemberService {
         gradeService.onWithdraw(memberNo);                 // 학점 계산기 설정 (U4-3, 성적은 시간표와 같이 삭제)
         memberPhotoRepository.deleteByMemberNo(memberNo);
         memberTasteTagRepository.deleteByMemberNo(memberNo);
-        memberContactRepository.deleteByMemberNo(memberNo);
         identityVerificationService.onWithdraw(member);
 
         if (email != null) {
