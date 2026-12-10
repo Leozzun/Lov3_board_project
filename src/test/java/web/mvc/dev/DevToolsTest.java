@@ -13,12 +13,15 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
+import web.mvc.jwt.JWTUtil;
 import web.mvc.service.EmailSender;
 import web.mvc.support.MeetingFixtures;
 import web.mvc.support.TestMembers;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,6 +43,7 @@ class DevToolsTest {
     @Autowired private MeetingFixtures fx;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private DevTestMemberService devService;
+    @Autowired private JWTUtil jwtUtil;
     @MockBean private EmailSender emailSender;
 
     @AfterEach
@@ -105,5 +109,45 @@ class DevToolsTest {
         mockMvc.perform(delete("/admin/dev/test-members").header("Authorization", admin)).andExpect(jsonPath("$.deleted").value(4));
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM member WHERE id LIKE 'devtest\\_%'", Integer.class)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM meeting_match WHERE meeting_id = ?", Integer.class, meetingId)).isZero();
+    }
+
+    // 2026-12-10 로컬 확인 때 "이 계정으로 보기"로 바꿔도 4명 모두 첫 계정처럼 보인 문제 재현: 서버는 토큰마다 다른 회원으로 응답해야 함
+    @Test
+    void 테스트_계정_토큰은_계정마다_다르고_내_신청도_계정마다_따로() throws Exception {
+        String admin = testMembers.bearer("ROLE_ADMIN");
+        JsonNode created = objectMapper.readTree(mockMvc.perform(post("/admin/dev/test-members").header("Authorization", admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"groups\":[{\"school\":\"신구대학교\",\"department\":\"컴소과\",\"gender\":\"MALE\",\"count\":2},"
+                        + "{\"school\":\"신구대학교\",\"department\":\"경영과\",\"gender\":\"FEMALE\",\"count\":2}]}"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+        Long meetingId = fx.openMeeting("DEPT", 2, List.of("신구대학교"), LocalDateTime.now().plusDays(5).withNano(0), null);
+        List<String> tokens = new ArrayList<>();
+        for (JsonNode m : created) {
+            JsonNode t = objectMapper.readTree(mockMvc.perform(post("/admin/dev/test-members/" + m.get("memberNo").asLong() + "/token").header("Authorization", admin))
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+            String token = t.get("token").asText();
+            assertThat(jwtUtil.getMemberNo(token)).isEqualTo(m.get("memberNo").asLong());
+            assertThat(t.get("member").get("memberNo").asLong()).isEqualTo(m.get("memberNo").asLong());
+            tokens.add(token);
+        }
+        assertThat(new HashSet<>(tokens.stream().map(jwtUtil::getMemberNo).toList())).hasSize(4);
+
+        mockMvc.perform(get("/admin/dev/test-members").header("Authorization", admin)).andExpect(jsonPath("$[0].applicationStatus").doesNotExist());
+        mockMvc.perform(post("/meetings/" + meetingId + "/applications").header("Authorization", "Bearer " + tokens.get(0))).andExpect(status().isCreated());
+        for (int i = 0; i < 4; i++) {
+            String bearer = "Bearer " + tokens.get(i);
+            mockMvc.perform(get("/meetings/my").header("Authorization", bearer)).andExpect(jsonPath("$.length()").value(i == 0 ? 1 : 0));
+            mockMvc.perform(get("/meetings").header("Authorization", bearer)).andExpect(status().isOk());
+            mockMvc.perform(get("/members/my").header("Authorization", bearer)).andExpect(jsonPath("$.memberNo").value(created.get(i).get("memberNo").asLong()));
+        }
+        // 나머지 3명도 신청 가능 → 2:2 매칭
+        for (int i = 1; i < 4; i++) {
+            mockMvc.perform(post("/meetings/" + meetingId + "/applications").header("Authorization", "Bearer " + tokens.get(i))).andExpect(status().isCreated());
+        }
+        mockMvc.perform(get("/meetings/my").header("Authorization", "Bearer " + tokens.get(3))).andExpect(jsonPath("$[0].status").value("MATCHED"));
+        // dev 목록에 계정마다 지금 신청 상태
+        mockMvc.perform(get("/admin/dev/test-members").header("Authorization", admin))
+                .andExpect(jsonPath("$[0].applicationStatus").value("MATCHED"))
+                .andExpect(jsonPath("$[0].matchId").isNumber())
+                .andExpect(jsonPath("$[0].meetingId").value(meetingId));
     }
 }

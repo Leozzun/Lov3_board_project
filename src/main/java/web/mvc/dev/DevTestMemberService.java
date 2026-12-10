@@ -59,9 +59,18 @@ public class DevTestMemberService {
     public record GroupReq(String school, String department, String gender, Integer count) {
     }
 
-    public record TestMember(Long memberNo, String id, String name, String gender, String department, String schoolName) {
+    // applicationStatus: 가장 최근 신청의 상태(WAITING·MATCHED·CANCELED·EXPIRED), 신청이 없으면 null. dev 화면에서 계정마다 지금 상태 표시용
+    public record TestMember(Long memberNo, String id, String name, String gender, String department, String schoolName,
+                             Long meetingId, String applicationStatus, Long matchId) {
         static TestMember of(Member m) {
-            return new TestMember(m.getMemberNo(), m.getId(), m.getName(), m.getGender(), m.getDepartment(), m.getSchool() == null ? null : m.getSchool().getSchoolName());
+            return of(m, null);
+        }
+
+        static TestMember of(Member m, Map<String, Object> app) {
+            return new TestMember(m.getMemberNo(), m.getId(), m.getName(), m.getGender(), m.getDepartment(), m.getSchool() == null ? null : m.getSchool().getSchoolName(),
+                    app == null ? null : ((Number) app.get("meeting_id")).longValue(),
+                    app == null ? null : (String) app.get("status"),
+                    app == null || app.get("meeting_match_id") == null ? null : ((Number) app.get("meeting_match_id")).longValue());
         }
     }
 
@@ -109,7 +118,16 @@ public class DevTestMemberService {
     @Transactional(readOnly = true)
     public List<TestMember> list() {
         guard.require();
-        return memberRepository.findAll().stream().filter(m -> m.getId() != null && m.getId().startsWith(ID_PREFIX)).map(TestMember::of).toList();
+        List<Member> members = memberRepository.findAll().stream().filter(m -> m.getId() != null && m.getId().startsWith(ID_PREFIX)).toList();
+        Map<Long, Map<String, Object>> latest = new HashMap<>();
+        if (!members.isEmpty()) {
+            String in = String.join(",", members.stream().map(m -> String.valueOf(m.getMemberNo())).toList());
+            for (Map<String, Object> row : jdbcTemplate.queryForList("SELECT member_no, meeting_id, status, meeting_match_id FROM meeting_application "
+                    + "WHERE member_no IN (" + in + ") ORDER BY apply_date DESC, meeting_application_id DESC")) {
+                latest.putIfAbsent(((Number) row.get("member_no")).longValue(), row);
+            }
+        }
+        return members.stream().sorted(java.util.Comparator.comparing(Member::getMemberNo)).map(m -> TestMember.of(m, latest.get(m.getMemberNo()))).toList();
     }
 
     // 테스트 계정과 그 계정이 들어간 매칭·신청·사진·차단을 모두 지움 → 지운 계정 수

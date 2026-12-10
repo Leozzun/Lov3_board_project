@@ -8,6 +8,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import web.mvc.service.impl.MeetingAdminServiceImpl;
+import web.mvc.service.impl.MeetingServiceImpl;
 import web.mvc.domain.Member;
 import web.mvc.exception.MeetingException;
 import web.mvc.support.MeetingFixtures;
@@ -176,5 +180,20 @@ class MeetingConcurrencyTest {
                 + "JOIN member m ON m.member_no = mm.member_no JOIN meeting_match mt ON mt.meeting_match_id = mm.meeting_match_id WHERE mt.meeting_id = ? "
                 + "GROUP BY mm.meeting_match_id, mm.team HAVING d > 1) t", Integer.class, id)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(DISTINCT mm.member_no) FROM meeting_match_member mm JOIN meeting_match mt ON mt.meeting_match_id = mm.meeting_match_id WHERE mt.meeting_id = ?", Integer.class, id)).isEqualTo(12);
+    }
+
+    // READ COMMITTED는 잠금을 잡는 세 메서드에만 (클래스 전체는 기본 격리 수준)
+    @Test
+    void 격리_수준은_신청_취소_관리자_취소_메서드에만() throws Exception {
+        assertThat(MeetingServiceImpl.class.getAnnotation(Transactional.class).isolation()).isEqualTo(Isolation.DEFAULT);
+        assertThat(MeetingAdminServiceImpl.class.getAnnotation(Transactional.class).isolation()).isEqualTo(Isolation.DEFAULT);
+        assertThat(MeetingServiceImpl.class.getMethod("apply", Long.class, Long.class).getAnnotation(Transactional.class).isolation()).isEqualTo(Isolation.READ_COMMITTED);
+        assertThat(MeetingServiceImpl.class.getMethod("cancel", Long.class, Long.class).getAnnotation(Transactional.class).isolation()).isEqualTo(Isolation.READ_COMMITTED);
+        assertThat(MeetingAdminServiceImpl.class.getMethod("cancel", Long.class).getAnnotation(Transactional.class).isolation()).isEqualTo(Isolation.READ_COMMITTED);
+        long others = java.util.Arrays.stream(MeetingServiceImpl.class.getDeclaredMethods())
+                .filter(m -> m.isAnnotationPresent(Transactional.class) && m.getAnnotation(Transactional.class).isolation() == Isolation.READ_COMMITTED).count()
+                + java.util.Arrays.stream(MeetingAdminServiceImpl.class.getDeclaredMethods())
+                .filter(m -> m.isAnnotationPresent(Transactional.class) && m.getAnnotation(Transactional.class).isolation() == Isolation.READ_COMMITTED).count();
+        assertThat(others).isEqualTo(3);
     }
 }

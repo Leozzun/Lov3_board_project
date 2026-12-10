@@ -4,10 +4,10 @@ const api = axios.create({
   baseURL: '/api',
 })
 
-// 요청 인터셉터: JWT 토큰 자동 첨부
+// 요청 인터셉터: JWT 토큰 자동 첨부 (요청에 Authorization을 직접 넣었으면 그대로: dev 띠가 관리자 토큰으로 부를 때)
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
-  if (token) {
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
@@ -140,6 +140,10 @@ export const devCreateTestMembers = (groups) => api.post('/admin/dev/test-member
 export const devListTestMembers   = () => api.get('/admin/dev/test-members')
 export const devDeleteTestMembers = () => api.delete('/admin/dev/test-members')
 export const devTestMemberToken   = (memberNo) => api.post(`/admin/dev/test-members/${memberNo}/token`)
+// dev 띠(테스트 계정으로 보는 중): 보관해 둔 관리자 토큰으로 부름
+const asAdmin = (adminToken) => ({ headers: { Authorization: `Bearer ${adminToken}` } })
+export const devListTestMembersAsAdmin = (adminToken) => api.get('/admin/dev/test-members', asAdmin(adminToken))
+export const devTestMemberTokenAsAdmin = (adminToken, memberNo) => api.post(`/admin/dev/test-members/${memberNo}/token`, null, asAdmin(adminToken))
 export const devMeetingApplications = (meetingId) => api.get(`/admin/dev/meetings/${meetingId}/applications`)
 export const adminGetTags         = () => api.get('/admin/tags')
 export const adminAddTag          = (name) => api.post('/admin/tags', { name })

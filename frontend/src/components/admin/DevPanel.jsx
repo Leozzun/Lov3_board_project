@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { devCreateTestMembers, devListTestMembers, devDeleteTestMembers, devTestMemberToken, devMeetingApplications, adminGetSchools } from '../../api/axios'
 import { formatMeetingTime } from '../../utils/meeting'
+import { switchToTestAccount, testAccountLabel } from '../../utils/devSwitch'
 
 /**
  * dev 전용 도구 (U5-2). GET /features의 devTools가 true일 때만 보임. 운영에는 서버 주소 자체가 없음
@@ -15,10 +16,11 @@ export default function DevPanel({ showToast }) {
   const [members, setMembers] = useState([])
   const [busy, setBusy] = useState(false)
 
-  const refresh = () => devListTestMembers().then(r => setMembers(r.data)).catch(() => {})
+  const refresh = () => devListTestMembers().then(r => { setMembers(r.data); return r.data }).catch(() => [])
+  // 테스트 계정이 이미 있으면 펼친 상태로
+  useEffect(() => { refresh().then(list => { if (list.length > 0) setOpen(true) }) }, [])
   useEffect(() => {
     if (!open) return
-    refresh()
     adminGetSchools().then(r => setSchools(r.data.filter(s => s.active))).catch(() => {})
   }, [open])
 
@@ -30,12 +32,7 @@ export default function DevPanel({ showToast }) {
 
   const switchTo = async (m) => {
     const { data } = await devTestMemberToken(m.memberNo)
-    if (!localStorage.getItem('devAdminToken')) {
-      localStorage.setItem('devAdminToken', localStorage.getItem('token'))
-      localStorage.setItem('devAdminMember', localStorage.getItem('member'))
-    }
-    localStorage.setItem('token', data.token)
-    localStorage.setItem('member', JSON.stringify(data.member))
+    switchToTestAccount(localStorage, data)
     window.location.href = '/meetings'
   }
 
@@ -63,7 +60,8 @@ export default function DevPanel({ showToast }) {
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-outline-dark" style={small} onClick={() => setRows(rs => [...rs, { ...rs[rs.length - 1] }])}>+ 줄 추가</button>
             <button type="button" className="btn btn-dark" style={small} disabled={busy}
-              onClick={() => run(async () => { const r = await devCreateTestMembers(rows); showToast(`${r.data.length}명을 만들었어요`) })}>만들기</button>
+              onClick={() => (members.length === 0 || window.confirm(`이미 ${members.length}명이 있어요. 더 만들까요?`))
+                && run(async () => { const r = await devCreateTestMembers(rows); showToast(`${r.data.length}명을 만들었어요`) })}>만들기</button>
             <button type="button" className="btn btn-outline-dark" style={{ ...small, color: '#c8102e' }} disabled={busy || members.length === 0}
               onClick={() => window.confirm(`테스트 계정 ${members.length}명과 그 신청·매칭을 모두 지울까요?`) && run(async () => { const r = await devDeleteTestMembers(); showToast(`${r.data.deleted}명을 지웠어요`) })}>모두 지우기</button>
           </div>
@@ -71,7 +69,7 @@ export default function DevPanel({ showToast }) {
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, maxHeight: '240px', overflowY: 'auto', borderTop: '1px solid #eee' }}>
               {members.map(m => (
                 <li key={m.memberNo} style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px', padding: '4px 0', borderBottom: '1px solid #eee' }}>
-                  <span style={{ flex: 1 }}>{m.name} · {m.gender === 'MALE' ? '남' : '여'} · {m.schoolName}{m.department ? ` · ${m.department}` : ''}</span>
+                  <span style={{ flex: 1 }}>{testAccountLabel(m)} <span style={{ color: '#a0a0a0' }}>· {m.schoolName}</span></span>
                   <button type="button" className="board-small-btn" onClick={() => switchTo(m)}>이 계정으로 보기</button>
                 </li>
               ))}
