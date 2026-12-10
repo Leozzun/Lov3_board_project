@@ -16,7 +16,8 @@ import java.util.Optional;
  * 미팅 카페·학교 위치용 Google Places (New) 호출 (U5-3, SPEC 9-7·19). 받은 값은 저장하지 않고 바로 화면에 넘김 (place_id만 저장)
  * 필드는 최소로 (요금 등급):
  * - 학교 위치: Details `location` → Essentials
- * - 추천 카페: Nearby Search `places.id,places.displayName` → Pro (displayName은 관리자 확인용, 저장 안 함)
+ * - 추천 카페 후보: Nearby Search `places.id,places.rating,places.userRatingCount,places.photos` → Enterprise (rating·userRatingCount 때문,
+ *   월 1,000건 무료). 최대 20곳 인기순. 평점·리뷰 수·사진 여부는 고를 때만 쓰고 저장하지 않음 (CafePicker)
  * - 카페·학교 검색: Text Search `places.id,places.displayName,places.formattedAddress` → Pro
  * - 카페 카드: Details `id,displayName,formattedAddress,googleMapsUri` → Pro
  * - 사진: Details `photos` → IDs Only(무료) + Place Photos `media?skipHttpRedirect=true` → Place Details Photos (1장 = 1회)
@@ -29,7 +30,7 @@ public class GoogleMeetingPlacesClient {
     static final String NEARBY_URL = BASE + "places:searchNearby";
     static final String TEXT_URL = BASE + "places:searchText";
     static final String MASK_LOCATION = "location";
-    static final String MASK_NEARBY = "places.id,places.displayName";
+    static final String MASK_NEARBY = "places.id,places.rating,places.userRatingCount,places.photos";
     static final String MASK_TEXT = "places.id,places.displayName,places.formattedAddress";
     static final String MASK_INFO = "id,displayName,formattedAddress,googleMapsUri";
     static final String MASK_PHOTOS = "photos";
@@ -52,6 +53,10 @@ public class GoogleMeetingPlacesClient {
     public record PlaceHit(String placeId, String name, String address) {
     }
 
+    // 추천 카페 후보 (저장하지 않음)
+    public record CafeCandidate(String placeId, Double rating, Integer userRatingCount, boolean hasPhoto) {
+    }
+
     public record PlaceInfo(String placeId, String name, String address, String mapsUri) {
     }
 
@@ -66,15 +71,19 @@ public class GoogleMeetingPlacesClient {
         return b == null || b.location() == null ? Optional.empty() : Optional.of(b.location());
     }
 
-    // 학교 근처 카페 (인기순 = Google 기본 POPULARITY), place_id 목록
-    public List<PlaceHit> nearbyCafes(LatLng center, double radiusMeters, int max) {
+    // 학교 근처 카페 후보 (인기순 POPULARITY, 최대 20곳)
+    public List<CafeCandidate> nearbyCafes(LatLng center, double radiusMeters, int max) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("includedTypes", List.of("cafe"));
         body.put("maxResultCount", max);
+        body.put("rankPreference", "POPULARITY");
         body.put("languageCode", "ko");
         body.put("regionCode", "KR");
         body.put("locationRestriction", Map.of("circle", circle(center, radiusMeters)));
-        return hits(post(NEARBY_URL, MASK_NEARBY, body));
+        SearchBody b = post(NEARBY_URL, MASK_NEARBY, body);
+        if (b == null || b.places() == null) return List.of();
+        return b.places().stream().filter(p -> p.id() != null)
+                .map(p -> new CafeCandidate(p.id(), p.rating(), p.userRatingCount(), p.photos() != null && !p.photos().isEmpty())).toList();
     }
 
     // 글자로 찾기. includedType이 있으면 그 종류만(cafe), center가 있으면 그 근처 먼저
@@ -187,7 +196,8 @@ public class GoogleMeetingPlacesClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record DetailsBody(String id, Text displayName, String formattedAddress, String googleMapsUri, LatLng location, List<PhotoBody> photos) {
+    record DetailsBody(String id, Text displayName, String formattedAddress, String googleMapsUri, LatLng location, List<PhotoBody> photos,
+                       Double rating, Integer userRatingCount) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

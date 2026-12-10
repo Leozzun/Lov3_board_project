@@ -28,28 +28,32 @@ class GoogleMeetingPlacesClientTest {
 
     @Test
     void 필드는_최소로_평점_사진_주소는_필요한_곳에만() {
-        assertThat(GoogleMeetingPlacesClient.MASK_NEARBY).isEqualTo("places.id,places.displayName");      // Nearby Search Pro
+        // 추천 후보: rating·userRatingCount 때문에 Nearby Search Enterprise (월 1,000건 무료). 이름·주소·리뷰 본문은 받지 않음
+        assertThat(GoogleMeetingPlacesClient.MASK_NEARBY).isEqualTo("places.id,places.rating,places.userRatingCount,places.photos");
+        assertThat(GoogleMeetingPlacesClient.MASK_NEARBY).doesNotContain("reviews", "openingHours", "displayName", "formattedAddress");
         assertThat(GoogleMeetingPlacesClient.MASK_LOCATION).isEqualTo("location");                         // Details Essentials
         assertThat(GoogleMeetingPlacesClient.MASK_PHOTOS).isEqualTo("photos");                             // Details IDs Only
-        for (String mask : new String[]{GoogleMeetingPlacesClient.MASK_NEARBY, GoogleMeetingPlacesClient.MASK_TEXT, GoogleMeetingPlacesClient.MASK_INFO}) {
+        for (String mask : new String[]{GoogleMeetingPlacesClient.MASK_TEXT, GoogleMeetingPlacesClient.MASK_INFO}) {
             assertThat(mask).doesNotContain("rating", "userRatingCount", "photos", "reviews", "openingHours");   // Enterprise 필드 없음
         }
     }
 
     @Test
-    void 추천_카페는_cafe만_인기순_3곳_학교_반경() {
+    void 추천_카페_후보는_cafe만_인기순_20곳_학교_반경() {
         server.expect(requestTo("https://places.googleapis.com/v1/places:searchNearby"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("X-Goog-Api-Key", "test-key"))
-                .andExpect(header("X-Goog-FieldMask", "places.id,places.displayName"))
+                .andExpect(header("X-Goog-FieldMask", "places.id,places.rating,places.userRatingCount,places.photos"))
                 .andExpect(jsonPath("$.includedTypes[0]").value("cafe"))
-                .andExpect(jsonPath("$.maxResultCount").value(3))
-                .andExpect(jsonPath("$.rankPreference").doesNotExist())
+                .andExpect(jsonPath("$.maxResultCount").value(20))
+                .andExpect(jsonPath("$.rankPreference").value("POPULARITY"))
                 .andExpect(jsonPath("$.locationRestriction.circle.radius").value(1000.0))
                 .andExpect(jsonPath("$.locationRestriction.circle.center.latitude").value(37.45))
                 .andRespond(withSuccess("""
-                        {"places":[{"id":"ChIJa","displayName":{"text":"카페 A"}},{"id":"ChIJb","displayName":{"text":"카페 B"}}]}""", MediaType.APPLICATION_JSON));
-        assertThat(client.nearbyCafes(new LatLng(37.45, 127.16), 1000, 3)).extracting(GoogleMeetingPlacesClient.PlaceHit::placeId).containsExactly("ChIJa", "ChIJb");
+                        {"places":[{"id":"ChIJa","rating":4.5,"userRatingCount":120,"photos":[{"name":"places/ChIJa/photos/p1"}]},{"id":"ChIJb"}]}""", MediaType.APPLICATION_JSON));
+        assertThat(client.nearbyCafes(new LatLng(37.45, 127.16), 1000, 20)).containsExactly(
+                new GoogleMeetingPlacesClient.CafeCandidate("ChIJa", 4.5, 120, true),
+                new GoogleMeetingPlacesClient.CafeCandidate("ChIJb", null, null, false));
         server.verify();
     }
 

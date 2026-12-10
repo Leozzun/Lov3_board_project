@@ -49,6 +49,13 @@ public class AdminMeetingController {
         return ResponseEntity.ok(meetingAdminService.cancel(meetingId));
     }
 
+    // 취소 모임 삭제 (매칭 없던 것만, 신청·추천 카페·학교 연결 함께). 매칭이 있었으면 409 → 숨기기
+    @DeleteMapping("/{meetingId}")
+    public ResponseEntity<Void> delete(@PathVariable Long meetingId) {
+        meetingAdminService.delete(meetingId);
+        return ResponseEntity.noContent().build();
+    }
+
     // 신청 현황 숫자만 (운영도). 개인 신청자 목록은 dev 전용(/admin/dev/...)이고, 운영에서는 신고 처리 때 그 매칭만 열람(U5-4)
     // 추천 카페 (place_id 목록) / 다시 찾기 (U5-3)
     @GetMapping("/{meetingId}/cafes")

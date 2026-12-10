@@ -14,6 +14,7 @@ import web.mvc.place.google.GoogleMeetingPlacesClient.PlaceInfo;
 import web.mvc.place.google.GoogleMeetingPlacesClient.Photo;
 import web.mvc.place.google.GooglePlacesUsageLimiter;
 import web.mvc.repository.MeetingCafeRepository;
+import web.mvc.util.CafePicker;
 
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
@@ -24,7 +25,7 @@ import java.util.Optional;
 
 /**
  * 미팅 카페 (U5-3, SPEC 9-7·19). Google 호출 전에 하루 한도부터 확인하고, 실패·한도 초과면 빈 값 → 화면은 대체 표시
- * - 추천: 모임 승인 때 기준 학교(학팅은 번호가 가장 작은 학교) 위치 → Nearby Search 3곳. 같은 학교·같은 주 모임이 이미 받았으면 그대로 씀
+ * - 추천: 모임 승인 때 기준 학교(학팅은 번호가 가장 작은 학교) 위치 → Nearby Search 후보 20곳 → CafePicker로 3곳. 같은 학교·같은 주 모임이 이미 받았으면 그대로 씀
  * - place_id만 저장(meeting_cafe, meeting_match.cafe_place_id). 이름·주소·사진·좌표는 저장하지 않음
  * 부르는 쪽 트랜잭션에 참여함 (저장은 Google 호출이 성공한 뒤에만)
  */
@@ -38,17 +39,26 @@ public class MeetingCafeService {
     private final int radiusM;
     private final int count;
     private final int searchRadiusM;
+    private final int candidates;
+    private final CafePicker.Criteria criteria;
 
     public MeetingCafeService(GoogleMeetingPlacesClient client, GooglePlacesUsageLimiter limiter, MeetingCafeRepository cafeRepository,
                               @Value("${meeting.cafe.radius-m:1000}") int radiusM,
                               @Value("${meeting.cafe.count:3}") int count,
-                              @Value("${meeting.cafe.search-radius-m:2000}") int searchRadiusM) {
+                              @Value("${meeting.cafe.search-radius-m:2000}") int searchRadiusM,
+                              @Value("${meeting.cafe.candidates:20}") int candidates,
+                              @Value("${meeting.cafe.min-rating:4.0}") double minRating,
+                              @Value("${meeting.cafe.min-reviews:30}") int minReviews,
+                              @Value("${meeting.cafe.fallback-min-rating:3.5}") double fallbackRating,
+                              @Value("${meeting.cafe.fallback-min-reviews:10}") int fallbackReviews) {
         this.client = client;
         this.limiter = limiter;
         this.cafeRepository = cafeRepository;
         this.radiusM = radiusM;
         this.count = count;
         this.searchRadiusM = searchRadiusM;
+        this.candidates = candidates;
+        this.criteria = new CafePicker.Criteria(count, minRating, minReviews, fallbackRating, fallbackReviews);
     }
 
     // 추천 카페의 기준 학교: 과팅은 그 학교, 학팅은 번호가 가장 작은 학교 (2026-12-10 기본안, 바꾸는 건 U7 후보)
@@ -79,7 +89,10 @@ public class MeetingCafeService {
                 log.info("추천 카페 하루 한도 초과 meeting={}", meeting.getMeetingId());
                 return 0;
             }
-            List<String> ids = client.nearbyCafes(center.get(), radiusM, count).stream().map(PlaceHit::placeId).toList();
+            // 후보 20곳 → 사진·평점·리뷰 수로 3곳 (평점·리뷰 수는 여기서만 쓰고 버림)
+            List<CafePicker.Candidate> pool = client.nearbyCafes(center.get(), radiusM, candidates).stream()
+                    .map(c -> new CafePicker.Candidate(c.placeId(), c.rating(), c.userRatingCount(), c.hasPhoto())).toList();
+            List<String> ids = CafePicker.pick(pool, criteria);
             return save(meeting.getMeetingId(), ids);
         } catch (RuntimeException e) {
             log.warn("추천 카페 실패 meeting={} ({})", meeting.getMeetingId(), e.getClass().getSimpleName());

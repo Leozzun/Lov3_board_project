@@ -182,7 +182,7 @@ class MeetingConcurrencyTest {
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(DISTINCT mm.member_no) FROM meeting_match_member mm JOIN meeting_match mt ON mt.meeting_match_id = mm.meeting_match_id WHERE mt.meeting_id = ?", Integer.class, id)).isEqualTo(12);
     }
 
-    // READ COMMITTED는 잠금을 잡는 세 메서드에만 (클래스 전체는 기본 격리 수준)
+    // READ COMMITTED는 잠금을 잡는 메서드에만: 신청·취소·관리자 취소·관리자 삭제(U5-3 보완) (클래스 전체는 기본 격리 수준)
     @Test
     void 격리_수준은_신청_취소_관리자_취소_메서드에만() throws Exception {
         assertThat(MeetingServiceImpl.class.getAnnotation(Transactional.class).isolation()).isEqualTo(Isolation.DEFAULT);
@@ -190,10 +190,11 @@ class MeetingConcurrencyTest {
         assertThat(MeetingServiceImpl.class.getMethod("apply", Long.class, Long.class).getAnnotation(Transactional.class).isolation()).isEqualTo(Isolation.READ_COMMITTED);
         assertThat(MeetingServiceImpl.class.getMethod("cancel", Long.class, Long.class).getAnnotation(Transactional.class).isolation()).isEqualTo(Isolation.READ_COMMITTED);
         assertThat(MeetingAdminServiceImpl.class.getMethod("cancel", Long.class).getAnnotation(Transactional.class).isolation()).isEqualTo(Isolation.READ_COMMITTED);
+        assertThat(MeetingAdminServiceImpl.class.getMethod("delete", Long.class).getAnnotation(Transactional.class).isolation()).isEqualTo(Isolation.READ_COMMITTED);
         long others = java.util.Arrays.stream(MeetingServiceImpl.class.getDeclaredMethods())
                 .filter(m -> m.isAnnotationPresent(Transactional.class) && m.getAnnotation(Transactional.class).isolation() == Isolation.READ_COMMITTED).count()
                 + java.util.Arrays.stream(MeetingAdminServiceImpl.class.getDeclaredMethods())
                 .filter(m -> m.isAnnotationPresent(Transactional.class) && m.getAnnotation(Transactional.class).isolation() == Isolation.READ_COMMITTED).count();
-        assertThat(others).isEqualTo(3);
+        assertThat(others).isEqualTo(4);
     }
 }

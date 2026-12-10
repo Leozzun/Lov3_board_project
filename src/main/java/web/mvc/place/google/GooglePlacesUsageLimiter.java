@@ -33,7 +33,7 @@ public class GooglePlacesUsageLimiter {
                                     @Value("${google.places.limit.text-search}") int textSearch,
                                     @Value("${google.places.limit.details}") int details,
                                     @Value("${google.places.limit.details-per-member}") int detailsPerMember,
-                                    @Value("${google.places.limit.nearby:80}") int nearby,
+                                    @Value("${google.places.limit.nearby:30}") int nearby,
                                     @Value("${google.places.limit.photo:30}") int photo,
                                     @Value("${google.places.limit.photo-per-member:10}") int photoPerMember,
                                     @Value("${google.places.limit.cafe-search-per-member:10}") int cafeSearchPerMember) {

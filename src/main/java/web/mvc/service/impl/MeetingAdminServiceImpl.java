@@ -64,7 +64,12 @@ public class MeetingAdminServiceImpl implements MeetingAdminService {
             if (!Meeting.STATUSES.contains(status)) throw new MeetingException("상태 값이 올바르지 않아요.");
             meetings = meetingRepository.findByStatusForAdmin(status);
         }
-        return meetings.stream().map(MeetingAdminResDto::new).toList();
+        if (meetings.isEmpty()) return List.of();
+        java.util.Map<Long, Long> counts = new java.util.HashMap<>();
+        for (Object[] r : matchRepository.countByMeetingIds(meetings.stream().map(Meeting::getMeetingId).toList())) {
+            counts.put((Long) r[0], (Long) r[1]);
+        }
+        return meetings.stream().map(m -> new MeetingAdminResDto(m, counts.getOrDefault(m.getMeetingId(), 0L))).toList();
     }
 
     @Override
@@ -148,6 +153,22 @@ public class MeetingAdminServiceImpl implements MeetingAdminService {
         String q = query == null ? "" : query.strip();
         if (q.isEmpty() || q.length() > 50) throw new MeetingException("검색어를 1~50자로 넣어 주세요.");
         return cafeService.searchSchools(q).map(hits -> hits.stream().map(h -> new web.mvc.dto.meeting.CafeHitResDto(h.placeId(), h.name(), h.address())).toList());
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void delete(Long meetingId) {
+        // 신청·매칭과 겹치지 않게 모임 행을 잠그고 확인 → 조건부 DELETE (취소 상태 + 매칭 0개일 때만 지워짐)
+        Meeting m = meetingRepository.findForUpdate(meetingId).orElseThrow(() -> new MeetingException("없는 모임이에요.", HttpStatus.NOT_FOUND));
+        if (!Meeting.STATUS_CANCELED.equals(m.getStatus())) {
+            throw new MeetingException("취소된 모임만 지울 수 있어요.", HttpStatus.CONFLICT);
+        }
+        if (!matchRepository.countByStatus(meetingId).isEmpty()) {
+            throw new MeetingException("매칭이 있었던 모임은 경고 기록의 근거라 지울 수 없어요. 목록에서 숨겨 주세요.", HttpStatus.CONFLICT);
+        }
+        if (meetingRepository.deleteCanceledWithoutMatch(meetingId) != 1) {
+            throw new MeetingException("지우지 못했어요. 다시 시도해 주세요.", HttpStatus.CONFLICT);
+        }
     }
 
     @Override

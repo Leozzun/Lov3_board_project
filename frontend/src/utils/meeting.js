@@ -66,4 +66,7 @@ export function pickMatchGuide(mine, seen) {
 }
 
 // 빨간 띠: 대표인데 아직 링크를 안 올린 매칭
+// 관리자 미팅 모임 삭제 버튼: 취소된 모임 중 매칭이 한 번도 없었던 것만 (매칭이 있었으면 경고 기록 근거라 숨기기)
+export const canDeleteMeeting = (m) => !!m && m.status === 'CANCELED' && Number(m.matchCount || 0) === 0
+
 export const pendingLeaderLink = (mine) => (mine || []).find(a => a.status === 'MATCHED' && a.leader && a.matchStatus === 'PENDING_LINK') || null

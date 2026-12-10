@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { remainText, pickMatchGuide, pendingLeaderLink } from './meeting.js'
+import { remainText, pickMatchGuide, pendingLeaderLink, canDeleteMeeting } from './meeting.js'
 
 test('남은 시간 한 줄', () => {
   const now = new Date('2026-12-16T10:00:00').getTime()
@@ -26,4 +26,10 @@ test('빨간 띠는 링크 올리기 전 대표만', () => {
   assert.ok(pendingLeaderLink([app({ leader: true, leaderAcked: true })]))
   assert.equal(pendingLeaderLink([app({ leader: true, matchStatus: 'CONFIRMED' })]), null)
   assert.equal(pendingLeaderLink([app()]), null)
+})
+
+test('삭제 버튼은 매칭 없던 취소 모임에만', () => {
+  assert.equal(canDeleteMeeting({ status: 'CANCELED', matchCount: 0 }), true)
+  assert.equal(canDeleteMeeting({ status: 'CANCELED', matchCount: 2 }), false)
+  for (const status of ['DRAFT', 'OPEN', 'CLOSED', 'DONE']) assert.equal(canDeleteMeeting({ status, matchCount: 0 }), false)
 })

@@ -23,6 +23,10 @@ public interface MeetingMatchRepository extends JpaRepository<MeetingMatch, Long
     @Query("SELECT mt.status, COUNT(mt) FROM MeetingMatch mt WHERE mt.meeting.meetingId = :meetingId GROUP BY mt.status")
     List<Object[]> countByStatus(@Param("meetingId") Long meetingId);
 
+    // 관리자 목록: 모임별 매칭 수 (취소된 매칭 포함). 0이면 취소 모임을 지울 수 있음
+    @Query("SELECT mt.meeting.meetingId, COUNT(mt) FROM MeetingMatch mt WHERE mt.meeting.meetingId IN :ids GROUP BY mt.meeting.meetingId")
+    List<Object[]> countByMeetingIds(@Param("ids") Collection<Long> ids);
+
     // 이전에 같은 매칭에 있던 두 사람 (취소된 매칭 포함 → 다시 풀로 돌아가도 같은 사람끼리 바로 다시 묶이지 않음) [작은 번호, 큰 번호]
     @Query(value = "SELECT a.member_no, b.member_no FROM meeting_match_member a JOIN meeting_match_member b "
             + "ON a.meeting_match_id = b.meeting_match_id AND a.member_no < b.member_no "

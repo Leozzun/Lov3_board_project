@@ -20,6 +20,9 @@ public interface MeetingAdminService {
 
     MeetingAdminResDto cancel(Long meetingId);
 
+    // 취소 모임 삭제 (매칭이 한 번도 없었던 것만, U5-3 보완)
+    void delete(Long meetingId);
+
     // 추천 카페 다시 찾기 (U5-3) → 받은 개수
     int refreshCafes(Long meetingId);
 

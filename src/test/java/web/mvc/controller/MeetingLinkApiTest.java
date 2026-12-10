@@ -19,6 +19,7 @@ import web.mvc.place.google.GoogleMeetingPlacesClient;
 import web.mvc.place.google.GoogleMeetingPlacesClient.Attribution;
 import web.mvc.place.google.GoogleMeetingPlacesClient.LatLng;
 import web.mvc.place.google.GoogleMeetingPlacesClient.PlaceHit;
+import web.mvc.place.google.GoogleMeetingPlacesClient.CafeCandidate;
 import web.mvc.place.google.GoogleMeetingPlacesClient.PlaceInfo;
 import web.mvc.place.google.GoogleMeetingPlacesClient.Photo;
 import web.mvc.place.resolver.search.SearchAuthException;
@@ -57,6 +58,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -98,7 +100,7 @@ class MeetingLinkApiTest {
         jdbcTemplate.update("DELETE FROM ai_daily_usage WHERE feature LIKE 'GOOGLE\\_%'");
         jdbcTemplate.update("DELETE FROM member_daily_usage WHERE feature LIKE 'GOOGLE\\_%'");
         given(google.location(SCHOOL_PLACE)).willReturn(Optional.of(new LatLng(37.45, 127.16)));
-        given(google.nearbyCafes(any(), anyDouble(), anyInt())).willReturn(CAFES.stream().map(id -> new PlaceHit(id, "카페", null)).toList());
+        given(google.nearbyCafes(any(), anyDouble(), anyInt())).willReturn(CAFES.stream().map(id -> new CafeCandidate(id, 4.5, 100, true)).toList());
     }
 
     @AfterEach
@@ -365,6 +367,51 @@ class MeetingLinkApiTest {
                 .content("{\"googlePlaceId\":\"ChIJschool-picked01\"}")).andExpect(jsonPath("$.googlePlaceId").value("ChIJschool-picked01"));
         mockMvc.perform(patch("/admin/schools/" + schoolId).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"googlePlaceId\":\"\"}")).andExpect(jsonPath("$.googlePlaceId").doesNotExist());
+    }
+
+    @Test
+    void 매칭_없던_취소_모임은_신청_추천_카페_학교_연결까지_삭제() throws Exception {
+        schoolPlace();
+        Long id = fx.openMeeting("DEPT", 2, List.of("신구대학교"), FRI_NEXT, null);
+        Member m = fx.applicant("신구대학교", "MALE", "컴소과");
+        mockMvc.perform(post("/meetings/" + id + "/applications").header("Authorization", bearer(m))).andExpect(status().isCreated());
+        String admin = testMembers.bearer("ROLE_ADMIN");
+        mockMvc.perform(post("/admin/meetings/" + id + "/cancel").header("Authorization", admin)).andExpect(status().isOk());
+        mockMvc.perform(get("/admin/meetings").param("status", "CANCELED").header("Authorization", admin))
+                .andExpect(jsonPath("$[0].meetingId").value(id)).andExpect(jsonPath("$[0].matchCount").value(0));
+        assertThat(count("meeting_cafe", id)).isEqualTo(3);
+        assertThat(count("meeting_application", id)).isEqualTo(1);
+
+        mockMvc.perform(delete("/admin/meetings/" + id).header("Authorization", testMembers.bearer("ROLE_USER"))).andExpect(status().isForbidden());
+        mockMvc.perform(delete("/admin/meetings/" + id).header("Authorization", admin)).andExpect(status().isNoContent());
+        for (String table : new String[]{"meeting", "meeting_application", "meeting_cafe", "meeting_school"}) {
+            assertThat(count(table, id)).as(table).isZero();
+        }
+        mockMvc.perform(delete("/admin/meetings/" + id).header("Authorization", admin)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 매칭이_있었던_취소_모임과_모집_중_끝난_모임은_삭제_거부() throws Exception {
+        String admin = testMembers.bearer("ROLE_ADMIN");
+        Long matchedMeeting = fx.openMeeting("DEPT", 2, List.of("신구대학교"), FRI_NEXT, null);
+        matched(matchedMeeting);
+        jdbcTemplate.update("UPDATE meeting_match SET status = 'CANCELED' WHERE meeting_id = ?", matchedMeeting);
+        jdbcTemplate.update("UPDATE meeting SET status = 'CANCELED' WHERE meeting_id = ?", matchedMeeting);
+        mockMvc.perform(get("/admin/meetings").param("status", "CANCELED").header("Authorization", admin))
+                .andExpect(jsonPath("$[0].matchCount").value(1));
+        mockMvc.perform(delete("/admin/meetings/" + matchedMeeting).header("Authorization", admin))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("숨겨")));
+        assertThat(count("meeting", matchedMeeting)).isEqualTo(1);
+
+        Long open = fx.openMeeting("DEPT", 3, List.of("신구대학교"), FRI_NEXT, null);
+        mockMvc.perform(delete("/admin/meetings/" + open).header("Authorization", admin)).andExpect(status().isConflict());
+        jdbcTemplate.update("UPDATE meeting SET status = 'DONE' WHERE meeting_id = ?", open);
+        mockMvc.perform(delete("/admin/meetings/" + open).header("Authorization", admin)).andExpect(status().isConflict());
+        assertThat(count("meeting", open)).isEqualTo(1);
+    }
+
+    private int count(String table, Long meetingId) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE meeting_id = ?", Integer.class, meetingId);
     }
 
     private String matchStatus(long matchId) {

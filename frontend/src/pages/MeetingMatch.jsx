@@ -64,19 +64,17 @@ export default function MeetingMatch() {
               : '이 매칭은 취소됐어요.'}
           </p>
         ) : <ProgressSteps step={step} />}
-        {match.status === 'PENDING_LINK' && !iAmLeader && (
-          <p style={{ fontSize: '13px', background: '#fff1dc', color: '#8a3b0a', padding: '10px 12px', margin: '14px 0', lineHeight: 1.6 }}>
-            대표 {leader?.profile.name}님이 {formatMeetingTime(match.linkDeadline)}까지 오픈채팅 링크를 올려요. 올라오면 메일로 알려 드릴게요.
-          </p>
-        )}
+        {/* 순서 (U5-3 로컬 확인 요청): ① 오픈채팅 ② 참가자 프로필 ③ 카페. 한 줄 배치라 모바일·넓은 화면 모두 같은 순서 */}
         {match.status !== 'CANCELED' && (
-          <OpenChatSection match={match} iAmLeader={iAmLeader} onSaved={(msg) => { notify(msg); load() }} />
+          <OpenChatSection match={match} iAmLeader={iAmLeader} leaderName={leader?.profile.name} onSaved={(msg) => { notify(msg); load() }} />
         )}
+        <section aria-label="참가자" style={{ marginTop: '4px' }}>
+          <Team title="상대 팀" people={otherTeam} onOpen={setOpen} />
+          <Team title="우리 팀" people={mineTeam} onOpen={setOpen} />
+        </section>
         {match.status !== 'CANCELED' && (
           <CafeSection match={match} iAmLeader={iAmLeader} onSaved={(msg) => { notify(msg); load() }} onError={notify} />
         )}
-        <Team title="상대 팀" people={otherTeam} onOpen={setOpen} />
-        <Team title="우리 팀" people={mineTeam} onOpen={setOpen} />
         <p style={{ fontSize: '11px', color: '#a0a0a0', lineHeight: 1.6, marginTop: '16px' }}>이 화면은 매칭된 {match.meeting.teamSize * 2}명만 볼 수 있어요. 연락처는 보이지 않아요.</p>
       </div>
       {open && (
@@ -89,7 +87,7 @@ export default function MeetingMatch() {
 }
 
 // 오픈채팅: 대표는 올리기(마감 전)·고치기, 모두에게 확정된 링크
-function OpenChatSection({ match, iAmLeader, onSaved }) {
+function OpenChatSection({ match, iAmLeader, leaderName, onSaved }) {
   const [url, setUrl] = useState(match.openChatUrl || '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -119,7 +117,11 @@ function OpenChatSection({ match, iAmLeader, onSaved }) {
           {iAmLeader && <button type="button" className="board-small-btn" onClick={() => setEditing(true)}>링크 고치기</button>}
         </div>
       )}
-      {!match.openChatUrl && !iAmLeader && <p style={{ fontSize: '13px', color: '#5a5a5a', margin: 0 }}>아직 링크가 없어요.</p>}
+      {!match.openChatUrl && !iAmLeader && (
+        <p style={{ fontSize: '13px', background: '#fff1dc', color: '#8a3b0a', padding: '10px 12px', margin: 0, lineHeight: 1.6 }}>
+          대표 {leaderName}님이 올리면 여기 보여요{match.linkDeadline ? ` (${formatMeetingTime(match.linkDeadline)}까지)` : ''}. 올라오면 메일로도 알려 드릴게요.
+        </p>
+      )}
       {showForm && (
         <form onSubmit={submit}>
           {match.status === 'PENDING_LINK' && (

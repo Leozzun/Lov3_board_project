@@ -21,6 +21,13 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
     @Query("SELECT m FROM Meeting m WHERE m.meetingId = :id")
     java.util.Optional<Meeting> findForUpdate(@Param("id") Long id);
 
+    // 관리자: 매칭이 한 번도 없었던 취소 모임만 지움 (U5-3 보완). 신청·추천 카페·학교 연결은 FK CASCADE로 같이 지워짐
+    // 매칭이 있었던 모임은 경고 기록(meeting_warning → meeting_match)의 근거라 지우지 않음 → 숨기기
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(nativeQuery = true, value = "DELETE FROM meeting WHERE meeting_id = :id AND status = 'CANCELED' "
+            + "AND NOT EXISTS (SELECT 1 FROM meeting_match mt WHERE mt.meeting_id = :id)")
+    int deleteCanceledWithoutMatch(@Param("id") Long id);
+
     // 관리자 목록: 상태별 (학교까지 한 번에), 만나는 시각·종류·형태 순
     @Query("SELECT DISTINCT m FROM Meeting m LEFT JOIN FETCH m.schools WHERE m.status = :status ORDER BY m.meetAt, m.kind, m.teamSize")
     List<Meeting> findByStatusForAdmin(@Param("status") String status);

@@ -385,9 +385,11 @@
 
 ### 9-7. 장소 (카페만)
 - **카페만**(술집 제외). 모집마다 **학교 근처 추천 카페 3곳**을 보여 주고 **대표가 직접 고름** (2026-12-09 결정). **추천 밖 카페 허용 (2026-12-10 결정)**: 카페만 나오는 검색(Text Search (New), `includedType: cafe`, 학교 근처 위치 편향)으로 대표가 직접 고름
-- 추천은 **Google Places 주변 검색**(Nearby Search (New), `includedTypes: ["cafe"]`, 학교 위치 기준 반경 1km(설정값), `rankPreference` 기본값 POPULARITY, `maxResultCount` 3)으로 자동. AI 글 추출 아님
-  - **필드는 최소로 (2026-12-10, 공식 문서 확인)**: FieldMask `places.id,places.displayName` → **Nearby Search Pro**(월 5,000건 무료, 이후 1,000건당 $32). Nearby Search에는 무료 IDs Only 등급이 없어 Pro가 가장 낮음. `places.rating`·`places.userRatingCount`를 요청하면 Enterprise(월 1,000건 무료, $35)라 **평점순 정렬은 하지 않고** Google 인기순(POPULARITY)을 그대로 씀. `displayName`은 관리자 미리보기에만 쓰고 저장하지 않음
-  - **호출 수**: 같은 학교·같은 주의 2:2·3:3·4:4 모임은 학교 위치가 같으므로 **처음 승인할 때 한 번만 조회**하고 나머지 모임은 같은 3곳을 씀 → **과팅은 학교마다 주 1회**, 학팅은 모임마다 기준 학교(관리자가 고름, 기본 첫 학교) 1회. 학교 N곳이 운영되면 **주 N회 ≈ 월 4.3N회**(N=20이면 월 약 86회, 무료 5,000건 안). 승인이 월요일에 몰리면 하루 N회 → **앱 하루 한도 80(설정값)**, 콘솔 `SearchNearbyRequest per day` **100**. 한도를 넘거나 실패하면 그 모임은 추천 없이 검색만
+- 추천은 **Google Places 주변 검색**(Nearby Search (New), `includedTypes: ["cafe"]`, 학교 위치 기준 반경 1km(설정값), `rankPreference` POPULARITY, 후보 20곳 → 아래 기준으로 3곳)으로 자동. AI 글 추출 아님
+  - **필드는 최소로 (2026-12-10, 공식 문서 확인)**: FieldMask `places.id,places.displayName` → **Nearby Search Pro**(월 5,000건 무료, 이후 1,000건당 $32). Nearby Search에는 무료 IDs Only 등급이 없어 Pro가 가장 낮음. → **아래 2026-12-10 변경으로 Enterprise로 바뀜**
+  - **평점·리뷰 수로 고르기 (2026-12-10 변경, U5-3 로컬 확인 요청)**: Nearby Search `rankPreference: POPULARITY`, `maxResultCount` **20**(설정 `meeting.cafe.candidates`), FieldMask `places.id,places.rating,places.userRatingCount,places.photos` → **Nearby Search Enterprise** (`rating`·`userRatingCount`가 Enterprise 필드, `id`·`photos`는 Pro. 요청 하나에 가장 높은 등급 하나로 과금). 고르기(`CafePicker`): **대표 사진이 없는 곳 제외** → 평점 **4.0** 이상·리뷰 **30**개 이상을 점수 **평점 × ln(리뷰 수 + 1)** 높은 순 → 3곳이 안 되면 리뷰 기준을 **10**으로 낮춰 채움 → 그래도 모자라면 평점 기준을 **3.5**로 낮춤 → 그래도 없으면 사진 있는 곳 아무 데나(인기순). 기준값은 설정값(`meeting.cafe.min-rating`·`min-reviews`·`fallback-min-reviews`·`fallback-min-rating`). **평점·리뷰 수·사진 여부는 고를 때만 쓰고 저장하지 않음** (저장은 place_id만, Google 약관)
+  - **요금 (공식 가격표, 2026-12-10 확인)**: Nearby Search Enterprise 월 **1,000건** 무료, 이후 1,000건당 **$35** (Pro는 5,000건·$32였음). 결과 20곳을 받아도 요청 1건으로 셈(가격표의 과금 단위가 "성공한 요청" — 문서에 결과 수와 무관하다고 따로 적혀 있지는 않음). 평소: 과팅 학교마다 주 1회 + 학팅 모임마다 1회 + 관리자 "다시 찾기" → 학교 20곳이면 월 약 86회 + α → **무료 범위 안**. 최악(매일 한도까지)도 넘지 않게 **앱 하루 한도를 80 → 30**으로 낮춤(30 × 31일 = 930 < 1,000), 콘솔 `SearchNearbyRequest per day`는 **40**
+  - **호출 수**: 같은 학교·같은 주의 2:2·3:3·4:4 모임은 학교 위치가 같으므로 **처음 승인할 때 한 번만 조회**하고 나머지 모임은 같은 3곳을 씀 → **과팅은 학교마다 주 1회**, 학팅은 모임마다 기준 학교(관리자가 고름, 기본 첫 학교) 1회. 학교 N곳이 운영되면 **주 N회 ≈ 월 4.3N회**(N=20이면 월 약 86회, 무료 5,000건 안). 승인이 월요일에 몰리면 하루 N회 → **앱 하루 한도 30(설정값, Enterprise 무료 1,000건 보장)**, 콘솔 `SearchNearbyRequest per day` **40**. 한도를 넘거나 실패하면 그 모임은 추천 없이 검색만
   - **추천 밖 카페 검색**: Text Search (New) `includedType: cafe`, FieldMask `places.id,places.displayName,places.formattedAddress`(Text Search Pro). **회원당 하루 10회**, 전체는 관리자 장소 추출과 **같은 하루 150회 셈**(`GOOGLE_TEXT_SEARCH`, 콘솔 `SearchTextRequest per day` 200을 같이 쓰기 때문). 넘으면 추천 3곳만 보여 줌. 학교에 `google_place_id`가 없으면 추천 없이 검색만
   - **카페 이름·주소 표시**: 저장할 수 없으므로 볼 때 Place Details(`displayName` 포함 → Place Details Pro, 월 5,000건 무료). 기존 `GOOGLE_DETAILS` 하루 300·회원당 50 셈을 같이 씀. 넘거나 실패하면 place_id 지도 링크만
 - 학교 위치: `school`에 **`google_place_id`** 저장 (관리자 학교 관리 탭에서 지정). 좌표가 필요하면 볼 때 조회(저장 금지, 외부 서비스 규칙)
@@ -395,7 +397,7 @@
   - **학팅 기준 학교 (2026-12-10 기본안)**: 번호가 가장 작은 학교. 두 학교 중간 지점·관리자 선택은 U7 후보
   - 추천은 승인할 때 자동(같은 학교·같은 주 모임은 같은 3곳을 공유), 관리자 미팅 모임 탭 "추천 카페 → 다시 찾기"로 새로 조회. 학교 위치가 없거나 Google 실패·한도 초과면 추천 없이 대표 검색만
 - 카페는 **`place_id`만 저장**, 이름·주소·사진은 표시할 때 조회 (약관, 19장 규칙 그대로)
-- `SearchNearbyRequest` 하루 할당량: 지금 0으로 막혀 있음 → **U5 배포 전에 콘솔에서 하루 100회로 열기** (GOOGLE_PLACES_SETUP ⑤, DEPLOY_ENV 28장). 모임 승인 때 한 번만 검색해서 3곳 저장(place_id)
+- `SearchNearbyRequest` 하루 할당량: 지금 0으로 막혀 있음 → **U5 배포 전에 콘솔에서 하루 40회로 열기** (GOOGLE_PLACES_SETUP ⑤, DEPLOY_ENV 28장). 모임 승인 때 한 번만 검색해서 3곳 저장(place_id)
 
 ### 9-8. 결과·만남 후
 - 매칭 결과 화면: 상대 프로필(사진, 닉네임, 나이, 학교, 학과(입력했으면), 한 줄 메시지, 자기소개, 취향 태그, 학교 인증 배지), 만나는 시각, 카페

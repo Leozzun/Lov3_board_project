@@ -94,7 +94,7 @@ Google Cloud 콘솔(console.cloud.google.com) → 위쪽 프로젝트 선택 메
 | `GetPlaceRequest per day` | **400** | Place Details (앱 한도 300보다 조금 크게) |
 | `GetPlaceRequest per minute` | **60** | |
 | `AutocompletePlacesRequest per day` | **0** (0이 안 되면 1) | 쓰지 않음 |
-| `SearchNearbyRequest per day` | **0** (0이 안 되면 1) → **U5 배포 전에 100** | U5 미팅 카페 추천 3곳 (SPEC 9-7). 모임 승인 때 학교마다 주 1회, 앱 하루 한도 80보다 조금 크게. FieldMask `places.id,places.displayName` → Nearby Search Pro |
+| `SearchNearbyRequest per day` | **0** (0이 안 되면 1) → **U5 배포 전에 40** | U5 미팅 카페 추천 후보 (SPEC 9-7). 모임 승인 때 학교마다 주 1회, 앱 하루 한도 30보다 조금 크게. FieldMask에 평점·리뷰 수 → Nearby Search **Enterprise** (⑪-5) |
 | `GetPhotoMediaRequest per day` | **0** (0이 안 되면 1) → 사진 기능(U1-a) 배포 전에 **앱 사진 전체 한도보다 조금 크게** (예: 앱 100 → 120, 앱 30 → 40) | 장소 대표 사진 (SPEC 19). 사진 1장 = 1회, Place Details Photos SKU 월 1,000건 무료 |
 
 - **실제 하루 방어선은 앱의 하루 호출 제한** (`ai_daily_usage`의 `GOOGLE_TEXT_SEARCH` 150, `GOOGLE_DETAILS` 300, 7-2). 콘솔 한도는 앱 버그나 키 유출 때의 보조.
@@ -144,8 +144,8 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 | SKU | 무료(월) | 1,000건당 | LOV3에서 |
 |---|---|---|---|
 | Text Search Essentials (IDs Only) | 무제한 | 무료 | ⑦ 확인용 |
-| Nearby Search Pro | 5,000 | $32 | U5 미팅 카페 추천(`places.id`·`places.displayName`). Nearby Search에는 IDs Only 무료 등급 없음 (2026-12-10 공식 문서 확인) |
-| Nearby Search Enterprise | 1,000 | $35 | 쓰지 않음 (`rating`·`userRatingCount`를 요청하면 이 등급) |
+| Nearby Search Pro | 5,000 | $32 | 지금은 쓰지 않음 (`id`·`displayName`·`photos`만이면 이 등급). Nearby Search에는 IDs Only 무료 등급 없음 |
+| Nearby Search Enterprise | 1,000 | $35 | **U5 미팅 카페 추천 후보** (`rating`·`userRatingCount` 때문, 2026-12-10 변경). 앱 하루 30 × 31 = 930으로 무료 안 |
 | **Text Search Pro** | **5,000** | **$32** | 관리자 장소 추출 검색 (이름·주소·좌표·유형) |
 | Text Search Enterprise | 1,000 | $35 | 쓰지 않음 (평점·전화·영업시간) |
 | **Place Details Essentials** | **10,000** | **$5** | 장소 탭 상세 (주소·좌표, 7-4) |
@@ -210,7 +210,7 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 
 | 순서 | 항목 (콘솔 이름) | 지금 | 바꿀 값 | 쓰는 곳 · 앱 한도 |
 |---|---|---|---|---|
-| 1 | `SearchNearbyRequest per day` | 0 (또는 1) | **100** | 추천 카페 3곳 (모임 승인 때, 학교·주마다 1회). 앱 하루 `google.places.limit.nearby` **80** |
+| 1 | `SearchNearbyRequest per day` | 0 (또는 1) | **40** | 추천 카페 후보 20곳 → 3곳 (모임 승인 때, 학교·주마다 1회). 앱 하루 `google.places.limit.nearby` **30** (Enterprise 무료 월 1,000건 보장) |
 | 2 | `SearchNearbyRequest per minute` | 기본값 | **10** | 승인을 몰아서 눌러도 충분 |
 | 3 | `GetPhotoMediaRequest per day` | 0 (또는 1) | **40** | 카페 대표 사진 (1장 = 1회). 앱 하루 `google.places.limit.photo` **30**, 회원당 **10** |
 | 4 | `GetPhotoMediaRequest per minute` | 기본값 | **30** | 매칭 화면 하나에 사진 최대 4장 |
@@ -227,12 +227,18 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 
 ### ⑪-4 로컬에서 Google 연결 확인 (무료·유료 구분)
 - 관리자 → 학교 관리 → 학교의 **학교 위치 → 정하기 → Google에서 찾기** (Text Search Pro 1회) → 후보에서 **이곳으로** (place_id만 저장)
-- 미팅 모임 탭 → 그 학교 모임 **승인** 또는 **추천 카페 → 다시 찾기** (Details Essentials 1회 + Nearby Search Pro 1회) → "추천 카페 3곳" 지도 링크
+- 미팅 모임 탭 → 그 학교 모임 **승인** 또는 **추천 카페 → 다시 찾기** (Details Essentials 1회 + Nearby Search Enterprise 1회) → "추천 카페 3곳" 지도 링크
 - 매칭 결과 화면 카페 카드: 카드마다 Details Pro 1회 + 사진 이름(Details IDs Only, 무료) + 사진 1회
 - 모두 한 달 무료 범위 안 (⑧). 한도를 넘거나 실패하면: 추천 없음 → 대표는 검색만, 카드 → 이름 없이 지도 링크, 사진 → 카페 기본 그림
 
 ### ⑪-5 무엇을 부르고 무엇을 저장하나
-- 카페 추천: Nearby Search (New), `includedTypes: ["cafe"]`, 학교 반경 1km(`meeting.cafe.radius-m`), 3곳(`meeting.cafe.count`), 정렬은 Google 기본(인기순). FieldMask `places.id,places.displayName`만 (Pro). 평점·리뷰 수 필드는 요청하지 않음 (Enterprise로 올라감)
+- 카페 추천: Nearby Search (New), `includedTypes: ["cafe"]`, 학교 반경 1km(`meeting.cafe.radius-m`), `rankPreference: POPULARITY`, 후보 **20곳**(`meeting.cafe.candidates`) → `CafePicker`로 **3곳**(`meeting.cafe.count`)
+  - FieldMask `places.id,places.rating,places.userRatingCount,places.photos`
+  - **요금 등급이 바뀜 (2026-12-10)**: 전에는 `places.id,places.displayName` → **Pro**(월 5,000건 무료, 이후 1,000건당 $32). 지금은 `rating`·`userRatingCount`가 **Enterprise** 필드라 요청 전체가 **Enterprise**(월 **1,000건** 무료, 이후 1,000건당 **$35**). `photos`는 Pro 필드라 등급을 더 올리지 않음. `displayName`은 빼서 받지 않음(카드는 볼 때 Details로)
+  - 20곳을 받아도 **요청 1건**으로 셈 (가격표의 과금 단위가 "성공한 요청")
+  - **무료 범위 계산**: 과팅은 학교마다 주 1회(같은 주 2:2·3:3·4:4가 같은 3곳을 씀), 학팅은 모임마다 1회, 관리자 "다시 찾기"는 누를 때마다 1회. 학교 20곳 → 주 20회 ≈ **월 86회** + 학팅·다시 찾기 → 1,000건의 10%쯤. 학교 100곳이어도 월 약 430회. **최악의 경우**(버그·연타로 매일 앱 한도까지)도 앱 하루 한도 **30** × 31일 = **930** < 1,000 → 무료. 그래서 앱 한도를 80 → 30으로 낮춤. 콘솔 하루 **40**은 앱 버그 대비 보조(40 × 31 = 1,240 → 최악 240건 × $0.035 ≈ $8.4)
+  - 고르기: 사진 없는 곳 제외 → 평점 4.0·리뷰 30 이상을 `평점 × ln(리뷰 + 1)` 순 → 모자라면 리뷰 10 → 평점 3.5로 낮춤 → 그래도 없으면 사진 있는 곳 인기순 (SPEC 9-7, 설정값 `meeting.cafe.min-rating`·`min-reviews`·`fallback-min-reviews`·`fallback-min-rating`)
+  - **평점·리뷰 수·사진 여부는 고를 때만 메모리에서 쓰고 버림** (DB·로그 저장 없음). 화면 카드에도 평점은 보여 주지 않음
 - 호출 수: 과팅은 학교마다 주 1회(같은 주 세 형태가 같은 3곳을 씀), 학팅은 모임마다 1회(기준 학교 = 번호가 가장 작은 학교). 학교 20곳이면 월 약 86회 → 무료 5,000건 안
 - 추천 밖 카페 검색: Text Search, `includedType: cafe` + `strictTypeFiltering`, 학교 근처 2km 위치 편향(`meeting.cafe.search-radius-m`), 회원당 하루 10회, 전체는 `GOOGLE_TEXT_SEARCH` 150
 - 카페 이름·주소는 볼 때 Place Details(`id,displayName,formattedAddress,googleMapsUri` → Pro). `GOOGLE_DETAILS` 하루 300·회원당 50을 같이 셈

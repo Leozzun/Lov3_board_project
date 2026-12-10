@@ -121,6 +121,7 @@ export const adminCreateMeeting   = (data) => api.post('/admin/meetings', data) 
 export const adminUpdateMeeting   = (id, data) => api.put(`/admin/meetings/${id}`, data)        // 초안: 시각·정원·소개글, 모집 중: 정원·소개글
 export const adminOpenMeeting     = (id) => api.post(`/admin/meetings/${id}/open`)
 export const adminCancelMeeting   = (id) => api.post(`/admin/meetings/${id}/cancel`)
+export const adminDeleteMeeting   = (id) => api.delete(`/admin/meetings/${id}`)   // 취소 + 매칭 없던 모임만 (U5-3 보완)
 export const adminCreateMeetingDrafts = () => api.post('/admin/meetings/drafts')               // { created }
 export const adminGetMeetingStats  = (id) => api.get(`/admin/meetings/${id}/stats`)            // 숫자만 (운영도)
 

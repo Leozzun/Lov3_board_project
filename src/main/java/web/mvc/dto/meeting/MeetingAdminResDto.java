@@ -24,8 +24,13 @@ public class MeetingAdminResDto {
     private final String status;
     private final boolean auto;                 // 자동 생성 초안이었는지
     private final List<MeetingSchoolDto> schools;
+    private final long matchCount;              // 매칭 수 (취소 포함). 취소 모임이고 0이면 삭제 가능 (U5-3 보완)
 
     public MeetingAdminResDto(Meeting m) {
+        this(m, 0);
+    }
+
+    public MeetingAdminResDto(Meeting m, long matchCount) {
         this.meetingId = m.getMeetingId();
         this.kind = m.getKind();
         this.teamSize = m.getTeamSize();
@@ -39,5 +44,6 @@ public class MeetingAdminResDto {
         this.status = m.getStatus();
         this.auto = m.getAutoKey() != null;
         this.schools = m.getSchools().stream().map(MeetingSchoolDto::of).toList();
+        this.matchCount = matchCount;
     }
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import {
-  adminGetMeetings, adminCreateMeeting, adminUpdateMeeting, adminOpenMeeting, adminCancelMeeting, adminCreateMeetingDrafts, adminGetSchools,
+  adminGetMeetings, adminCreateMeeting, adminUpdateMeeting, adminOpenMeeting, adminCancelMeeting, adminDeleteMeeting, adminCreateMeetingDrafts, adminGetSchools,
 } from '../../api/axios'
-import { formatMeetingTime } from '../../utils/meeting'
+import { formatMeetingTime, canDeleteMeeting } from '../../utils/meeting'
 import { loadFeatures } from '../../utils/features'
 import DevPanel, { DevMeetingDetail } from './DevPanel'
 import MeetingStatsPanel from './MeetingStatsPanel'
@@ -132,6 +132,13 @@ export default function MeetingManager({ showToast }) {
               {statsOpen === m.meetingId && <MeetingStatsPanel meetingId={m.meetingId} dept={m.kind === 'DEPT'} />}
               {cafesOpen === m.meetingId && <MeetingCafesPanel meetingId={m.meetingId} showToast={showToast} />}
               {devTools && devOpen === m.meetingId && <DevMeetingDetail meetingId={m.meetingId} />}
+
+              {canDeleteMeeting(m) && (
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-outline-dark" disabled={busy} style={{ ...small, color: '#c8102e' }}
+                    onClick={() => window.confirm('이 취소된 모임을 지울까요? 신청 기록·추천 카페·학교 연결도 같이 지워지고 되돌릴 수 없어요.') && run(() => adminDeleteMeeting(m.meetingId), '모임을 지웠어요')}>삭제</button>
+                </div>
+              )}
 
               {editing?.meetingId === m.meetingId ? (
                 <form onSubmit={save} style={{ display: 'grid', gap: '8px', padding: '12px', background: '#f5f5f5' }}>
