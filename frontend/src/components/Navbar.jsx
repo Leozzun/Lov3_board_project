@@ -1,6 +1,6 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Icon from './Icon'
 
 // 사용자 메뉴 (UNIV3). 탭을 추가하려면 여기에 한 줄. label: 하단 탭·위쪽 메뉴, topLabel: 넓은 화면 위쪽 메뉴만 다르게 쓸 때
@@ -27,14 +27,15 @@ function screenOf(pathname) {
 
 /**
  * 메뉴 (2026-12-09 화면 개편)
- * - 넓은 화면(769px 이상): 위쪽 가로 바에 로고 + 메뉴 + 로그인/로그아웃 (지금처럼)
+ * - 넓은 화면(769px 이상, U6 홈 시안): 한 줄 = 학교 배지 + UNIV3 / 메뉴 / 검색칸(우리 학교 게시판 검색으로) / 프로필 원형 아이콘
+ *   로그아웃은 프로필 화면(MyPage)에만. 로그아웃 후 토스트는 이동할 때 넘긴 state.toast를 여기서 보여줌 (Navbar는 화면이 바뀌어도 남아 있음)
  * - 모바일(768px 이하, 로그인): 앱처럼 위쪽은 화면 제목(필요하면 뒤로 가기), 아래는 아이콘 + 작은 글자 탭. 아이폰 홈 바·노치는 safe-area만큼 띄움
  *   로그아웃은 프로필 화면에 있음
  * - 관리자에게만 "관리자" 탭
  * - 비로그인: 메뉴·하단 탭 없이 로고 + 로그인·가입만 (시작 페이지)
  */
 export default function Navbar() {
-  const { member, logout, isAdmin } = useAuth()
+  const { member, isAdmin } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [toast, setToast] = useState('')
@@ -42,12 +43,14 @@ export default function Navbar() {
   const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
   const screen = screenOf(location.pathname)
 
-  const handleLogout = () => {
-    logout()
-    navigate('/')
-    setToast('로그아웃 되었습니다')
-    setTimeout(() => setToast(''), 3000)
-  }
+  // 다른 화면이 navigate(..., { state: { toast } })로 넘긴 안내 (예: 프로필 화면 로그아웃) → 3초 토스트
+  const passedToast = location.state?.toast
+  useEffect(() => {
+    if (!passedToast) return
+    setToast(passedToast)
+    const t = setTimeout(() => setToast(''), 3000)
+    return () => clearTimeout(t)
+  }, [passedToast, location.key])
 
   // 글 상세는 보던 목록(BoardDetail이 넣어 둔 state.from)으로, 그 밖에는 앱 안에서 넘어왔으면 진짜 뒤로, 아니면 정해진 화면으로
   const goBack = () => {
@@ -82,7 +85,10 @@ export default function Navbar() {
             </div>
           )}
 
-          <Link to="/" className={appBar ? 'nav-logo nav-desktop-only' : 'nav-logo'}>UNIV3</Link>
+          <Link to="/" className={appBar ? 'nav-logo nav-desktop-only' : 'nav-logo'}>
+            {member?.schoolName && <span className="nav-school-badge" aria-hidden="true">{member.schoolName.trim().charAt(0)}</span>}
+            UNIV3
+          </Link>
 
           {/* 넓은 화면: 메뉴 (로그인했을 때만) */}
           {member && (
@@ -93,9 +99,13 @@ export default function Navbar() {
 
           <div className={member ? 'nav-desktop-only' : undefined} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {member ? (
-              <button onClick={handleLogout} className="btn btn-outline-dark nav-auth-btn">
-                로그아웃
-              </button>
+              <>
+                {/* 검색칸 모양 링크: 우리 학교 게시판 검색창으로 (관리자는 학교가 없어 전체 게시판) */}
+                <Link to={isAdmin ? '/boards?scope=ALL' : '/boards?scope=SCHOOL'} state={{ search: true }} className="nav-search" aria-label="게시판 검색">
+                  <Icon name="search" size={16} /><span>검색</span>
+                </Link>
+                <Link to="/mypage" className="nav-avatar" aria-label="내 프로필"><Icon name="person" size={18} /></Link>
+              </>
             ) : (
               <>
                 <Link to="/login" className="btn btn-outline-dark nav-auth-btn">로그인</Link>

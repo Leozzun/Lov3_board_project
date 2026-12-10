@@ -1,0 +1,63 @@
+import { describe, test, expect, vi, afterEach } from 'vitest'
+import { render, screen, cleanup, within } from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+
+// U6 위쪽 바(769px 이상) 한 줄: 학교 배지 + UNIV3 / 메뉴 / 검색칸 / 프로필 원형 아이콘, 로그아웃 버튼 없음
+const auth = { member: null, isAdmin: false }
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
+
+import Navbar from './Navbar'
+
+const USER = { memberNo: 1, name: '준민', role: 'ROLE_USER', schoolVerified: true, schoolName: '신구대학교' }
+const at = (path, state) => render(
+  <MemoryRouter initialEntries={[{ pathname: path.split('?')[0], search: path.includes('?') ? `?${path.split('?')[1]}` : '', state }]}>
+    <Navbar />
+  </MemoryRouter>)
+const top = () => screen.getByRole('navigation', { name: '상단 메뉴' })
+
+describe('U6 위쪽 바', () => {
+  afterEach(() => { cleanup(); auth.member = null; auth.isAdmin = false })
+
+  // 홈 외 화면에서도 같은 바: 메뉴 5개(현재 화면 표시), 검색·프로필, 로그아웃 없음
+  for (const path of ['/', '/timetable', '/boards', '/boards/12', '/meetings', '/mypage']) {
+    test(`${path}: 배지·메뉴·검색·프로필, 로그아웃 버튼 없음`, () => {
+      auth.member = USER
+      at(path)
+      const nav = top()
+      expect(within(nav).getByRole('link', { name: 'UNIV3' }).getAttribute('href')).toBe('/')
+      expect(nav.querySelector('.nav-school-badge').textContent).toBe('신')
+      const menu = nav.querySelector('.nav-top-menu')
+      expect(within(menu).getAllByRole('link').map(a => a.textContent)).toEqual(['홈', '시간표', '게시판', '미팅', '프로필'])
+      expect(within(nav).getByRole('link', { name: '게시판 검색' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
+      expect(within(nav).getByRole('link', { name: '내 프로필' }).getAttribute('href')).toBe('/mypage')
+      expect(within(nav).queryByRole('button', { name: '로그아웃' })).toBeNull()
+      expect(nav.classList.contains('nav-top-home')).toBe(path === '/')     // 모바일 홈만 위쪽 바 숨김
+    })
+  }
+
+  test('관리자(/admin): 배지 없이 UNIV3, 관리자 메뉴, 검색은 전체 게시판, 로그아웃 버튼 없음', () => {
+    auth.member = { memberNo: 9, name: '관리자', role: 'ROLE_ADMIN', schoolName: null }
+    auth.isAdmin = true
+    at('/admin')
+    const nav = top()
+    expect(nav.querySelector('.nav-school-badge')).toBeNull()
+    expect(within(nav.querySelector('.nav-top-menu')).getAllByRole('link').map(a => a.textContent)).toContain('관리자')
+    expect(within(nav).getByRole('link', { name: '게시판 검색' }).getAttribute('href')).toBe('/boards?scope=ALL')
+    expect(within(nav).queryByRole('button', { name: '로그아웃' })).toBeNull()
+    expect(nav.classList.contains('nav-top-home')).toBe(false)
+  })
+
+  test('비로그인: 로고 + 로그인·회원가입 (그대로), 검색·프로필 없음', () => {
+    at('/')
+    const nav = top()
+    expect(within(nav).getByRole('link', { name: '로그인' })).toBeTruthy()
+    expect(within(nav).getByRole('link', { name: '회원가입' })).toBeTruthy()
+    expect(within(nav).queryByRole('link', { name: '게시판 검색' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: '하단 메뉴' })).toBeNull()
+  })
+
+  test('다른 화면이 넘긴 state.toast를 토스트로 보여줌', () => {
+    at('/', { toast: '로그아웃 되었습니다' })
+    expect(screen.getByText('로그아웃 되었습니다').className).toBe('toast')
+  })
+})

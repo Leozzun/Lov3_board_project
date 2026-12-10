@@ -34,3 +34,9 @@ test('모바일(768px 이하) 홈은 위쪽 바를 숨김, 움직임 줄이기�
   assert.ok(css.includes('.nav-top-home { display: none !important; }'))
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.home-skeleton \{ animation: none; \} \}/)
 })
+
+test('모바일 하단 탭은 불투명 배경 (본문 글자가 비치지 않게)', () => {
+  const mobile = block('(max-width: 768px)')
+  assert.match(mobile, /\.nav-bottom\s*\{[^}]*background:\s*#fff;/)
+  assert.doesNotMatch(mobile, /\.nav-bottom\s*\{[^}]*rgba\(/)
+})

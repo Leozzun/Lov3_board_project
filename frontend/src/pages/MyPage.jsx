@@ -29,7 +29,8 @@ export default function MyPage() {
   const [toast, setToast] = useState('')
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
-  const handleLogout = () => { logout(); navigate('/') }
+  // 화면이 바뀌어도 남아 있는 Navbar가 state.toast를 3초 보여줌 (위쪽 바 로그아웃이 하던 안내, U6)
+  const handleLogout = () => { logout(); navigate('/', { state: { toast: '로그아웃 되었습니다' } }) }
 
   return (
     <div className="page">
