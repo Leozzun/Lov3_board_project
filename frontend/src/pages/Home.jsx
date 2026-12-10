@@ -22,7 +22,8 @@ const DAY_NAMES = ['월', '화', '수', '목', '금', '토', '일']
  *   오른쪽 = 프로필(프로필·학점 계산 버튼) / 내 미팅 / 인기글. 바로가기 줄은 없음(위쪽 메뉴·프로필 카드가 대신)
  * - 모바일·PC에서 모양이 다른 곳만 두 벌(home-mobile-only / home-pc-only, index.css), 데이터는 같은 응답
  * - 내 미팅은 /home 응답으로 링크 띠·매칭 안내 창에 넘김 (홈에서 /meetings/my를 부르지 않음)
- * - 관리자(학교 없음): 전체 인기글 + 관리자 탭 바로가기
+ * - 관리자(학교 없음): 같은 화면. 본인 프로필·본인 시간표·전체 게시판 인기글, 학교 섹션(내 미팅·모집 중 미팅·게시판 미리보기)은 응답이 null → 숨김
+ *   제목은 "UNIV3 관리자", 관리자 탭은 메뉴에 있음
  */
 export default function Home() {
   const [home, setHome] = useState(null)
@@ -56,7 +57,6 @@ export default function Home() {
     )
   }
   if (!home) return <Page><HomeSkeleton /></Page>
-  if (home.admin) return <AdminHome home={home} onRetry={load} />
 
   // 서버(서울) 벽시계를 브라우저 Date로 옮긴 값 → getHours()가 서울 시각 (브라우저 시간대와 상관없음)
   const serverNow = new Date(nowMs + offset)
@@ -65,6 +65,8 @@ export default function Home() {
   const active = activeMeetings(mine)
   const restriction = home.openMeetings?.data?.restriction
   const showMyMeetings = !!home.myMeetings?.error || active.length > 0
+  const admin = !!home.admin
+  const popularTitle = admin ? '전체 인기글' : '인기글'
 
   return (
     <Page>
@@ -75,12 +77,12 @@ export default function Home() {
           {formatMeetingTime(restriction.restrictedUntil)}까지 미팅 신청 제한 · 경고 {restriction.total}회 →
         </Link>
       )}
-      <HomeHeader profile={home.profile} />
+      <HomeHeader profile={home.profile} admin={admin} />
 
       <div className="home-layout">
         <div className="home-stack">
           <div className="home-mobile-only">
-            <ProfileRow section={home.profile} onRetry={load} />
+            <ProfileRow section={home.profile} admin={admin} onRetry={load} />
           </div>
 
           {/* 모바일: 스와이프 카드 (높이 고정) */}
@@ -101,29 +103,34 @@ export default function Home() {
 
           <div className="home-mobile-only"><Shortcuts /></div>
 
-          <Section title="모집 중인 미팅" id="home-open-meetings" section={home.openMeetings} onRetry={load} more={{ to: '/meetings', label: '더 보기' }}>
-            {d => <OpenMeetings data={d} mine={mine} nowMs={nowMs + offset} />}
-          </Section>
+          {/* null = 이 회원에게 없는 섹션(관리자) → 그리지 않음. 실패는 { error }라서 따로 "불러오지 못했어요" */}
+          {home.openMeetings && (
+            <Section title="모집 중인 미팅" id="home-open-meetings" section={home.openMeetings} onRetry={load} more={{ to: '/meetings', label: '더 보기' }}>
+              {d => <OpenMeetings data={d} mine={mine} nowMs={nowMs + offset} />}
+            </Section>
+          )}
 
-          <Section title="우리 학교 게시판" id="home-board-preview" section={home.boardPreview} onRetry={load} more={{ to: '/boards?scope=SCHOOL', label: '더 보기' }}>
-            {d => <BoardPreview rows={d} />}
-          </Section>
+          {home.boardPreview && (
+            <Section title="우리 학교 게시판" id="home-board-preview" section={home.boardPreview} onRetry={load} more={{ to: '/boards?scope=SCHOOL', label: '더 보기' }}>
+              {d => <BoardPreview rows={d} />}
+            </Section>
+          )}
 
           <div className="home-mobile-only">
-            <PopularSection section={home.popular} onRetry={load} title="인기글" id="home-popular-m" />
+            <PopularSection section={home.popular} onRetry={load} title={popularTitle} id="home-popular-m" />
           </div>
         </div>
 
         {/* PC 오른쪽: 프로필 / 내 미팅 / 인기글 (간격은 안쪽 home-stack이 맡음: aside 자체는 home-pc-only가 display:block) */}
         <aside className="home-pc-only" aria-label="내 정보">
           <div className="home-stack">
-            <ProfileCard section={home.profile} onRetry={load} />
+            <ProfileCard section={home.profile} admin={admin} onRetry={load} />
             {showMyMeetings && (
               <Section title="내 미팅" id="home-my-meetings-pc" section={home.myMeetings} onRetry={load} more={{ to: '/meetings', label: '미팅 탭' }}>
                 {() => <MyMeetingList active={active} />}
               </Section>
             )}
-            <PopularSection section={home.popular} onRetry={load} title="인기글" id="home-popular-pc" />
+            <PopularSection section={home.popular} onRetry={load} title={popularTitle} id="home-popular-pc" />
           </div>
         </aside>
       </div>
@@ -170,22 +177,22 @@ const dateLabel = (today) => {
 }
 
 // 헤더 (768px 이하만, 넓은 화면은 위쪽 바가 맡음): 학교 이니셜 배지 + 학교 이름, 검색(우리 학교 게시판 검색창), 프로필
-function HomeHeader({ profile }) {
+function HomeHeader({ profile, admin }) {
   const { member } = useAuth()
-  const schoolName = profile?.data?.schoolName || member?.schoolName || 'UNIV3'
+  const schoolName = admin ? 'UNIV3 관리자' : (profile?.data?.schoolName || member?.schoolName || 'UNIV3')
   return (
     <header className="home-header">
       <span aria-hidden="true" style={{ width: '28px', height: '28px', borderRadius: '8px', background: '#0a0a0a', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 800 }}>
         {schoolName.trim().charAt(0)}
       </span>
       <h1 style={{ flex: 1, minWidth: 0, fontSize: '17px', fontWeight: 800, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{schoolName}</h1>
-      <Link to="/boards?scope=SCHOOL" state={{ search: true }} className="home-icon-btn" aria-label="게시판 검색"><Icon name="search" /></Link>
+      <Link to={admin ? '/boards?scope=ALL' : '/boards?scope=SCHOOL'} state={{ search: true }} className="home-icon-btn" aria-label="게시판 검색"><Icon name="search" /></Link>
       <Link to="/mypage" className="home-icon-btn" aria-label="프로필"><Icon name="my" /></Link>
     </header>
   )
 }
 
-const profileSub = (p) => `${p.department || '학과 미입력'} · ${p.schoolVerified ? '학교 인증됨' : '학교 인증 전'}`
+const profileSub = (p, admin) => `${p.department || '학과 미입력'} · ${admin ? '관리자' : p.schoolVerified ? '학교 인증됨' : '학교 인증 전'}`
 
 function Avatar({ url, size }) {
   return url
@@ -194,7 +201,7 @@ function Avatar({ url, size }) {
 }
 
 // 모바일 프로필 줄 (테두리 없음): 아바타·이름님·학과 · 학교 인증됨·꺾쇠, 누르면 프로필
-function ProfileRow({ section, onRetry }) {
+function ProfileRow({ section, admin, onRetry }) {
   if (!section || section.error) return <SectionError onRetry={onRetry} />
   const p = section.data
   return (
@@ -202,7 +209,7 @@ function ProfileRow({ section, onRetry }) {
       <Avatar url={p.photoUrl} size={36} />
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: '14px', fontWeight: 700 }}>{p.name}님</span>
-        <span style={{ display: 'block', fontSize: '12px', color: '#5a5a5a' }}>{profileSub(p)}</span>
+        <span style={{ display: 'block', fontSize: '12px', color: '#5a5a5a' }}>{profileSub(p, admin)}</span>
       </span>
       <span style={{ color: '#a0a0a0', display: 'inline-flex' }}><Icon name="chevron" size={18} /></span>
     </Link>
@@ -210,7 +217,7 @@ function ProfileRow({ section, onRetry }) {
 }
 
 // PC 프로필 카드: 아바타·이름님·학과 · 학교 인증됨 + 프로필 / 학점 계산 버튼
-function ProfileCard({ section, onRetry }) {
+function ProfileCard({ section, admin, onRetry }) {
   return (
     <section aria-label="내 프로필" className="home-section">
       {!section || section.error ? <SectionError onRetry={onRetry} /> : (
@@ -219,7 +226,7 @@ function ProfileCard({ section, onRetry }) {
             <Avatar url={section.data.photoUrl} size={40} />
             <div style={{ minWidth: 0 }}>
               <p style={{ fontSize: '14px', fontWeight: 700, margin: 0 }}>{section.data.name}님</p>
-              <p style={{ fontSize: '12px', color: '#5a5a5a', margin: 0 }}>{profileSub(section.data)}</p>
+              <p style={{ fontSize: '12px', color: '#5a5a5a', margin: 0 }}>{profileSub(section.data, admin)}</p>
             </div>
           </div>
           <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
@@ -451,16 +458,3 @@ function HomeSkeleton() {
   )
 }
 
-function AdminHome({ home, onRetry }) {
-  return (
-    <div className="page">
-      <div className="container" style={{ padding: '24px 20px 40px', maxWidth: '720px' }}>
-        <p style={{ fontSize: '14px', color: '#5a5a5a', marginBottom: '16px' }}>관리자 계정은 학교가 없어서 전체 게시판 인기글만 보여요.</p>
-        <div style={{ marginBottom: '20px' }}>
-          <PopularSection section={home.popular} onRetry={onRetry} title="전체 인기글" id="home-popular" />
-        </div>
-        <Link to="/admin" className="btn btn-dark" style={{ fontSize: '13px' }}>관리자 탭으로</Link>
-      </div>
-    </div>
-  )
-}

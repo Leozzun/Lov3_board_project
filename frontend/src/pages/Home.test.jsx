@@ -248,12 +248,31 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     expect(screen.queryByText(/미팅 신청 제한/)).toBeNull()
   })
 
-  test('관리자: 전체 인기글 + 관리자 탭 바로가기 (지금 구성 그대로)', async () => {
+  test('관리자: 일반과 같은 홈(본인 프로필·본인 시간표·전체 인기글), 학교 섹션은 숨김, 오류 표시·안내 문구·관리자 탭 버튼 없음', async () => {
     auth.member.role = 'ROLE_ADMIN'
-    show({ now: '2026-12-16T09:30:00', admin: true, profile: null, timetable: null, myMeetings: null, openMeetings: null, popular: ok([board(20, '전체 인기', { scope: 'ALL' })]), boardPreview: null })
-    expect(await screen.findByText('전체 인기')).toBeTruthy()
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['전체 인기글'])
-    expect(screen.getByRole('link', { name: '관리자 탭으로' }).getAttribute('href')).toBe('/admin')
+    const { container } = show({
+      now: '2026-12-16T10:01:00', admin: true,
+      profile: ok({ name: '운영자', department: null, schoolName: null, schoolVerified: false, photoUrl: null }),
+      timetable: today([course(1, '자료구조', '10:30:00', '11:45:00')]),
+      myMeetings: null, openMeetings: null, boardPreview: null,
+      popular: ok([board(20, '전체 인기', { scope: 'ALL' })]),
+    })
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'UNIV3 관리자' })
+    expect(within(h1.closest('header')).getByRole('link', { name: '게시판 검색' }).getAttribute('href')).toBe('/boards?scope=ALL')
+    expect(screen.getByRole('link', { name: '내 프로필: 운영자' }).textContent).toBe('운영자님학과 미입력 · 관리자')
+    expect(within(screen.getByRole('region', { name: '내 프로필' })).getByText('학과 미입력 · 관리자')).toBeTruthy()
+    expect(screen.getByTestId('class-card').textContent).toContain('29분 후 수업 시작')
+    expect(screen.getByTestId('mini-week-grid')).toBeTruthy()
+    expect(screen.getAllByRole('heading', { name: '전체 인기글' })).toHaveLength(2)
+    expect(screen.getAllByText('전체 인기')).toHaveLength(2)
+    expect(screen.getByRole('navigation', { name: '바로가기' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: '모집 중인 미팅' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: '우리 학교 게시판' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: '내 미팅' })).toBeNull()
+    expect(screen.queryByText('불러오지 못했어요')).toBeNull()
+    expect(screen.queryByText(/관리자 계정은 학교가 없어서/)).toBeNull()
+    expect(screen.queryByRole('link', { name: '관리자 탭으로' })).toBeNull()
+    expect(container.querySelector('.home-layout')).toBeTruthy()                          // 일반 홈과 같은 2단 틀
   })
 
   test('/home 자체가 실패해도 화면이 깨지지 않고 다시 시도', async () => {

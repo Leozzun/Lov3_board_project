@@ -47,6 +47,13 @@ describe('U6 위쪽 바', () => {
     expect(nav.classList.contains('nav-top-home')).toBe(false)
   })
 
+  test('관리자도 모바일 홈(/)에서는 위쪽 바를 숨김 (같은 홈 헤더를 씀)', () => {
+    auth.member = { memberNo: 9, name: '관리자', role: 'ROLE_ADMIN', schoolName: null }
+    auth.isAdmin = true
+    at('/')
+    expect(top().classList.contains('nav-top-home')).toBe(true)
+  })
+
   test('비로그인: 로고 + 로그인·회원가입 (그대로), 검색·프로필 없음', () => {
     at('/')
     const nav = top()
