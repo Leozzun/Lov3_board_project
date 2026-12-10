@@ -35,7 +35,7 @@ export default function MeetingManager({ showToast }) {
   useEffect(() => { loadFeatures().then(f => setDevTools(!!f.devTools)) }, [])
 
   const load = (f = filter) => {
-    setLoading(true)
+    setLoading(true);
     (f === 'HIDDEN' ? adminGetMeetings(null, true) : adminGetMeetings(f)).then(r => setMeetings(r.data)).catch(() => showToast('목록을 불러오지 못했습니다')).finally(() => setLoading(false))
   }
   useEffect(() => { load(filter) }, [filter])   // eslint-disable-line react-hooks/exhaustive-deps
