@@ -25,7 +25,6 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MAIL_USERNAME: ${MAIL_USERNAME}
       MAIL_PASSWORD: ${MAIL_PASSWORD}
-      CONTACT_ENCRYPTION_KEY: ${CONTACT_ENCRYPTION_KEY}
       EMAIL_HASH_KEY: ${EMAIL_HASH_KEY}
       # Google Places 운영 키 (Secret이 없으면 빈 값 → 앱은 정상, 장소 검색만 "사용할 수 없어요")
       GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import web.mvc.support.TestMembers;
@@ -21,6 +22,7 @@ class ContactRemovalTest {
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private MockMvc mockMvc;
     @Autowired private TestMembers testMembers;
+    @Autowired private Environment environment;
 
     @Test
     void member_contact_표가_없다() {
@@ -36,5 +38,11 @@ class ContactRemovalTest {
         mockMvc.perform(get("/members/my/contact").header("Authorization", bearer)).andExpect(status().is4xxClientError());
         mockMvc.perform(put("/members/my/contact").header("Authorization", bearer).contentType("application/json").content("{}"))
                 .andExpect(status().is4xxClientError());
+    }
+
+    // 연락처 암호화 키 설정 참조가 없어야 함 (GitHub Secret 값은 운영 배포 30일 뒤 직접 삭제, DEPLOY_ENV 28장)
+    @Test
+    void 연락처_암호화_키_설정이_없다() {
+        assertThat(environment.containsProperty("contact.encryption-key")).isFalse();
     }
 }
