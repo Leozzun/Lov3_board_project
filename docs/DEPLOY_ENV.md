@@ -662,6 +662,8 @@ curl -s localhost:8087/tags | head -c 200; echo
 
 ## 16. 4-3 배포 (연락처 암호화, V11)
 
+> **기록용 (U5-5에서 연락처 기능 삭제, 2026-12-10).** 코드에 `contact.encryption-key`·`CONTACT_ENCRYPTION_KEY` 참조가 없으므로 이 장의 절차는 더 이상 하지 않는다. 운영 적용·Secret 정리는 28장.
+
 ### 16-0. 순서: **Secret 먼저 → 머지**
 운영은 `CONTACT_ENCRYPTION_KEY`가 없으면 백엔드가 시작하지 않는다(`contact.encryption-key` 오류 → 재시작 반복 → 사이트 중단).
 GitHub Actions가 Secret 값을 EC2 `.env`에 쓰므로, **Secret을 넣은 뒤에** main에 머지한다.
@@ -1519,7 +1521,7 @@ gunzip < $BK/jpa-full-pre-u4.sql.gz | docker exec -i mysql_db sh -c 'MYSQL_PWD="
 - 2026-12-10 U4 후속 배포: main `ed30118`(fast-forward, 마이그레이션 없음 → 백업 생략), GitHub Actions(48353586062) 한 번에 성공, 01:49 완료. 시간표 버튼 줄(붙여넣기·사진 베타·+ 과목·휴지통 한 줄, 이 학기 지우기는 휴지통 아이콘), 강의실 여러 줄 공백 이어 붙이기(30자 넘으면 첫 줄), 테스트·Lambda 예시의 교수 이름 가짜로 교체. dev·prod Lambda는 사용자가 최신 코드로 다시 배포
 
 ## 28. (예정) U5 배포 — 연락처 데이터 삭제가 들어가는 배포
-U5 구현 때 이 장을 채운다. **연락처(`member_contact`) 삭제 마이그레이션(U5-5, **V42**)을 운영에 적용하기 전에 반드시 아래 백업부터** (2026-12-09 결정, SPEC 9-5). 마이그레이션 번호: V37·V38(U5-1·2), V39·V40(U5-3), **V41(U5-4 노쇼 신고·매칭 열람 기록)**, **V42(U5-5 `member_contact` 삭제)**:
+U5 구현 완료(2026-12-10, U5-1~U5-5). **연락처(`member_contact`) 삭제 마이그레이션(U5-5, **V42**)을 운영에 적용하기 전에 반드시 아래 백업부터** (2026-12-09 결정, SPEC 9-5). 마이그레이션 번호: V37·V38(U5-1·2), V39·V40(U5-3), **V41(U5-4 노쇼 신고·매칭 열람 기록)**, **V42(U5-5 `member_contact` 삭제)**:
 1. 전체 덤프 (25-1과 같은 방식, 폴더 이름 `pre-u5`)
 2. `member_contact`만 따로 덤프: `mysqldump ... jpa member_contact` → `member-contact-pre-u5.sql.gz` (값은 암호화된 상태로 들어 있음, `CONTACT_ENCRYPTION_KEY`가 없으면 읽을 수 없음)
 3. 행 수 기록: `SELECT COUNT(*) FROM member_contact;` → `counts.txt`
@@ -1530,7 +1532,18 @@ U5 구현 때 이 장을 채운다. **연락처(`member_contact`) 삭제 마이�
    - **V42**(U5-5: `member_contact` 삭제)는 위 1~4 백업을 끝낸 뒤에만 들어가는 배포에 포함
    - **V39**(U5-3: `school.google_place_id`, `meeting_cafe`, `meeting_match` 링크·카페·취소 칸, `meeting_match_member.leader_ack_date`, `meeting_warning`)가 같이 적용됨. 표·칸 추가만이라 기존 데이터는 그대로
    - 배포 뒤: 관리자 → 학교 관리 → 미팅 켠 학교마다 **학교 위치 → 정하기**(학교 이름으로 Google 검색 → 고르기). 위치가 없는 학교의 모임은 추천 카페 없이 대표 검색만
-6. 배포 후 30일이 지나면 GitHub Secret `CONTACT_ENCRYPTION_KEY` 삭제 + `member-contact-pre-u5.sql.gz` 삭제 (아래, **30일로 확정**)
+6. **V42 적용 확인** (배포 직후, 값은 출력하지 않음):
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|now at version|Started Lov3"
+```
+→ `"42 - drop member contact"` 적용, `now at version v42`, `Started ...`
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER" jpa -e "SHOW TABLES LIKE '"'"'member_contact'"'"'; SELECT version, success FROM flyway_schema_history WHERE version = '"'"'42'"'"';"'
+```
+→ 첫 줄 없음(표 삭제됨), `42  1`. 사이트: 마이페이지에 연락처 카드가 없는지, 미팅 탭·매칭 결과 화면이 그대로 열리는지
+7. 배포 후 30일이 지나면 GitHub Secret `CONTACT_ENCRYPTION_KEY` 삭제 + `member-contact-pre-u5.sql.gz` 삭제 (아래, **30일로 확정**). 날짜를 이 장 아래 기록에 남김
+- 요약 순서: **운영 배포 전 `member_contact` 덤프 백업(1~4) → V42 적용 확인(6) → 30일 뒤 `CONTACT_ENCRYPTION_KEY` 시크릿·백업 파일 삭제(7)**
+- 코드에서는 이미 키 참조를 지웠으므로(U5-5) 배포 후 앱은 키 없이 시작함. Secret이 남아 있어도 `.env`에 쓰이지 않음
 - 되돌리기: 삭제 전 덤프로 표 복원 (키는 GitHub Secret에 그대로 있어야 함 — 키를 지우는 건 복원 기간이 지난 뒤)
 - **`CONTACT_ENCRYPTION_KEY` 정리 (2026-12-10 결정)**: U5 코드에서는 키 설정(properties·`docker-compose.yml`·`deploy.yml`)을 지우지만, **GitHub Secret의 키 값은 바로 지우지 않음**. 연락처 백업(`member-contact-pre-u5.sql.gz`)을 복원할 일이 없다고 판단되는 기간(**U5 운영 적용 후 30일로 확정**, 2026-12-10)이 지나면 그때 GitHub → Settings → Secrets에서 `CONTACT_ENCRYPTION_KEY` 삭제 + 백업 파일도 함께 삭제. 키 값은 화면·파일·로그에 꺼내지 않음
 
