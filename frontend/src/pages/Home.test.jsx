@@ -73,7 +73,12 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
   test('헤더: 학교 이름, 검색은 우리 학교 게시판, 프로필은 마이페이지 / 바로가기 5개 주소, 과팅·학팅 아이콘이 다름', async () => {
     show(base())
     const header = (await screen.findByRole('heading', { level: 1, name: '신구대학교' })).closest('header')
-    expect(header.classList.contains('home-header')).toBe(true)            // 768px 이하만 보임 (CSS)
+    expect(header.classList.contains('home-header')).toBe(true)
+    // 769px 이상: 배지·아이콘만 CSS로 숨기고 h1(학교 풀네임)은 남음 → PC 홈 맨 위 제목
+    expect(header.querySelector('.home-header-badge').textContent).toBe('신')
+    expect(header.querySelectorAll('.home-icon-btn')).toHaveLength(2)
+    expect(header.querySelector('h1').className).toBe('')
+    expect(header.compareDocumentPosition(screen.getByTestId('mini-week-grid')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()   // 시간표 카드보다 위
     expect(within(header).getByRole('link', { name: '게시판 검색' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
     expect(within(header).getByRole('link', { name: '프로필' }).getAttribute('href')).toBe('/mypage')
     const nav = screen.getByRole('navigation', { name: '바로가기' })
@@ -84,6 +89,15 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     expect(icons).toEqual(['timetable', 'grades', 'board', 'meeting', 'school'])
     const svg = (name) => nav.querySelector(`[data-icon="${name}"] svg`).innerHTML
     expect(svg('meeting')).not.toBe(svg('school'))
+  })
+
+  test('학교 제목은 /home 프로필의 학교 이름, 프로필 섹션이 실패해도 로그인 응답 schoolName으로 (API 추가 호출 없음)', async () => {
+    show(base({ profile: ok({ name: '준민', department: null, schoolName: '서울대학교', schoolVerified: true, photoUrl: null }) }))
+    expect(await screen.findByRole('heading', { level: 1, name: '서울대학교' })).toBeTruthy()
+    cleanup()
+    show(base({ profile: FAIL }))
+    expect(await screen.findByRole('heading', { level: 1, name: '신구대학교' })).toBeTruthy()
+    expect(getHome).toHaveBeenCalledTimes(2)
   })
 
   test('스와이프 1장(어두운 카드): 과목명 / "29분 후 수업 시작" / 시각 · 장소, 2장: 오늘의 수업 날짜와 시각별 과목, 3장: 신청 중 N', async () => {

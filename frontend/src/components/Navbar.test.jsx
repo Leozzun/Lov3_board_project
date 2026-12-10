@@ -20,12 +20,14 @@ describe('U6 위쪽 바', () => {
 
   // 홈 외 화면에서도 같은 바: 메뉴 5개(현재 화면 표시), 검색·프로필, 로그아웃 없음
   for (const path of ['/', '/timetable', '/boards', '/boards/12', '/meetings', '/mypage']) {
-    test(`${path}: 배지·메뉴·검색·프로필, 로그아웃 버튼 없음`, () => {
+    test(`${path}: UNIV3 로고(배지 없음)·메뉴·검색·프로필, 로그아웃 버튼 없음`, () => {
       auth.member = USER
       at(path)
       const nav = top()
-      expect(within(nav).getByRole('link', { name: 'UNIV3' }).getAttribute('href')).toBe('/')
-      expect(nav.querySelector('.nav-school-badge').textContent).toBe('신')
+      const logo = within(nav).getByRole('link', { name: 'UNIV3' })
+      expect(logo.getAttribute('href')).toBe('/')
+      expect(logo.textContent).toBe('UNIV3')                                    // 학교 배지 없음 (학교 이름은 홈 제목)
+      expect(logo.children).toHaveLength(0)
       const menu = nav.querySelector('.nav-top-menu')
       expect(within(menu).getAllByRole('link').map(a => a.textContent)).toEqual(['홈', '시간표', '게시판', '미팅', '프로필'])
       expect(within(nav).getByRole('link', { name: '게시판 검색' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
@@ -35,12 +37,12 @@ describe('U6 위쪽 바', () => {
     })
   }
 
-  test('관리자(/admin): 배지 없이 UNIV3, 관리자 메뉴, 검색은 전체 게시판, 로그아웃 버튼 없음', () => {
+  test('관리자(/admin): UNIV3 로고, 관리자 메뉴, 검색은 전체 게시판, 로그아웃 버튼 없음', () => {
     auth.member = { memberNo: 9, name: '관리자', role: 'ROLE_ADMIN', schoolName: null }
     auth.isAdmin = true
     at('/admin')
     const nav = top()
-    expect(nav.querySelector('.nav-school-badge')).toBeNull()
+    expect(within(nav).getByRole('link', { name: 'UNIV3' }).textContent).toBe('UNIV3')
     expect(within(nav.querySelector('.nav-top-menu')).getAllByRole('link').map(a => a.textContent)).toContain('관리자')
     expect(within(nav).getByRole('link', { name: '게시판 검색' }).getAttribute('href')).toBe('/boards?scope=ALL')
     expect(within(nav).queryByRole('button', { name: '로그아웃' })).toBeNull()

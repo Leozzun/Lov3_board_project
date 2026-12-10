@@ -176,16 +176,17 @@ const dateLabel = (today) => {
   return `${m}월 ${d}일 (${DAY_NAMES[today.dayOfWeek - 1]})`
 }
 
-// 헤더 (768px 이하만, 넓은 화면은 위쪽 바가 맡음): 학교 이니셜 배지 + 학교 이름, 검색(우리 학교 게시판 검색창), 프로필
+// 헤더: 모바일 = 학교 이니셜 배지 + 학교 이름 + 검색(우리 학교 게시판 검색창) + 프로필 / 769px 이상 = 학교 풀네임 제목만 (배지·아이콘은 CSS로 숨김, 검색·프로필은 위쪽 바)
+// 학교 이름: /home profile.schoolName → 없으면 로그인 응답 schoolName (API 추가 호출 없음). 관리자는 "UNIV3 관리자"
 function HomeHeader({ profile, admin }) {
   const { member } = useAuth()
   const schoolName = admin ? 'UNIV3 관리자' : (profile?.data?.schoolName || member?.schoolName || 'UNIV3')
   return (
     <header className="home-header">
-      <span aria-hidden="true" style={{ width: '28px', height: '28px', borderRadius: '8px', background: '#0a0a0a', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 800 }}>
+      <span aria-hidden="true" className="home-header-badge" style={{ width: '28px', height: '28px', borderRadius: '8px', background: '#0a0a0a', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 800 }}>
         {schoolName.trim().charAt(0)}
       </span>
-      <h1 style={{ flex: 1, minWidth: 0, fontSize: '17px', fontWeight: 800, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{schoolName}</h1>
+      <h1>{schoolName}</h1>
       <Link to={admin ? '/boards?scope=ALL' : '/boards?scope=SCHOOL'} state={{ search: true }} className="home-icon-btn" aria-label="게시판 검색"><Icon name="search" /></Link>
       <Link to="/mypage" className="home-icon-btn" aria-label="프로필"><Icon name="my" /></Link>
     </header>

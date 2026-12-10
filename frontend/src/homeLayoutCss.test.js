@@ -43,8 +43,12 @@ test('모바일 하단 탭은 불투명 배경 (본문 글자가 비치지 않�
   assert.doesNotMatch(mobile, /\.nav-bottom\s*\{[^}]*rgba\(/)
 })
 
-test('769px 이상은 홈 안 헤더를 숨김(위쪽 바가 맡음), 카드 간격은 home-stack(flex gap)', () => {
-  assert.match(block('(min-width: 769px)'), /\.home-header\s*\{\s*display:\s*none;/)
+test('769px 이상은 홈 헤더의 배지·아이콘만 숨기고 학교 제목(h1)은 보임, 카드 간격은 home-stack(flex gap)', () => {
+  const wide = block('(min-width: 769px)')
+  assert.match(wide, /\.home-header-badge, \.home-header \.home-icon-btn \{ display: none !important; \}/)
+  assert.match(wide, /\.home-header h1 \{ font-size: 22px; \}/)
+  assert.doesNotMatch(wide, /\.home-header\s*\{[^}]*display:\s*none/)
+  assert.doesNotMatch(css, /nav-school-badge/)
   assert.match(css, /\.home-stack\s*\{\s*display:\s*flex;\s*flex-direction:\s*column;\s*gap:/)
   assert.match(css, /\.home-swipe > li\s*\{[^}]*height:\s*112px/)
 })

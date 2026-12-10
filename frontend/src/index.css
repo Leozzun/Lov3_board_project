@@ -115,9 +115,6 @@ img { max-width: 100%; display: block; }
 .nav-top-inner { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 24px; }
 .nav-logo { font-size: 20px; font-weight: 800; letter-spacing: 4px; color: #0a0a0a; }
 .nav-top-menu { display: flex; align-items: center; gap: 28px; flex: 1; justify-content: flex-start; margin-left: 8px; }
-.nav-logo { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.nav-school-badge { width: 26px; height: 26px; border-radius: 7px; background: #0a0a0a; color: #fff; display: inline-flex; align-items: center; justify-content: center;
-  font-size: 13px; font-weight: 800; letter-spacing: 0; }
 .nav-search { display: inline-flex; align-items: center; gap: 6px; width: 180px; height: 36px; padding: 0 12px; border: 1px solid var(--gray-200);
   border-radius: 8px; color: var(--gray-600); font-size: 13px; background: #fff; }
 .nav-search:hover { border-color: var(--black); }
@@ -464,6 +461,7 @@ img { max-width: 100%; display: block; }
 .home-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .home-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .home-header { display: flex; align-items: center; gap: 10px; min-height: 56px; }
+.home-header h1 { flex: 1; min-width: 0; font-size: 17px; font-weight: 800; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--black); }
 .home-section-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .home-section-head h2 { font-size: 15px; font-weight: 800; margin: 0; }
@@ -520,7 +518,10 @@ li:last-child > .home-row { border-bottom: none; }
   .page.home-page { padding-top: env(safe-area-inset-top); padding-bottom: calc(var(--nav-bottom-h) + 16px + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 769px) {
-  .home-header { display: none; }                                    /* 넓은 화면은 위쪽 바가 학교·검색·프로필을 맡음 */
+  /* 넓은 화면: 검색·프로필은 위쪽 바가 맡음 → 홈 헤더는 배지·아이콘을 숨기고 학교 풀네임 제목만 (769~1023px도 학교 이름이 보이게) */
+  .home-header { min-height: 0; margin-bottom: 12px; }
+  .home-header-badge, .home-header .home-icon-btn { display: none !important; }
+  .home-header h1 { font-size: 22px; }
   .page.home-page { padding-top: calc(var(--nav-top-h) + 16px + env(safe-area-inset-top)); }
 }
 @media (min-width: 1024px) {

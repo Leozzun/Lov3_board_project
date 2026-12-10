@@ -27,7 +27,7 @@ function screenOf(pathname) {
 
 /**
  * 메뉴 (2026-12-09 화면 개편)
- * - 넓은 화면(769px 이상, U6 홈 시안): 한 줄 = 학교 배지 + UNIV3 / 메뉴 / 검색칸(우리 학교 게시판 검색으로) / 프로필 원형 아이콘
+ * - 넓은 화면(769px 이상, U6 홈 시안): 한 줄 = UNIV3 / 메뉴 / 검색칸(우리 학교 게시판 검색으로) / 프로필 원형 아이콘. 학교 이름은 홈 제목에
  *   로그아웃은 프로필 화면(MyPage)에만. 로그아웃 후 토스트는 이동할 때 넘긴 state.toast를 여기서 보여줌 (Navbar는 화면이 바뀌어도 남아 있음)
  * - 모바일(768px 이하, 로그인): 앱처럼 위쪽은 화면 제목(필요하면 뒤로 가기), 아래는 아이콘 + 작은 글자 탭. 아이폰 홈 바·노치는 safe-area만큼 띄움
  *   로그아웃은 프로필 화면에 있음
@@ -85,10 +85,7 @@ export default function Navbar() {
             </div>
           )}
 
-          <Link to="/" className={appBar ? 'nav-logo nav-desktop-only' : 'nav-logo'}>
-            {member?.schoolName && <span className="nav-school-badge" aria-hidden="true">{member.schoolName.trim().charAt(0)}</span>}
-            UNIV3
-          </Link>
+          <Link to="/" className={appBar ? 'nav-logo nav-desktop-only' : 'nav-logo'}>UNIV3</Link>
 
           {/* 넓은 화면: 메뉴 (로그인했을 때만) */}
           {member && (
