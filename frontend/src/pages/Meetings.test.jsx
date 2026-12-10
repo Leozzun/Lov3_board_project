@@ -1,0 +1,84 @@
+import { describe, test, expect, vi, afterEach } from 'vitest'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+
+// 미팅 탭 카드 (MeetingCard를 components/meeting으로 옮기기 전후 같은 동작인지 고정, U6)
+vi.mock('../api/axios', () => ({
+  getMeetings: vi.fn(),
+  getMyMeetings: vi.fn(),
+  cancelMeetingApplication: vi.fn(),
+  getMeetingStats: vi.fn(() => new Promise(() => {})),
+  getMyInfo: vi.fn(() => new Promise(() => {})),
+  enterBirthDate: vi.fn(),
+  updateMyInfo: vi.fn(),
+  applyMeeting: vi.fn(),
+}))
+const auth = { member: { memberNo: 1, role: 'ROLE_USER', schoolVerified: true } }
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
+
+import { getMeetings, getMyMeetings } from '../api/axios'
+import Meetings from './Meetings'
+
+const NOW = '2026-12-16T10:00:00'
+const meeting = (id, over = {}) => ({
+  meetingId: id, kind: 'DEPT', teamSize: 3, meetAt: '2026-12-25T18:00:00', applyEnd: '2026-12-23T18:00:00',
+  schools: [{ schoolId: 1, schoolName: '신구대학교' }], intro: '금요일 저녁에 만나요', ...over,
+})
+
+const show = (meetings, mine = []) => {
+  getMeetings.mockImplementation(() => Promise.resolve({ data: { now: NOW, meetings, restriction: null } }))
+  getMyMeetings.mockImplementation(() => Promise.resolve({ data: mine }))
+  return render(<MemoryRouter><Meetings /></MemoryRouter>)
+}
+
+describe('미팅 탭 카드', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks(); auth.member.schoolVerified = true })
+
+  test('달력 블록·형태·마감·소개글과 신청하기 버튼', async () => {
+    show([meeting(1)])
+    expect(await screen.findByRole('button', { name: '신청하기' })).toBeTruthy()
+    expect(screen.getByText('12/25')).toBeTruthy()
+    expect(screen.getByText('마감 D-7')).toBeTruthy()
+    expect(screen.getByText('금요일 저녁에 만나요')).toBeTruthy()
+    expect(screen.getAllByText('3:3').length).toBeGreaterThan(0)
+  })
+
+  test('마감이 지나면 "신청 마감"으로 막힘', async () => {
+    show([meeting(1, { applyEnd: '2026-12-16T09:00:00' })])
+    const button = await screen.findByRole('button', { name: '신청 마감' })
+    expect(button.disabled).toBe(true)
+  })
+
+  test('같은 주 다른 모임에 신청했으면 "이번 주는 이미 신청했어요"', async () => {
+    show([meeting(1), meeting(2, { meetAt: '2026-12-26T18:00:00' })],
+      [{ applicationId: 7, status: 'WAITING', step: 2, meeting: meeting(1), matchId: null }])
+    const button = await screen.findByRole('button', { name: '이번 주는 이미 신청했어요' })
+    expect(button.disabled).toBe(true)
+  })
+
+  test('신청한 모임 카드에는 진행 단계와 매칭 결과 링크', async () => {
+    show([meeting(1)], [{ applicationId: 7, status: 'MATCHED', step: 3, meeting: meeting(1), matchId: 42, matchStatus: 'PENDING_LINK', leader: false }])
+    const link = await screen.findByRole('link', { name: '매칭 결과 보기' })
+    expect(link.getAttribute('href')).toBe('/meetings/matches/42')
+    expect(screen.getAllByLabelText('진행 단계: 매칭됨').length).toBeGreaterThan(0)
+  })
+
+  test('학교 인증 전이면 학교 인증 링크', async () => {
+    auth.member.schoolVerified = false
+    show([meeting(1)])
+    expect((await screen.findByRole('link', { name: '학교 인증하고 신청하기' })).getAttribute('href')).toBe('/mypage')
+  })
+
+  test('학팅 카드는 학교 이니셜 배지와 학교 이름', async () => {
+    show([meeting(1, { kind: 'SCHOOL', schools: [{ schoolId: 1, schoolName: '신구대학교' }, { schoolId: 2, schoolName: '한양대학교' }] })])
+    await screen.findByRole('button', { name: '신청하기' })
+    expect(screen.getByText('한양대학교')).toBeTruthy()
+    expect(screen.getByText('한')).toBeTruthy()
+  })
+
+  test('신청하기를 누르면 신청 창', async () => {
+    show([meeting(1)])
+    fireEvent.click(await screen.findByRole('button', { name: '신청하기' }))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+})
