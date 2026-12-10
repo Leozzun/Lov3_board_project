@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  getMyInfo, updateMyInfo, saveMyPhotos, saveMyTags, getMyContact, saveMyContact, getMyVerification, withdrawMyAccount, getMyBoards,
+  getMyInfo, updateMyInfo, saveMyPhotos, saveMyTags, getMyVerification, withdrawMyAccount, getMyBoards,
 } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import TagSelector from '../components/TagSelector'
@@ -15,7 +15,6 @@ import SchoolCard from '../components/profile/SchoolCard'
 import BlockList from '../components/profile/BlockList'
 import { loadFeatures } from '../utils/features'
 
-const REVEAL_LABELS = { KAKAO: '카카오톡', INSTAGRAM: '인스타그램' }
 
 // 프로필 탭 (UNIV3: 하단 탭 "프로필" /mypage, 2026-12-09 "마이페이지"에서 이름 변경. 학교 인증은 내 프로필 탭의 카드(U2), 차단·알림은 이후 단계에서 추가)
 const tabs = [
@@ -162,17 +161,14 @@ function MyBoardsTab() {
 // 카드마다 톱니로 자기 항목만 수정 (PUT /members/my는 보낸 항목만 바꿈), 사진은 누를 때마다 바로 저장
 function ProfileTab({ showToast, onLogout }) {
   const [info, setInfo] = useState(null)
-  const [editingCard, setEditingCard] = useState(null)   // 'account' | 'public' | 'intro' | 'tags' | 'contact' | null (한 번에 하나)
+  const [editingCard, setEditingCard] = useState(null)   // 'account' | 'public' | 'intro' | 'tags' | null (한 번에 하나)
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
   const [cardError, setCardError] = useState('')
   const [previewOpen, setPreviewOpen] = useState(false)
   const navigate = useNavigate()
 
-  const [contact, setContact] = useState(null)   // 연락처는 본인 전용 API로 따로 받음
-
   useEffect(() => { getMyInfo().then(r => setInfo(r.data)) }, [])
-  useEffect(() => { getMyContact().then(r => setContact(r.data)).catch(() => {}) }, [])
   // 본인확인(셀카)은 기능이 켜져 있을 때만 (feature.identity-verification, U2부터 기본 꺼짐)
   const [identityOn, setIdentityOn] = useState(false)
   const [verification, setVerification] = useState(null)
@@ -191,7 +187,6 @@ function ProfileTab({ showToast, onLogout }) {
     if (card === 'public') setForm({ name: info.name || '' })
     if (card === 'intro') setForm({ headline: info.headline || '', introduce: info.introduce || '' })
     if (card === 'tags') setForm({ tagIds: (info.tags || []).map(t => t.tagId) })
-    if (card === 'contact') setForm({ kakaoId: contact?.kakaoId || '', instagramId: contact?.instagramId || '', revealType: contact?.revealType || '' })
   }
   const cancelEdit = () => { setEditingCard(null); setCardError('') }
 
@@ -207,27 +202,6 @@ function ProfileTab({ showToast, onLogout }) {
       showToast(doneMessage)
     } catch (err) {
       setCardError(err.response?.data?.message || '수정에 실패했습니다')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  // 연락처: 두 칸을 그대로 보냄 (빈 칸 = 지움), 둘 다 있을 때만 공개할 연락처를 보냄
-  const handleSaveContact = async (e) => {
-    e.preventDefault()
-    const both = form.kakaoId.trim() && form.instagramId.trim()
-    if (both && !form.revealType) { setCardError('공개할 연락처를 골라 주세요.'); return }
-    setSaving(true)
-    setCardError('')
-    try {
-      const body = { kakaoId: form.kakaoId, instagramId: form.instagramId }
-      if (both) body.revealType = form.revealType
-      const res = await saveMyContact(body)
-      setContact(res.data)
-      setEditingCard(null)
-      showToast('연락처를 저장했습니다')
-    } catch (err) {
-      setCardError(err.response?.data?.message || '저장에 실패했습니다')
     } finally {
       setSaving(false)
     }
@@ -265,7 +239,7 @@ function ProfileTab({ showToast, onLogout }) {
 
   if (!info) return <div className="loading">불러오는 중</div>
 
-  // 다른 사람에게 보이는 모습 = 로그인한 사용자가 받는 공개 프로필 (아이디·이메일·생년월일·연락처 제외)
+  // 다른 사람에게 보이는 모습 = 로그인한 사용자가 받는 공개 프로필 (아이디·이메일·생년월일 제외)
   const publicView = {
     name: info.name,
     gender: info.gender,
@@ -404,46 +378,6 @@ function ProfileTab({ showToast, onLogout }) {
           <VerificationCard verification={verification} hasPhoto={(info.photos || []).length > 0}
             onChange={setVerification} showToast={showToast} />
         )}
-
-        <ProfileSection title="연락처" note="나만 볼 수 있어요 · 과팅·학팅 매칭이 확정되면, 공개 전에 한 번 더 확인해요"
-          editing={editingCard === 'contact'} onEdit={() => startEdit('contact')}
-          view={<>
-            <Field label="카카오톡 ID" value={contact?.kakaoId} />
-            <Field label="인스타그램" value={contact?.instagramId ? `@${contact.instagramId}` : null} />
-            <Field label="공개할 연락처" value={REVEAL_LABELS[contact?.revealType]} />
-          </>}
-          edit={
-            <form onSubmit={handleSaveContact}>
-              <div className="form-group">
-                <label>카카오톡 ID</label>
-                <input value={form.kakaoId || ''} maxLength={20} placeholder="영문, 숫자, . _ - (4~20자)" style={inputStyle} autoComplete="off"
-                  onChange={e => setForm(p => ({ ...p, kakaoId: e.target.value }))} />
-              </div>
-              <div className="form-group" style={{ marginTop: '12px' }}>
-                <label>인스타그램 ID</label>
-                <input value={form.instagramId || ''} maxLength={31} placeholder="@ 없이 (영문, 숫자, . _)" style={inputStyle} autoComplete="off"
-                  onChange={e => setForm(p => ({ ...p, instagramId: e.target.value }))} />
-              </div>
-              <p style={{ fontSize: '12px', color: '#5a5a5a', lineHeight: 1.6, marginTop: '10px' }}>
-                인스타 ID를 공개하면 상대가 게시물과 팔로워까지 볼 수 있어요. 부계정이나 카카오톡 ID를 쓰는 것도 방법이에요.
-              </p>
-              {form.kakaoId?.trim() && form.instagramId?.trim() && (
-                <fieldset style={{ border: 'none', padding: 0, marginTop: '12px' }}>
-                  <legend style={{ fontSize: '12px', fontWeight: '700', marginBottom: '6px' }}>공개할 연락처</legend>
-                  {['KAKAO', 'INSTAGRAM'].map(type => (
-                    <label key={type} style={{ marginRight: '16px', fontSize: '14px' }}>
-                      <input type="radio" name="revealType" value={type} checked={form.revealType === type}
-                        onChange={() => setForm(p => ({ ...p, revealType: type }))} /> {REVEAL_LABELS[type]}
-                    </label>
-                  ))}
-                  <p style={{ fontSize: '11px', color: '#a0a0a0', marginTop: '4px' }}>공개 직전 확인창에서 바꿀 수 있어요.</p>
-                </fieldset>
-              )}
-              <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '10px' }}>둘 다 비우고 저장하면 연락처가 삭제돼요. 신청하려면 하나 이상 필요해요.</p>
-              <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
-            </form>
-          }
-        />
       </div>
 
       <BlockList showToast={showToast} />

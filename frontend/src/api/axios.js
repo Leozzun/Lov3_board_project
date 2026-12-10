@@ -72,8 +72,6 @@ export const enterGender      = (gender) => api.put('/members/my/gender', { gend
 export const getMyVerification   = () => api.get('/members/my/verification')
 export const requestVerification = () => api.post('/members/my/verification')           // 포즈 받기 (30분)
 export const submitSelfie        = (file) => { const f = new FormData(); f.append('file', file); return api.post('/members/my/verification/selfie', f) }
-export const getMyContact     = () => api.get('/members/my/contact')             // 본인만
-export const saveMyContact    = (data) => api.put('/members/my/contact', data)   // 보낸 항목만, "" = 지움
 export const saveMyTags       = (tagIds) => api.put('/members/my/tags', { tagIds })   // 최대 5개, 보낸 목록으로 교체
 
 // 학교 인증 (U2)
