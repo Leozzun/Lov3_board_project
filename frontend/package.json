@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/utils/timetable.test.js src/utils/devSwitch.test.js src/utils/meetingGuide.test.js src/utils/home.test.js && vitest run"
+    "test": "node --test src/utils/timetable.test.js src/utils/devSwitch.test.js src/utils/meetingGuide.test.js src/utils/home.test.js src/homeLayoutCss.test.js && vitest run"
   },
   "dependencies": {
     "axios": "^1.7.2",

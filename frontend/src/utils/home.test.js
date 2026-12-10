@@ -51,3 +51,28 @@ test('홈에 보일 내 미팅: 짝 찾는 중·매칭됨·오픈채팅만', () 
   assert.deepEqual(activeMeetings(mine).map(a => a.step), [2, 3, 4])
   assert.deepEqual(activeMeetings(null), [])
 })
+
+import { startsInText, endsInText, hasNew, previewEmpty } from './home.js'
+
+test('수업 시작까지 남은 시간 문구', () => {
+  const c1 = c('자료구조', '10:30:00', '11:45:00')
+  assert.equal(startsInText(c1, toMinutes('10:01')), '29분 후 수업 시작')
+  assert.equal(startsInText(c1, toMinutes('10:29')), '1분 후 수업 시작')
+  assert.equal(startsInText(c1, toMinutes('09:25')), '1시간 5분 후 수업 시작')
+  assert.equal(startsInText(c1, toMinutes('09:30')), '1시간 후 수업 시작')
+  assert.equal(startsInText(c1, toMinutes('10:30')), '곧 수업 시작')
+})
+
+test('수업 중 끝까지 남은 시간', () => {
+  const c1 = c('자료구조', '10:30:00', '11:45:00')
+  assert.equal(endsInText(c1, toMinutes('11:20')), '끝까지 25분')
+  assert.equal(endsInText(c1, toMinutes('10:45')), '끝까지 1시간')
+})
+
+test('미리보기 N 표시와 모두 비었는지', () => {
+  assert.equal(hasNew({ newCount: 2 }), true)
+  assert.equal(hasNew({ newCount: 0 }), false)
+  assert.equal(previewEmpty([{ latest: null }, { latest: null }]), true)
+  assert.equal(previewEmpty([{ latest: null }, { latest: { boardId: 1 } }]), false)
+  assert.equal(previewEmpty(null), true)
+})

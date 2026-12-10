@@ -1,0 +1,36 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+// 홈 모바일·PC 두 벌(U6): jsdom은 미디어쿼리를 계산하지 않으므로, 하나만 보이게 하는 CSS 규칙이 있는지 글자로 확인
+const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+const block = (query) => {
+  const start = css.indexOf(`@media ${query} {`)
+  assert.ok(start >= 0, `${query} 블록이 없음`)
+  let depth = 0
+  for (let i = css.indexOf('{', start); i < css.length; i++) {
+    if (css[i] === '{') depth++
+    if (css[i] === '}' && --depth === 0) return css.slice(start, i + 1)
+  }
+  throw new Error('닫히지 않은 블록')
+}
+
+test('기본(1023px 이하)은 PC용을 숨김', () => {
+  const outside = css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
+  assert.match(outside, /\.home-pc-only\s*\{\s*display:\s*none\s*!important;\s*\}/)
+  assert.doesNotMatch(outside, /\.home-mobile-only\s*\{\s*display:\s*none/)
+})
+
+test('1024px 이상은 모바일용을 숨기고 PC용을 보임 + 2단', () => {
+  const pc = block('(min-width: 1024px)')
+  assert.match(pc, /\.home-mobile-only\s*\{\s*display:\s*none\s*!important;\s*\}/)
+  assert.match(pc, /\.home-pc-only\s*\{\s*display:\s*block\s*!important;\s*\}/)
+  assert.match(pc, /\.home-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 320px/)
+  assert.match(pc, /\.home-meetings\s*\{[^}]*repeat\(4/)
+  assert.match(pc, /\.home-preview\s*\{[^}]*repeat\(2/)
+})
+
+test('모바일(768px 이하) 홈은 위쪽 바를 숨김, 움직임 줄이기면 스켈레톤 멈춤', () => {
+  assert.ok(css.includes('.nav-top-home { display: none !important; }'))
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.home-skeleton \{ animation: none; \} \}/)
+})

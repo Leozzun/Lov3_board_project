@@ -27,3 +27,26 @@ export const activeMeetings = (mine) => (mine || []).filter(a => a.step >= 2 && 
 
 // "13:00:00" → "13:00"
 export const hm = (time) => String(time || '').slice(0, 5)
+
+// "29분 후 수업 시작" / "1시간 5분 후 수업 시작" / 시작 시각이 지금이면 "곧 수업 시작"
+export function startsInText(course, nowMinutes) {
+  const diff = toMinutes(course.startTime) - nowMinutes
+  if (diff <= 0) return '곧 수업 시작'
+  const h = Math.floor(diff / 60)
+  const m = diff % 60
+  return `${h > 0 ? `${h}시간 ` : ''}${m > 0 ? `${m}분 ` : ''}후 수업 시작`
+}
+
+// "끝까지 25분" (수업 중)
+export function endsInText(course, nowMinutes) {
+  const diff = toMinutes(course.endTime) - nowMinutes
+  const h = Math.floor(diff / 60)
+  const m = diff % 60
+  return `끝까지 ${h > 0 ? `${h}시간 ` : ''}${m}분`.replace(' 0분', '')
+}
+
+// 게시판 미리보기 줄에 N 표시 (24시간 안 새 글)
+export const hasNew = (row) => Number(row?.newCount || 0) > 0
+
+// 미리보기 4종류가 모두 비었는지 (→ "첫 글을 남겨 보세요")
+export const previewEmpty = (rows) => (rows || []).every(r => !r.latest)

@@ -129,7 +129,7 @@ export default function Boards() {
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap' }}>
               <form onSubmit={handleSearch} role="search" style={{ flex: 1, minWidth: '180px', display: 'flex', borderBottom: '1.5px solid #0a0a0a' }}>
                 <label htmlFor="board-search" className="sr-only">글 검색</label>
-                <input id="board-search" type="search" value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="제목·내용 검색"
+                <input id="board-search" type="search" autoFocus={!!location.state?.search} value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="제목·내용 검색"
                   style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', padding: '10px 0', fontSize: '15px', background: 'transparent' }} />
                 <button type="submit" aria-label="검색" style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', minWidth: '40px' }}>→</button>
               </form>
