@@ -13,6 +13,7 @@ import web.mvc.domain.Member;
 import web.mvc.domain.School;
 import web.mvc.dto.board.BoardReqDto;
 import web.mvc.dto.board.BoardResDto;
+import web.mvc.dto.home.BoardPreviewResDto;
 import web.mvc.exception.BoardException;
 import web.mvc.exception.MemberException;
 import web.mvc.repository.BoardLikeRepository;
@@ -28,7 +29,8 @@ import web.mvc.text.ContactPatternChecker;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.List;
@@ -219,14 +221,23 @@ public class BoardServiceImpl implements BoardService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BoardResDto> getSchoolLatest(Long viewerNo, Collection<Long> excludeIds, int size) {
+    public List<BoardPreviewResDto> getSchoolPreview(Long viewerNo, LocalDateTime since) {
         Member viewer = member(viewerNo);
-        if (viewer.getSchool() == null || size <= 0) return List.of();
-        // 제외할 글만큼 더 받아서 거른 뒤 size개 (NOT IN 빈 목록 문제도 피함)
-        List<Board> boards = boardRepository.findLatestOfSchool(viewer.getSchool().getSchoolId(), PageRequest.of(0, size + excludeIds.size()))
-                .stream().filter(b -> !excludeIds.contains(b.getBoardId())).limit(size).toList();
-        Set<Long> liked = likedIds(boards, viewerNo);
-        return boards.stream().map(b -> toResDto(b, viewerNo, liked)).toList();
+        if (viewer.getSchool() == null) return List.of();
+        // 쿼리 2번: ① 종류별 최신 글 번호·새 글 수 ② 그 글들 (종류마다 따로 조회하지 않음)
+        Map<String, Object[]> byType = new HashMap<>();
+        for (Object[] row : boardRepository.summarizeSchool(viewer.getSchool().getSchoolId(), since)) byType.put((String) row[0], row);
+        List<Long> ids = byType.values().stream().map(r -> (Long) r[1]).toList();
+        Map<Long, Board> boards = new HashMap<>();
+        if (!ids.isEmpty()) boardRepository.findWithMemberByIdIn(ids).forEach(b -> boards.put(b.getBoardId(), b));
+        return Board.SCHOOL_TYPES.stream().map(type -> {
+            Object[] row = byType.get(type);
+            if (row == null) return new BoardPreviewResDto(type, null, 0);
+            Board b = boards.get((Long) row[1]);
+            BoardPreviewResDto.Item item = b == null ? null : new BoardPreviewResDto.Item(b.getBoardId(), b.getTitle(), b.getRegDate(),
+                    b.isAnonymous(), b.isAnonymous() ? null : b.getMember().getName());
+            return new BoardPreviewResDto(type, item, ((Number) row[2]).longValue());
+        }).toList();
     }
 
     @Override

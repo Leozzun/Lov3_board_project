@@ -16,6 +16,7 @@ import web.mvc.domain.TasteTag;
 import web.mvc.dto.member.MemberAdminUpdateReqDto;
 import web.mvc.dto.member.PhotoResDto;
 import web.mvc.dto.member.MemberReqDto;
+import web.mvc.dto.home.HomeProfileResDto;
 import web.mvc.dto.member.MemberResDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
 import web.mvc.exception.MemberException;
@@ -212,6 +213,15 @@ public class MemberServiceImpl implements MemberService {
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
 
         return toResDto(member);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public HomeProfileResDto getHomeProfile(Long memberNo) {
+        Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다."));
+        String photoUrl = member.getPhotos().isEmpty() ? null : s3FileService.getUrl(member.getPhotos().get(0).getImageKey());
+        return new HomeProfileResDto(member.getName(), member.getDepartment(),
+                member.getSchool() == null ? null : member.getSchool().getSchoolName(), member.isSchoolVerified(), photoUrl);
     }
 
     // 내 정보 수정: 보낸 항목만 바꿈 (null = 그대로, 선택 항목은 "" = 비움). 화면의 카드마다 자기 항목만 보냄

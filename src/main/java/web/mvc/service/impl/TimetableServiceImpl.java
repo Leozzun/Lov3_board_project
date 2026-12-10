@@ -84,16 +84,20 @@ public class TimetableServiceImpl implements TimetableService {
         SemesterCalendar.YearTerm yt = freeTimeService.termOf(date);
         int day = date.getDayOfWeek().getValue();
         Optional<TimetableSemester> semester = semesterRepository.findByMemberNoAndYearAndTerm(memberNo, yt.year(), yt.term());
-        List<TodayTimetableResDto.Course> courses = semester
-                .map(s -> courseRepository.findAllOfSemester(s.getTimetableSemesterId()).stream()
-                        .flatMap(c -> c.getTimes().stream()
-                                .filter(t -> t.getDayOfWeek() == day)
-                                .map(t -> new TodayTimetableResDto.Course(c.getTimetableCourseId(), c.getName(), c.getRoom(),
-                                        t.getStartTime(), t.getEndTime(), c.getColorIndex())))
-                        .sorted(Comparator.comparing(TodayTimetableResDto.Course::startTime).thenComparing(TodayTimetableResDto.Course::courseId))
-                        .toList())
-                .orElse(List.of());
-        return new TodayTimetableResDto(date, day, yt.year(), yt.term(), semester.isPresent(), courses);
+        List<TimetableCourse> all = semester.map(s -> courseRepository.findAllOfSemester(s.getTimetableSemesterId())).orElse(List.of());
+        List<TodayTimetableResDto.Course> courses = all.stream()
+                .flatMap(c -> c.getTimes().stream()
+                        .filter(t -> t.getDayOfWeek() == day)
+                        .map(t -> new TodayTimetableResDto.Course(c.getTimetableCourseId(), c.getName(), c.getRoom(),
+                                t.getStartTime(), t.getEndTime(), c.getColorIndex())))
+                .sorted(Comparator.comparing(TodayTimetableResDto.Course::startTime).thenComparing(TodayTimetableResDto.Course::courseId))
+                .toList();
+        // 주간표용 전체 과목: 자르지 않음 (시간 없는 온라인 과목도 times 빈 목록으로 포함)
+        List<TodayTimetableResDto.WeekCourse> week = all.stream()
+                .map(c -> new TodayTimetableResDto.WeekCourse(c.getTimetableCourseId(), c.getName(), c.getRoom(), c.getColorIndex(),
+                        c.getTimes().stream().map(t -> new TodayTimetableResDto.Time(t.getDayOfWeek(), t.getStartTime(), t.getEndTime())).toList()))
+                .toList();
+        return new TodayTimetableResDto(date, day, yt.year(), yt.term(), semester.isPresent(), courses, week);
     }
 
     @Override

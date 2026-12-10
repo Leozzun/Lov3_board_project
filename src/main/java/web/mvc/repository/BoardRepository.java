@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import web.mvc.domain.Board;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,10 +32,15 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     Page<Board> findList(@Param("schoolId") Long schoolId, @Param("boardType") String boardType,
                          @Param("includeSuspended") boolean includeSuspended, @Param("includeHidden") boolean includeHidden, Pageable pageable);
 
-    // 우리 학교 최신글 (홈, U6): 그 학교 모든 종류를 섞어서 최신순. 보이는 글만, 정지 회원 글 제외 (목록과 같은 규칙)
-    @Query("SELECT b FROM Board b JOIN FETCH b.member m JOIN FETCH b.school s " +
-           "WHERE b.status = 'ACTIVE' AND s.schoolId = :schoolId AND m.status <> 'SUSPENDED' ORDER BY b.boardId DESC")
-    List<Board> findLatestOfSchool(@Param("schoolId") Long schoolId, Pageable pageable);
+    // 홈 게시판 미리보기 (U6) ①: 종류별 최신 글 번호 + since 이후 새 글 수를 한 번에 (종류 수와 상관없이 쿼리 1번, 인덱스 idx_board_list)
+    // 보이는 글만, 정지 회원 글 제외 (목록과 같은 규칙). 행 = [boardType, MAX(boardId), 새 글 수]
+    @Query("SELECT b.boardType, MAX(b.boardId), SUM(CASE WHEN b.regDate >= :since THEN 1 ELSE 0 END) FROM Board b JOIN b.member m " +
+           "WHERE b.school.schoolId = :schoolId AND b.status = 'ACTIVE' AND m.status <> 'SUSPENDED' GROUP BY b.boardType")
+    List<Object[]> summarizeSchool(@Param("schoolId") Long schoolId, @Param("since") LocalDateTime since);
+
+    // 홈 게시판 미리보기 (U6) ②: ①의 글들을 작성자와 함께 한 번에
+    @Query("SELECT b FROM Board b JOIN FETCH b.member WHERE b.boardId IN :ids")
+    List<Board> findWithMemberByIdIn(@Param("ids") Collection<Long> ids);
 
     // 게시판 안에서 제목 또는 내용으로 검색
     @Query("SELECT b FROM Board b JOIN FETCH b.member m LEFT JOIN FETCH b.school s " +

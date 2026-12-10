@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import web.mvc.domain.Meeting;
-import web.mvc.dto.board.BoardResDto;
 import web.mvc.dto.home.HomeMeetingsResDto;
 import web.mvc.dto.home.HomeResDto;
 import web.mvc.dto.home.HomeSection;
@@ -15,6 +14,7 @@ import web.mvc.repository.MemberRepository;
 import web.mvc.service.BoardService;
 import web.mvc.service.HomeService;
 import web.mvc.service.MeetingService;
+import web.mvc.service.MemberService;
 import web.mvc.service.TimetableService;
 
 import java.time.Clock;
@@ -37,12 +37,13 @@ public class HomeServiceImpl implements HomeService {
 
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     static final int MEETINGS_PER_KIND = 2;
-    static final int LATEST_SIZE = 5;
+    static final int NEW_POST_HOURS = 24;
     private static final String ROLE_ADMIN = "ROLE_ADMIN";
     private static final String SCOPE_ALL = "ALL";
     private static final String SCOPE_SCHOOL = "SCHOOL";
 
     private final MemberRepository memberRepository;
+    private final MemberService memberService;
     private final TimetableService timetableService;
     private final MeetingService meetingService;
     private final BoardService boardService;
@@ -55,18 +56,17 @@ public class HomeServiceImpl implements HomeService {
 
         // 관리자(학교 없음): 전체 인기글만
         if (admin) {
-            return new HomeResDto(now, true, null, null, null,
+            return new HomeResDto(now, true, null, null, null, null,
                     section("popular", () -> boardService.getPopular(SCOPE_ALL, null, memberNo)), null);
         }
 
-        HomeSection<List<BoardResDto>> popular = section("popular", () -> boardService.getPopular(SCOPE_SCHOOL, null, memberNo));
-        List<Long> popularIds = popular.data() == null ? List.of() : popular.data().stream().map(BoardResDto::getBoardId).toList();
         return new HomeResDto(now, false,
+                section("profile", () -> memberService.getHomeProfile(memberNo)),
                 section("timetable", () -> timetableService.getToday(memberNo, now.toLocalDate())),
                 section("myMeetings", () -> meetingService.getMine(memberNo)),
                 section("openMeetings", () -> openMeetings(memberNo)),
-                popular,
-                section("latest", () -> boardService.getSchoolLatest(memberNo, popularIds, LATEST_SIZE)));
+                section("popular", () -> boardService.getPopular(SCOPE_SCHOOL, null, memberNo)),
+                section("boardPreview", () -> boardService.getSchoolPreview(memberNo, now.minusHours(NEW_POST_HOURS))));
     }
 
     // 과팅·학팅 모집 중 각각 최대 2개 + 전체 개수, 신청 제한 중일 때만 제한 정보

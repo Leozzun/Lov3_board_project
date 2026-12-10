@@ -11,6 +11,7 @@ import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import web.mvc.domain.Member;
 import web.mvc.service.BoardService;
+import web.mvc.service.MemberService;
 import web.mvc.service.TimetableService;
 import web.mvc.support.MeetingFixtures;
 import web.mvc.support.TestMembers;
@@ -38,10 +39,11 @@ class HomeSectionFailureTest {
 
     @SpyBean private BoardService boardService;
     @SpyBean private TimetableService timetableService;
+    @SpyBean private MemberService memberService;
 
     @AfterEach
     void cleanUp() {
-        reset(boardService, timetableService);
+        reset(boardService, timetableService, memberService);
         fx.cleanUp();
     }
 
@@ -56,7 +58,7 @@ class HomeSectionFailureTest {
         JsonNode h = home(fx.applicant("신구대학교", "MALE", "컴소과"));
         assertThat(h.get("popular").get("error").asText()).isEqualTo("UNAVAILABLE");
         assertThat(h.get("popular").get("data").isNull()).isTrue();
-        for (String s : List.of("timetable", "myMeetings", "openMeetings", "latest")) {
+        for (String s : List.of("profile", "timetable", "myMeetings", "openMeetings", "boardPreview")) {
             assertThat(h.get(s).get("error").isNull()).as(s).isTrue();
             assertThat(h.get(s).get("data").isNull()).as(s).isFalse();
         }
@@ -67,7 +69,27 @@ class HomeSectionFailureTest {
         doThrow(new IllegalStateException("DB 오류")).when(timetableService).getToday(anyLong(), any());
         JsonNode h = home(fx.applicant("신구대학교", "MALE", "컴소과"));
         assertThat(h.get("timetable").get("error").asText()).isEqualTo("UNAVAILABLE");
-        for (String s : List.of("myMeetings", "openMeetings", "popular", "latest")) {
+        for (String s : List.of("profile", "myMeetings", "openMeetings", "popular", "boardPreview")) {
+            assertThat(h.get(s).get("error").isNull()).as(s).isTrue();
+        }
+    }
+
+    @Test
+    void 프로필이_실패해도_나머지는_정상() throws Exception {
+        doThrow(new IllegalStateException("S3 오류")).when(memberService).getHomeProfile(anyLong());
+        JsonNode h = home(fx.applicant("신구대학교", "MALE", "컴소과"));
+        assertThat(h.get("profile").get("error").asText()).isEqualTo("UNAVAILABLE");
+        for (String s : List.of("timetable", "myMeetings", "openMeetings", "popular", "boardPreview")) {
+            assertThat(h.get(s).get("error").isNull()).as(s).isTrue();
+        }
+    }
+
+    @Test
+    void 게시판_미리보기가_실패해도_나머지는_정상() throws Exception {
+        doThrow(new IllegalStateException("DB 오류")).when(boardService).getSchoolPreview(anyLong(), any());
+        JsonNode h = home(fx.applicant("신구대학교", "MALE", "컴소과"));
+        assertThat(h.get("boardPreview").get("error").asText()).isEqualTo("UNAVAILABLE");
+        for (String s : List.of("profile", "timetable", "myMeetings", "openMeetings", "popular")) {
             assertThat(h.get(s).get("error").isNull()).as(s).isTrue();
         }
     }

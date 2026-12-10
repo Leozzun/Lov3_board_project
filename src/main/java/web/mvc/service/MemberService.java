@@ -1,5 +1,6 @@
 package web.mvc.service;
 
+import web.mvc.dto.home.HomeProfileResDto;
 import web.mvc.dto.member.MemberAdminUpdateReqDto;
 import web.mvc.dto.member.MemberReqDto;
 import web.mvc.dto.member.MemberResDto;
@@ -17,6 +18,9 @@ public interface MemberService {
     void sendSignupCode(String email, String requestIp);
 
     MemberResDto getMyInfo(Long memberNo);
+
+    // 홈 프로필 줄 (U6): 닉네임·학과·학교·학교 인증·대표 사진 URL만 (본인용)
+    HomeProfileResDto getHomeProfile(Long memberNo);
 
     MemberResDto updateMyInfo(Long memberNo, MemberReqDto dto);
 

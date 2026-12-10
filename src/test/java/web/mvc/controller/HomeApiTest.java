@@ -15,7 +15,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import web.mvc.domain.Member;
 import web.mvc.dto.timetable.CourseReqDto;
 import web.mvc.dto.timetable.CourseTimeDto;
+import web.mvc.service.BoardService;
 import web.mvc.service.TimetableService;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import web.mvc.support.MeetingFixtures;
 import web.mvc.support.TestMembers;
 
@@ -39,11 +43,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * U6 홈 (GET /home): 오늘 시간표(시간표 없음·오늘 수업 없음·자정 경계), 미팅(종류별 2개·제한 중일 때만), 인기글·최신글(중복 제외·섞기·익명),
- * 관리자(학교 없음), 글·모임이 0개인 학교
+ * U6 홈 (GET /home): 프로필 줄(본인 정보만), 오늘 시간표(시간표 없음·오늘 수업 없음·자정 경계·주간표 과목 자르지 않음),
+ * 미팅(종류별 2개·제한 중일 때만), 게시판 미리보기(종류별 최신 글·24시간 새 글·쿼리 2번·익명), 인기글, 관리자(학교 없음), 글·모임이 0개인 학교
  * - spring.jpa.open-in-view=false: 섹션 DTO가 각 서비스 트랜잭션 안에서 만들어지는지 (밖에서 지연 로딩하면 실패)
  */
-@SpringBootTest(properties = "spring.jpa.open-in-view=false")
+@SpringBootTest(properties = {"spring.jpa.open-in-view=false", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureMockMvc
 class HomeApiTest {
 
@@ -57,6 +61,8 @@ class HomeApiTest {
     @Autowired private MeetingFixtures fx;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private TimetableService timetableService;
+    @Autowired private BoardService boardService;
+    @Autowired private EntityManagerFactory entityManagerFactory;
 
     @MockBean private Clock clock;
 
@@ -89,8 +95,17 @@ class HomeApiTest {
     }
 
     private JsonNode home(Member m) throws Exception {
-        return objectMapper.readTree(mockMvc.perform(get("/home").header("Authorization", testMembers.bearer(m)))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+        return objectMapper.readTree(homeBody(m));
+    }
+
+    private String homeBody(Member m) throws Exception {
+        return mockMvc.perform(get("/home").header("Authorization", testMembers.bearer(m)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private static JsonNode previewOf(JsonNode h, String type) {
+        for (JsonNode row : h.get("boardPreview").get("data")) if (row.get("boardType").asText().equals(type)) return row;
+        throw new AssertionError("no preview row " + type);
     }
 
     private void course(Member m, String name, int day, String start, String end) {
@@ -143,8 +158,18 @@ class HomeApiTest {
         assertThat(om.get("school")).isEmpty();
         assertThat(om.get("restriction").isNull()).isTrue();
         assertThat(h.get("popular").get("data")).isEmpty();
-        assertThat(h.get("latest").get("data")).isEmpty();
-        for (String s : List.of("timetable", "myMeetings", "openMeetings", "popular", "latest")) {
+        assertThat(h.get("timetable").get("data").get("weekCourses")).isEmpty();
+        // 게시판 미리보기: 글이 없어도 4종류가 고정 순서로, 최신 글 없음·새 글 0
+        JsonNode preview = h.get("boardPreview").get("data");
+        assertThat(preview).hasSize(4);
+        assertThat(List.of(preview.get(0).get("boardType").asText(), preview.get(1).get("boardType").asText(),
+                preview.get(2).get("boardType").asText(), preview.get(3).get("boardType").asText()))
+                .containsExactly("FREE", "SECRET", "INFO", "MEETING_REVIEW");
+        preview.forEach(row -> {
+            assertThat(row.get("latest").isNull()).isTrue();
+            assertThat(row.get("newCount").asLong()).isZero();
+        });
+        for (String s : List.of("profile", "timetable", "myMeetings", "openMeetings", "popular", "boardPreview")) {
             assertThat(h.get(s).get("error").isNull()).as(s).isTrue();
         }
     }
@@ -236,18 +261,14 @@ class HomeApiTest {
     }
 
     @Test
-    void 최신글은_우리_학교_모든_종류_섞어서_5개_인기글에_나온_글은_빼고_비밀은_익명() throws Exception {
+    void 게시판_미리보기는_종류별_최신_글_하나_다른_학교_전체_숨긴_글_정지_회원_글은_빠짐() throws Exception {
         String mine = emptySchool(0);
         Member writer = student(mine);
-        Member viewer = student(mine);
-        List<Long> made = new ArrayList<>();
-        String[] types = {"FREE", "INFO", "MEETING_REVIEW", "FREE", "SECRET", "INFO", "FREE", "FREE", "INFO"};
-        for (int i = 0; i < types.length; i++) made.add(board(writer, "u6h-" + i, types[i]));
-        // 가장 최근 3개를 인기글로 (최신글과 겹치게)
-        for (int i = 6; i < 9; i++) jdbcTemplate.update("UPDATE board SET like_count = ? WHERE board_id = ?", 10 + i, made.get(i));
-        // 섞이면 안 되는 글: 다른 학교, 전체 게시판, 숨긴 글, 정지 회원 글
-        Member otherWriter = student(emptySchool(1));
-        board(otherWriter, "u6h-other", "FREE");
+        long free1 = board(writer, "u6h-free1", "FREE");
+        long free2 = board(writer, "u6h-free2", "FREE");
+        long info = board(writer, "u6h-info", "INFO");
+        // 섞이면 안 되는 글: 다른 학교, 전체 게시판, 숨긴 글, 정지 회원 글 (전부 자유 게시판, free2보다 나중)
+        board(student(emptySchool(1)), "u6h-other", "FREE");
         Map<String, Object> all = Map.of("title", "u6h-all", "content", "내용", "scope", "ALL", "boardType", "FREE");
         mockMvc.perform(post("/boards").header("Authorization", testMembers.bearer(writer)).contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(all))).andExpect(status().isCreated());
@@ -256,17 +277,131 @@ class HomeApiTest {
         Member suspended = student(mine);
         board(suspended, "u6h-suspended", "FREE");
         jdbcTemplate.update("UPDATE member SET status = 'SUSPENDED' WHERE member_no = ?", suspended.getMemberNo());
+        jdbcTemplate.update("UPDATE board SET reg_date = ? WHERE title LIKE 'u6h-%'", WED.minusHours(1));   // 글 시각은 DB 시각이라 테스트 시계(WED) 기준으로 맞춤
 
-        JsonNode h = home(viewer);
-        List<Long> popular = ids(h.get("popular").get("data"));
-        List<Long> latest = ids(h.get("latest").get("data"));
-        assertThat(popular).containsExactly(made.get(8), made.get(7), made.get(6));
-        assertThat(latest).containsExactly(made.get(5), made.get(4), made.get(3), made.get(2), made.get(1));
-        assertThat(latest).doesNotContainAnyElementsOf(popular);
-        JsonNode secret = h.get("latest").get("data").get(1);
-        assertThat(secret.get("boardType").asText()).isEqualTo("SECRET");
-        assertThat(secret.get("anonymous").asBoolean()).isTrue();
-        assertThat(secret.get("member").isNull()).isTrue();
+        JsonNode h = home(student(mine));
+        JsonNode free = previewOf(h, "FREE");
+        assertThat(free.get("latest").get("boardId").asLong()).isEqualTo(free2);
+        assertThat(free.get("latest").get("title").asText()).isEqualTo("u6h-free2");
+        assertThat(free.get("latest").get("writer").asText()).isEqualTo(writer.getName());
+        assertThat(free.get("latest").get("anonymous").asBoolean()).isFalse();
+        assertThat(free.get("newCount").asLong()).isEqualTo(2);                         // free1·free2만 (숨긴·정지·다른 학교·전체 제외)
+        assertThat(previewOf(h, "INFO").get("latest").get("boardId").asLong()).isEqualTo(info);
+        assertThat(previewOf(h, "SECRET").get("latest").isNull()).isTrue();
+        assertThat(previewOf(h, "MEETING_REVIEW").get("newCount").asLong()).isZero();
+        assertThat(free1).isLessThan(free2);
+        // 미리보기는 작은 DTO: 본문·작성자 상세가 없음
+        assertThat(free.get("latest").has("content")).isFalse();
+        assertThat(free.get("latest").has("member")).isFalse();
+        assertThat(free.get("latest").has("viewCount")).isFalse();
+    }
+
+    @Test
+    void 비밀_게시판_미리보기는_작성자_정보가_응답에_아예_없음() throws Exception {
+        String mine = emptySchool(0);
+        Member writer = student(mine);
+        board(writer, "u6h-secret", "SECRET");
+        String body = homeBody(student(mine));
+        JsonNode latest = previewOf(objectMapper.readTree(body), "SECRET").get("latest");
+        assertThat(latest.get("title").asText()).isEqualTo("u6h-secret");          // 제목은 기존 규칙대로 보임
+        assertThat(latest.get("anonymous").asBoolean()).isTrue();
+        assertThat(latest.get("writer").isNull()).isTrue();
+        assertThat(body).doesNotContain(writer.getName()).doesNotContain(writer.getId());
+    }
+
+    @Test
+    void 새_글_수는_24시간_경계_포함() throws Exception {
+        String mine = emptySchool(0);
+        Member writer = student(mine);
+        long exactly = board(writer, "u6h-24h", "FREE");
+        long older = board(writer, "u6h-24h1m", "FREE");
+        long recent = board(writer, "u6h-now", "FREE");
+        jdbcTemplate.update("UPDATE board SET reg_date = ? WHERE board_id = ?", WED.minusHours(24), exactly);
+        jdbcTemplate.update("UPDATE board SET reg_date = ? WHERE board_id = ?", WED.minusHours(24).minusMinutes(1), older);
+        jdbcTemplate.update("UPDATE board SET reg_date = ? WHERE board_id = ?", WED.minusMinutes(5), recent);
+        JsonNode free = previewOf(home(student(mine)), "FREE");
+        assertThat(free.get("newCount").asLong()).isEqualTo(2);                         // 정확히 24시간 전은 셈, 24시간 1분 전은 안 셈
+        assertThat(free.get("latest").get("boardId").asLong()).isEqualTo(recent);
+    }
+
+    @Test
+    void 인기글_3개는_점수순이고_인기글에_오른_글도_그_종류의_최신_글이면_미리보기에_나옴() throws Exception {
+        String mine = emptySchool(0);
+        Member writer = student(mine);
+        List<Long> made = new ArrayList<>();
+        for (int i = 0; i < 5; i++) made.add(board(writer, "u6h-p" + i, "FREE"));
+        jdbcTemplate.update("UPDATE board SET like_count = 30 WHERE board_id = ?", made.get(4));
+        jdbcTemplate.update("UPDATE board SET like_count = 20 WHERE board_id = ?", made.get(1));
+        jdbcTemplate.update("UPDATE board SET like_count = 10 WHERE board_id = ?", made.get(2));
+        JsonNode h = home(student(mine));
+        assertThat(ids(h.get("popular").get("data"))).containsExactly(made.get(4), made.get(1), made.get(2));
+        assertThat(previewOf(h, "FREE").get("latest").get("boardId").asLong()).isEqualTo(made.get(4));   // 미리보기는 인기글과 따로 (제외하지 않음)
+    }
+
+    @Test
+    void 게시판_미리보기_쿼리_수는_종류_수와_상관없음() throws Exception {
+        String one = emptySchool(0);
+        String four = emptySchool(1);
+        Member oneWriter = student(one);
+        board(oneWriter, "u6h-q-free", "FREE");
+        Member fourWriter = student(four);
+        for (String type : List.of("FREE", "SECRET", "INFO", "MEETING_REVIEW")) board(fourWriter, "u6h-q-" + type, type);
+        Member oneViewer = student(one);
+        Member fourViewer = student(four);
+        LocalDateTime since = WED.minusHours(24);
+
+        Statistics stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        stats.clear();
+        boardService.getSchoolPreview(oneViewer.getMemberNo(), since);
+        long withOne = stats.getPrepareStatementCount();
+        stats.clear();
+        List<web.mvc.dto.home.BoardPreviewResDto> rows = boardService.getSchoolPreview(fourViewer.getMemberNo(), since);
+        long withFour = stats.getPrepareStatementCount();
+
+        assertThat(rows).allSatisfy(r -> assertThat(r.latest()).isNotNull());
+        assertThat(withFour).isEqualTo(withOne);
+        assertThat(withFour).isEqualTo(3);                                              // 회원 1 + 종류별 요약 1 + 글 묶음 1
+    }
+
+    @Test
+    void 프로필_줄은_본인_닉네임_학과_학교만_이메일_생년월일_아이디는_없음() throws Exception {
+        String mine = emptySchool(0);
+        Member me = student(mine);                                                      // 대표 사진 1장 (fx.applicant)
+        String body = homeBody(me);
+        JsonNode p = objectMapper.readTree(body).get("profile").get("data");
+        assertThat(p.get("name").asText()).isEqualTo(me.getName());
+        assertThat(p.get("department").asText()).isEqualTo("컴소과");
+        assertThat(p.get("schoolName").asText()).isEqualTo(mine);
+        assertThat(p.get("schoolVerified").asBoolean()).isTrue();
+        assertThat(p.get("photoUrl").asText()).isNotBlank();
+        assertThat(p.size()).isEqualTo(5);
+        assertThat(body).doesNotContain(me.getEmail()).doesNotContain(me.getId()).doesNotContain("2000-01-01")
+                .doesNotContain("\"email\"").doesNotContain("\"birthDate\"");
+    }
+
+    @Test
+    void 프로필_사진이_없으면_null() throws Exception {
+        Member me = student(emptySchool(0));
+        jdbcTemplate.update("DELETE FROM member_photo WHERE member_no = ?", me.getMemberNo());
+        assertThat(home(me).get("profile").get("data").get("photoUrl").isNull()).isTrue();
+    }
+
+    @Test
+    void 주간표_과목은_자르지_않음_저장_한도_30개와_한도를_넘긴_35개_모두_그대로() throws Exception {
+        Member me = student(emptySchool(0));
+        for (int i = 0; i < 30; i++) course(me, "과목" + i, 1 + i % 5, String.format("%02d:00", 8 + i % 10), String.format("%02d:50", 8 + i % 10));
+        JsonNode d = home(me).get("timetable").get("data");
+        assertThat(d.get("weekCourses")).hasSize(30);
+        assertThat(d.get("weekCourses").get(0).get("times").get(0).get("dayOfWeek").asInt()).isBetween(1, 5);
+        assertThat(d.get("weekCourses").get(0).has("professor")).isFalse();
+
+        // 저장 한도(30)를 DB로 우회해 넘긴 경우도 홈은 하나도 자르지 않음 (시간 없는 온라인 과목 포함)
+        Long semesterId = jdbcTemplate.queryForObject("SELECT timetable_semester_id FROM timetable_semester WHERE member_no = ?", Long.class, me.getMemberNo());
+        for (int i = 0; i < 5; i++) {
+            jdbcTemplate.update("INSERT INTO timetable_course (timetable_semester_id, name, credit, major, exclude_from_gpa, color_index, source, reg_date, mod_date) "
+                    + "VALUES (?, ?, 3.0, 0, 0, 0, 'MANUAL', NOW(6), NOW(6))", semesterId, "온라인" + i);
+        }
+        assertThat(home(me).get("timetable").get("data").get("weekCourses")).hasSize(35);
     }
 
     @Test
@@ -275,7 +410,7 @@ class HomeApiTest {
         assertThat(h.get("admin").asBoolean()).isTrue();
         assertThat(h.get("popular").get("error").isNull()).isTrue();
         assertThat(h.get("popular").get("data").isArray()).isTrue();
-        for (String s : List.of("timetable", "myMeetings", "openMeetings", "latest")) {
+        for (String s : List.of("profile", "timetable", "myMeetings", "openMeetings", "boardPreview")) {
             assertThat(h.get(s).isNull()).as(s).isTrue();
         }
     }
