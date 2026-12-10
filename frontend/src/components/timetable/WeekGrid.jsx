@@ -52,7 +52,7 @@ export default function WeekGrid({ courses, onSelect }) {
 }
 
 // 같은 요일에서 겹치는 칸끼리 나란히 놓을 자리 정하기 (겹치는 묶음마다 칸 수 계산)
-function lanes(daySlots) {
+export function lanes(daySlots) {
   const sorted = [...daySlots].sort((a, b) => a.start - b.start || a.end - b.end)
   const result = []
   let cluster = []

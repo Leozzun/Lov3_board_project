@@ -1,6 +1,6 @@
 /**
  * 메뉴 아이콘 (UNIV3에서 직접 그린 단순한 선 아이콘, 24x24, currentColor)
- * 다른 앱·아이콘 세트를 따라 하지 않고 기본 도형(집, 달력, 말풍선, 두 사람, 사람, 방패, 화살표, 휴지통, 사람, 돋보기, 계산기, 꺾쇠)으로만 그림
+ * 다른 앱·아이콘 세트를 따라 하지 않고 기본 도형(집, 달력, 말풍선, 두 사람, 사람, 방패, 화살표, 휴지통, 사람, 돋보기, 계산기, 꺾쇠, 학사모)으로만 그림
  */
 const PATHS = {
   home: <><path d="M4 11 12 4l8 7" /><path d="M6 10v10h4v-6h4v6h4V10" /></>,
@@ -15,6 +15,7 @@ const PATHS = {
   search: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></>,
   grades: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8" /><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15h.01M8.5 18h.01M12 18h.01" /></>,
   chevron: <path d="m9 5 7 7-7 7" />,
+  school: <><path d="M2.5 9.5 12 5l9.5 4.5L12 14z" /><path d="M6.5 11.8V16c1.5 1.3 3.4 2 5.5 2s4-.7 5.5-2v-4.2" /><path d="M21.5 9.5V15" /></>,
 }
 
 export default function Icon({ name, size = 24, strokeWidth = 1.8 }) {

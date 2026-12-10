@@ -2,7 +2,7 @@ import { describe, test, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
-// U6 홈 개편 화면: 스켈레톤 → 데이터, 섹션별 오류, 빈 상태, N 표시, 헤더·바로가기 링크, 모바일·PC 두 벌, 관리자, /home 실패, /meetings/my 안 부름
+// U6 홈 (시안 맞춤): 스켈레톤 → 데이터, 어두운 수업 카드 상태, PC 압축 시간표·강조, 섹션별 오류, 빈 상태, N·익명 표시, 작은 미팅 카드, 인기글 공감 수, 모바일·PC 두 벌, 관리자, /home 실패
 vi.mock('../api/axios', () => ({
   getHome: vi.fn(),
   getMyMeetings: vi.fn(() => Promise.resolve({ data: [] })),
@@ -55,7 +55,7 @@ const show = (data) => {
 const mobile = (container) => [...container.querySelectorAll('.home-mobile-only')]
 const pc = (container) => [...container.querySelectorAll('.home-pc-only')]
 
-describe('U6 홈 개편', () => {
+describe('U6 홈 개편 (시안 맞춤)', () => {
   afterEach(() => { cleanup(); vi.clearAllMocks(); auth.member.role = 'ROLE_USER' })
 
   test('스켈레톤 → 데이터로 바뀜, /home 한 번, /meetings/my는 부르지 않음', async () => {
@@ -70,51 +70,114 @@ describe('U6 홈 개편', () => {
     expect(getMyMeetings).not.toHaveBeenCalled()
   })
 
-  test('헤더: 학교 이니셜·이름, 검색은 우리 학교 게시판, 프로필은 마이페이지 / 바로가기 5개 주소', async () => {
+  test('헤더: 학교 이름, 검색은 우리 학교 게시판, 프로필은 마이페이지 / 바로가기 5개 주소, 과팅·학팅 아이콘이 다름', async () => {
     show(base())
-    await screen.findByRole('heading', { level: 1, name: '신구대학교' })
-    expect(screen.getByRole('link', { name: '게시판 검색' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
-    expect(screen.getByRole('link', { name: '프로필' }).getAttribute('href')).toBe('/mypage')
+    const header = (await screen.findByRole('heading', { level: 1, name: '신구대학교' })).closest('header')
+    expect(header.classList.contains('home-header')).toBe(true)            // 768px 이하만 보임 (CSS)
+    expect(within(header).getByRole('link', { name: '게시판 검색' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
+    expect(within(header).getByRole('link', { name: '프로필' }).getAttribute('href')).toBe('/mypage')
     const nav = screen.getByRole('navigation', { name: '바로가기' })
     expect(within(nav).getAllByRole('link').map(a => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['시간표', '/timetable'], ['학점 계산기', '/timetable?view=grades'], ['게시판', '/boards'], ['과팅', '/meetings'], ['학팅', '/meetings?kind=SCHOOL'],
+      ['시간표', '/timetable'], ['학점 계산', '/timetable?view=grades'], ['게시판', '/boards'], ['과팅', '/meetings'], ['학팅', '/meetings?kind=SCHOOL'],
     ])
+    const icons = [...nav.querySelectorAll('[data-icon]')].map(el => el.dataset.icon)
+    expect(icons).toEqual(['timetable', 'grades', 'board', 'meeting', 'school'])
+    const svg = (name) => nav.querySelector(`[data-icon="${name}"] svg`).innerHTML
+    expect(svg('meeting')).not.toBe(svg('school'))
   })
 
-  test('지금·다음 수업 카드: "29분 후 수업 시작" + 강의실, 오늘의 수업은 날짜·요일과 시각순', async () => {
+  test('스와이프 1장(어두운 카드): 과목명 / "29분 후 수업 시작" / 시각 · 장소, 2장: 오늘의 수업 날짜와 시각별 과목, 3장: 신청 중 N', async () => {
     show(base())
-    expect(await screen.findByText('29분 후 수업 시작')).toBeTruthy()
-    expect(screen.getAllByText('10:30~11:45 · A101').length).toBeGreaterThan(0)
-    expect(screen.getByText('오늘의 수업 · 12월 16일 (수)')).toBeTruthy()
+    const card = await screen.findByTestId('class-card')
+    expect(card.classList.contains('home-card-dark')).toBe(true)
+    expect(within(card).getByText('자료구조')).toBeTruthy()
+    expect(within(card).getByText('29분 후 수업 시작')).toBeTruthy()
+    expect(within(card).getByText('10:30 · A101')).toBeTruthy()
+    const today = screen.getByTestId('today-card')
+    expect(within(today).getByText('12월 16일 (수)')).toBeTruthy()
+    expect(within(today).getAllByRole('listitem').map(li => li.textContent)).toEqual(['10:30자료구조', '13:00운영체제'])
+    expect(screen.getByRole('link', { name: /신청 중 1/ }).getAttribute('href')).toBe('/meetings')
   })
 
-  test('모바일·PC 두 벌: 스와이프는 home-mobile-only, 주간표·사이드는 home-pc-only 안에만', async () => {
+  test('어두운 카드는 상태가 달라도 같은 카드(같은 클래스 = 높이 고정): 수업 중 / 없음 / 끝 / 시간표 없음', async () => {
+    const cases = [
+      [base({ now: '2026-12-16T10:45:00' }), '수업 중 · 끝까지 1시간'],
+      [base({ timetable: today([course(3, '목요일 과목', '09:00:00', '10:00:00', 4)]) }), '오늘 수업 없음'],
+      [base({ now: '2026-12-16T15:00:00' }), '2과목 들었어요'],
+      [base({ timetable: ok({ date: '2026-12-16', dayOfWeek: 3, year: 2026, term: 'FALL', hasTimetable: false, courses: [], weekCourses: [] }) }), '이번 학기 시간표가 아직 없어요'],
+    ]
+    for (const [data, text] of cases) {
+      show(data)
+      const card = await screen.findByTestId('class-card')
+      expect(card.className).toBe('home-card-dark')
+      expect(within(card).getByText(text)).toBeTruthy()
+      cleanup()
+    }
+  })
+
+  test('PC 압축 시간표: home-pc-only 안, 이번 주 전체, 지금·다음 수업 하나만 검은 칸, 아래 한 줄', async () => {
     const { container } = show(base())
-    await screen.findByText('29분 후 수업 시작')
+    const grid = await screen.findByTestId('mini-week-grid')
+    expect(pc(container).some(el => el.contains(grid))).toBe(true)
+    expect(within(grid).getByRole('img', { name: '목요일 과목 목 9시' })).toBeTruthy()
+    const hl = grid.querySelectorAll('[data-highlight="true"]')
+    expect(hl).toHaveLength(1)
+    expect(hl[0].getAttribute('aria-label')).toBe('자료구조 수 10시 30분, 지금·다음 수업')
+    expect(screen.getByTestId('next-class-line').textContent).toBe('다음 수업 · 자료구조 · 29분 후 시작 · A101')
+    expect(grid.querySelector('.mini-grid-head.today').textContent).toBe('수')
+    cleanup()
+    show(base({ now: '2026-12-16T10:45:00' }))
+    expect((await screen.findByTestId('next-class-line')).textContent).toBe('지금 수업 · 자료구조 · 끝까지 1시간 · A101')
+    cleanup()
+    show(base({ now: '2026-12-16T15:00:00' }))
+    const done = await screen.findByTestId('mini-week-grid')
+    expect(done.querySelectorAll('[data-highlight="true"]')).toHaveLength(0)
+    expect(screen.getByTestId('next-class-line').textContent).toBe('오늘 수업 끝 · 2과목')
+  })
+
+  test('모바일·PC 두 벌: 스와이프·프로필 줄·바로가기는 home-mobile-only, 오른쪽 사이드(프로필 카드·내 미팅·인기글)는 home-pc-only', async () => {
+    const { container } = show(base())
+    await screen.findByTestId('class-card')
     const swipe = screen.getByRole('list', { name: '오늘 카드' })
     expect(mobile(container).some(el => el.contains(swipe))).toBe(true)
     expect(pc(container).some(el => el.contains(swipe))).toBe(false)
-    const grid = screen.getByRole('table', { name: '주간 시간표' })
-    expect(pc(container).some(el => el.contains(grid))).toBe(true)
-    expect(within(grid).getByText('목요일 과목')).toBeTruthy()                         // 주간표는 이번 주 전체
+    expect(mobile(container).some(el => el.contains(screen.getByRole('navigation', { name: '바로가기' })))).toBe(true)
+    const row = screen.getByRole('link', { name: '내 프로필: 준민' })
+    expect(mobile(container).some(el => el.contains(row))).toBe(true)
+    expect(row.textContent).toBe('준민님컴퓨터소프트웨어과 · 학교 인증됨')
     const side = screen.getByRole('complementary', { name: '내 정보' })
     expect(side.classList.contains('home-pc-only')).toBe(true)
-    // 프로필·인기글은 두 벌 (각각 한쪽 클래스 안)
-    const profiles = screen.getAllByRole('link', { name: /내 프로필/ })
-    expect(profiles).toHaveLength(2)
-    expect(mobile(container).some(el => el.contains(profiles[0]))).toBe(true)
-    expect(side.contains(profiles[1])).toBe(true)
+    expect(side.firstElementChild.classList.contains('home-stack')).toBe(true)        // 카드 간격은 안쪽 stack이 맡음
+    const card = within(side).getByRole('region', { name: '내 프로필' })
+    expect(within(card).getByRole('link', { name: '프로필' }).getAttribute('href')).toBe('/mypage')
+    expect(within(card).getByRole('link', { name: '학점 계산' }).getAttribute('href')).toBe('/timetable?view=grades')
+    const my = within(side).getByRole('heading', { name: '내 미팅' }).closest('section')
+    expect(my.querySelector('.home-row').textContent).toBe('과팅 2:2 · 12/25짝 찾는 중')
+    expect(within(my).getByRole('link', { name: '미팅 탭' }).getAttribute('href')).toBe('/meetings')
+    expect(within(side).getByRole('heading', { name: '인기글' })).toBeTruthy()
   })
 
-  test('게시판 미리보기: 종류별 최신 글, N 표시는 24시간 새 글이 있을 때만, 글 없는 종류는 "아직 글이 없어요"', async () => {
+  test('게시판 미리보기: 종류별 최신 글, 익명은 "익명 · ", N은 24시간 새 글이 있을 때만, 글 없는 종류는 "아직 글이 없어요"', async () => {
     show(base())
     const section = (await screen.findByRole('heading', { name: '우리 학교 게시판' })).closest('section')
     const rows = within(section).getAllByRole('listitem')
-    expect(rows.map(r => r.textContent.replace('N', ''))).toEqual(['자유자유 최신', '비밀비밀 최신', '정보아직 글이 없어요', '과팅 후기아직 글이 없어요'])
-    expect(within(rows[0]).getByLabelText('새 글 2개')).toBeTruthy()
+    expect(rows.map(r => r.textContent.replace(/N$/, ''))).toEqual(['자유자유 최신', '비밀익명 · 비밀 최신', '정보아직 글이 없어요', '과팅 후기아직 글이 없어요'])
+    expect(within(rows[0]).getByLabelText('새 글 2개').className).toBe('home-n')
     expect(within(rows[1]).queryByLabelText(/새 글/)).toBeNull()
     expect(within(rows[0]).getByRole('link').getAttribute('href')).toBe('/boards/21')
     expect(within(rows[2]).getByRole('link').getAttribute('href')).toBe('/boards?scope=SCHOOL&type=INFO')
+    expect(within(section).getByRole('link', { name: '더 보기' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
+  })
+
+  test('인기글: 제목 왼쪽, 공감 수 오른쪽 (순위 숫자·작성자 줄 없음)', async () => {
+    show(base())
+    const sections = (await screen.findAllByRole('heading', { name: '인기글' })).map(h => h.closest('section'))
+    expect(sections).toHaveLength(2)                                            // 모바일 1 + PC 사이드 1
+    for (const sec of sections) {
+      const link = within(sec).getByRole('link')
+      expect(link.getAttribute('href')).toBe('/boards/10')
+      expect([...link.children].map(el => el.textContent)).toEqual(['인기 글', '공감 1'])
+    }
   })
 
   test('섹션별 오류: 프로필·시간표·미리보기·인기글이 각각 실패해도 그 자리만', async () => {
@@ -125,6 +188,7 @@ describe('U6 홈 개편', () => {
       expect(screen.getByRole('navigation', { name: '바로가기' })).toBeTruthy()
       if (key !== 'boardPreview') expect(screen.getByText('자유 최신')).toBeTruthy()
       if (key !== 'timetable') expect(screen.getByText('29분 후 수업 시작')).toBeTruthy()
+      else expect(screen.queryByText('29분 후 수업 시작')).toBeNull()
       cleanup()
     }
     show(base({ boardPreview: FAIL }))
@@ -133,21 +197,15 @@ describe('U6 홈 개편', () => {
     await waitFor(() => expect(getHome).toHaveBeenCalledTimes(6))
   })
 
-  test('빈 상태: 시간표 없음 → 시간표 넣기', async () => {
+  test('빈 상태: 시간표 없음 → 시간표 넣기 (모바일 카드·PC 카드 모두)', async () => {
     show(base({ timetable: ok({ date: '2026-12-16', dayOfWeek: 3, year: 2026, term: 'FALL', hasTimetable: false, courses: [], weekCourses: [] }) }))
     const links = await screen.findAllByRole('link', { name: '시간표 넣기' })
+    expect(links).toHaveLength(2)
     expect(links.every(l => l.getAttribute('href') === '/timetable')).toBe(true)
+    expect(screen.queryByTestId('mini-week-grid')).toBeNull()
   })
 
-  test('빈 상태: 오늘 수업 없음 / 오늘 수업 끝', async () => {
-    show(base({ timetable: today([course(3, '목요일 과목', '09:00:00', '10:00:00', 4)]) }))
-    expect((await screen.findAllByText('오늘 수업 없음')).length).toBeGreaterThan(0)
-    cleanup()
-    show(base({ now: '2026-12-16T15:00:00' }))
-    expect(await screen.findByText('오늘 수업 끝 · 2과목')).toBeTruthy()
-  })
-
-  test('빈 상태: 모집 0개 → 월요일 안내, 인기글 0개 → 숨김, 글 0개 → 첫 글 + 글쓰기, 사진 없음 → 기본 아이콘, 내 미팅 없음 → 카드 빠짐', async () => {
+  test('빈 상태: 모집 0개 → 월요일 안내, 인기글 0개 → 숨김, 글 0개 → 첫 글 + 글쓰기, 사진 없음 → 기본 아이콘, 내 미팅 없음 → 작은 카드·PC 카드 빠짐', async () => {
     show(base({
       profile: ok({ name: '준민', department: null, schoolName: '신구대학교', schoolVerified: true, photoUrl: null }),
       myMeetings: ok([]),
@@ -156,21 +214,28 @@ describe('U6 홈 개편', () => {
       boardPreview: ok(preview()),
     }))
     expect(await screen.findByText('새 미팅은 매주 월요일에 열려요')).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: '우리 학교 인기글' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: '인기글' })).toBeNull()
     expect(screen.getByText('첫 글을 남겨 보세요')).toBeTruthy()
     expect(screen.getByRole('link', { name: '글쓰기' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
     expect(screen.getAllByTestId('profile-placeholder')).toHaveLength(2)
-    expect(screen.queryByText('내 미팅')).toBeNull()
-    expect(within(screen.getByRole('list', { name: '오늘 카드' })).getAllByRole('listitem', { name: undefined }).filter(li => li.classList.contains('home-card'))).toHaveLength(2)
+    expect(screen.getByRole('link', { name: '내 프로필: 준민' }).textContent).toContain('학과 미입력 · 학교 인증됨')
+    expect(screen.queryByRole('link', { name: /신청 중/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: '내 미팅' })).toBeNull()
+    expect(screen.getByRole('list', { name: '오늘 카드' }).children).toHaveLength(2)
   })
 
-  test('모집 중 미팅은 기존 카드 + 미팅 탭 링크, 종류별 더 보기', async () => {
+  test('모집 중 미팅: 작은 카드(요일·큰 날짜·종류 비율·마감 D-n), 카드 전체가 미팅 탭 링크, 신청한 모임은 "신청함", 더 보기', async () => {
     show(base())
     const list = await screen.findByRole('list', { name: '모집 중인 미팅 목록' })
-    expect(within(list).getAllByText('12/25')).toHaveLength(3)
-    expect(within(list).getAllByRole('link', { name: /미팅 탭에서 신청|내 신청 보기/ })).toHaveLength(3)
-    expect(screen.getByRole('link', { name: '과팅 3개 더 보기 →' }).getAttribute('href')).toBe('/meetings')
-    expect(screen.getByRole('link', { name: '학팅 1개 더 보기 →' }).getAttribute('href')).toBe('/meetings?kind=SCHOOL')
+    const links = within(list).getAllByRole('link')
+    expect(links.map(a => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['금12/25과팅 2:2마감 D-7신청함', '/meetings'],
+      ['금12/25과팅 2:2마감 D-7', '/meetings'],
+      ['금12/25학팅 2:2마감 D-7', '/meetings?kind=SCHOOL'],
+    ])
+    expect(links[0].getAttribute('aria-label')).toContain('신청함')
+    const section = list.closest('section')
+    expect(within(section).getByRole('link', { name: '더 보기' }).getAttribute('href')).toBe('/meetings')
   })
 
   test('제한 중이면 제한 띠, 아니면 없음', async () => {

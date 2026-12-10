@@ -5,7 +5,7 @@ import Icon from '../Icon'
 import ProgressSteps from './ProgressSteps'
 
 // 모임 카드: 왼쪽 달력 블록 + 형태(사람 아이콘) + 마감 카운트다운 + 학팅 학교 배지 + 소개글 두 줄
-export default function MeetingCard({ meeting: m, nowMs, mine, weekTaken, canApply, onApply, linkTo }) {
+export default function MeetingCard({ meeting: m, nowMs, mine, weekTaken, canApply, onApply }) {
   const block = dateBlock(m.meetAt)
   const deadline = deadlineLabel(m.applyEnd, nowMs)
   return (
@@ -37,12 +37,7 @@ export default function MeetingCard({ meeting: m, nowMs, mine, weekTaken, canApp
         )}
         {m.intro && <Intro text={m.intro} />}
         <p style={{ fontSize: '12px', color: '#5a5a5a', margin: '8px 0 10px' }}>신청 마감 {formatMeetingTime(m.applyEnd)}</p>
-        {linkTo ? (
-          // 홈(U6): 신청 버튼 대신 미팅 탭으로 (신청 창·조건 확인은 미팅 탭에서)
-          <Link to={linkTo} className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '0 14px', height: '40px', display: 'inline-flex', alignItems: 'center' }}>
-            {mine && mine.step > 0 ? '내 신청 보기' : '미팅 탭에서 신청'} →
-          </Link>
-        ) : mine && mine.step > 0 ? (
+        {mine && mine.step > 0 ? (
           <div>
             <ProgressSteps step={mine.step} />
             {mine.matchId && <Link to={`/meetings/matches/${mine.matchId}`} className="btn btn-dark" style={{ fontSize: '12px', padding: '0 14px', height: '40px', marginTop: '10px', display: 'inline-flex', alignItems: 'center' }}>매칭 결과 보기</Link>}

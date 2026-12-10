@@ -76,3 +76,42 @@ test('미리보기 N 표시와 모두 비었는지', () => {
   assert.equal(previewEmpty([{ latest: null }, { latest: { boardId: 1 } }]), false)
   assert.equal(previewEmpty(null), true)
 })
+
+import { startsInShort, nextClassLine, compressHours, HOUR_PX, GAP_PX } from './home.js'
+
+const wc = (id, day, s, e) => ({ courseId: id, name: `과목${id}`, room: null, colorIndex: 0, times: [{ dayOfWeek: day, startTime: s, endTime: e }] })
+
+test('PC 시간표 아래 한 줄: 다음 · 지금 · 끝 · 없음', () => {
+  const list = [{ ...c('알고리즘', '09:00:00', '10:15:00'), room: null }, { ...c('현장소프트웨어개발', '19:30:00', '21:00:00'), room: '본관 301' }]
+  assert.equal(nextClassLine(list, toMinutes('19:01')), '다음 수업 · 현장소프트웨어개발 · 29분 후 시작 · 본관 301')
+  assert.equal(nextClassLine(list, toMinutes('09:50')), '지금 수업 · 알고리즘 · 끝까지 25분')
+  assert.equal(nextClassLine(list, toMinutes('21:30')), '오늘 수업 끝 · 2과목')
+  assert.equal(nextClassLine([], 600), '오늘 수업 없음')
+  assert.equal(startsInShort(list[1], toMinutes('19:30')), '곧 시작')
+})
+
+test('압축 시간표: 9~12, 15~18 수업이면 12~15 빈 3시간을 띠 하나로 접음', () => {
+  const g = compressHours([wc(1, 1, '09:00:00', '12:00:00'), wc(2, 2, '15:00:00', '18:00:00')])
+  assert.deepEqual(g.segments.map(s => [s.type, s.from, s.to]), [['hours', 9, 12], ['gap', 12, 15], ['hours', 15, 18]])
+  assert.equal(g.height, 6 * HOUR_PX + GAP_PX)
+  assert.equal(g.y(9 * 60), 0)
+  assert.equal(g.y(12 * 60), 3 * HOUR_PX)
+  assert.equal(g.y(15 * 60), 3 * HOUR_PX + GAP_PX)
+  assert.equal(g.y(16 * 60 + 30), 4.5 * HOUR_PX + GAP_PX)
+})
+
+test('압축 시간표: 빈 1시간은 접지 않음, 최소 4시간, 08~22시도 336px, 온라인은 격자에서 빼고 수만', () => {
+  const one = compressHours([wc(1, 1, '09:00:00', '10:00:00'), wc(2, 1, '11:00:00', '12:00:00')])
+  assert.deepEqual(one.segments.map(s => s.type), ['hours'])
+  assert.equal(one.height, 4 * HOUR_PX)                     // 9~12(3시간) → 최소 4시간(9~13)
+  const short = compressHours([wc(1, 3, '23:00:00', '23:50:00')])
+  assert.deepEqual(short.segments.map(s => [s.type, s.from, s.to]), [['hours', 20, 24]])
+  const full = compressHours(Array.from({ length: 14 }, (_, i) => wc(i, (i % 5) + 1, `${String(8 + i).padStart(2, '0')}:00:00`, `${String(9 + i).padStart(2, '0')}:00:00`)))
+  assert.equal(full.height, 14 * HOUR_PX)
+  const withOnline = compressHours([wc(1, 1, '09:00:00', '10:00:00'), { courseId: 9, name: '온라인', times: [] }])
+  assert.equal(withOnline.slots.length, 1)
+  assert.equal(withOnline.online, 1)
+  const none = compressHours([{ courseId: 9, name: '온라인', times: [] }])
+  assert.equal(none.height, 0)
+  assert.equal(none.online, 1)
+})

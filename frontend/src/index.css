@@ -457,40 +457,83 @@ img { max-width: 100%; display: block; }
 }
 
 
-/* 홈 (U6 개편): 모바일 1단 → 1024px 이상 2단(왼쪽 메인 / 오른쪽 사이드). 같은 데이터(/home 한 번)로 두 벌 중 하나만 보임
-   - home-mobile-only: 1023px 이하에서만 / home-pc-only: 1024px 이상에서만 (가려진 쪽은 display:none이라 화면 읽기에도 한 번만) */
+/* 홈 (U6 개편 + 시안 맞춤): 모바일 1단 → 1024px 이상 2단(왼쪽 1.75 / 오른쪽 1). 같은 데이터(/home 한 번)로 두 벌 중 하나만 보임
+   - home-mobile-only: 1023px 이하에서만 / home-pc-only: 1024px 이상에서만 (가려진 쪽은 display:none이라 화면 읽기에도 한 번만)
+   - 섹션 카드: 모바일은 목록만 둥근 테두리 상자(home-box), PC는 섹션 전체가 카드(home-section) */
 .home-pc-only { display: none !important; }
-.home-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
-.home-header { display: flex; align-items: center; gap: 10px; min-height: 56px; margin-bottom: 8px; }
+.home-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.home-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.home-header { display: flex; align-items: center; gap: 10px; min-height: 56px; }
 .home-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--black); }
-.home-swipe { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
-  scrollbar-width: none; padding: 2px 2px 6px; margin: 0; list-style: none; }
+.home-section-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.home-section-head h2 { font-size: 15px; font-weight: 800; margin: 0; }
+.home-section-head .home-more { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--gray-600); }
+.home-box { border: 1px solid var(--gray-200); border-radius: 12px; padding: 2px 12px; background: #fff; }
+.home-row { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--black); border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+li:last-child > .home-row { border-bottom: none; }
+.home-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gray-600); }
+.home-n { flex: 0 0 auto; font-size: 10px; font-weight: 800; line-height: 1; padding: 3px 5px; border-radius: 4px; background: var(--black); color: #fff; }
+/* 모바일 스와이프 카드: 높이 고정(상태가 달라도 같은 크기), 다음 카드가 살짝 보임 */
+.home-swipe { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; padding: 0 0 2px; margin: 0; list-style: none; }
 .home-swipe::-webkit-scrollbar { display: none; }
-.home-swipe > * { flex: 0 0 86%; scroll-snap-align: start; }
 .home-swipe:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
-.home-card { border: 1px solid var(--gray-200); padding: 16px; background: #fff; min-height: 132px; }
+.home-swipe > li { scroll-snap-align: start; height: 112px; border: 1px solid var(--gray-200); border-radius: 12px; padding: 12px; background: #fff; overflow: hidden; }
+.home-swipe > .home-card-dark { flex: 1 0 150px; background: #0a0a0a; border-color: #0a0a0a; color: #fff; display: flex; flex-direction: column; }
+.home-swipe > .home-card-today { flex: 1.15 0 170px; }
+.home-swipe > .home-card-mini { flex: 0 0 84px; background: #f5f5f5; border-color: #ececec; }
+.home-card-dark a { color: #fff; }
 .home-shortcuts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; list-style: none; padding: 0; margin: 0; }
-.home-shortcuts a { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 64px; padding: 8px 0;
-  font-size: 12px; font-weight: 600; color: var(--black); text-align: center; }
-.home-shortcuts .home-shortcut-icon { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; background: #f5f5f5; border-radius: 14px; }
-.home-meetings { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; list-style: none; padding: 0 0 6px; margin: 0; }
-.home-meetings::-webkit-scrollbar { display: none; }
-.home-meetings > li { flex: 0 0 86%; scroll-snap-align: start; }
+.home-shortcuts a { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 64px; padding: 4px 0;
+  font-size: 11px; font-weight: 600; color: var(--black); text-align: center; }
+.home-shortcuts .home-shortcut-icon { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; background: #f5f5f5; border-radius: 12px; }
+/* 모집 중 미팅 작은 카드: 모바일 2열(왼쪽 요일+큰 날짜 / 오른쪽 형태+마감), PC 4열 세로 */
+.home-meetings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 0; }
+.home-meeting { display: flex; align-items: center; gap: 10px; height: 100%; padding: 10px; border: 1px solid var(--gray-200); border-radius: 12px; background: #fff; color: var(--black); }
+.home-meeting-date { text-align: center; line-height: 1.2; flex: 0 0 auto; }
+.home-meeting-date span { display: block; font-size: 11px; color: var(--gray-600); }
+.home-meeting-date strong { display: block; font-size: 16px; font-weight: 800; }
+.home-meeting-info { min-width: 0; font-size: 12px; line-height: 1.4; }
+.home-meeting-info strong { display: block; font-weight: 700; }
+.home-meeting-info span { display: block; font-size: 11px; color: var(--gray-600); }
+.home-pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: #f0f0f0; color: var(--black); white-space: nowrap; }
 .home-preview { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; padding: 0; margin: 0; }
-.home-skeleton { background: linear-gradient(90deg, #eee 25%, #f6f6f6 50%, #eee 75%); background-size: 200% 100%; animation: home-skeleton 1.2s ease-in-out infinite; }
+.home-avatar { flex: 0 0 auto; border-radius: 50%; background: #f0f0f0; color: var(--gray-600); display: inline-flex; align-items: center; justify-content: center; object-fit: cover; }
+.home-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; border: 1px solid var(--gray-200); border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--black); }
+/* PC 압축 시간표 (MiniWeekGrid): 1시간 24px 고정, 빈 시간 2시간 이상은 12px 띠로 접음 */
+.mini-grid { display: grid; gap: 0 3px; font-size: 10px; color: var(--gray-600); }
+.mini-grid-head { text-align: center; padding-bottom: 4px; }
+.mini-grid-head.today { font-weight: 800; color: var(--black); }
+.mini-grid-hours, .mini-grid-day { position: relative; }
+.mini-grid-hours span { position: absolute; right: 4px; line-height: 1; transform: translateY(-1px); }
+.mini-grid-gap { position: absolute; left: 0; right: 0; text-align: center; line-height: 12px; color: #c0c0c0; }
+.mini-grid-day { background: #fafafa; border-radius: 4px; }
+.mini-grid-day.today { background: #f3f3f3; }
+.mini-block { position: absolute; border-radius: 4px; background: #e6e6e6; color: var(--black); padding: 2px 4px; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; font-size: 10px; font-weight: 600; line-height: 1.2; }
+.mini-block.highlight { background: var(--black); color: #fff; }
+.home-skeleton { background: linear-gradient(90deg, #eee 25%, #f6f6f6 50%, #eee 75%); background-size: 200% 100%; animation: home-skeleton 1.2s ease-in-out infinite; border-radius: 12px; }
 @keyframes home-skeleton { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .home-skeleton { animation: none; } }
 @media (max-width: 768px) {
   .nav-top-home { display: none !important; }                       /* 모바일 홈은 홈 헤더가 맨 위 */
-  .page.home-page { padding-top: env(safe-area-inset-top); }
+  .page.home-page { padding-top: env(safe-area-inset-top); padding-bottom: calc(var(--nav-bottom-h) + 16px + env(safe-area-inset-bottom)); }
 }
-@media (min-width: 600px) {
-  .home-swipe > *, .home-meetings > li { flex-basis: 48%; }
+@media (min-width: 769px) {
+  .home-header { display: none; }                                    /* 넓은 화면은 위쪽 바가 학교·검색·프로필을 맡음 */
+  .page.home-page { padding-top: calc(var(--nav-top-h) + 16px + env(safe-area-inset-top)); }
 }
 @media (min-width: 1024px) {
   .home-mobile-only { display: none !important; }
   .home-pc-only { display: block !important; }
-  .home-layout { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 32px; }
-  .home-meetings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
-  .home-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .page.home-page { background: #f6f6f6; }
+  .home-layout { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); align-items: start; gap: 12px; }
+  .home-stack { gap: 12px; }
+  .home-section { border: 1px solid var(--gray-200); border-radius: 12px; padding: 14px 16px; background: #fff; }
+  .home-section .home-box { border: none; padding: 0; border-radius: 0; }
+  .home-meetings { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .home-meeting { flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; }
+  .home-meeting-date { text-align: left; }
+  .home-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .home-preview li:nth-last-child(2) > .home-row { border-bottom: none; }
 }

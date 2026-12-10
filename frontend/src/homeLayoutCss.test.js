@@ -25,7 +25,9 @@ test('1024px 이상은 모바일용을 숨기고 PC용을 보임 + 2단', () => 
   const pc = block('(min-width: 1024px)')
   assert.match(pc, /\.home-mobile-only\s*\{\s*display:\s*none\s*!important;\s*\}/)
   assert.match(pc, /\.home-pc-only\s*\{\s*display:\s*block\s*!important;\s*\}/)
-  assert.match(pc, /\.home-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 320px/)
+  assert.match(pc, /\.home-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1\.75fr\) minmax\(0, 1fr\)/)
+  assert.match(pc, /\.home-section\s*\{[^}]*border-radius:\s*12px/)
+  assert.match(pc, /\.home-stack\s*\{\s*gap:\s*12px;/)
   assert.match(pc, /\.home-meetings\s*\{[^}]*repeat\(4/)
   assert.match(pc, /\.home-preview\s*\{[^}]*repeat\(2/)
 })
@@ -39,4 +41,10 @@ test('모바일 하단 탭은 불투명 배경 (본문 글자가 비치지 않�
   const mobile = block('(max-width: 768px)')
   assert.match(mobile, /\.nav-bottom\s*\{[^}]*background:\s*#fff;/)
   assert.doesNotMatch(mobile, /\.nav-bottom\s*\{[^}]*rgba\(/)
+})
+
+test('769px 이상은 홈 안 헤더를 숨김(위쪽 바가 맡음), 카드 간격은 home-stack(flex gap)', () => {
+  assert.match(block('(min-width: 769px)'), /\.home-header\s*\{\s*display:\s*none;/)
+  assert.match(css, /\.home-stack\s*\{\s*display:\s*flex;\s*flex-direction:\s*column;\s*gap:/)
+  assert.match(css, /\.home-swipe > li\s*\{[^}]*height:\s*112px/)
 })
