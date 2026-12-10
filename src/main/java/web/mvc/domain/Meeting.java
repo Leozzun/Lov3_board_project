@@ -77,6 +77,9 @@ public class Meeting {
     @Column(name = "mod_date", nullable = false)
     private LocalDateTime modDate;
 
+    @Column(name = "hidden_date")
+    private LocalDateTime hiddenDate;       // 관리자 목록에서 숨긴 시각 (매칭이 있었던 취소 모임, V40). null = 보임
+
     @ManyToMany
     @JoinTable(name = "meeting_school",
             joinColumns = @JoinColumn(name = "meeting_id"),

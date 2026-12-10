@@ -410,6 +410,35 @@ class MeetingLinkApiTest {
         assertThat(count("meeting", open)).isEqualTo(1);
     }
 
+    @Test
+    void 매칭이_있었던_취소_모임은_목록에서_숨기고_숨긴_모임_보기에서_다시_보이기() throws Exception {
+        String admin = testMembers.bearer("ROLE_ADMIN");
+        Long hiddenOne = fx.openMeeting("DEPT", 2, List.of("신구대학교"), FRI_NEXT, null);
+        matched(hiddenOne);
+        jdbcTemplate.update("UPDATE meeting_match SET status = 'CANCELED' WHERE meeting_id = ?", hiddenOne);
+        jdbcTemplate.update("UPDATE meeting SET status = 'CANCELED' WHERE meeting_id = ?", hiddenOne);
+        Long open = fx.openMeeting("DEPT", 3, List.of("신구대학교"), FRI_NEXT, null);
+
+        mockMvc.perform(post("/admin/meetings/" + open + "/hide").header("Authorization", admin)).andExpect(status().isConflict());   // 취소 모임만
+        mockMvc.perform(post("/admin/meetings/" + hiddenOne + "/hide").header("Authorization", testMembers.bearer("ROLE_USER"))).andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/meetings/" + hiddenOne + "/hide").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hiddenDate").isNotEmpty()).andExpect(jsonPath("$.matchCount").value(1));
+
+        // 기본 목록·상태별 목록에서 빠지고, 숨긴 모임 보기에만
+        mockMvc.perform(get("/admin/meetings").header("Authorization", admin))
+                .andExpect(jsonPath("$[?(@.meetingId == " + hiddenOne + ")]").isEmpty())
+                .andExpect(jsonPath("$[?(@.meetingId == " + open + ")]").isNotEmpty());
+        mockMvc.perform(get("/admin/meetings").param("status", "CANCELED").header("Authorization", admin)).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/admin/meetings").param("hidden", "true").header("Authorization", admin))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].meetingId").value(hiddenOne));
+        assertThat(count("meeting_match", hiddenOne)).isEqualTo(1);                                       // 경고 근거는 그대로
+
+        mockMvc.perform(post("/admin/meetings/" + hiddenOne + "/unhide").header("Authorization", admin)).andExpect(jsonPath("$.hiddenDate").doesNotExist());
+        mockMvc.perform(get("/admin/meetings").param("status", "CANCELED").header("Authorization", admin))
+                .andExpect(jsonPath("$[0].meetingId").value(hiddenOne));
+        mockMvc.perform(get("/admin/meetings").param("hidden", "true").header("Authorization", admin)).andExpect(jsonPath("$.length()").value(0));
+    }
+
     private int count(String table, Long meetingId) {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE meeting_id = ?", Integer.class, meetingId);
     }

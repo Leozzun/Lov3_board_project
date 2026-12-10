@@ -116,11 +116,13 @@ export const adminIgnoreSchoolRequest = (domain) => api.post('/admin/schools/req
 
 // 미팅 (U5-1, SPEC 9-2)
 export const getMeetings          = (kind) => api.get('/meetings', { params: { kind } })        // 우리 학교 모집 중 (학교 인증 회원)
-export const adminGetMeetings     = (status) => api.get('/admin/meetings', { params: status ? { status } : {} })   // status 없으면 지난주부터 전부
+export const adminGetMeetings     = (status, hidden = false) => api.get('/admin/meetings', { params: hidden ? { hidden: true } : status ? { status } : {} })   // status 없으면 지난주부터 전부, hidden이면 숨긴 모임만 (V40)
 export const adminCreateMeeting   = (data) => api.post('/admin/meetings', data)                 // { kind, teamSize, schoolIds, meetAt, applyEnd?, genderCap?, intro? }
 export const adminUpdateMeeting   = (id, data) => api.put(`/admin/meetings/${id}`, data)        // 초안: 시각·정원·소개글, 모집 중: 정원·소개글
 export const adminOpenMeeting     = (id) => api.post(`/admin/meetings/${id}/open`)
 export const adminCancelMeeting   = (id) => api.post(`/admin/meetings/${id}/cancel`)
+export const adminHideMeeting     = (id) => api.post(`/admin/meetings/${id}/hide`)     // 취소 모임 목록에서 숨기기 (V40)
+export const adminUnhideMeeting   = (id) => api.post(`/admin/meetings/${id}/unhide`)
 export const adminDeleteMeeting   = (id) => api.delete(`/admin/meetings/${id}`)   // 취소 + 매칭 없던 모임만 (U5-3 보완)
 export const adminCreateMeetingDrafts = () => api.post('/admin/meetings/drafts')               // { created }
 export const adminGetMeetingStats  = (id) => api.get(`/admin/meetings/${id}/stats`)            // 숫자만 (운영도)

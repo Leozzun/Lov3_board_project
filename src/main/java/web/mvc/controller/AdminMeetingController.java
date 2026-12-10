@@ -25,8 +25,9 @@ public class AdminMeetingController {
     private final MeetingAdminService meetingAdminService;
 
     @GetMapping
-    public ResponseEntity<List<MeetingAdminResDto>> getMeetings(@RequestParam(required = false) String status) {
-        return ResponseEntity.ok(meetingAdminService.getMeetings(status));
+    public ResponseEntity<List<MeetingAdminResDto>> getMeetings(@RequestParam(required = false) String status,
+                                                                @RequestParam(defaultValue = "false") boolean hidden) {
+        return ResponseEntity.ok(meetingAdminService.getMeetings(status, hidden));
     }
 
     @PostMapping
@@ -47,6 +48,17 @@ public class AdminMeetingController {
     @PostMapping("/{meetingId}/cancel")
     public ResponseEntity<MeetingAdminResDto> cancel(@PathVariable Long meetingId) {
         return ResponseEntity.ok(meetingAdminService.cancel(meetingId));
+    }
+
+    // 목록에서 숨기기 / 다시 보이기 (취소 모임만, V40)
+    @PostMapping("/{meetingId}/hide")
+    public ResponseEntity<MeetingAdminResDto> hide(@PathVariable Long meetingId) {
+        return ResponseEntity.ok(meetingAdminService.setHidden(meetingId, true));
+    }
+
+    @PostMapping("/{meetingId}/unhide")
+    public ResponseEntity<MeetingAdminResDto> unhide(@PathVariable Long meetingId) {
+        return ResponseEntity.ok(meetingAdminService.setHidden(meetingId, false));
     }
 
     // 취소 모임 삭제 (매칭 없던 것만, 신청·추천 카페·학교 연결 함께). 매칭이 있었으면 409 → 숨기기

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import {
-  adminGetMeetings, adminCreateMeeting, adminUpdateMeeting, adminOpenMeeting, adminCancelMeeting, adminDeleteMeeting, adminCreateMeetingDrafts, adminGetSchools,
+  adminGetMeetings, adminCreateMeeting, adminUpdateMeeting, adminOpenMeeting, adminCancelMeeting, adminDeleteMeeting, adminHideMeeting, adminUnhideMeeting, adminCreateMeetingDrafts, adminGetSchools,
 } from '../../api/axios'
-import { formatMeetingTime, canDeleteMeeting } from '../../utils/meeting'
+import { formatMeetingTime, canDeleteMeeting, canHideMeeting } from '../../utils/meeting'
 import { loadFeatures } from '../../utils/features'
 import DevPanel, { DevMeetingDetail } from './DevPanel'
 import MeetingStatsPanel from './MeetingStatsPanel'
@@ -14,7 +14,7 @@ import MeetingCafesPanel from './MeetingCafesPanel'
 // - 승인 안 된 초안은 모집 마감 시각이 지나면 자동으로 취소
 const STATUS_LABEL = { DRAFT: '초안', OPEN: '모집 중', CLOSED: '마감', DONE: '끝', CANCELED: '취소' }
 const STATUS_COLOR = { DRAFT: '#8a3b0a', OPEN: '#1a6b3c', CLOSED: '#5a5a5a', DONE: '#a0a0a0', CANCELED: '#c8102e' }
-const FILTERS = [{ key: '', label: '지난주부터' }, { key: 'DRAFT', label: '초안' }, { key: 'OPEN', label: '모집 중' }, { key: 'CLOSED', label: '마감' }]
+const FILTERS = [{ key: '', label: '지난주부터' }, { key: 'DRAFT', label: '초안' }, { key: 'OPEN', label: '모집 중' }, { key: 'CLOSED', label: '마감' }, { key: 'HIDDEN', label: '숨긴 모임 보기' }]
 const small = { fontSize: '11px', padding: '6px 10px' }
 
 // "2026-12-25T18:00:00" → datetime-local 값 "2026-12-25T18:00"
@@ -36,7 +36,7 @@ export default function MeetingManager({ showToast }) {
 
   const load = (f = filter) => {
     setLoading(true)
-    adminGetMeetings(f).then(r => setMeetings(r.data)).catch(() => showToast('목록을 불러오지 못했습니다')).finally(() => setLoading(false))
+    (f === 'HIDDEN' ? adminGetMeetings(null, true) : adminGetMeetings(f)).then(r => setMeetings(r.data)).catch(() => showToast('목록을 불러오지 못했습니다')).finally(() => setLoading(false))
   }
   useEffect(() => { load(filter) }, [filter])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -133,10 +133,26 @@ export default function MeetingManager({ showToast }) {
               {cafesOpen === m.meetingId && <MeetingCafesPanel meetingId={m.meetingId} showToast={showToast} />}
               {devTools && devOpen === m.meetingId && <DevMeetingDetail meetingId={m.meetingId} />}
 
-              {canDeleteMeeting(m) && (
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-outline-dark" disabled={busy} style={{ ...small, color: '#c8102e' }}
-                    onClick={() => window.confirm('이 취소된 모임을 지울까요? 신청 기록·추천 카페·학교 연결도 같이 지워지고 되돌릴 수 없어요.') && run(() => adminDeleteMeeting(m.meetingId), '모임을 지웠어요')}>삭제</button>
+              {(canDeleteMeeting(m) || canHideMeeting(m) || m.hiddenDate) && (
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  {canDeleteMeeting(m) && (
+                    <button type="button" className="btn btn-outline-dark" disabled={busy} style={{ ...small, color: '#c8102e' }}
+                      onClick={() => window.confirm('이 취소된 모임을 지울까요? 신청 기록·추천 카페·학교 연결도 같이 지워지고 되돌릴 수 없어요.') && run(() => adminDeleteMeeting(m.meetingId), '모임을 지웠어요')}>삭제</button>
+                  )}
+                  {canHideMeeting(m) && (
+                    <>
+                      <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
+                        onClick={() => window.confirm('목록에서 숨길까요? 매칭·경고 기록은 그대로 남고 "숨긴 모임 보기"에서 다시 볼 수 있어요.') && run(() => adminHideMeeting(m.meetingId), '목록에서 숨겼어요')}>목록에서 숨기기</button>
+                      <span style={{ fontSize: '11px', color: '#a0a0a0' }}>매칭 {m.matchCount}개가 있었던 모임이라 지우지 않아요 (경고 기록 근거)</span>
+                    </>
+                  )}
+                  {m.hiddenDate && (
+                    <>
+                      <span style={{ fontSize: '11px', color: '#5a5a5a' }}>{formatMeetingTime(m.hiddenDate)}에 숨김</span>
+                      <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
+                        onClick={() => run(() => adminUnhideMeeting(m.meetingId), '목록에 다시 보여요')}>다시 보이기</button>
+                    </>
+                  )}
                 </div>
               )}
 

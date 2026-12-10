@@ -56,9 +56,11 @@ public class MeetingAdminServiceImpl implements MeetingAdminService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<MeetingAdminResDto> getMeetings(String status) {
+    public List<MeetingAdminResDto> getMeetings(String status, boolean hidden) {
         List<Meeting> meetings;
-        if (status == null || status.isBlank()) {
+        if (hidden) {
+            meetings = meetingRepository.findHiddenForAdmin();
+        } else if (status == null || status.isBlank()) {
             meetings = meetingRepository.findFromWeekForAdmin(weekStartOf(LocalDate.now(clock)).minusWeeks(1));
         } else {
             if (!Meeting.STATUSES.contains(status)) throw new MeetingException("상태 값이 올바르지 않아요.");
@@ -153,6 +155,18 @@ public class MeetingAdminServiceImpl implements MeetingAdminService {
         String q = query == null ? "" : query.strip();
         if (q.isEmpty() || q.length() > 50) throw new MeetingException("검색어를 1~50자로 넣어 주세요.");
         return cafeService.searchSchools(q).map(hits -> hits.stream().map(h -> new web.mvc.dto.meeting.CafeHitResDto(h.placeId(), h.name(), h.address())).toList());
+    }
+
+    @Override
+    public MeetingAdminResDto setHidden(Long meetingId, boolean hidden) {
+        // 끝난 상태(취소)라 신청·매칭과 겹치지 않음 → 잠금 없이
+        Meeting m = meeting(meetingId);
+        if (!Meeting.STATUS_CANCELED.equals(m.getStatus())) {
+            throw new MeetingException("취소된 모임만 숨길 수 있어요.", HttpStatus.CONFLICT);
+        }
+        m.setHiddenDate(hidden ? (m.getHiddenDate() != null ? m.getHiddenDate() : LocalDateTime.now(clock)) : null);
+        long matches = matchRepository.countByStatus(meetingId).stream().mapToLong(r -> (Long) r[1]).sum();
+        return new MeetingAdminResDto(m, matches);
     }
 
     @Override

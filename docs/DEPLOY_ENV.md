@@ -1525,6 +1525,7 @@ U5 구현 때 이 장을 채운다. **연락처(`member_contact`) 삭제 마이�
 3. 행 수 기록: `SELECT COUNT(*) FROM member_contact;` → `counts.txt`
 4. `gunzip -t`로 두 덤프 확인 → 그다음 머지·배포
 5. **Google Cloud 콘솔 할당량** (GOOGLE_PLACES_SETUP ⑪-2, 프로젝트 단위라 로컬 확인 때 이미 열었으면 확인만): `SearchNearbyRequest per day` **40**, `GetPhotoMediaRequest per day` **40**. 안 열면 카페 추천이 비고(검색만), 사진은 기본 그림. 운영 키 `lov3-places-prod`의 API 제한(`Places API (New)`만)·IP 제한 확인 (⑪-3)
+   - **V40**(`meeting.hidden_date`, 관리자 목록 숨기기)도 같이 적용됨. 칸 추가만
    - **V39**(U5-3: `school.google_place_id`, `meeting_cafe`, `meeting_match` 링크·카페·취소 칸, `meeting_match_member.leader_ack_date`, `meeting_warning`)가 같이 적용됨. 표·칸 추가만이라 기존 데이터는 그대로
    - 배포 뒤: 관리자 → 학교 관리 → 미팅 켠 학교마다 **학교 위치 → 정하기**(학교 이름으로 Google 검색 → 고르기). 위치가 없는 학교의 모임은 추천 카페 없이 대표 검색만
 6. 배포 후 30일이 지나면 GitHub Secret `CONTACT_ENCRYPTION_KEY` 삭제 + `member-contact-pre-u5.sql.gz` 삭제 (아래, **30일로 확정**)

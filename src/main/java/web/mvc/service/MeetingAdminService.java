@@ -10,7 +10,8 @@ import java.util.List;
 public interface MeetingAdminService {
 
     // status = null이면 지난주부터 전부
-    List<MeetingAdminResDto> getMeetings(String status);
+    // hidden = true면 숨긴 모임만 (status 무시), 아니면 숨긴 모임을 뺀 목록
+    List<MeetingAdminResDto> getMeetings(String status, boolean hidden);
 
     MeetingAdminResDto create(Long adminNo, MeetingReqDto dto);
 
@@ -22,6 +23,9 @@ public interface MeetingAdminService {
 
     // 취소 모임 삭제 (매칭이 한 번도 없었던 것만, U5-3 보완)
     void delete(Long meetingId);
+
+    // 목록에서 숨기기·다시 보이기 (취소 모임만, V40). 매칭이 있었던 취소 모임은 지우지 않고 숨김
+    MeetingAdminResDto setHidden(Long meetingId, boolean hidden);
 
     // 추천 카페 다시 찾기 (U5-3) → 받은 개수
     int refreshCafes(Long meetingId);

@@ -29,12 +29,16 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
     int deleteCanceledWithoutMatch(@Param("id") Long id);
 
     // 관리자 목록: 상태별 (학교까지 한 번에), 만나는 시각·종류·형태 순
-    @Query("SELECT DISTINCT m FROM Meeting m LEFT JOIN FETCH m.schools WHERE m.status = :status ORDER BY m.meetAt, m.kind, m.teamSize")
+    @Query("SELECT DISTINCT m FROM Meeting m LEFT JOIN FETCH m.schools WHERE m.status = :status AND m.hiddenDate IS NULL ORDER BY m.meetAt, m.kind, m.teamSize")
     List<Meeting> findByStatusForAdmin(@Param("status") String status);
 
     // 관리자 기본 목록: 지난주부터 (끝·취소 포함)
-    @Query("SELECT DISTINCT m FROM Meeting m LEFT JOIN FETCH m.schools WHERE m.weekStart >= :from ORDER BY m.meetAt, m.kind, m.teamSize")
+    @Query("SELECT DISTINCT m FROM Meeting m LEFT JOIN FETCH m.schools WHERE m.weekStart >= :from AND m.hiddenDate IS NULL ORDER BY m.meetAt, m.kind, m.teamSize")
     List<Meeting> findFromWeekForAdmin(@Param("from") LocalDate from);
+
+    // 관리자 "숨긴 모임 보기": 숨긴 모임 전부, 최근 만남부터 (V40)
+    @Query("SELECT DISTINCT m FROM Meeting m LEFT JOIN FETCH m.schools WHERE m.hiddenDate IS NOT NULL ORDER BY m.meetAt DESC, m.kind, m.teamSize")
+    List<Meeting> findHiddenForAdmin();
 
     // 사용자 목록: 우리 학교가 들어간 모집 중 모임
     @Query("SELECT DISTINCT m FROM Meeting m JOIN m.schools s LEFT JOIN FETCH m.schools "

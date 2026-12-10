@@ -69,4 +69,7 @@ export function pickMatchGuide(mine, seen) {
 // 관리자 미팅 모임 삭제 버튼: 취소된 모임 중 매칭이 한 번도 없었던 것만 (매칭이 있었으면 경고 기록 근거라 숨기기)
 export const canDeleteMeeting = (m) => !!m && m.status === 'CANCELED' && Number(m.matchCount || 0) === 0
 
+// 목록에서 숨기기 버튼: 매칭이 있었던 취소 모임 (경고 기록 근거라 지우지 않음, V40)
+export const canHideMeeting = (m) => !!m && m.status === 'CANCELED' && Number(m.matchCount || 0) > 0 && !m.hiddenDate
+
 export const pendingLeaderLink = (mine) => (mine || []).find(a => a.status === 'MATCHED' && a.leader && a.matchStatus === 'PENDING_LINK') || null
