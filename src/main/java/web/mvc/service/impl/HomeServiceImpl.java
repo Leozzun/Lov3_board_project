@@ -54,9 +54,13 @@ public class HomeServiceImpl implements HomeService {
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), SEOUL);
         boolean admin = ROLE_ADMIN.equals(memberRepository.findRoleByMemberNo(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다.")));
 
-        // 관리자(학교 없음): 전체 인기글만
+        // 관리자(학교 없음): 본인 프로필·본인 시간표 + 전체 게시판 인기글 (U6 관리자 홈)
+        // 학교에 묶인 섹션(내 미팅·모집 중 미팅·우리 학교 게시판 미리보기)은 부르지 않고 null → 화면에서 숨김. 다른 학교 데이터는 가져오지 않음
         if (admin) {
-            return new HomeResDto(now, true, null, null, null, null,
+            return new HomeResDto(now, true,
+                    section("profile", () -> memberService.getHomeProfile(memberNo)),
+                    section("timetable", () -> timetableService.getToday(memberNo, now.toLocalDate())),
+                    null, null,
                     section("popular", () -> boardService.getPopular(SCOPE_ALL, null, memberNo)), null);
         }
 

@@ -405,13 +405,47 @@ class HomeApiTest {
     }
 
     @Test
-    void 관리자는_전체_인기글만_나머지_섹션은_없음() throws Exception {
-        JsonNode h = home(testMembers.create("ROLE_ADMIN"));
+    void 관리자는_본인_프로필과_본인_시간표만_학교_섹션은_없음() throws Exception {
+        Member admin = testMembers.create("ROLE_ADMIN");
+        course(admin, "관리자 과목", 3, "13:00", "14:15");
+        course(student(emptySchool(0)), "학생 과목", 3, "09:00", "10:00");                 // 다른 회원 시간표는 안 섞임
+        String body = homeBody(admin);
+        JsonNode h = objectMapper.readTree(body);
         assertThat(h.get("admin").asBoolean()).isTrue();
-        assertThat(h.get("popular").get("error").isNull()).isTrue();
-        assertThat(h.get("popular").get("data").isArray()).isTrue();
-        for (String s : List.of("profile", "timetable", "myMeetings", "openMeetings", "boardPreview")) {
+        JsonNode p = h.get("profile").get("data");
+        assertThat(h.get("profile").get("error").isNull()).isTrue();
+        assertThat(p.get("name").asText()).isEqualTo(admin.getName());
+        assertThat(p.get("schoolName").isNull()).isTrue();
+        assertThat(p.get("schoolVerified").asBoolean()).isFalse();
+        assertThat(p.size()).isEqualTo(5);
+        assertThat(body).doesNotContain(admin.getEmail()).doesNotContain(admin.getId()).doesNotContain("2000-01-01")
+                .doesNotContain("\"email\"").doesNotContain("\"birthDate\"").doesNotContain("\"id\"").doesNotContain("\"role\"");
+        JsonNode t = h.get("timetable").get("data");
+        assertThat(t.get("hasTimetable").asBoolean()).isTrue();
+        assertThat(t.get("courses")).hasSize(1);
+        assertThat(t.get("courses").get(0).get("name").asText()).isEqualTo("관리자 과목");
+        assertThat(t.get("weekCourses")).hasSize(1);
+        for (String s : List.of("myMeetings", "openMeetings", "boardPreview")) {
             assertThat(h.get(s).isNull()).as(s).isTrue();
         }
+    }
+
+    @Test
+    void 관리자_인기글은_전체_게시판_글만_어떤_학교_SCHOOL_글도_안_섞임() throws Exception {
+        Member writer = student(emptySchool(0));
+        long school1 = board(writer, "u6h-adm-school1", "FREE");
+        long school2 = board(student(emptySchool(1)), "u6h-adm-school2", "INFO");
+        Map<String, Object> all = Map.of("title", "u6h-adm-all", "content", "내용", "scope", "ALL", "boardType", "FREE");
+        long allId = objectMapper.readTree(mockMvc.perform(post("/boards").header("Authorization", testMembers.bearer(writer))
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(all)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("boardId").asLong();
+        jdbcTemplate.update("UPDATE board SET like_count = 100000 WHERE board_id IN (?, ?)", school1, school2);   // 점수는 학교 글이 훨씬 높음
+        jdbcTemplate.update("UPDATE board SET like_count = 99999 WHERE board_id = ?", allId);
+        jdbcTemplate.update("UPDATE board SET reg_date = ? WHERE title LIKE 'u6h-%'", WED.minusHours(1));
+
+        JsonNode popular = home(testMembers.create("ROLE_ADMIN")).get("popular");
+        assertThat(popular.get("error").isNull()).isTrue();
+        assertThat(ids(popular.get("data"))).contains(allId).doesNotContain(school1, school2);
+        popular.get("data").forEach(b -> assertThat(b.get("scope").asText()).isEqualTo("ALL"));
     }
 }
