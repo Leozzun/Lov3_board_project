@@ -6,6 +6,7 @@ import { formatMeetingTime } from '../../utils/meeting'
 import { loadFeatures } from '../../utils/features'
 import DevPanel, { DevMeetingDetail } from './DevPanel'
 import MeetingStatsPanel from './MeetingStatsPanel'
+import MeetingCafesPanel from './MeetingCafesPanel'
 
 // 관리자: 미팅 모임 (U5-1, SPEC 9-2)
 // - 과팅 초안은 매주 월요일 09:00에 "미팅 켜기"한 학교마다 자동 생성(2:2·3:3·4:4) → 여기서 고치고 승인하면 모집 시작
@@ -29,6 +30,7 @@ export default function MeetingManager({ showToast }) {
   const [devTools, setDevTools] = useState(false)       // dev 프로필에서만 (GET /features)
   const [statsOpen, setStatsOpen] = useState(null)      // 숫자를 펼친 모임
   const [devOpen, setDevOpen] = useState(null)          // dev: 신청·매칭 목록을 펼친 모임
+  const [cafesOpen, setCafesOpen] = useState(null)      // 추천 카페를 펼친 모임 (U5-3)
 
   useEffect(() => { loadFeatures().then(f => setDevTools(!!f.devTools)) }, [])
 
@@ -119,6 +121,8 @@ export default function MeetingManager({ showToast }) {
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
                   <button type="button" className="btn btn-outline-dark" style={small} aria-expanded={statsOpen === m.meetingId}
                     onClick={() => setStatsOpen(o => o === m.meetingId ? null : m.meetingId)}>{statsOpen === m.meetingId ? '숫자 닫기' : '신청·매칭 숫자'}</button>
+                  <button type="button" className="btn btn-outline-dark" style={small} aria-expanded={cafesOpen === m.meetingId}
+                    onClick={() => setCafesOpen(o => o === m.meetingId ? null : m.meetingId)}>{cafesOpen === m.meetingId ? '카페 닫기' : '추천 카페'}</button>
                   {devTools && (
                     <button type="button" className="btn btn-outline-dark" style={{ ...small, borderStyle: 'dashed' }} aria-expanded={devOpen === m.meetingId}
                       onClick={() => setDevOpen(o => o === m.meetingId ? null : m.meetingId)}>{devOpen === m.meetingId ? 'dev 목록 닫기' : 'dev: 신청·매칭 목록'}</button>
@@ -126,6 +130,7 @@ export default function MeetingManager({ showToast }) {
                 </div>
               )}
               {statsOpen === m.meetingId && <MeetingStatsPanel meetingId={m.meetingId} dept={m.kind === 'DEPT'} />}
+              {cafesOpen === m.meetingId && <MeetingCafesPanel meetingId={m.meetingId} showToast={showToast} />}
               {devTools && devOpen === m.meetingId && <DevMeetingDetail meetingId={m.meetingId} />}
 
               {editing?.meetingId === m.meetingId ? (

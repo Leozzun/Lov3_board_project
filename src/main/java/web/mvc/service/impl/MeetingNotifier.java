@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
  * 미팅 안내 메일 (SPEC 9-5-1)
  * - 트랜잭션이 커밋된 뒤 따로 스레드에서 보냄 → 메일이 느리거나 실패해도 매칭 처리는 막지 않음. 실패는 재시도 없이 로그만
  * - 본문에 상대방 개인정보(이름·학과·사진)를 넣지 않음. "미팅 탭에서 확인하세요" 링크만
- * - U5-2: 매칭됐을 때. 링크 등록·매칭 취소 메일은 U5-3·U5-4에서 같은 방식으로 추가
+ * - U5-2: 매칭됐을 때. U5-3: 링크가 올라왔을 때, 링크 마감으로 매칭이 취소됐을 때 (참가자 취소는 U5-4)
  */
 @Slf4j
 @Component
@@ -49,9 +49,37 @@ public class MeetingNotifier {
         for (Recipient r : recipients) {
             String text = "미팅이 매칭됐어요.\n만나는 시각: " + meetAt.format(TIME) + "\n"
                     + (r.leader() ? "\n회원님이 이번 미팅의 대표예요. " + linkDeadline.format(TIME) + "까지 카카오 오픈채팅 링크를 올려 주세요.\n"
-                    + "시간 안에 올리지 않으면 매칭이 취소되고 경고 1회가 쌓여요.\n" : "\n대표가 오픈채팅 링크를 올리면 다시 알려 드릴게요.\n")
+                    + "시간 안에 올리지 않으면 매칭이 취소되고 경고 1회가 쌓여요. (90일 안에 경고 3회면 30일 동안 미팅을 신청할 수 없어요)\n"
+                    : "\n대표가 오픈채팅 링크를 올리면 다시 알려 드릴게요.\n")
                     + "\n상대 팀은 미팅 탭에서 확인하세요: " + link;
             afterCommit(r.email(), "[UNIV3] 미팅이 매칭됐어요", text);
+        }
+    }
+
+    // 링크가 올라왔을 때: 대표를 뺀 참가자
+    public void linkPosted(List<String> emails, LocalDateTime meetAt) {
+        String link = baseUrl + "/meetings";
+        for (String email : emails) {
+            afterCommit(email, "[UNIV3] 오픈채팅 링크가 올라왔어요",
+                    "대표가 미팅 오픈채팅 링크를 올렸어요.\n만나는 시각: " + meetAt.format(TIME) + "\n\n링크와 카페는 미팅 탭에서 확인하세요: " + link);
+        }
+    }
+
+    public enum CancelOutcome { LEADER_WARNED, BACK_TO_POOL, APPLICATION_CANCELED }
+
+    public record CancelRecipient(String email, CancelOutcome outcome) {
+    }
+
+    // 링크 마감으로 매칭이 취소됐을 때: 대표(경고), 나머지(풀로 돌아감 또는 신청 취소)
+    public void linkMissed(List<CancelRecipient> recipients, LocalDateTime meetAt) {
+        String link = baseUrl + "/meetings";
+        for (CancelRecipient r : recipients) {
+            String body = switch (r.outcome()) {
+                case LEADER_WARNED -> "정해진 시간까지 오픈채팅 링크가 올라오지 않아 미팅 매칭이 취소됐어요.\n대표였던 회원님께 경고 1회가 쌓였어요. (90일 안에 경고 3회면 30일 동안 미팅을 신청할 수 없어요)\n";
+                case BACK_TO_POOL -> "대표가 정해진 시간까지 오픈채팅 링크를 올리지 않아 미팅 매칭이 취소됐어요.\n회원님의 신청은 다시 짝 찾는 중으로 돌아갔어요. 새 짝이 생기면 알려 드릴게요.\n";
+                case APPLICATION_CANCELED -> "대표가 정해진 시간까지 오픈채팅 링크를 올리지 않아 미팅 매칭이 취소됐어요.\n모임까지 시간이 얼마 남지 않아 이번 신청은 취소됐어요. 경고는 없어요.\n";
+            };
+            afterCommit(r.email(), "[UNIV3] 미팅 매칭이 취소됐어요", body + "만나기로 했던 시각: " + meetAt.format(TIME) + "\n\n미팅 탭에서 확인하세요: " + link);
         }
     }
 

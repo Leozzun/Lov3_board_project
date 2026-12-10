@@ -1,5 +1,7 @@
 package web.mvc.domain;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -26,6 +28,9 @@ public class MeetingMatchMember {
 
     @Column(name = "team", nullable = false, length = 1)
     private String team;                    // "A" / "B"
+
+    @Column(name = "leader_ack_date")
+    private LocalDateTime leaderAckDate;    // 대표가 대표 안내 창에서 확인한 시각 (U5-3)
 
     public MeetingMatchMember(MeetingMatch match, Member member, String team) {
         this.match = match;

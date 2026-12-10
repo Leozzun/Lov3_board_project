@@ -14,6 +14,7 @@ import Onboarding from './pages/Onboarding'
 import Meetings from './pages/Meetings'
 import MeetingMatch from './pages/MeetingMatch'
 import DevSwitchBanner from './components/admin/DevSwitchBanner'
+import MatchGuide from './components/meeting/MatchGuide'
 import Timetable from './pages/Timetable'
 import SchoolRequired from './pages/SchoolRequired'
 
@@ -64,6 +65,7 @@ function AppRoutes() {
       <SchoolGate>
         <Navbar />
         <DevSwitchBanner />
+        <MatchGuide />
         <Routes>
           <Route path="/" element={<HomeOrLanding />} />
           <Route path="/terms" element={<Terms />} />

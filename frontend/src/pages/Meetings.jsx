@@ -5,6 +5,7 @@ import { formatMeetingTime, parseServerTime, deadlineLabel, dateBlock, schoolCol
 import Icon from '../components/Icon'
 import ApplySheet from '../components/meeting/ApplySheet'
 import ProgressSteps from '../components/meeting/ProgressSteps'
+import LeaderLinkBanner from '../components/meeting/LeaderLinkBanner'
 import { useAuth } from '../contexts/AuthContext'
 
 const KINDS = [
@@ -64,6 +65,7 @@ export default function Meetings() {
         <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '6px' }}>{kind.description}</p>
         <p style={{ fontSize: '12px', color: '#a0a0a0', lineHeight: 1.7, marginBottom: '24px' }}>만 19세 이상, 한 주에 미팅 하나만 신청할 수 있어요. 매칭되면 대표가 올린 오픈채팅방에서 만나요.</p>
 
+        <LeaderLinkBanner mine={mine} />
         <MyApplications mine={mine} />
 
         {meetings === null ? (

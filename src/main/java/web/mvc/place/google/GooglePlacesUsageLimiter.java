@@ -27,17 +27,35 @@ public class GooglePlacesUsageLimiter {
     private final MemberDailyUsageRepository memberUsageRepository;
     private final Map<GoogleApi, Integer> limits = new EnumMap<>(GoogleApi.class);
     private final int detailsPerMember;
+    private final Map<GoogleApi, Integer> perMember = new EnumMap<>(GoogleApi.class);
 
     public GooglePlacesUsageLimiter(AiDailyUsageRepository usageRepository, MemberDailyUsageRepository memberUsageRepository, Clock clock,
                                     @Value("${google.places.limit.text-search}") int textSearch,
                                     @Value("${google.places.limit.details}") int details,
-                                    @Value("${google.places.limit.details-per-member}") int detailsPerMember) {
+                                    @Value("${google.places.limit.details-per-member}") int detailsPerMember,
+                                    @Value("${google.places.limit.nearby:80}") int nearby,
+                                    @Value("${google.places.limit.photo:30}") int photo,
+                                    @Value("${google.places.limit.photo-per-member:10}") int photoPerMember,
+                                    @Value("${google.places.limit.cafe-search-per-member:10}") int cafeSearchPerMember) {
         this.usageRepository = usageRepository;
         this.memberUsageRepository = memberUsageRepository;
         this.clock = clock;
         limits.put(GoogleApi.GOOGLE_TEXT_SEARCH, textSearch);
         limits.put(GoogleApi.GOOGLE_DETAILS, details);
         this.detailsPerMember = detailsPerMember;
+        limits.put(GoogleApi.GOOGLE_NEARBY, nearby);
+        limits.put(GoogleApi.GOOGLE_PHOTO, photo);
+        perMember.put(GoogleApi.GOOGLE_DETAILS, detailsPerMember);
+        perMember.put(GoogleApi.GOOGLE_PHOTO, photoPerMember);
+        perMember.put(GoogleApi.GOOGLE_CAFE_SEARCH, cafeSearchPerMember);
+    }
+
+    // 회원별 하루 상한 (사진·카페 검색·Details, U5-3). 안이면 1회 차감하고 true
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean tryAcquireForMember(GoogleApi api, Long memberNo) {
+        LocalDate today = LocalDate.now(clock);
+        memberUsageRepository.ensureRow(today, memberNo, api.name());
+        return memberUsageRepository.incrementIfBelow(today, memberNo, api.name(), perMember.get(api));
     }
 
     // 회원별 Details 하루 상한 안이면 1회 차감하고 true (전체 한도보다 먼저 확인)

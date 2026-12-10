@@ -1,5 +1,7 @@
 package web.mvc.controller;
 
+import web.mvc.exception.MeetingException;
+import web.mvc.dto.meeting.CafeHitResDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,6 +50,24 @@ public class AdminMeetingController {
     }
 
     // 신청 현황 숫자만 (운영도). 개인 신청자 목록은 dev 전용(/admin/dev/...)이고, 운영에서는 신고 처리 때 그 매칭만 열람(U5-4)
+    // 추천 카페 (place_id 목록) / 다시 찾기 (U5-3)
+    @GetMapping("/{meetingId}/cafes")
+    public ResponseEntity<List<String>> getCafes(@PathVariable Long meetingId) {
+        return ResponseEntity.ok(meetingAdminService.getCafes(meetingId));
+    }
+
+    @PostMapping("/{meetingId}/cafes")
+    public ResponseEntity<Map<String, Integer>> refreshCafes(@PathVariable Long meetingId) {
+        return ResponseEntity.ok(Map.of("count", meetingAdminService.refreshCafes(meetingId)));
+    }
+
+    // 학교 위치 고르기: 학교 이름으로 Google 검색 → 후보(이름·주소·place_id). 고른 place_id만 학교 관리 PATCH로 저장
+    @GetMapping("/school-places")
+    public ResponseEntity<List<CafeHitResDto>> searchSchoolPlaces(@RequestParam String q) {
+        return meetingAdminService.searchSchoolPlaces(q).map(ResponseEntity::ok)
+                .orElseThrow(() -> new MeetingException("지금은 Google 검색을 쓸 수 없어요. (오늘 한도 또는 연결 문제)", HttpStatus.SERVICE_UNAVAILABLE));
+    }
+
     @GetMapping("/{meetingId}/stats")
     public ResponseEntity<MeetingAdminStatsResDto> getStats(@PathVariable Long meetingId) {
         return ResponseEntity.ok(meetingAdminService.getStats(meetingId));

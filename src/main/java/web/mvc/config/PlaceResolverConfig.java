@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import web.mvc.place.google.GoogleApi;
+import web.mvc.place.google.GoogleMeetingPlacesClient;
 import web.mvc.place.google.GooglePlaceDetailsClient;
 import web.mvc.place.google.GooglePlacesUsageLimiter;
 import web.mvc.place.resolver.core.ClusterAdjuster;
@@ -68,6 +69,12 @@ public class PlaceResolverConfig {
     @Bean
     public GooglePlaceDetailsClient googlePlaceDetailsClient(@Value("${google.places.api-key:}") String apiKey) {
         return new GooglePlaceDetailsClient(googleRestClient(), apiKey);
+    }
+
+    // 미팅 카페·학교 위치 (U5-3)
+    @Bean
+    public GoogleMeetingPlacesClient googleMeetingPlacesClient(@Value("${google.places.api-key:}") String apiKey) {
+        return new GoogleMeetingPlacesClient(googleRestClient(), apiKey);
     }
 
     // 장소 추출 검색: 검색어 1개마다 Google Text Search 하루 한도에서 1회 차감

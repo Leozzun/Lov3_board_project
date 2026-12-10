@@ -86,6 +86,13 @@ public class AdminSchoolServiceImpl implements AdminSchoolService {
         if (dto.getMeetingEnabled() != null) {
             school.setMeetingEnabled(dto.getMeetingEnabled());
         }
+        if (dto.getGooglePlaceId() != null) {
+            String placeId = dto.getGooglePlaceId().strip();
+            if (!placeId.isEmpty() && !placeId.matches("^[A-Za-z0-9_\\-]{10,255}$")) {
+                throw new MemberException("Google 장소 ID 형식이 아니에요.", HttpStatus.BAD_REQUEST);
+            }
+            school.setGooglePlaceId(placeId.isEmpty() ? null : placeId);
+        }
         return toResDto(school);
     }
 

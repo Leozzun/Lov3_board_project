@@ -20,6 +20,14 @@ public interface MeetingAdminService {
 
     MeetingAdminResDto cancel(Long meetingId);
 
+    // 추천 카페 다시 찾기 (U5-3) → 받은 개수
+    int refreshCafes(Long meetingId);
+
+    List<String> getCafes(Long meetingId);
+
+    // 학교 위치 고르기: 이름으로 Google 검색 (한도 초과·실패면 빈 값)
+    java.util.Optional<List<web.mvc.dto.meeting.CafeHitResDto>> searchSchoolPlaces(String query);
+
     // 미팅을 켠 학교마다 다음 주 과팅 초안(2:2·3:3·4:4). 이미 있으면 건너뜀 → 만든 개수
     int createWeeklyDrafts();
 

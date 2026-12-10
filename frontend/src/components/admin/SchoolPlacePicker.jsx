@@ -1,0 +1,73 @@
+import { useState } from 'react'
+import { adminSearchSchoolPlaces, adminUpdateSchool } from '../../api/axios'
+
+const mapUrl = (placeId) => `https://www.google.com/maps/place/?q=place_id:${placeId}`
+
+/**
+ * 학교 위치 고르기 (U5-3, SPEC 9-7): 학교 이름으로 Google 검색 → 후보(이름·주소)에서 고르면 place_id만 저장
+ * 추천 카페(학교 반경 1km)의 기준. 이름·주소·좌표는 저장하지 않음 → 저장된 값은 지도 링크로 확인
+ */
+export default function SchoolPlacePicker({ school, onSaved, showToast }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState(school.schoolName)
+  const [hits, setHits] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const search = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      setHits((await adminSearchSchoolPlaces(q.trim())).data)
+    } catch (err) {
+      showToast(err.response?.data?.message || '검색하지 못했어요')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const save = async (placeId) => {
+    setBusy(true)
+    try {
+      onSaved((await adminUpdateSchool(school.schoolId, { googlePlaceId: placeId })).data)
+      showToast(placeId ? '학교 위치를 정했어요. 다음 승인부터 추천 카페가 붙어요' : '학교 위치를 지웠어요')
+      setOpen(false)
+      setHits(null)
+    } catch (err) {
+      showToast(err.response?.data?.message || '저장하지 못했어요')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const small = { fontSize: '12px', padding: '0 10px', height: '32px' }
+
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginBottom: '10px', fontSize: '12px' }}>
+      <span style={{ fontWeight: 700 }}>학교 위치</span>
+      {school.googlePlaceId
+        ? <a href={mapUrl(school.googlePlaceId)} target="_blank" rel="noopener noreferrer">지도에서 확인</a>
+        : <span style={{ color: school.meetingEnabled ? '#c8102e' : '#a0a0a0' }}>없음{school.meetingEnabled ? ' (추천 카페 없이 검색만)' : ''}</span>}
+      <button type="button" className="btn btn-outline-dark" style={small} onClick={() => setOpen(o => !o)} aria-expanded={open}>{open ? '닫기' : school.googlePlaceId ? '바꾸기' : '정하기'}</button>
+      {school.googlePlaceId && !open && <button type="button" className="btn btn-outline-dark" style={{ ...small, color: '#c8102e' }} disabled={busy} onClick={() => window.confirm('학교 위치를 지울까요?') && save('')}>지우기</button>}
+      {open && (
+        <div style={{ flexBasis: '100%', padding: '10px', background: '#f5f5f5' }}>
+          <form onSubmit={search} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <input value={q} onChange={e => setQ(e.target.value)} maxLength={50} aria-label={`${school.schoolName} 위치 검색어`} style={{ flex: '1 1 200px' }} />
+            <button type="submit" className="btn btn-dark" style={small} disabled={busy || !q.trim()}>Google에서 찾기</button>
+          </form>
+          <p style={{ fontSize: '11px', color: '#a0a0a0', margin: '4px 0 0' }}>정문·본관처럼 학교 한가운데가 나오는 후보를 골라 주세요. 검색 1번 = Text Search 1회(하루 150회 같이 셈).</p>
+          {hits && (hits.length === 0 ? <p style={{ marginTop: '6px' }}>찾은 곳이 없어요.</p> : (
+            <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
+              {hits.map(h => (
+                <li key={h.placeId} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 0', borderBottom: '1px solid #e0e0e0' }}>
+                  <span style={{ flex: 1 }}><b>{h.name}</b> <span style={{ color: '#5a5a5a' }}>{h.address}</span>{' '}
+                    <a href={mapUrl(h.placeId)} target="_blank" rel="noopener noreferrer">지도</a></span>
+                  <button type="button" className="btn btn-outline-dark" style={small} disabled={busy} onClick={() => save(h.placeId)}>이곳으로</button>
+                </li>
+              ))}
+              <li style={{ fontSize: '10px', color: '#5a5a5a', paddingTop: '4px' }} translate="no">Google Maps</li>
+            </ul>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

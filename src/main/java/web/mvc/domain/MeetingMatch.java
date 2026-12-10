@@ -19,6 +19,8 @@ public class MeetingMatch {
     public static final String STATUS_CONFIRMED = "CONFIRMED";
     public static final String STATUS_CANCELED = "CANCELED";
 
+    public static final String CANCEL_LINK_MISSED = "LINK_MISSED";     // 마감까지 링크 없음 (U5-3)
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "meeting_match_id")
@@ -35,7 +37,22 @@ public class MeetingMatch {
     private Long leaderMemberNo;
 
     @Column(name = "link_deadline", nullable = false)
-    private LocalDateTime linkDeadline;     // min(매칭 + 12시간, 모임 24시간 전)
+    private LocalDateTime linkDeadline;     // MeetingSettings.linkDeadline (매칭 + 12시간, 새벽이면 12:00, 모임 24시간 전을 넘지 않음)
+
+    @Column(name = "open_chat_url", length = 255)
+    private String openChatUrl;             // 대표가 올린 카카오 오픈채팅 링크 (U5-3)
+
+    @Column(name = "link_date")
+    private LocalDateTime linkDate;
+
+    @Column(name = "cafe_place_id", length = 255)
+    private String cafePlaceId;             // 대표가 고른 카페 (place_id만)
+
+    @Column(name = "cancel_reason", length = 20)
+    private String cancelReason;
+
+    @Column(name = "cancel_date")
+    private LocalDateTime cancelDate;
 
     @Column(name = "team_a_key", nullable = false, length = 30)
     private String teamAKey;                // 과팅 학과 이름 / 학팅 school_id

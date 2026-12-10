@@ -55,6 +55,7 @@ public class DevTestMemberService {
     private final JWTUtil jwtUtil;
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
+    private final web.mvc.service.MeetingMatchService matchService;
 
     public record GroupReq(String school, String department, String gender, Integer count) {
     }
@@ -139,6 +140,7 @@ public class DevTestMemberService {
         jdbcTemplate.update("DELETE FROM meeting_match WHERE meeting_match_id IN (SELECT meeting_match_id FROM (SELECT DISTINCT meeting_match_id FROM meeting_match_member WHERE member_no IN (" + in + ")) t)");
         jdbcTemplate.update("DELETE FROM meeting_match WHERE leader_member_no IN (" + in + ")");
         jdbcTemplate.update("DELETE FROM meeting_application WHERE member_no IN (" + in + ")");
+        jdbcTemplate.update("DELETE FROM meeting_warning WHERE member_no IN (" + in + ")");
         jdbcTemplate.update("DELETE FROM member_photo WHERE member_no IN (" + in + ")");
         jdbcTemplate.update("DELETE FROM member_agreement WHERE member_no IN (" + in + ")");
         try {
@@ -188,6 +190,16 @@ public class DevTestMemberService {
                 mt.getMembers().stream().filter(x -> "A".equals(x.getTeam())).map(x -> x.getMember().getName()).toList(),
                 mt.getMembers().stream().filter(x -> "B".equals(x.getTeam())).map(x -> x.getMember().getName()).toList())).toList();
         return new DevMeetingDetail(apps, matches);
+    }
+
+    // dev: 이 매칭의 링크 마감을 지금으로 당기고 바로 마감 처리 (취소·경고·풀 복귀 흐름 확인용, U5-3)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public boolean expireLinkNow(Long matchId) {
+        guard.require();
+        int n = jdbcTemplate.update("UPDATE meeting_match SET link_deadline = ? WHERE meeting_match_id = ? AND status = 'PENDING_LINK'",
+                LocalDateTime.now(clock).minusSeconds(1), matchId);
+        if (n == 0) throw new MeetingException("링크를 기다리는 매칭이 아니에요.", HttpStatus.CONFLICT);
+        return matchService.expireLink(matchId);
     }
 
     private String uniqueName() {

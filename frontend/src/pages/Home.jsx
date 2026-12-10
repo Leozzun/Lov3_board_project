@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import LeaderLinkBanner from '../components/meeting/LeaderLinkBanner'
 
 // U1 임시 홈: UNIV3 소개 한 줄 + 게시판 바로가기 + 준비 중 안내. 진짜 홈(오늘 시간표·과팅 현황·인기글)은 U6
 export default function Home() {
@@ -8,6 +9,7 @@ export default function Home() {
   return (
     <div className="page">
       <div className="container" style={{ padding: '72px 20px', maxWidth: '720px' }}>
+        {member?.schoolVerified && member.role !== 'ROLE_ADMIN' && <LeaderLinkBanner />}
         <p style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '4px', color: '#a0a0a0', marginBottom: '16px' }}>UNIV3</p>
         <h1 style={{ fontSize: 'clamp(28px, 6vw, 44px)', fontWeight: 800, letterSpacing: '-1px', lineHeight: 1.25, marginBottom: '20px' }}>
           우리 학교 사람들과 시간표·게시판을 쓰고,<br />빈 시간이 맞는 사람들과 과팅·학팅을 해요.

@@ -51,6 +51,7 @@ public class MeetingAdminServiceImpl implements MeetingAdminService {
     private final MeetingApplicationRepository applicationRepository;
     private final MeetingMatchRepository matchRepository;
     private final MeetingSettings settings;
+    private final MeetingCafeService cafeService;
     private final Clock clock;
 
     @Override
@@ -119,7 +120,34 @@ public class MeetingAdminServiceImpl implements MeetingAdminService {
         m.setStatus(Meeting.STATUS_OPEN);
         m.setApplyStart(now);
         m.setModDate(now);
+        // 추천 카페 3곳 (U5-3): 같은 학교·같은 주 모임이 받아 둔 게 있으면 그대로, 없으면 Google 1회. 실패해도 승인은 그대로
+        cafeService.recommend(m, false);
         return new MeetingAdminResDto(m);
+    }
+
+    @Override
+    public int refreshCafes(Long meetingId) {
+        Meeting m = meeting(meetingId);
+        if (Meeting.STATUS_CANCELED.equals(m.getStatus()) || Meeting.STATUS_DONE.equals(m.getStatus())) {
+            throw new MeetingException("끝났거나 취소된 모임이에요.", HttpStatus.CONFLICT);
+        }
+        if (MeetingCafeService.baseSchool(m).map(s -> s.getGooglePlaceId() == null).orElse(true)) {
+            throw new MeetingException("학교 관리에서 학교 위치(Google 장소)를 먼저 정해 주세요.", HttpStatus.CONFLICT);
+        }
+        return cafeService.recommend(m, true);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> getCafes(Long meetingId) {
+        return cafeService.recommended(meetingId);
+    }
+
+    @Override
+    public java.util.Optional<List<web.mvc.dto.meeting.CafeHitResDto>> searchSchoolPlaces(String query) {
+        String q = query == null ? "" : query.strip();
+        if (q.isEmpty() || q.length() > 50) throw new MeetingException("검색어를 1~50자로 넣어 주세요.");
+        return cafeService.searchSchools(q).map(hits -> hits.stream().map(h -> new web.mvc.dto.meeting.CafeHitResDto(h.placeId(), h.name(), h.address())).toList());
     }
 
     @Override

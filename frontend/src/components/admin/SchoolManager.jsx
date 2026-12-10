@@ -4,6 +4,7 @@ import {
   adminGetSchoolRequests, adminLinkSchoolRequest, adminCreateSchoolFromRequest, adminIgnoreSchoolRequest,
 } from '../../api/axios'
 import { sidoShortName, regionOptionLabel } from '../../utils/regionLabel'
+import SchoolPlacePicker from './SchoolPlacePicker'
 
 // 관리자: 학교 추가·이름/지역 수정·사용 안 함, 학교 메일 도메인 추가·삭제 (U2), 미팅 켜기 (U5-1)
 // 학교는 지우지 않음 (인증한 회원이 있어서). 사용 안 함이면 그 학교 메일로 새로 인증할 수 없음
@@ -234,6 +235,8 @@ export default function SchoolManager({ showToast }) {
                 </span>
               </div>
             )}
+
+            <SchoolPlacePicker school={school} onSaved={replace} showToast={showToast} />
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
               {school.domains.length === 0 && <span style={{ fontSize: '12px', color: '#c8102e' }}>도메인 없음 (이 학교로 인증할 수 없어요)</span>}

@@ -33,6 +33,9 @@ public class School {
     @Column(name = "meeting_enabled", nullable = false)
     private boolean meetingEnabled;        // 관리자가 켠 학교만 매주 과팅 초안 생성 (U5-1, 기본 꺼짐)
 
+    @Column(name = "google_place_id", length = 255)
+    private String googlePlaceId;          // 학교 위치 (추천 카페 기준, U5-3). place_id만 저장
+
     @Column(name = "reg_date", nullable = false)
     private LocalDateTime regDate;
 

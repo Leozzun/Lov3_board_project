@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getMeetingMatch, blockMember } from '../api/axios'
-import { formatMeetingTime } from '../utils/meeting'
+import { getMeetingMatch, blockMember, postOpenChat, chooseMatchCafe, searchMatchCafes } from '../api/axios'
+import { formatMeetingTime, remainText } from '../utils/meeting'
+import CafeCard from '../components/meeting/CafeCard'
 import ProfileModal from '../components/profile/ProfileModal'
 import ProgressSteps from '../components/meeting/ProgressSteps'
 
 /**
  * 매칭 결과 (U5-2, SPEC 9-5): 같은 매칭의 2×N명만 볼 수 있음
  * - 우리 팀 / 상대 팀 프로필(사진·나이·한 줄 메시지·학과), 대표 표시, 링크 마감
- * - 오픈채팅 링크 올리기·카페 고르기는 U5-3
+ * - U5-3: 대표는 오픈채팅 링크 올리기(마감 전, open.kakao.com만)·카페 고르기(추천 3곳 또는 검색), 모두에게 링크·고른 카페
  */
 export default function MeetingMatch() {
   const { matchId } = useParams()
@@ -17,9 +18,14 @@ export default function MeetingMatch() {
   const [open, setOpen] = useState(null)
   const [toast, setToast] = useState('')
 
+  const load = () => getMeetingMatch(matchId).then(r => setMatch(r.data)).catch(err => setError(err.response?.data?.message || '매칭 결과를 불러오지 못했어요.'))
+  useEffect(() => { load() }, [matchId])   // eslint-disable-line react-hooks/exhaustive-deps
+  const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
+
+  // 안내 창·빨간 띠에서 "#open-chat"으로 오면 링크 칸으로
   useEffect(() => {
-    getMeetingMatch(matchId).then(r => setMatch(r.data)).catch(err => setError(err.response?.data?.message || '매칭 결과를 불러오지 못했어요.'))
-  }, [matchId])
+    if (match && window.location.hash === '#open-chat') document.getElementById('open-chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [match])
 
   const block = async (p) => {
     if (!window.confirm(`${p.profile.name}님을 차단할까요? 앞으로 같은 매칭에 묶이지 않아요. 마이페이지에서 풀 수 있어요.`)) return
@@ -39,7 +45,7 @@ export default function MeetingMatch() {
 
   const mineTeam = match.myTeam === 'A' ? match.teamA : match.teamB
   const otherTeam = match.myTeam === 'A' ? match.teamB : match.teamA
-  const iAmLeader = mineTeam.some(p => p.leader && p.me)
+  const iAmLeader = [...match.teamA, ...match.teamB].some(p => p.leader && p.me)
   const leader = [...match.teamA, ...match.teamB].find(p => p.leader)
   const step = match.status === 'CANCELED' ? 0 : match.status === 'CONFIRMED' ? 4 : 3
 
@@ -51,12 +57,23 @@ export default function MeetingMatch() {
           {match.meeting.teamSize}:{match.meeting.teamSize} {match.meeting.kind === 'DEPT' ? '과팅' : '학팅'} 매칭
         </h1>
         <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '14px' }}>{formatMeetingTime(match.meeting.meetAt)}에 만나요</p>
-        <ProgressSteps step={step} cancelReason="MEETING_CANCELED" />
-        {match.status === 'PENDING_LINK' && (
-          <p style={{ fontSize: '13px', background: '#fff1dc', color: '#8a3b0a', padding: '10px 12px', margin: '14px 0', lineHeight: 1.6 }}>
-            {iAmLeader ? '내가 대표예요. ' : `대표 ${leader?.profile.name}님이 `}
-            {formatMeetingTime(match.linkDeadline)}까지 오픈채팅 링크를 올려요{iAmLeader ? ' (링크 올리기는 곧 열려요)' : ''}.
+        {match.status === 'CANCELED' ? (
+          <p role="status" style={{ fontSize: '13px', background: '#f5f5f5', padding: '10px 12px', lineHeight: 1.6 }}>
+            {match.cancelReason === 'LINK_MISSED'
+              ? (iAmLeader ? '마감까지 오픈채팅 링크를 올리지 않아 매칭이 취소됐어요. 경고 1회가 쌓였어요.' : '대표가 마감까지 오픈채팅 링크를 올리지 않아 매칭이 취소됐어요. 미팅 탭에서 내 신청 상태를 확인하세요.')
+              : '이 매칭은 취소됐어요.'}
           </p>
+        ) : <ProgressSteps step={step} />}
+        {match.status === 'PENDING_LINK' && !iAmLeader && (
+          <p style={{ fontSize: '13px', background: '#fff1dc', color: '#8a3b0a', padding: '10px 12px', margin: '14px 0', lineHeight: 1.6 }}>
+            대표 {leader?.profile.name}님이 {formatMeetingTime(match.linkDeadline)}까지 오픈채팅 링크를 올려요. 올라오면 메일로 알려 드릴게요.
+          </p>
+        )}
+        {match.status !== 'CANCELED' && (
+          <OpenChatSection match={match} iAmLeader={iAmLeader} onSaved={(msg) => { notify(msg); load() }} />
+        )}
+        {match.status !== 'CANCELED' && (
+          <CafeSection match={match} iAmLeader={iAmLeader} onSaved={(msg) => { notify(msg); load() }} onError={notify} />
         )}
         <Team title="상대 팀" people={otherTeam} onOpen={setOpen} />
         <Team title="우리 팀" people={mineTeam} onOpen={setOpen} />
@@ -68,6 +85,142 @@ export default function MeetingMatch() {
       )}
       {toast && <div className="toast">{toast}</div>}
     </div>
+  )
+}
+
+// 오픈채팅: 대표는 올리기(마감 전)·고치기, 모두에게 확정된 링크
+function OpenChatSection({ match, iAmLeader, onSaved }) {
+  const [url, setUrl] = useState(match.openChatUrl || '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [editing, setEditing] = useState(false)
+  const remain = remainText(match.linkDeadline, Date.now())
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await postOpenChat(match.matchId, url.trim())
+      setEditing(false)
+      onSaved(match.status === 'PENDING_LINK' ? '링크를 올렸어요. 다른 사람들에게 메일로 알렸어요' : '링크를 고쳤어요')
+    } catch (err) {
+      setError(err.response?.data?.message || '올리지 못했어요.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const showForm = iAmLeader && (match.status === 'PENDING_LINK' || editing)
+  return (
+    <section id="open-chat" aria-labelledby="open-chat-title" style={{ marginTop: '20px', padding: '14px', border: match.status === 'PENDING_LINK' && iAmLeader ? '2px solid #c8102e' : '1px solid #e0e0e0' }}>
+      <h2 id="open-chat-title" style={{ fontSize: '14px', fontWeight: 800, marginBottom: '8px' }}>오픈채팅</h2>
+      {match.openChatUrl && !editing && (
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <a href={match.openChatUrl} target="_blank" rel="noopener noreferrer" className="btn btn-dark" style={{ fontSize: '13px', minHeight: '44px', display: 'inline-flex', alignItems: 'center' }}>오픈채팅방 들어가기</a>
+          {iAmLeader && <button type="button" className="board-small-btn" onClick={() => setEditing(true)}>링크 고치기</button>}
+        </div>
+      )}
+      {!match.openChatUrl && !iAmLeader && <p style={{ fontSize: '13px', color: '#5a5a5a', margin: 0 }}>아직 링크가 없어요.</p>}
+      {showForm && (
+        <form onSubmit={submit}>
+          {match.status === 'PENDING_LINK' && (
+            <p style={{ fontSize: '13px', color: '#c8102e', fontWeight: 700, marginBottom: '8px' }}>
+              {formatMeetingTime(match.linkDeadline)}까지{remain ? ` (남은 시간 ${remain})` : ''} · 안 올리면 매칭 취소 + 경고 1회
+            </p>
+          )}
+          <ol style={{ fontSize: '12px', color: '#5a5a5a', paddingLeft: '18px', margin: '0 0 8px', lineHeight: 1.7 }}>
+            <li>카카오톡 → 오픈채팅 → 그룹 채팅방 만들기</li>
+            <li>채팅방 공유 → 링크 복사 → 아래에 붙여넣기</li>
+          </ol>
+          <label className="sr-only" htmlFor="open-chat-url">오픈채팅 링크</label>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <input id="open-chat-url" type="url" inputMode="url" required value={url} onChange={e => setUrl(e.target.value)}
+              placeholder="https://open.kakao.com/o/..." style={{ flex: '1 1 220px', minHeight: '44px' }} />
+            <button type="submit" className="btn btn-dark" disabled={busy} style={{ fontSize: '13px', minHeight: '44px' }}>{busy ? '올리는 중' : match.status === 'PENDING_LINK' ? '링크 올리기' : '저장'}</button>
+            {editing && <button type="button" className="btn btn-outline-dark" style={{ fontSize: '13px', minHeight: '44px' }} onClick={() => { setEditing(false); setUrl(match.openChatUrl || '') }}>닫기</button>}
+          </div>
+          {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e', marginTop: '6px' }}>{error}</p>}
+        </form>
+      )}
+    </section>
+  )
+}
+
+// 카페: 모두에게 고른 카페, 대표에게 추천 3곳 + 검색
+function CafeSection({ match, iAmLeader, onSaved, onError }) {
+  const [q, setQ] = useState('')
+  const [hits, setHits] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const pick = async (placeId) => {
+    setBusy(true)
+    try {
+      await chooseMatchCafe(match.matchId, placeId)
+      setHits(null)
+      onSaved('카페를 골랐어요')
+    } catch (err) {
+      onError(err.response?.data?.message || '고르지 못했어요')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const search = async (e) => {
+    e.preventDefault()
+    if (!q.trim()) return
+    setBusy(true)
+    try {
+      setHits((await searchMatchCafes(match.matchId, q.trim())).data)
+    } catch (err) {
+      setHits([])
+      onError(err.response?.data?.message || '검색하지 못했어요')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const recs = match.recommendedCafes || []
+  if (!iAmLeader && !match.cafePlaceId) return null
+  return (
+    <section aria-labelledby="cafe-title" style={{ marginTop: '20px' }}>
+      <h2 id="cafe-title" style={{ fontSize: '14px', fontWeight: 800, marginBottom: '8px' }}>만날 카페</h2>
+      {match.cafePlaceId ? (
+        <div style={{ maxWidth: '280px', marginBottom: '12px' }}><CafeCard matchId={match.matchId} placeId={match.cafePlaceId} /></div>
+      ) : (
+        <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '10px' }}>아직 카페를 고르지 않았어요.{iAmLeader ? ' 추천 카페에서 고르거나 찾아 보세요.' : ''}</p>
+      )}
+      {iAmLeader && (
+        <>
+          {recs.length > 0 && (
+            <>
+              <p style={{ fontSize: '12px', fontWeight: 700, margin: '6px 0' }}>학교 근처 추천 카페</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '8px', marginBottom: '12px' }}>
+                {recs.map(id => (
+                  <CafeCard key={id} matchId={match.matchId} placeId={id}
+                    action={<button type="button" className="board-small-btn" disabled={busy || id === match.cafePlaceId} onClick={() => pick(id)} style={{ marginTop: '6px', minHeight: '36px' }}>
+                      {id === match.cafePlaceId ? '고른 카페' : '이 카페로'}</button>} />
+                ))}
+              </div>
+            </>
+          )}
+          <form onSubmit={search} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <label className="sr-only" htmlFor="cafe-q">카페 찾기</label>
+            <input id="cafe-q" value={q} maxLength={50} onChange={e => setQ(e.target.value)} placeholder="다른 카페 찾기 (예: 스타벅스)" style={{ flex: '1 1 200px', minHeight: '40px' }} />
+            <button type="submit" className="btn btn-outline-dark" disabled={busy} style={{ fontSize: '12px', minHeight: '40px' }}>찾기</button>
+          </form>
+          <p style={{ fontSize: '11px', color: '#a0a0a0', marginTop: '4px' }}>학교 근처 카페가 먼저 나와요. 하루 10번까지 찾을 수 있어요.</p>
+          {hits && (
+            hits.length === 0 ? <p style={{ fontSize: '12px', color: '#5a5a5a' }}>찾은 카페가 없어요.</p> : (
+              <ul style={{ listStyle: 'none', padding: 0, margin: '6px 0 0' }}>
+                {hits.map(h => (
+                  <li key={h.placeId} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 0', borderBottom: '1px solid #eee' }}>
+                    <span style={{ flex: 1, fontSize: '13px' }}><b>{h.name}</b><br /><span style={{ fontSize: '11px', color: '#5a5a5a' }}>{h.address}</span></span>
+                    <button type="button" className="board-small-btn" disabled={busy} onClick={() => pick(h.placeId)} style={{ minHeight: '36px' }}>고르기</button>
+                  </li>
+                ))}
+                <li style={{ fontSize: '10px', color: '#5a5a5a', paddingTop: '4px' }} translate="no">Google Maps</li>
+              </ul>
+            )
+          )}
+        </>
+      )}
+    </section>
   )
 }
 

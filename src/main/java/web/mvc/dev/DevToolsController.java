@@ -41,6 +41,11 @@ public class DevToolsController {
         return ResponseEntity.ok(service.token(memberNo));
     }
 
+    @PostMapping("/matches/{matchId}/expire-link")
+    public ResponseEntity<Map<String, Boolean>> expireLinkNow(@PathVariable Long matchId) {
+        return ResponseEntity.ok(Map.of("expired", service.expireLinkNow(matchId)));
+    }
+
     @GetMapping("/meetings/{meetingId}/applications")
     public ResponseEntity<DevTestMemberService.DevMeetingDetail> meetingDetail(@PathVariable Long meetingId) {
         return ResponseEntity.ok(service.meetingDetail(meetingId));

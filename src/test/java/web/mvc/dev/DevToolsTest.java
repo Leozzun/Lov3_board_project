@@ -49,6 +49,7 @@ class DevToolsTest {
     @AfterEach
     void cleanUp() {
         jdbcTemplate.update("DELETE FROM meeting");
+        jdbcTemplate.update("DELETE FROM meeting_warning WHERE member_no IN (SELECT member_no FROM member WHERE id LIKE 'devtest\\_%')");
         devService.deleteAll();
         testMembers.cleanUp();
     }
@@ -149,5 +150,26 @@ class DevToolsTest {
                 .andExpect(jsonPath("$[0].applicationStatus").value("MATCHED"))
                 .andExpect(jsonPath("$[0].matchId").isNumber())
                 .andExpect(jsonPath("$[0].meetingId").value(meetingId));
+    }
+
+    // U5-3: dev 버튼 "링크 마감을 지금으로 당기기" → 바로 마감 처리(취소·경고)
+    @Test
+    void 링크_마감_당기기() throws Exception {
+        String admin = testMembers.bearer("ROLE_ADMIN");
+        objectMapper.readTree(mockMvc.perform(post("/admin/dev/test-members").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"groups\":[{\"school\":\"신구대학교\",\"department\":\"컴소과\",\"gender\":\"MALE\",\"count\":2},"
+                        + "{\"school\":\"신구대학교\",\"department\":\"경영과\",\"gender\":\"FEMALE\",\"count\":2}]}")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .forEach(m -> {});
+        Long meetingId = fx.openMeeting("DEPT", 2, List.of("신구대학교"), LocalDateTime.now().plusDays(5).withNano(0), null);
+        for (Long no : jdbcTemplate.queryForList("SELECT member_no FROM member WHERE id LIKE 'devtest\\_%' ORDER BY member_no", Long.class)) {
+            JsonNode t = objectMapper.readTree(mockMvc.perform(post("/admin/dev/test-members/" + no + "/token").header("Authorization", admin))
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+            mockMvc.perform(post("/meetings/" + meetingId + "/applications").header("Authorization", "Bearer " + t.get("token").asText()));
+        }
+        Long matchId = jdbcTemplate.queryForObject("SELECT meeting_match_id FROM meeting_match WHERE meeting_id = ?", Long.class, meetingId);
+        mockMvc.perform(post("/admin/dev/matches/" + matchId + "/expire-link").header("Authorization", admin)).andExpect(jsonPath("$.expired").value(true));
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM meeting_match WHERE meeting_match_id = ?", String.class, matchId)).isEqualTo("CANCELED");
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM meeting_warning WHERE meeting_match_id = ?", Integer.class, matchId)).isEqualTo(1);
+        mockMvc.perform(post("/admin/dev/matches/" + matchId + "/expire-link").header("Authorization", admin)).andExpect(status().isConflict());
     }
 }

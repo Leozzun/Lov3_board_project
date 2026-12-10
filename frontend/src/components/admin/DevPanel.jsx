@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { devCreateTestMembers, devListTestMembers, devDeleteTestMembers, devTestMemberToken, devMeetingApplications, adminGetSchools } from '../../api/axios'
+import { devCreateTestMembers, devListTestMembers, devDeleteTestMembers, devTestMemberToken, devMeetingApplications, devExpireMatchLink, adminGetSchools } from '../../api/axios'
 import { formatMeetingTime } from '../../utils/meeting'
 import { switchToTestAccount, testAccountLabel } from '../../utils/devSwitch'
 
@@ -87,17 +87,32 @@ const APP_LABEL = { WAITING: '짝 찾는 중', MATCHED: '매칭됨', CANCELED: '
 export function DevMeetingDetail({ meetingId }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
-  useEffect(() => {
-    devMeetingApplications(meetingId).then(r => setD(r.data)).catch(err => setError(err.response?.data?.message || '불러오지 못했어요.'))
-  }, [meetingId])
+  const [note, setNote] = useState('')
+  const load = () => devMeetingApplications(meetingId).then(r => setD(r.data)).catch(err => setError(err.response?.data?.message || '불러오지 못했어요.'))
+  useEffect(() => { load() }, [meetingId])   // eslint-disable-line react-hooks/exhaustive-deps
+  // U5-3: 링크 마감 취소 흐름 확인용 (마감을 지금으로 당기고 바로 처리)
+  const expire = async (matchId) => {
+    if (!window.confirm(`매칭 #${matchId}의 링크 마감을 지금으로 당길까요? 바로 매칭이 취소되고 대표에게 경고 1회가 쌓여요.`)) return
+    try {
+      const { data } = await devExpireMatchLink(matchId)
+      setNote(data.expired ? `#${matchId} 마감 처리됨 (취소·경고·풀 복귀, 메일은 백엔드 로그)` : `#${matchId}는 이미 처리됐어요`)
+      load()
+    } catch (err) {
+      setNote(err.response?.data?.message || '실패했어요')
+    }
+  }
   if (error) return <p role="alert" style={{ fontSize: '12px', color: '#c8102e' }}>{error}</p>
   if (!d) return <div className="loading">불러오는 중</div>
   return (
     <div style={{ border: '1px dashed #8a3b0a', padding: '10px', marginBottom: '8px', fontSize: '12px', background: '#fffaf2' }}>
+      {note && <p role="status" style={{ color: '#8a3b0a', marginBottom: '6px' }}>{note}</p>}
       <p style={{ fontWeight: 700, marginBottom: '6px' }}>매칭 {d.matches.length}개</p>
       {d.matches.map(mt => (
         <p key={mt.matchId} style={{ margin: '0 0 4px' }}>
           #{mt.matchId} [{mt.status}] {mt.teamAKey}: {mt.teamA.join(', ')} ↔ {mt.teamBKey}: {mt.teamB.join(', ')} · 링크 마감 {formatMeetingTime(mt.linkDeadline)}
+          {mt.status === 'PENDING_LINK' && (
+            <button type="button" className="board-small-btn" onClick={() => expire(mt.matchId)} style={{ marginLeft: '8px' }}>링크 마감을 지금으로 당기기</button>
+          )}
         </p>
       ))}
       <p style={{ fontWeight: 700, margin: '10px 0 6px' }}>신청 {d.applications.length}건</p>

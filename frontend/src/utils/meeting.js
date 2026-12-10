@@ -41,3 +41,29 @@ export function dateBlock(value) {
 const SCHOOL_COLORS = ['#1f4e8c', '#8c1f3d', '#1a6b3c', '#6b3fa0', '#9a4a00', '#0f6b73', '#7a2e8e', '#3d4f5c']
 export const schoolColor = (schoolId) => SCHOOL_COLORS[Math.abs(Number(schoolId) || 0) % SCHOOL_COLORS.length]
 export const schoolInitial = (name) => (name || '?').trim().charAt(0)
+
+// 남은 시간 한 줄: "14시간 20분", "35분", 지났으면 null (U5-3 링크 마감)
+export function remainText(deadline, nowMs) {
+  const diff = parseServerTime(deadline).getTime() - nowMs
+  if (diff <= 0) return null
+  const minutes = Math.ceil(diff / 60000)
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m}분`
+  return m === 0 ? `${h}시간` : `${h}시간 ${m}분`
+}
+
+// 매칭 안내 창을 띄울 대상 (U5-3): 내 신청 중 링크를 기다리는 매칭
+// - 대표이고 아직 확인 안 함 → { kind: 'leader' }
+// - 대표가 아니고 이 브라우저에서 안내를 안 봄 → { kind: 'member' }
+export function pickMatchGuide(mine, seen) {
+  for (const a of mine || []) {
+    if (a.status !== 'MATCHED' || !a.matchId || a.matchStatus === 'CANCELED') continue
+    if (a.leader && a.matchStatus === 'PENDING_LINK' && !a.leaderAcked) return { kind: 'leader', application: a }
+    if (!a.leader && !seen(a.matchId)) return { kind: 'member', application: a }
+  }
+  return null
+}
+
+// 빨간 띠: 대표인데 아직 링크를 안 올린 매칭
+export const pendingLeaderLink = (mine) => (mine || []).find(a => a.status === 'MATCHED' && a.leader && a.matchStatus === 'PENDING_LINK') || null

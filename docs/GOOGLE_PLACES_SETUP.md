@@ -198,10 +198,43 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 | 상세에 지도 칸 자체가 없음 | 빌드 때 `VITE_GOOGLE_MAPS_EMBED_KEY`가 비었음 (운영: Secret `GOOGLE_MAPS_EMBED_KEY`, 로컬: `frontend/.env.local` 후 dev 서버 재시작) |
 | 앱에서 "Google Places API 키가 설정되지 않았어요" | 환경변수 `GOOGLE_PLACES_API_KEY`가 백엔드 프로세스에 전달됐는지 (로컬: 같은 터미널/IntelliJ 실행 구성, 운영: `.env`·compose) |
 
-## ⑪ U5 미팅 카페 (2026-12-10)
-- **콘솔에서 `SearchNearbyRequest per day`를 0 → 100으로 열기** (⑤의 방법 그대로: 할당량 → `Places API (New)` → 항목 체크 → 수정 → 100 → 요청 제출). U5 배포 전에 (DEPLOY_ENV 28장)
-- 카페 추천: Nearby Search, FieldMask `places.id,places.displayName`만 (Pro). 평점·리뷰 수 필드는 요청하지 않음 (Enterprise로 올라감)
-- 호출 수: 과팅은 학교마다 주 1회(같은 주 세 형태가 같은 3곳을 씀), 학팅은 모임마다 1회. 학교 20곳이면 월 약 86회 → 무료 5,000건 안. 앱 하루 한도 80
-- 추천 밖 카페 검색: Text Search, 회원당 하루 10회, 전체는 관리자 장소 추출과 같은 `GOOGLE_TEXT_SEARCH` 하루 150회 (콘솔 200)
-- 카페 이름·주소는 저장하지 않고 볼 때 Place Details(`displayName` 때문에 Pro). 기존 `GOOGLE_DETAILS` 하루 300·회원당 50을 같이 셈
+## ⑪ U5 미팅 카페 (2026-12-10, U5-3 구현)
 
+### ⑪-1 먼저 알아 둘 것: 할당량은 키가 아니라 **프로젝트** 단위
+- 콘솔의 할당량(`... per day`, `... per minute`)은 **프로젝트 `lov3` 전체**에 걸린다. 로컬 키(`lov3-places-dev`)와 운영 키(`lov3-places-prod`)가 같은 프로젝트에 있으므로(①) **한 번 열면 두 키 모두에 적용**된다. 키마다 따로 열 수 있는 할당량은 없음
+- 그래서 "dev 먼저 열기" = 지금 프로젝트 할당량을 연다 → 로컬 확인 → 운영 배포 때는 키 쪽 확인만 하면 됨. 로컬 확인 중 쓴 횟수도 같은 하루 한도에서 빠짐(로컬 확인은 몇 번이라 문제없음)
+- 키마다 하는 것은 **API 제한사항** 확인뿐: 두 키 모두 `Places API (New)`만 체크돼 있으면 Nearby Search·Place Photos도 그 안에 들어 있어서 **바꿀 것 없음**
+
+### ⑪-2 할당량 열기 (로컬 확인 전에, 1번만)
+콘솔 → 위쪽 프로젝트가 `lov3`인지 확인 → **Google Maps Platform** → **할당량** → API 선택: `Places API (New)` → 항목 체크 → **수정** → 값 → **요청 제출**
+
+| 순서 | 항목 (콘솔 이름) | 지금 | 바꿀 값 | 쓰는 곳 · 앱 한도 |
+|---|---|---|---|---|
+| 1 | `SearchNearbyRequest per day` | 0 (또는 1) | **100** | 추천 카페 3곳 (모임 승인 때, 학교·주마다 1회). 앱 하루 `google.places.limit.nearby` **80** |
+| 2 | `SearchNearbyRequest per minute` | 기본값 | **10** | 승인을 몰아서 눌러도 충분 |
+| 3 | `GetPhotoMediaRequest per day` | 0 (또는 1) | **40** | 카페 대표 사진 (1장 = 1회). 앱 하루 `google.places.limit.photo` **30**, 회원당 **10** |
+| 4 | `GetPhotoMediaRequest per minute` | 기본값 | **30** | 매칭 화면 하나에 사진 최대 4장 |
+| 5 | `SearchTextRequest per day` | 200 | 그대로 **200** | 대표 카페 검색(회원당 하루 10) + 관리자 학교 위치 검색 + 관리자 장소 추출, 앱 전체 `GOOGLE_TEXT_SEARCH` **150** |
+| 6 | `GetPlaceRequest per day` | 400 | 그대로 **400** | 카페 카드(이름·주소)·학교 위치·사진 이름. 앱 전체 `GOOGLE_DETAILS` **300**, 회원당 50 (사진 이름 요청은 무료 등급이지만 앱은 셈하지 않음 — 사진 한도로 묶임) |
+
+- 값을 올리는 요청은 보통 바로, 늦으면 몇 분 안에 반영. 반영 전에는 앱이 "추천 없음"·"사진 없음(기본 그림)"으로 대체 표시함 (사이트는 멈추지 않음)
+- 확인: 할당량 화면에서 1·3번 값이 바뀌었는지
+
+### ⑪-3 키 확인 (dev 먼저, prod는 배포 전에)
+1. **사용자 인증 정보** → `lov3-places-dev` → **API 제한사항**이 `Places API (New)` 하나인지 확인 (다른 API는 체크 안 함). 바꿀 것 없음
+2. 로컬 확인: ⑦처럼 `GOOGLE_PLACES_API_KEY`를 넣고 로컬 백엔드 실행 → 아래 ⑪-4
+3. 배포 전: `lov3-places-prod`도 같은 화면에서 `Places API (New)`만 + **IP 주소 제한 = Elastic IP** 그대로인지 확인. GitHub Secret은 이미 있음(7단계) → 바꿀 것 없음
+
+### ⑪-4 로컬에서 Google 연결 확인 (무료·유료 구분)
+- 관리자 → 학교 관리 → 학교의 **학교 위치 → 정하기 → Google에서 찾기** (Text Search Pro 1회) → 후보에서 **이곳으로** (place_id만 저장)
+- 미팅 모임 탭 → 그 학교 모임 **승인** 또는 **추천 카페 → 다시 찾기** (Details Essentials 1회 + Nearby Search Pro 1회) → "추천 카페 3곳" 지도 링크
+- 매칭 결과 화면 카페 카드: 카드마다 Details Pro 1회 + 사진 이름(Details IDs Only, 무료) + 사진 1회
+- 모두 한 달 무료 범위 안 (⑧). 한도를 넘거나 실패하면: 추천 없음 → 대표는 검색만, 카드 → 이름 없이 지도 링크, 사진 → 카페 기본 그림
+
+### ⑪-5 무엇을 부르고 무엇을 저장하나
+- 카페 추천: Nearby Search (New), `includedTypes: ["cafe"]`, 학교 반경 1km(`meeting.cafe.radius-m`), 3곳(`meeting.cafe.count`), 정렬은 Google 기본(인기순). FieldMask `places.id,places.displayName`만 (Pro). 평점·리뷰 수 필드는 요청하지 않음 (Enterprise로 올라감)
+- 호출 수: 과팅은 학교마다 주 1회(같은 주 세 형태가 같은 3곳을 씀), 학팅은 모임마다 1회(기준 학교 = 번호가 가장 작은 학교). 학교 20곳이면 월 약 86회 → 무료 5,000건 안
+- 추천 밖 카페 검색: Text Search, `includedType: cafe` + `strictTypeFiltering`, 학교 근처 2km 위치 편향(`meeting.cafe.search-radius-m`), 회원당 하루 10회, 전체는 `GOOGLE_TEXT_SEARCH` 150
+- 카페 이름·주소는 볼 때 Place Details(`id,displayName,formattedAddress,googleMapsUri` → Pro). `GOOGLE_DETAILS` 하루 300·회원당 50을 같이 셈
+- 사진: Details `photos`(IDs Only, 무료)로 사진 이름 → `…/media?maxWidthPx=640&skipHttpRedirect=true`로 `photoUri`만 받아 화면에 넘김. 키는 브라우저로 안 나감. **사진 이름·주소 모두 저장 안 함**, 화면에 "Google Maps" + 사진 작성자(`authorAttributions`) 표시
+- 저장하는 것: `school.google_place_id`, `meeting_cafe.google_place_id`(추천 3곳), `meeting_match.cafe_place_id`(고른 카페) — place_id만

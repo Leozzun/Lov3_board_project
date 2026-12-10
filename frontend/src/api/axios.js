@@ -106,7 +106,7 @@ export const adminApprovePhotoReview = (id) => api.post(`/admin/photo-reviews/${
 export const adminRejectPhotoReview  = (id, reason) => api.post(`/admin/photo-reviews/${id}/reject`, { reason })
 export const adminGetSchools      = () => api.get('/admin/schools')
 export const adminAddSchool       = (data) => api.post('/admin/schools', data)                 // { schoolName, regionId }
-export const adminUpdateSchool    = (schoolId, data) => api.patch(`/admin/schools/${schoolId}`, data)   // 보낸 항목만 { schoolName, regionId, active, meetingEnabled }
+export const adminUpdateSchool    = (schoolId, data) => api.patch(`/admin/schools/${schoolId}`, data)   // 보낸 항목만 { schoolName, regionId, active, meetingEnabled, googlePlaceId }
 export const adminAddSchoolDomain = (schoolId, data) => api.post(`/admin/schools/${schoolId}/domains`, data)   // { domain, includeSubdomains }
 export const adminDeleteSchoolDomain = (schoolId, domainId) => api.delete(`/admin/schools/${schoolId}/domains/${domainId}`)
 export const adminGetSchoolRequests = () => api.get('/admin/schools/requests')                 // [{ domain, requestCount, lastRequestDate }]
@@ -135,6 +135,17 @@ export const getBlocks            = () => api.get('/blocks')
 export const blockMember          = (memberNo) => api.post('/blocks', { memberNo })
 export const unblockMember        = (memberNo) => api.delete(`/blocks/${memberNo}`)
 
+// 매칭 뒤 (U5-3): 대표 안내 확인, 오픈채팅 링크, 카페
+export const ackMatchLeader       = (matchId) => api.post(`/meetings/matches/${matchId}/leader-ack`)
+export const postOpenChat         = (matchId, openChatUrl) => api.put(`/meetings/matches/${matchId}/open-chat`, { openChatUrl })
+export const chooseMatchCafe      = (matchId, placeId) => api.put(`/meetings/matches/${matchId}/cafe`, { placeId })
+export const searchMatchCafes     = (matchId, q) => api.get(`/meetings/matches/${matchId}/cafes/search`, { params: { q } })
+export const getMatchCafe         = (matchId, placeId) => api.get(`/meetings/matches/${matchId}/cafes/${placeId}`)        // { name, address, mapsUrl, available }
+export const getMatchCafePhoto    = (matchId, placeId) => api.get(`/meetings/matches/${matchId}/cafes/${placeId}/photo`)  // 204 = 사진 없음
+export const adminGetMeetingCafes = (meetingId) => api.get(`/admin/meetings/${meetingId}/cafes`)
+export const adminRefreshMeetingCafes = (meetingId) => api.post(`/admin/meetings/${meetingId}/cafes`)               // { count }
+export const adminSearchSchoolPlaces = (q) => api.get('/admin/meetings/school-places', { params: { q } })          // [{ placeId, name, address }]
+
 // dev 전용 (운영에는 주소가 없음, /features devTools로 버튼 표시)
 export const devCreateTestMembers = (groups) => api.post('/admin/dev/test-members', { groups })   // [{ school, department, gender, count }]
 export const devListTestMembers   = () => api.get('/admin/dev/test-members')
@@ -144,6 +155,7 @@ export const devTestMemberToken   = (memberNo) => api.post(`/admin/dev/test-memb
 const asAdmin = (adminToken) => ({ headers: { Authorization: `Bearer ${adminToken}` } })
 export const devListTestMembersAsAdmin = (adminToken) => api.get('/admin/dev/test-members', asAdmin(adminToken))
 export const devTestMemberTokenAsAdmin = (adminToken, memberNo) => api.post(`/admin/dev/test-members/${memberNo}/token`, null, asAdmin(adminToken))
+export const devExpireMatchLink    = (matchId) => api.post(`/admin/dev/matches/${matchId}/expire-link`)
 export const devMeetingApplications = (meetingId) => api.get(`/admin/dev/meetings/${meetingId}/applications`)
 export const adminGetTags         = () => api.get('/admin/tags')
 export const adminAddTag          = (name) => api.post('/admin/tags', { name })

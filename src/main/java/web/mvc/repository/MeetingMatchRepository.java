@@ -2,9 +2,11 @@ package web.mvc.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 import web.mvc.domain.MeetingMatch;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -26,4 +28,20 @@ public interface MeetingMatchRepository extends JpaRepository<MeetingMatch, Long
             + "ON a.meeting_match_id = b.meeting_match_id AND a.member_no < b.member_no "
             + "WHERE a.member_no IN (:ids) AND b.member_no IN (:ids)", nativeQuery = true)
     List<Object[]> findPreviousPairs(@Param("ids") Collection<Long> ids);
+
+    // 링크 마감이 지난 매칭 (U5-3 상태 작업)
+    @Query("SELECT mt.meetingMatchId FROM MeetingMatch mt WHERE mt.status = 'PENDING_LINK' AND mt.linkDeadline <= :now ORDER BY mt.linkDeadline")
+    List<Long> findLinkExpired(@Param("now") LocalDateTime now);
+
+    // 마감 취소: 아직 링크를 안 올렸고 마감이 지났을 때만 (한 번만 처리) → 바뀐 행 수
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE MeetingMatch mt SET mt.status = 'CANCELED', mt.cancelReason = :reason, mt.cancelDate = :now, mt.modDate = :now "
+            + "WHERE mt.meetingMatchId = :id AND mt.status = 'PENDING_LINK' AND mt.linkDeadline <= :now")
+    int cancelLinkExpired(@Param("id") Long id, @Param("reason") String reason, @Param("now") LocalDateTime now);
+
+    // 링크 등록: 마감 전, 아직 링크 전일 때만 CONFIRMED로 → 바뀐 행 수
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE MeetingMatch mt SET mt.status = 'CONFIRMED', mt.openChatUrl = :url, mt.linkDate = :now, mt.modDate = :now "
+            + "WHERE mt.meetingMatchId = :id AND mt.status = 'PENDING_LINK' AND mt.linkDeadline > :now")
+    int confirmLink(@Param("id") Long id, @Param("url") String url, @Param("now") LocalDateTime now);
 }

@@ -69,9 +69,7 @@ public class MeetingMatchingService {
             if (result.isEmpty()) break;
             MeetingMatcher.Result r = result.get();
 
-            LocalDateTime deadline = now.plusHours(settings.getLinkHours());
-            LocalDateTime latest = meeting.getMeetAt().minusHours(settings.getLinkBeforeHours());
-            if (latest.isBefore(deadline)) deadline = latest;
+            LocalDateTime deadline = settings.linkDeadline(now, meeting.getMeetAt());
 
             MeetingMatch match = new MeetingMatch();
             match.setMeeting(meeting);

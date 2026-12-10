@@ -13,6 +13,13 @@ import web.mvc.dto.meeting.MeetingListResDto;
 import web.mvc.dto.meeting.MeetingStatsResDto;
 import web.mvc.dto.meeting.MyMeetingResDto;
 import web.mvc.security.CustomMemberDetails;
+import web.mvc.dto.meeting.CafeChoiceReqDto;
+import web.mvc.dto.meeting.CafeHitResDto;
+import web.mvc.dto.meeting.CafePhotoResDto;
+import web.mvc.dto.meeting.CafeResDto;
+import web.mvc.dto.meeting.OpenChatReqDto;
+import web.mvc.exception.MeetingException;
+import web.mvc.service.MeetingMatchService;
 import web.mvc.service.MeetingService;
 
 import java.util.List;
@@ -23,6 +30,7 @@ import java.util.List;
 public class MeetingController {
 
     private final MeetingService meetingService;
+    private final MeetingMatchService matchService;
 
     @GetMapping("/meetings")
     public ResponseEntity<MeetingListResDto> getMeetings(@RequestParam(required = false) String kind,
@@ -73,6 +81,49 @@ public class MeetingController {
     public ResponseEntity<Void> unblock(@PathVariable Long memberNo, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
         meetingService.unblock(no(memberDetails), memberNo);
         return ResponseEntity.noContent().build();
+    }
+
+    // ---------- 매칭 뒤 (U5-3): 대표 안내 확인, 오픈채팅 링크, 카페 ----------
+
+    @PostMapping("/meetings/matches/{matchId}/leader-ack")
+    public ResponseEntity<Void> ackLeader(@PathVariable Long matchId, @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        matchService.ackLeader(no(memberDetails), matchId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/meetings/matches/{matchId}/open-chat")
+    public ResponseEntity<Void> postOpenChat(@PathVariable Long matchId, @RequestBody OpenChatReqDto req,
+                                             @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        matchService.postOpenChat(no(memberDetails), matchId, req.openChatUrl());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/meetings/matches/{matchId}/cafe")
+    public ResponseEntity<Void> chooseCafe(@PathVariable Long matchId, @RequestBody CafeChoiceReqDto req,
+                                           @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        matchService.chooseCafe(no(memberDetails), matchId, req.placeId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/meetings/matches/{matchId}/cafes/search")
+    public ResponseEntity<List<CafeHitResDto>> searchCafes(@PathVariable Long matchId, @RequestParam String q,
+                                                           @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        return matchService.searchCafes(no(memberDetails), matchId, q).map(ResponseEntity::ok)
+                .orElseThrow(() -> new MeetingException("지금은 카페 검색을 쓸 수 없어요. 추천 카페에서 골라 주세요. (오늘 검색 한도 또는 연결 문제)", HttpStatus.SERVICE_UNAVAILABLE));
+    }
+
+    @GetMapping("/meetings/matches/{matchId}/cafes/{placeId}")
+    public ResponseEntity<CafeResDto> cafeInfo(@PathVariable Long matchId, @PathVariable String placeId,
+                                               @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        return ResponseEntity.ok(matchService.cafeInfo(no(memberDetails), matchId, placeId));
+    }
+
+    // 사진이 없거나 한도 초과·실패면 204 → 화면은 기본 그림
+    @GetMapping("/meetings/matches/{matchId}/cafes/{placeId}/photo")
+    public ResponseEntity<CafePhotoResDto> cafePhoto(@PathVariable Long matchId, @PathVariable String placeId,
+                                                     @AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        return matchService.cafePhoto(no(memberDetails), matchId, placeId).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     private static Long no(CustomMemberDetails d) {

@@ -15,6 +15,7 @@ public class SchoolAdminResDto {
     private final String regionName;
     private final boolean active;
     private final boolean meetingEnabled;
+    private final String googlePlaceId;    // 학교 위치 place_id (U5-3). 이름·주소는 저장하지 않음 → 화면은 지도 링크
     private final long memberCount;
     private final List<Domain> domains;
 
@@ -25,6 +26,7 @@ public class SchoolAdminResDto {
         this.regionName = school.getRegion().getDisplayName();
         this.active = school.isActive();
         this.meetingEnabled = school.isMeetingEnabled();
+        this.googlePlaceId = school.getGooglePlaceId();
         this.memberCount = memberCount;
         this.domains = school.getDomains().stream()
                 .map(d -> new Domain(d.getSchoolDomainId(), d.getDomain(), d.isIncludeSubdomains())).toList();

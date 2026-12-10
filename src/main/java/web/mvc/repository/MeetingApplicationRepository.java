@@ -66,4 +66,17 @@ public interface MeetingApplicationRepository extends JpaRepository<MeetingAppli
     // dev 신청 목록 (운영 화면에서는 쓰지 않음)
     @Query("SELECT a FROM MeetingApplication a JOIN FETCH a.member WHERE a.meeting.meetingId = :meetingId ORDER BY a.applyDate, a.meetingApplicationId")
     List<MeetingApplication> findAllForDev(@Param("meetingId") Long meetingId);
+
+    // 매칭 취소 뒤: 그 매칭의 MATCHED 신청을 짝 찾는 중으로 되돌림 (처음 신청 시각 그대로, U5-3)
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE MeetingApplication a SET a.status = 'WAITING', a.meetingMatchId = NULL, a.modDate = :now "
+            + "WHERE a.meetingMatchId = :matchId AND a.status = 'MATCHED' AND a.member.memberNo IN (:memberNos)")
+    int repool(@Param("matchId") Long matchId, @Param("memberNos") Collection<Long> memberNos, @Param("now") LocalDateTime now);
+
+    // 매칭 취소 뒤: 그 매칭의 MATCHED 신청을 취소 (대표 LINK_MISSED, 이틀 전이 지난 나머지 MATCH_CANCELED)
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE MeetingApplication a SET a.status = 'CANCELED', a.cancelReason = :reason, a.modDate = :now "
+            + "WHERE a.meetingMatchId = :matchId AND a.status = 'MATCHED' AND a.member.memberNo IN (:memberNos)")
+    int cancelMatched(@Param("matchId") Long matchId, @Param("memberNos") Collection<Long> memberNos, @Param("reason") String reason,
+                      @Param("now") LocalDateTime now);
 }

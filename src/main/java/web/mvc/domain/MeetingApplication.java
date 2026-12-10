@@ -22,6 +22,8 @@ public class MeetingApplication {
     public static final String REASON_USER = "USER";                        // 본인 취소 (짝 전)
     public static final String REASON_NO_MATCH = "NO_MATCH";                // 마감까지 짝 없음
     public static final String REASON_MEETING_CANCELED = "MEETING_CANCELED"; // 관리자가 모임 취소
+    public static final String REASON_LINK_MISSED = "LINK_MISSED";          // 대표인데 마감까지 오픈채팅 링크를 안 올림 (U5-3)
+    public static final String REASON_MATCH_CANCELED = "MATCH_CANCELED";    // 매칭이 취소됐는데 모임 이틀 전이 지나 풀로 못 돌아감 (U5-3)
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

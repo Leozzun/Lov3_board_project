@@ -68,6 +68,7 @@ public class MeetingServiceImpl implements MeetingService {
     private final MeetingMatchingService matchingService;
     private final MeetingSettings settings;
     private final S3FileService s3FileService;
+    private final MeetingCafeService cafeService;
     private final Clock clock;
 
     @Override
@@ -215,7 +216,8 @@ public class MeetingServiceImpl implements MeetingService {
             };
             result.add(new MyMeetingResDto(a.getMeetingApplicationId(), new MeetingResDto(a.getMeeting()), a.getStatus(), a.getCancelReason(), step,
                     match == null ? null : match.getMeetingMatchId(), match == null ? null : match.getStatus(),
-                    match != null && memberNo.equals(match.getLeaderMemberNo()), match == null ? null : match.getLinkDeadline()));
+                    match != null && memberNo.equals(match.getLeaderMemberNo()), match == null ? null : match.getLinkDeadline(),
+                    match != null && leaderAcked(match), match == null ? null : leaderName(match)));
         }
         return result;
     }
@@ -234,8 +236,22 @@ public class MeetingServiceImpl implements MeetingService {
             MatchResDto.Person person = new MatchResDto.Person(new MemberProfileResDto(m, photos), m.getDepartment(), m.getMemberNo().equals(match.getLeaderMemberNo()), m.getMemberNo().equals(memberNo));
             ("A".equals(mm.getTeam()) ? a : b).add(person);
         }
+        boolean leader = memberNo.equals(match.getLeaderMemberNo());
+        boolean canceled = MeetingMatch.STATUS_CANCELED.equals(match.getStatus());
         return new MatchResDto(match.getMeetingMatchId(), new MeetingResDto(match.getMeeting()), match.getStatus(), match.getLeaderMemberNo(),
-                match.getLinkDeadline(), me.get().getTeam(), a, b);
+                match.getLinkDeadline(), me.get().getTeam(), a, b,
+                canceled ? null : match.getOpenChatUrl(), match.getLinkDate(), canceled ? null : match.getCafePlaceId(),
+                leader && !canceled ? cafeService.recommended(match.getMeeting().getMeetingId()) : List.of(),
+                match.getCancelReason(), leaderAcked(match));
+    }
+
+    private static boolean leaderAcked(MeetingMatch match) {
+        return match.getMembers().stream().anyMatch(mm -> mm.getMember().getMemberNo().equals(match.getLeaderMemberNo()) && mm.getLeaderAckDate() != null);
+    }
+
+    private static String leaderName(MeetingMatch match) {
+        return match.getMembers().stream().filter(mm -> mm.getMember().getMemberNo().equals(match.getLeaderMemberNo()))
+                .map(mm -> mm.getMember().getName()).findFirst().orElse(null);
     }
 
     @Override
