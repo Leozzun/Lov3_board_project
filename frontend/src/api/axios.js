@@ -202,6 +202,7 @@ export const getBoards     = (params) => api.get('/boards', { params })
 export const getMyBoards   = () => api.get('/boards/my')
 export const getBoard      = (id) => api.get(`/boards/${id}`)
 export const searchBoards  = (keyword, params) => api.get('/boards/search', { params: { keyword, ...params } })
+export const getHome          = () => api.get('/home')   // 홈 (U6): 섹션별 { data, error }
 export const getPopularBoards = (params) => api.get('/boards/popular', { params })   // { scope, schoolId } → 최대 3개
 export const addBoard      = (data) => api.post('/boards', data)       // { title, content, scope, boardType, anonymous }
 export const updateBoard   = (id, data) => api.put(`/boards/${id}`, data)

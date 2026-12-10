@@ -12,18 +12,28 @@ const seen = (matchId) => { try { return localStorage.getItem(SEEN_KEY(matchId))
  * - 대표: 할 일·마감·경고 규칙 → "위 내용을 확인했어요" 체크 후 확인 → 서버에 확인 시각 기록 (확인 전까지 매번)
  * - 대표 아닌 사람: 매칭 직후 한 번 → 이 브라우저에만 "봤음" 기록 (서버 기록 없음)
  */
-export default function MatchGuide() {
+export default function MatchGuide({ mine }) {
   const { member } = useAuth()
   const location = useLocation()
   const [guide, setGuide] = useState(null)
   const active = !!member && member.schoolVerified && member.role !== 'ROLE_ADMIN'
 
+  // 홈(/)은 GET /home 응답의 내 미팅을 mine으로 넘겨 직접 그림 → 앱 전체 안내 창은 홈에서 /meetings/my를 다시 부르지 않음 (U6)
+  const fromHome = mine !== undefined
+  const skip = !fromHome && location.pathname === '/'
+
   useEffect(() => {
-    if (!active) { setGuide(null); return }
+    if (!fromHome) return
+    setGuide(active ? pickMatchGuide(mine, seen) : null)
+  }, [fromHome, active, mine])
+
+  useEffect(() => {
+    if (fromHome) return
+    if (!active || skip) { setGuide(null); return }
     let alive = true
     getMyMeetings().then(r => { if (alive) setGuide(pickMatchGuide(r.data, seen)) }).catch(() => {})
     return () => { alive = false }
-  }, [active, location.pathname])
+  }, [active, skip, fromHome, location.pathname])
 
   if (!guide) return null
   return guide.kind === 'leader'

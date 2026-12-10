@@ -25,7 +25,7 @@ function PrivateRoute({ children }) {
   return member ? children : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
 }
 
-// 홈: 비로그인은 시작 페이지, 로그인은 홈 (U1 임시 홈, U6에서 진짜 홈)
+// 홈: 비로그인은 시작 페이지, 로그인은 홈 (U6)
 function HomeOrLanding() {
   const { member } = useAuth()
   return member ? <Home /> : <Landing />

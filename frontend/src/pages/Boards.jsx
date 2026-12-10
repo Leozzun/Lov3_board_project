@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { getBoards, searchBoards, addBoard, adminGetSchools } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import { SCOPES, boardTypesOf, boardLabel, writerName, shortDate, errorMessage } from '../utils/board'
@@ -30,7 +30,8 @@ export default function Boards() {
   const [error, setError] = useState('')
   const [keyword, setKeyword] = useState('')
   const [searched, setSearched] = useState('')       // 검색 중인 단어 (비어 있으면 일반 목록)
-  const [showForm, setShowForm] = useState(false)
+  const location = useLocation()
+  const [showForm, setShowForm] = useState(!!location.state?.write)   // 홈 "첫 글을 남겨 보세요"에서 오면 글쓰기 열린 채로 (U6)
   const [toast, setToast] = useState('')
   const [schools, setSchools] = useState([])
 
