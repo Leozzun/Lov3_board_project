@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { addTimetableCourses } from '../../api/axios'
 import { hhmm, periodsToTimes, DAYS } from '../../utils/timetable'
+import TimeSelect from './TimeSelect'
 import CourseFields from './CourseFields'
 
 // 같은 과목인지: 공백은 모두 빼고 대소문자 무시 (서버 TimetableDraftParser와 같음)
@@ -102,8 +103,8 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
             <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap', padding: '10px 12px', background: '#f5f5f5', marginBottom: '12px' }}>
               <p style={{ fontSize: '12px', fontWeight: 700, width: '100%' }}>교시 → 시각 (학교마다 달라요)</p>
               <div className="form-group">
-                <label htmlFor="period-start" style={{ fontSize: '12px' }}>1교시 시작</label>
-                <input id="period-start" type="time" step="300" value={period.start} onChange={e => setPeriod(p => ({ ...p, start: e.target.value }))} style={{ minHeight: '44px' }} />
+                <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }} aria-hidden="true">1교시 시작</span>
+                <TimeSelect id="period-start" label="1교시 시작" value={period.start} fallback="09:00" onChange={v => setPeriod(p => ({ ...p, start: v }))} />
               </div>
               <div className="form-group" style={{ width: '110px' }}>
                 <label htmlFor="period-minutes" style={{ fontSize: '12px' }}>수업 길이(분)</label>

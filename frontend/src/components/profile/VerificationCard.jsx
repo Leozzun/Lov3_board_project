@@ -6,7 +6,7 @@ import VerifiedBadge from './VerifiedBadge'
 const box = { border: '1px solid #e8e8e8', padding: '24px', minWidth: 0 }
 const note = { fontSize: '12px', color: '#a0a0a0', lineHeight: 1.6, marginTop: '12px' }
 
-const time = (value) => value ? new Date(value).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : ''
+const time = (value) => value ? new Date(value).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
 const date = (value) => value ? value.slice(0, 10) : ''
 
 /**

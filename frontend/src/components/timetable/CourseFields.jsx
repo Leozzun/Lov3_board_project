@@ -1,4 +1,5 @@
 import { DAYS, PALETTE } from '../../utils/timetable'
+import TimeSelect from './TimeSelect'
 
 /**
  * 과목 입력 칸 (U4-1). 직접 추가·수정 창과 나중 AI 미리보기(U4-4·U4-5)의 각 줄에서 같이 씀
@@ -51,21 +52,19 @@ export default function CourseFields({ value, onChange, idPrefix = 'course' }) {
       <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
         <legend style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>시간 (온라인 강의처럼 시간이 없으면 비워 둬도 돼요)</legend>
         {value.times.map((t, i) => (
-          <div key={i} style={{ display: 'flex', gap: '6px', alignItems: 'center', marginBottom: '8px' }}>
+          <div key={i} className="tt-time-row" style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px' }}>
             <label className="sr-only" htmlFor={id(`day-${i}`)}>요일</label>
             <select id={id(`day-${i}`)} value={t.dayOfWeek} onChange={e => setTime(i, 'dayOfWeek', Number(e.target.value))}
               style={{ minHeight: '44px', padding: '0 8px', border: '1.5px solid #e8e8e8', background: '#fff' }}>
               {DAYS.map((d, j) => <option key={d} value={j + 1}>{d}</option>)}
             </select>
-            <label className="sr-only" htmlFor={id(`start-${i}`)}>시작</label>
-            <input id={id(`start-${i}`)} type="time" step="300" value={t.startTime} onChange={e => setTime(i, 'startTime', e.target.value)}
-              style={{ flex: 1, minWidth: 0, minHeight: '44px' }} />
+            <TimeSelect id={id(`start-${i}`)} label="시작" value={t.startTime} fallback="09:00" onChange={v => setTime(i, 'startTime', v)} />
+            <span className="tt-time-end" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
             <span aria-hidden="true">~</span>
-            <label className="sr-only" htmlFor={id(`end-${i}`)}>끝</label>
-            <input id={id(`end-${i}`)} type="time" step="300" value={t.endTime} onChange={e => setTime(i, 'endTime', e.target.value)}
-              style={{ flex: 1, minWidth: 0, minHeight: '44px' }} />
+            <TimeSelect id={id(`end-${i}`)} label="끝" value={t.endTime} fallback="10:15" onChange={v => setTime(i, 'endTime', v)} />
             <button type="button" className="board-small-btn" aria-label={`${i + 1}번째 시간 지우기`}
               onClick={() => set('times', value.times.filter((_, j) => j !== i))} style={{ minHeight: '44px' }}>×</button>
+            </span>
           </div>
         ))}
         {value.times.length < 7 && (

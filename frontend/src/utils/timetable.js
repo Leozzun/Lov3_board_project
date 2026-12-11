@@ -68,3 +68,16 @@ export function periodsToTimes(periods, firstStart, classMinutes, breakMinutes =
   return times.slice(0, 7)
 }
 
+
+// 24시간 시간 고르기 (2026-12-12): 시 00~23, 분 5분 단위(서버 규칙과 같음). 값은 언제나 "HH:MM" 문자열
+const pad2 = (n) => String(n).padStart(2, '0')
+export const HOURS = Array.from({ length: 24 }, (_, i) => pad2(i))
+export const MINUTES = Array.from({ length: 12 }, (_, i) => pad2(i * 5))
+// "15:30" → { h: '15', m: '30' }. 비었거나 모양이 틀리면 fallback
+export function splitTime(value, fallback = '09:00') {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(value || '')) || /^(\d{1,2}):(\d{2})/.exec(fallback)
+  return { h: pad2(Number(match[1])), m: match[2] }
+}
+export const joinTime = (h, m) => `${pad2(Number(h))}:${pad2(Number(m))}`
+// 분 선택지: 5분 단위 + 지금 값이 단위 밖이면(예: AI가 읽은 10:52) 그 값도 넣어서 화면에서 사라지지 않게
+export const minuteOptions = (current) => (MINUTES.includes(current) ? MINUTES : [...MINUTES, current].sort())

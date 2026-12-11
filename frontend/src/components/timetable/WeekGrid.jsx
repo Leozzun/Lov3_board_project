@@ -25,7 +25,7 @@ export default function WeekGrid({ courses, onSelect }) {
         {days.map(d => <div key={d} role="columnheader" className="tt-head">{DAYS[d - 1]}</div>)}
       </div>
       <div className="tt-hours" style={{ height }} aria-hidden="true">
-        {hours.map(h => <span key={h} style={{ top: (h - startHour) * 2 * ROW }}>{h}</span>)}
+        {hours.map(h => <span key={h} style={{ top: (h - startHour) * 2 * ROW }}>{String(h).padStart(2, '0')}</span>)}
       </div>
       {days.map(d => (
         <div key={d} className="tt-day" style={{ height, backgroundSize: `100% ${ROW * 2}px` }}>

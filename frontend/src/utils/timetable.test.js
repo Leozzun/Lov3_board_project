@@ -1,7 +1,7 @@
 // "교시 → 시각" 도우미 계산 (2026-12-10 쉬는 시간 추가). 실행: npm test (Node 내장 테스트 러너, 추가 패키지 없음)
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { periodsToTimes } from './timetable.js'
+import { periodsToTimes, splitTime, joinTime, minuteOptions, HOURS, MINUTES } from './timetable.js'
 
 test('고려대 09:00·75분·15분이면 금 2-4는 10:30~14:45', () => {
   assert.deepEqual(periodsToTimes('금 2-4', '09:00', 75, 15), [{ dayOfWeek: 5, startTime: '10:30', endTime: '14:45' }])
@@ -56,4 +56,34 @@ test('달력 블록과 학교 배지', () => {
   assert.equal(schoolColor(3), schoolColor(11))
   assert.notEqual(schoolColor(3), schoolColor(4))
   assert.equal(schoolInitial(' 서울대학교'), '서')
+})
+
+// 24시간 시간 고르기 (2026-12-12)
+test('시 00~23, 분 5분 단위 12개', () => {
+  assert.equal(HOURS.length, 24)
+  assert.equal(HOURS[0], '00')
+  assert.equal(HOURS[23], '23')
+  assert.deepEqual(MINUTES, ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'])
+})
+
+test('splitTime: "15:30"·"15:30:00"·"9:05" 나누기, 비었거나 틀리면 fallback', () => {
+  assert.deepEqual(splitTime('15:30'), { h: '15', m: '30' })
+  assert.deepEqual(splitTime('15:30:00'), { h: '15', m: '30' })
+  assert.deepEqual(splitTime('9:05'), { h: '09', m: '05' })
+  assert.deepEqual(splitTime('', '10:15'), { h: '10', m: '15' })
+  assert.deepEqual(splitTime(null), { h: '09', m: '00' })
+  assert.deepEqual(splitTime('abc', '09:00'), { h: '09', m: '00' })
+})
+
+test('joinTime: 언제나 "HH:MM" 24시간', () => {
+  assert.equal(joinTime('15', '45'), '15:45')
+  assert.equal(joinTime(7, 5), '07:05')
+  assert.equal(joinTime('00', '00'), '00:00')
+})
+
+test('minuteOptions: 5분 단위 밖 값(AI가 읽은 52분)도 선택지에 넣음', () => {
+  assert.deepEqual(minuteOptions('30'), MINUTES)
+  const odd = minuteOptions('52')
+  assert.equal(odd.length, 13)
+  assert.ok(odd.indexOf('52') === odd.indexOf('50') + 1)
 })
