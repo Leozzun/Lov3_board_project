@@ -17,6 +17,7 @@ import web.mvc.dto.meeting.ApplyResDto;
 import web.mvc.dto.meeting.BlockResDto;
 import web.mvc.dto.meeting.MatchResDto;
 import web.mvc.dto.meeting.MeetingListResDto;
+import web.mvc.dto.meeting.OpenMeetingResDto;
 import web.mvc.dto.meeting.MeetingRestrictionResDto;
 import web.mvc.dto.meeting.MeetingResDto;
 import web.mvc.dto.meeting.MeetingStatsResDto;
@@ -84,7 +85,11 @@ public class MeetingServiceImpl implements MeetingService {
         LocalDateTime now = LocalDateTime.now(clock);
         MeetingRestrictionResDto restriction = MeetingRestrictionResDto.of(warningService.restriction(memberNo, now));
         if (member.getSchool() == null) return new MeetingListResDto(now, List.of(), restriction);      // 관리자(학교 없음)
-        return new MeetingListResDto(now, meetingRepository.findOpenBySchool(member.getSchool().getSchoolId(), k).stream().map(MeetingResDto::new).toList(), restriction);
+        List<Meeting> meetings = meetingRepository.findOpenBySchool(member.getSchool().getSchoolId(), k);
+        // 공강 표시 (U6-a): 내 시간표만, 학기마다 한 번 읽고 메모리에서 확인. 관리자는 본인 시간표가 그 학교 모임과 상관없어서 항상 null
+        Map<LocalDateTime, Boolean> classAt = "ROLE_ADMIN".equals(member.getRole()) || meetings.isEmpty() ? Map.of()
+                : freeTimeService.classAtMeetings(memberNo, meetings.stream().map(Meeting::getMeetAt).toList());
+        return new MeetingListResDto(now, meetings.stream().map(m -> new OpenMeetingResDto(m, classAt.get(m.getMeetAt()))).toList(), restriction);
     }
 
     @Override

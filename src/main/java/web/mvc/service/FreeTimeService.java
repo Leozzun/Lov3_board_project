@@ -6,6 +6,8 @@ import web.mvc.util.SemesterCalendar;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.Map;
 
 /**
  * 빈 시간 (U4-2, SPEC 7-3). 시간표 시간대만 읽고 과목 내용은 꺼내지 않음
@@ -21,6 +23,10 @@ public interface FreeTimeService {
 
     // 미팅 경고용: 모임 시각부터 설정한 길이(timetable.meeting-check-minutes, 기본 2시간) 동안
     ClassCheck hasClassAtMeeting(Long memberNo, LocalDateTime start);
+
+    // 모집 중 목록용 (U6-a): 모임 시각 여러 개를 한 번에. 학기마다 시간표 확인·시간대 조회를 한 번씩만 (모임 수와 무관, N+1 없음)
+    // 값: true 수업 있음 / false 없음 / null 그 학기 시간표 없음. 겹침 기준은 hasClassAtMeeting과 같음
+    Map<LocalDateTime, Boolean> classAtMeetings(Long memberNo, Collection<LocalDateTime> starts);
 
     // 날짜가 실제로 속한 학기 (계절학기 포함, 설정값 timetable.term.*). 홈 오늘 시간표(U6)도 같은 기준
     SemesterCalendar.YearTerm termOf(LocalDate date);

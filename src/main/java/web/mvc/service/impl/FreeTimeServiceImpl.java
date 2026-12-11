@@ -19,6 +19,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.MonthDay;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -87,13 +91,35 @@ public class FreeTimeServiceImpl implements FreeTimeService {
         if (!semesterRepository.existsByMemberNoAndYearAndTerm(memberNo, yt.year(), yt.term())) {
             return new ClassCheck(false, false);
         }
+        return new ClassCheck(true, overlaps(courseTimeRepository.findBusySlots(memberNo, yt.year(), yt.term()), start, minutes));
+    }
+
+    @Override
+    public Map<LocalDateTime, Boolean> classAtMeetings(Long memberNo, Collection<LocalDateTime> starts) {
+        Map<SemesterCalendar.YearTerm, List<LocalDateTime>> byTerm = new LinkedHashMap<>();
+        for (LocalDateTime s : starts) {
+            byTerm.computeIfAbsent(SemesterCalendar.termOf(s.toLocalDate(), termStarts), k -> new ArrayList<>()).add(s);
+        }
+        Map<LocalDateTime, Boolean> result = new HashMap<>();      // null 값을 넣으려고 HashMap
+        byTerm.forEach((yt, list) -> {
+            if (!semesterRepository.existsByMemberNoAndYearAndTerm(memberNo, yt.year(), yt.term())) {
+                list.forEach(s -> result.put(s, null));
+                return;
+            }
+            List<BusySlot> busy = courseTimeRepository.findBusySlots(memberNo, yt.year(), yt.term());
+            list.forEach(s -> result.put(s, overlaps(busy, s, meetingCheckMinutes)));
+        });
+        return result;
+    }
+
+    // [start, start+minutes)와 수업 [시작, 끝)이 같은 요일에 겹치는지 (메모리에서만, 쿼리 없음)
+    private static boolean overlaps(List<BusySlot> busy, LocalDateTime start, int minutes) {
         int day = start.getDayOfWeek().getValue();
         int from = start.getHour() * 60 + start.getMinute();
         int to = Math.min(from + minutes, 24 * 60);          // 자정을 넘기면 그날 끝까지만
-        boolean hasClass = courseTimeRepository.findBusySlots(memberNo, yt.year(), yt.term()).stream()
+        return busy.stream()
                 .filter(b -> b.dayOfWeek() == day)
                 .anyMatch(b -> minutes(b.start()) < to && from < minutes(b.end()));
-        return new ClassCheck(true, hasClass);
     }
 
     @Override
