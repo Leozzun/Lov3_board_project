@@ -81,4 +81,25 @@ describe('미팅 탭 카드', () => {
     fireEvent.click(await screen.findByRole('button', { name: '신청하기' }))
     expect(await screen.findByRole('dialog')).toBeTruthy()
   })
+
+  test('공강 표시(U6-a): false → "공강", true → "수업 있어요", null → 표시 없음, 순서는 서버(날짜)순 그대로, 위쪽 안내 한 줄', async () => {
+    const { container } = show([
+      meeting(1, { classAtMeeting: true }),
+      meeting(2, { meetAt: '2026-12-26T18:00:00', classAtMeeting: false }),
+      meeting(3, { meetAt: '2026-12-27T18:00:00', classAtMeeting: null }),
+    ])
+    await screen.findAllByRole('button', { name: '신청하기' })
+    const cards = [...container.querySelectorAll('ul > li')].filter(li => li.querySelector('button, a'))
+    expect(cards.map(li => li.querySelector('.class-badge')?.textContent ?? null)).toEqual(['수업 있어요', '공강', null])
+    expect(cards.map(li => li.textContent.match(/12\/2\d/)[0])).toEqual(['12/25', '12/26', '12/27'])
+    expect(screen.getByText('공강', { selector: '.class-badge' }).getAttribute('title')).toBe('모임 시작부터 2시간 동안 내 수업이 없어요')
+    expect(container.querySelector('.class-hint').textContent).toContain('모임 시작부터 2시간 동안 내 수업이 없는')
+  })
+
+  test('시간표가 없으면(전부 null) 배지·안내 없음', async () => {
+    const { container } = show([meeting(1, { classAtMeeting: null }), meeting(2)])
+    await screen.findAllByRole('button', { name: '신청하기' })
+    expect(container.querySelector('.class-badge')).toBeNull()
+    expect(container.querySelector('.class-hint')).toBeNull()
+  })
 })

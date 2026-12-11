@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { formatMeetingTime, deadlineLabel, dateBlock, schoolColor, schoolInitial } from '../../utils/meeting'
 import Icon from '../Icon'
 import ProgressSteps from './ProgressSteps'
+import ClassBadge from './ClassBadge'
 
-// 모임 카드: 왼쪽 달력 블록 + 형태(사람 아이콘) + 마감 카운트다운 + 학팅 학교 배지 + 소개글 두 줄
+// 모임 카드: 왼쪽 달력 블록 + 형태(사람 아이콘) + 공강 배지(U6-a) + 마감 카운트다운 + 학팅 학교 배지 + 소개글 두 줄
 export default function MeetingCard({ meeting: m, nowMs, mine, weekTaken, canApply, onApply }) {
   const block = dateBlock(m.meetAt)
   const deadline = deadlineLabel(m.applyEnd, nowMs)
@@ -19,6 +20,7 @@ export default function MeetingCard({ meeting: m, nowMs, mine, weekTaken, canApp
         <p className="sr-only">{formatMeetingTime(m.meetAt)}에 만나요.</p>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
           <TeamIcons size={m.teamSize} />
+          <ClassBadge value={m.classAtMeeting} />
           <span style={{ marginLeft: 'auto', fontSize: '12px', fontWeight: 700, whiteSpace: 'nowrap', padding: '3px 8px',
             color: deadline.urgent ? '#fff' : deadline.closed ? '#a0a0a0' : '#8a3b0a',
             background: deadline.urgent ? '#c8102e' : deadline.closed ? '#f0f0f0' : '#fff1dc' }}>{deadline.text}</span>

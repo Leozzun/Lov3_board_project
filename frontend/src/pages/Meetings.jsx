@@ -4,6 +4,7 @@ import { getMeetings, getMyMeetings, cancelMeetingApplication } from '../api/axi
 import { formatMeetingTime, parseServerTime } from '../utils/meeting'
 import ApplySheet from '../components/meeting/ApplySheet'
 import MeetingCard from '../components/meeting/MeetingCard'
+import { CLASS_HINT } from '../components/meeting/ClassBadge'
 import ProgressSteps from '../components/meeting/ProgressSteps'
 import LeaderLinkBanner from '../components/meeting/LeaderLinkBanner'
 import RestrictionNotice from '../components/meeting/RestrictionNotice'
@@ -91,6 +92,10 @@ export default function Meetings() {
         ) : meetings.length === 0 ? (
           <EmptyState kindLabel={kind.label} />
         ) : (
+          <>
+          {meetings.some(m => m.classAtMeeting === true || m.classAtMeeting === false) && (
+            <p className="class-hint" style={{ fontSize: '12px', color: '#5a5a5a', lineHeight: 1.6, margin: '0 0 10px' }}>{CLASS_HINT}</p>
+          )}
           <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '12px' }}>
             {meetings.map(m => (
               <MeetingCard key={m.meetingId} meeting={m} nowMs={nowMs} mine={mine.find(a => a.meeting.meetingId === m.meetingId)}
@@ -98,6 +103,7 @@ export default function Meetings() {
                 canApply={member?.schoolVerified} onApply={() => setApplying(m)} />
             ))}
           </ul>
+          </>
         )}
       </div>
       {applying && (

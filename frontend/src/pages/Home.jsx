@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import Icon from '../components/Icon'
 import LeaderLinkBanner from '../components/meeting/LeaderLinkBanner'
 import MatchGuide from '../components/meeting/MatchGuide'
+import ClassBadge from '../components/meeting/ClassBadge'
 import { STEPS } from '../components/meeting/ProgressSteps'
 import MiniWeekGrid from '../components/home/MiniWeekGrid'
 import { BOARD_TYPES, boardTypeLabel } from '../utils/board'
@@ -373,13 +374,15 @@ function OpenMeetings({ data, mine, nowMs }) {
         const kind = m.kind === 'DEPT' ? '과팅' : '학팅'
         const deadline = deadlineLabel(m.applyEnd, nowMs).text
         const applied = mine.some(a => a.meeting.meetingId === m.meetingId && a.step > 0)
+        const classText = m.classAtMeeting === false ? ', 공강' : m.classAtMeeting === true ? ', 수업 있어요' : ''
         return (
           <li key={m.meetingId}>
-            <Link to={to} className="home-meeting" aria-label={`${kind} ${m.teamSize}:${m.teamSize}, ${formatMeetingTime(m.meetAt)}, ${deadline}${applied ? ', 신청함' : ''}`}>
+            <Link to={to} className="home-meeting" aria-label={`${kind} ${m.teamSize}:${m.teamSize}, ${formatMeetingTime(m.meetAt)}, ${deadline}${classText}${applied ? ', 신청함' : ''}`}>
               <span className="home-meeting-date" aria-hidden="true"><span>{b.day}</span><strong>{b.date}</strong></span>
               <span className="home-meeting-info" aria-hidden="true">
                 <strong>{kind} {m.teamSize}:{m.teamSize}</strong>
                 <span>{deadline}</span>
+                <ClassBadge value={m.classAtMeeting} small />
                 {applied && <span className="home-pill" style={{ marginTop: '2px', display: 'inline-block' }}>신청함</span>}
               </span>
             </Link>

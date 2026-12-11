@@ -252,6 +252,17 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     expect(within(section).getByRole('link', { name: '더 보기' }).getAttribute('href')).toBe('/meetings')
   })
 
+  test('모집 중 미팅 공강 표시(U6-a): false → 공강, true → 수업 있어요, 없으면 표시 없음 (읽기 이름에도)', async () => {
+    show(base({ openMeetings: ok({ dept: [{ ...meeting(1), classAtMeeting: false }, { ...meeting(2), classAtMeeting: true }], deptTotal: 2,
+      school: [{ ...meeting(3, 'SCHOOL'), classAtMeeting: null }], schoolTotal: 1, restriction: null }) }))
+    const list = await screen.findByRole('list', { name: '모집 중인 미팅 목록' })
+    const links = within(list).getAllByRole('link')
+    expect(links.map(a => a.querySelector('.class-badge')?.textContent ?? null)).toEqual(['공강', '수업 있어요', null])
+    expect(links[0].getAttribute('aria-label')).toContain('공강')
+    expect(links[1].getAttribute('aria-label')).toContain('수업 있어요')
+    expect(links[2].getAttribute('aria-label')).not.toMatch(/공강|수업 있어요/)
+  })
+
   test('제한 중이면 제한 띠, 아니면 없음', async () => {
     show(base({ openMeetings: ok({ dept: [], deptTotal: 0, school: [], schoolTotal: 0,
       restriction: { restrictedUntil: '2027-01-15T09:00:00', total: 3, limit: 3, warnings: [] } }) }))
