@@ -1,24 +1,35 @@
 /**
- * 메뉴 아이콘 (UNIV3에서 직접 그린 단순한 선 아이콘, 24x24, currentColor)
- * 다른 앱·아이콘 세트를 따라 하지 않고 기본 도형(집, 달력, 말풍선, 두 사람, 사람, 방패, 화살표, 휴지통, 사람, 돋보기, 계산기, 꺾쇠, 학사모)으로만 그림
+ * 아이콘 (2026-12-15 디자인 교체, docs/DESIGN_SPEC.md 5절): 선 아이콘, viewBox 24, fill none, stroke 2, 끝·모서리 둥글게, currentColor
+ * - 시안 10개는 SPEC path 그대로: search·person·home·timetable·grades·board·meeting·school(학팅)·plus·chevron
+ * - 시안에 없는 6개는 같은 규칙으로 새로 그림: back·close·trash·admin·mail·check
+ * - 옛 이름 my는 person으로 이어 줌
  */
-const PATHS = {
-  home: <><path d="M4 11 12 4l8 7" /><path d="M6 10v10h4v-6h4v6h4V10" /></>,
-  timetable: <><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M9 10v10M15 10v10M8 3v4M16 3v4" /></>,
-  board: <><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12.5h5" /></>,
-  meeting: <><circle cx="8.5" cy="8.5" r="3" /><circle cx="16" cy="9.5" r="2.5" /><path d="M3 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c2.6-.3 5 1.1 5.8 4.4" /></>,
-  my: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6" /></>,
-  admin: <><path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z" /><path d="m9 12 2 2 4-4" /></>,
-  back: <path d="M15 5l-7 7 7 7" />,
-  person: <><circle cx="12" cy="7.5" r="3.5" /><path d="M5.5 20.5c.6-4.2 3.2-6.5 6.5-6.5s5.9 2.3 6.5 6.5" /></>,
-  trash: <><path d="M4 7h16M9.5 7V4.5h5V7" /><path d="M6.5 7l1 13h9l1-13" /><path d="M10 11v5.5M14 11v5.5" /></>,
-  search: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></>,
-  grades: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8" /><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15h.01M8.5 18h.01M12 18h.01" /></>,
-  chevron: <path d="m9 5 7 7-7 7" />,
-  school: <><path d="M2.5 9.5 12 5l9.5 4.5L12 14z" /><path d="M6.5 11.8V16c1.5 1.3 3.4 2 5.5 2s4-.7 5.5-2v-4.2" /><path d="M21.5 9.5V15" /></>,
+export const SPEC_PATHS = {
+  search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>,
+  person: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>,
+  home: <path d="M4 11l8-7 8 7v9H4z" />,
+  timetable: <><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" /></>,
+  grades: <><rect x="5" y="3" width="14" height="18" rx="3" /><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2" /></>,
+  board: <path d="M5 5h14v10H10l-5 4z" />,
+  meeting: <><circle cx="9" cy="8" r="3" /><circle cx="16" cy="9" r="2.5" /><path d="M3 19c1-3 3.5-5 6-5s5 2 6 5M15 14c2.5 0 4.5 1.5 5.5 4" /></>,
+  school: <><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c2 2 10 2 12 0v-5" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  chevron: <path d="M9 6l6 6-6 6" />,
 }
 
-export default function Icon({ name, size = 24, strokeWidth = 1.8 }) {
+const EXTRA_PATHS = {
+  back: <path d="M15 6l-6 6 6 6" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  trash: <><path d="M4 7h16M10 7V4h4v3" /><path d="M6 7l1 13h10l1-13" /></>,
+  admin: <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" />,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M4 7l8 6 8-6" /></>,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+}
+
+const PATHS = { ...SPEC_PATHS, ...EXTRA_PATHS, my: SPEC_PATHS.person }
+export const ICON_NAMES = Object.keys(PATHS)
+
+export default function Icon({ name, size = 24, strokeWidth = 2 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
