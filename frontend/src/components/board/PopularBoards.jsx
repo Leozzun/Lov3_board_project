@@ -17,20 +17,17 @@ export default function PopularBoards({ scope, schoolId }) {
 
   if (boards.length === 0) return null
 
+  // 시안(2026-12-15): 유리 카드, 순위 / 제목 / 공감 수
   return (
-    <section aria-labelledby="popular-title" style={{ background: '#f5f5f5', padding: '16px', marginBottom: '24px' }}>
-      <h2 id="popular-title" style={{ fontSize: '13px', fontWeight: 800, letterSpacing: '1px', marginBottom: '8px' }}>🔥 인기글 <span style={{ fontWeight: 500, color: '#a0a0a0' }}>최근 7일</span></h2>
-      <ol style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+    <section aria-labelledby="popular-title" className="ui-card board-popular">
+      <h2 id="popular-title" className="board-popular-head">인기글 <span>최근 7일</span></h2>
+      <ol>
         {boards.map((b, i) => (
           <li key={b.boardId}>
-            <Link to={`/boards/${b.boardId}`} style={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '44px', color: '#0a0a0a' }}>
-              <span style={{ fontSize: '14px', fontWeight: 800, width: '14px' }}>{i + 1}</span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: '14px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.title}</span>
-                <span style={{ display: 'block', fontSize: '11px', color: '#a0a0a0' }}>
-                  {scope === 'SCHOOL' && `${boardTypeLabel(b.boardType)} · `}{writerName(b)} · ♥ {b.likeCount} · 댓글 {b.commentCount}
-                </span>
-              </span>
+            <Link to={`/boards/${b.boardId}`} aria-label={`${i + 1}위 ${b.title}, ${scope === 'SCHOOL' ? `${boardTypeLabel(b.boardType)}, ` : ''}${writerName(b)}, 공감 ${b.likeCount}, 댓글 ${b.commentCount}`}>
+              <span className="board-rank" aria-hidden="true">{i + 1}</span>
+              <span className="board-popular-title" aria-hidden="true">{b.title}</span>
+              <span className="board-popular-like" aria-hidden="true">공감 {b.likeCount}</span>
             </Link>
           </li>
         ))}

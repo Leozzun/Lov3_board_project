@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { getBoards, searchBoards, addBoard, adminGetSchools } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
-import { SCOPES, boardTypesOf, boardLabel, writerName, shortDate, errorMessage } from '../utils/board'
+import { SCOPES, boardTypesOf, boardLabel, boardTypeLabel, writerName, shortDate, errorMessage } from '../utils/board'
 import PopularBoards from '../components/board/PopularBoards'
+import Icon from '../components/Icon'
+import Segmented from '../components/ui/Segmented'
+import Toast from '../components/ui/Toast'
 
 const PAGE_SIZE = 20
 
@@ -13,6 +16,8 @@ const PAGE_SIZE = 20
  * - 관리자는 우리 학교 탭에서 학교를 골라서 봄 (?schoolId), 학교 인증 없이 쓰기·숨긴 글 보기
  * - 학교 메일로만 가입해서 회원은 모두 학교 인증 (인증 전 계정은 App.jsx의 SchoolGate)
  * - 위쪽에 인기글(최근 7일 3개), 글쓰기는 익명 체크(비밀 게시판은 항상 익명)
+ * - 2026-12-15 B안 흑백 시안: 검은 머리 띠 없음(제목은 769px 이상만, 모바일은 위쪽 바) → 범위 세그먼트 → 종류 칩 → 인기글 카드 → 검색 칸 → 글 목록 카드,
+ *   글쓰기는 오른쪽 아래 떠 있는 알약(누르면 목록 위에 글쓰기 카드)
  */
 export default function Boards() {
   const { member, isAdmin } = useAuth()
@@ -87,23 +92,12 @@ export default function Boards() {
 
   return (
     <div className="page">
-      <div style={{ background: '#0a0a0a', padding: '32px 0 0' }}>
-        <div className="container">
-          <p style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '4px', color: 'rgba(255,255,255,0.35)', marginBottom: '8px' }}>COMMUNITY</p>
-          <h1 style={{ fontSize: 'clamp(26px, 6vw, 44px)', fontWeight: 800, color: '#fff', letterSpacing: '-1px', marginBottom: '20px' }}>{title}</h1>
-          <div role="tablist" aria-label="게시판 범위" className="board-scope-tabs">
-            {SCOPES.map(s => (
-              <button key={s.key} type="button" role="tab" aria-selected={scope === s.key} onClick={() => update({ scope: s.key, type: null })}>
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+      <div className="container board-page">
+        <h1 className="board-title">{title}</h1>
+        <Segmented label="게시판 범위" items={SCOPES} value={scope} onChange={k => update({ scope: k, type: null })} />
 
-      <div className="container" style={{ padding: '20px 20px 64px', maxWidth: '800px' }}>
         {isAdmin && scope === 'SCHOOL' && (
-          <div className="form-group" style={{ marginBottom: '16px' }}>
+          <div className="form-group" style={{ margin: 0 }}>
             <label htmlFor="admin-school">학교 (관리자)</label>
             <select id="admin-school" value={schoolId || ''} onChange={e => update({ schoolId: e.target.value ? Number(e.target.value) : null })}>
               <option value="">학교 고르기</option>
@@ -113,35 +107,30 @@ export default function Boards() {
         )}
 
         {scope === 'SCHOOL' && (
-          <div className="board-type-chips" role="group" aria-label="게시판 종류" style={{ marginBottom: '16px' }}>
+          <div className="ui-chips" role="group" aria-label="게시판 종류">
             {types.map(t => (
-              <button key={t.key} type="button" aria-pressed={type === t.key} onClick={() => update({ type: t.key })}>{t.label}</button>
+              <button key={t.key} type="button" className="ui-chip" aria-pressed={type === t.key} onClick={() => update({ type: t.key })}>{t.label}</button>
             ))}
           </div>
         )}
 
         {needsSchoolPick ? (
-          <p style={{ fontSize: '14px', color: '#a0a0a0', padding: '24px 0' }}>볼 학교를 골라 주세요.</p>
+          <p className="ui-meta" style={{ padding: '24px 4px' }}>볼 학교를 골라 주세요.</p>
         ) : (
           <>
             <PopularBoards scope={scope} schoolId={schoolId} />
 
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap' }}>
-              <form onSubmit={handleSearch} role="search" style={{ flex: 1, minWidth: '180px', display: 'flex', borderBottom: '1.5px solid #0a0a0a' }}>
-                <label htmlFor="board-search" className="sr-only">글 검색</label>
-                <input id="board-search" type="search" autoFocus={!!location.state?.search} value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="제목·내용 검색"
-                  style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', padding: '10px 0', fontSize: '15px', background: 'transparent' }} />
-                <button type="submit" aria-label="검색" style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', minWidth: '40px' }}>→</button>
-              </form>
-              {canWrite && (
-                <button type="button" onClick={() => setShowForm(v => !v)} className="btn btn-dark" style={{ fontSize: '12px', padding: '10px 16px' }}>
-                  {showForm ? '닫기' : '+ 글쓰기'}
-                </button>
-              )}
-            </div>
+            <form onSubmit={handleSearch} role="search" className="board-search">
+              <button type="submit" aria-label="검색" className="board-search-btn"><Icon name="search" size={18} /></button>
+              <label htmlFor="board-search" className="sr-only">글 검색</label>
+              <input id="board-search" type="search" autoFocus={!!location.state?.search} value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="제목 · 내용 검색" />
+            </form>
+            {canWrite && !showForm && (
+              <button type="button" onClick={() => { setShowForm(true); window.scrollTo({ top: 0 }) }} className="ui-fab"><Icon name="plus" size={20} />글쓰기</button>
+            )}
             {searched && (
-              <p style={{ fontSize: '13px', color: '#5a5a5a', margin: '8px 0' }}>
-                '{searched}' 검색 결과 <button type="button" className="board-small-btn" onClick={() => { setSearched(''); setKeyword('') }}>검색 지우기</button>
+              <p className="ui-meta" style={{ margin: 0, padding: '0 4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                '{searched}' 검색 결과 <button type="button" className="ui-btn soft sm" onClick={() => { setSearched(''); setKeyword('') }}>검색 지우기</button>
               </p>
             )}
 
@@ -154,28 +143,19 @@ export default function Boards() {
             {loading ? (
               <div className="loading">불러오는 중</div>
             ) : error ? (
-              <p role="alert" style={{ fontSize: '14px', color: '#c8102e', padding: '24px 0' }}>{error}</p>
+              <p role="alert" className="ui-error" style={{ padding: '24px 4px' }}>{error}</p>
             ) : boards.length === 0 ? (
-              <div className="empty"><div className="empty-icon">📝</div><p>{searched ? '검색 결과가 없어요' : '아직 글이 없어요. 첫 글을 남겨 보세요'}</p></div>
+              <p className="ui-card board-empty">{searched ? '검색 결과가 없어요' : '아직 글이 없어요. 첫 글을 남겨 보세요'}</p>
             ) : (
-              <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
+              <ul className="ui-card board-list">
                 {boards.map(b => (
-                  <li key={b.boardId} style={{ borderBottom: '1px solid #e8e8e8' }}>
+                  <li key={b.boardId}>
                     <Link to={`/boards/${b.boardId}`} state={{ from: `/boards?${searchParams}` }} className="board-card">
                       <p className="board-card-title">
-                        {b.hidden && <span style={{ fontSize: '11px', fontWeight: 700, color: '#fff', background: '#c8102e', padding: '1px 6px', marginRight: '6px', verticalAlign: '2px' }}>신고로 숨김</span>}
+                        {b.hidden && <span className="board-hidden">신고로 숨김</span>}
                         {b.title}
                       </p>
-                      <p className="board-card-preview">{b.content}</p>
-                      <div className="board-meta">
-                        <span style={{ color: '#5a5a5a', fontWeight: 600 }}>
-                          {writerName(b)}{scope === 'ALL' && !b.anonymous && b.member?.schoolName && ` · ${b.member.schoolName}`}
-                        </span>
-                        <span>♥ {b.likeCount}</span>
-                        <span>댓글 {b.commentCount}</span>
-                        <span>조회 {b.viewCount}</span>
-                        <span>{shortDate(b.regDate)}</span>
-                      </div>
+                      <p className="board-meta">{metaLine(b, scope)}</p>
                     </Link>
                   </li>
                 ))}
@@ -183,19 +163,32 @@ export default function Boards() {
             )}
 
             {!searched && totalPages > 1 && (
-              <nav aria-label="쪽 이동" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', marginTop: '32px' }}>
-                <button type="button" className="board-small-btn" disabled={page === 0} onClick={() => { update({ page: page - 1 }); window.scrollTo({ top: 0 }) }}>‹ 이전</button>
-                <span style={{ fontSize: '13px', color: '#5a5a5a' }}>{page + 1} / {totalPages}</span>
-                <button type="button" className="board-small-btn" disabled={page >= totalPages - 1} onClick={() => { update({ page: page + 1 }); window.scrollTo({ top: 0 }) }}>다음 ›</button>
+              <nav aria-label="쪽 이동" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', marginTop: '8px' }}>
+                <button type="button" className="ui-btn soft sm" disabled={page === 0} onClick={() => { update({ page: page - 1 }); window.scrollTo({ top: 0 }) }}>‹ 이전</button>
+                <span className="ui-meta">{page + 1} / {totalPages}</span>
+                <button type="button" className="ui-btn soft sm" disabled={page >= totalPages - 1} onClick={() => { update({ page: page + 1 }); window.scrollTo({ top: 0 }) }}>다음 ›</button>
               </nav>
             )}
           </>
         )}
       </div>
 
-      {toast && <div className="toast">{toast}</div>}
+      <Toast message={toast} />
     </div>
   )
+}
+
+// 글 한 줄 정보 (시안): 종류 · 작성자(전체 게시판은 학교도) · 날짜 · 공감 · 댓글 · 조회. 0인 공감·댓글은 뺌
+function metaLine(b, scope) {
+  const writer = writerName(b) + (scope === 'ALL' && !b.anonymous && b.member?.schoolName ? ` · ${b.member.schoolName}` : '')
+  return [
+    scope === 'SCHOOL' ? boardTypeLabel(b.boardType) : null,
+    writer,
+    shortDate(b.regDate),
+    b.likeCount > 0 ? `공감 ${b.likeCount}` : null,
+    b.commentCount > 0 ? `댓글 ${b.commentCount}` : null,
+    `조회 ${b.viewCount}`,
+  ].filter(Boolean).join(' · ')
 }
 
 // 글쓰기: 지금 보고 있는 게시판(범위·종류)에 씀. 비밀 게시판은 항상 익명. schoolId: 관리자가 고른 학교
@@ -220,8 +213,8 @@ function BoardForm({ scope, boardType, schoolId, onCancel, onSaved }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '20px 0', borderTop: '2px solid #0a0a0a', borderBottom: '1px solid #e8e8e8', margin: '12px 0' }}>
-      <p style={{ fontSize: '13px', fontWeight: 700 }}>{boardLabel(scope, boardType)}에 글쓰기</p>
+    <form onSubmit={handleSubmit} className="ui-card board-form">
+      <p style={{ fontSize: 'var(--fs-16)', fontWeight: 'var(--fw-title)', margin: 0 }}>{boardLabel(scope, boardType)}에 글쓰기</p>
       <div className="form-group">
         <label htmlFor="board-title">제목</label>
         <input id="board-title" value={form.title} maxLength={100} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} required />
@@ -229,16 +222,16 @@ function BoardForm({ scope, boardType, schoolId, onCancel, onSaved }) {
       <div className="form-group">
         <label htmlFor="board-content">내용</label>
         <textarea id="board-content" value={form.content} maxLength={2000} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} required style={{ minHeight: '160px' }} />
-        <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '6px' }}>전화번호·메신저 ID·오픈채팅 링크는 올릴 수 없어요. 일반 링크는 괜찮아요.</p>
+        <p className="ui-meta" style={{ marginTop: '6px' }}>전화번호·메신저 ID·오픈채팅 링크는 올릴 수 없어요. 일반 링크는 괜찮아요.</p>
       </div>
       <label className="board-check">
         <input type="checkbox" checked={secret || form.anonymous} disabled={secret} onChange={e => setForm(p => ({ ...p, anonymous: e.target.checked }))} />
         익명으로 쓰기{secret && ' (비밀 게시판은 항상 익명)'}
       </label>
-      {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>}
+      {error && <p role="alert" className="ui-error">{error}</p>}
       <div style={{ display: 'flex', gap: '8px' }}>
-        <button type="submit" disabled={saving} className="btn btn-dark" style={{ fontSize: '12px', flex: 1 }}>{saving ? '등록 중...' : '등록'}</button>
-        <button type="button" onClick={onCancel} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>취소</button>
+        <button type="submit" disabled={saving} className="ui-btn primary" style={{ flex: 1 }}>{saving ? '등록 중...' : '등록'}</button>
+        <button type="button" onClick={onCancel} className="ui-btn soft">취소</button>
       </div>
     </form>
   )

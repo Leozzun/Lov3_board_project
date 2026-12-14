@@ -416,24 +416,29 @@ img { max-width: 100%; display: block; }
 
 
 /* 게시판 (U3-5, 모바일 먼저): 학교/전체 탭, 종류 칩, 글 카드, 작은 버튼 */
-.board-scope-tabs { display: flex; gap: 4px; }
-.board-scope-tabs button {
-  flex: 1; min-height: 44px; font-size: 14px; font-weight: 600; border: none; cursor: pointer;
-  background: transparent; color: rgba(255,255,255,0.6);
-}
-.board-scope-tabs button[aria-selected="true"] { background: #fff; color: var(--black); font-weight: 800; }
-.board-scope-tabs button:disabled { color: rgba(255,255,255,0.3); cursor: default; }
-.board-type-chips { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
-.board-type-chips::-webkit-scrollbar { display: none; }
-.board-type-chips button {
-  flex-shrink: 0; white-space: nowrap; min-height: 36px; padding: 0 14px; font-size: 13px; font-weight: 600;
-  border: 1.5px solid var(--gray-200); background: #fff; color: var(--gray-600); border-radius: 999px; cursor: pointer;
-}
-.board-type-chips button[aria-pressed="true"] { border-color: var(--black); background: var(--black); color: #fff; }
-.board-card { display: block; padding: 18px 0; color: var(--black); }
-.board-card-title { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 4px; overflow-wrap: anywhere; }
-.board-card-preview { font-size: 13px; color: var(--gray-400); line-height: 1.5; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--gray-400); }
+.board-page { display: flex; flex-direction: column; gap: 14px; padding: 12px 16px 96px; max-width: 800px; }
+.board-title { display: none; font-size: 26px; font-weight: var(--fw-title); letter-spacing: -0.5px; margin: 4px 0 0; }
+.board-popular { padding: 16px; }
+.board-popular-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: var(--fs-16); font-weight: var(--fw-title); }
+.board-popular-head span { font-size: var(--fs-12); font-weight: var(--fw-body); color: var(--c-sub2); }
+.board-popular ol { list-style: none; padding: 0; margin: 0; }
+.board-popular a { display: flex; align-items: center; gap: 12px; min-height: 40px; color: var(--c-text); }
+.board-rank { flex: 0 0 16px; font-size: var(--fs-15); font-weight: var(--fw-title); }
+.board-popular-title { flex: 1; min-width: 0; font-size: var(--fs-15); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-popular-like { flex: 0 0 auto; font-size: var(--fs-13); color: var(--c-sub2); }
+.board-search { display: flex; align-items: center; gap: 4px; height: var(--h-48); padding: 0 14px 0 4px; border-radius: var(--r-input);
+  background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); }
+.board-search-btn { width: 40px; height: 40px; border: 0; background: transparent; color: var(--c-sub3); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.board-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: var(--fs-15); color: var(--c-text); }
+.board-search:focus-within { box-shadow: var(--glass-card-shadow), 0 0 0 2px var(--c-text); }
+.board-list { list-style: none; margin: 0; padding: 2px 16px; }
+.board-list li + li { border-top: 1px solid rgba(255,255,255,0.35); }
+.board-card { display: block; padding: 14px 0; color: var(--c-text); }
+.board-card-title { font-size: var(--fs-16); font-weight: var(--fw-strong); letter-spacing: -0.3px; margin: 0 0 4px; overflow-wrap: anywhere; }
+.board-meta { font-size: var(--fs-13); color: var(--c-sub2); margin: 0; }
+.board-hidden { font-size: var(--fs-12); font-weight: var(--fw-strong); color: var(--c-white); background: var(--c-text); padding: 1px 6px; border-radius: 6px; margin-right: 6px; vertical-align: 2px; }
+.board-empty { padding: 20px 16px; margin: 0; font-size: var(--fs-14); color: var(--c-sub2); text-align: center; }
+.board-form { display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; }
 .board-small-btn {
   display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; font-size: 12px; font-weight: 600;
   border: 1px solid var(--gray-200); background: #fff; color: var(--gray-600); cursor: pointer; border-radius: var(--radius);
@@ -578,6 +583,7 @@ li:last-child > .home-row { border-bottom: none; }
 @media (min-width: 769px) {
   /* 769px 이상: 홈 맨 위 학교 풀네임 제목(26px). 769~1023은 가운데 720 한 단 */
   .home-header { display: flex; align-items: center; margin: 16px 0 18px; }
+  .board-title { display: block; }                               /* 게시판 제목도 769px 이상만 (모바일은 위쪽 바) */
 }
 @media (min-width: 769px) and (max-width: 1023px) {
   .home-container { max-width: 720px; }
