@@ -17,7 +17,7 @@ export default function VerificationReview({ showToast, onCount }) {
   const [busy, setBusy] = useState(false)
 
   // onCount: 대기 건수를 관리자 탭 배지에 알려줌
-  const load = () => adminGetVerifications().then(r => { setItems(r.data); onCount?.(r.data.length) })
+  const load = () => adminGetVerifications().then(r => { setItems(r.data); onCount?.(r.data.length) }).catch(() => showToast('목록을 불러오지 못했어요. 새로고침해 주세요'))
   useEffect(() => { load() }, [])
 
   const run = async (action, message) => {

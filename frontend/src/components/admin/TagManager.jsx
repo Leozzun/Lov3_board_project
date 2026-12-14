@@ -8,7 +8,7 @@ export default function TagManager({ showToast }) {
   const [renaming, setRenaming] = useState(null)      // { tagId, name }
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => { adminGetTags().then(r => setTags(r.data)) }, [])
+  useEffect(() => { adminGetTags().then(r => setTags(r.data)).catch(() => showToast('목록을 불러오지 못했어요. 새로고침해 주세요')) }, [])
 
   const run = async (action, doneMessage) => {
     setBusy(true)

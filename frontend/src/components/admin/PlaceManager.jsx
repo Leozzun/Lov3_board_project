@@ -34,7 +34,7 @@ export default function PlaceManager({ showToast }) {
 
   useEffect(() => {
     fetchPlaces()
-    getRegions().then(r => setRegions(r.data))
+    getRegions().then(r => setRegions(r.data)).catch(() => showToast('지역 목록을 불러오지 못했어요'))
   }, [])
 
   const handleSearch = (e) => { e.preventDefault(); fetchPlaces(keyword) }

@@ -81,7 +81,7 @@ export default function PlaceExtractor({ showToast }) {
 
   useEffect(() => {
     loadStatus()
-    getRegions().then(r => setRegions(r.data))
+    getRegions().then(r => setRegions(r.data)).catch(() => showToast('지역 목록을 불러오지 못했어요'))
   }, [])
 
   useEffect(() => {

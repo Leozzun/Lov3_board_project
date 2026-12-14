@@ -22,9 +22,9 @@ export default function SchoolManager({ showToast }) {
   const [handling, setHandling] = useState(null)        // { domain, mode: 'link'|'create', schoolId, schoolName, regionId, includeSubdomains }
 
   useEffect(() => {
-    adminGetSchools().then(r => setSchools(r.data))
+    adminGetSchools().then(r => setSchools(r.data)).catch(() => showToast('목록을 불러오지 못했어요. 새로고침해 주세요'))
     adminGetSchoolRequests().then(r => setRequests(r.data)).catch(() => {})
-    getRegions().then(r => setRegions(r.data))
+    getRegions().then(r => setRegions(r.data)).catch(() => showToast('지역 목록을 불러오지 못했어요'))
   }, [])
 
   const sidoList = [...new Set(regions.map(r => r.sido))]
