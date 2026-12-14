@@ -110,3 +110,12 @@
 @media (prefers-reduced-transparency: reduce) {
   .ui-bar { background: #FAFAFA; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* 진행 단계 막대 (시안 미팅 "내 신청") */
+.progress-steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.progress-steps li { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.progress-bar { display: block; height: 4px; border-radius: 2px; background: var(--c-avatar); }
+.progress-steps .done .progress-bar, .progress-steps .current .progress-bar { background: var(--c-text); }
+.progress-label { font-size: var(--fs-12); font-weight: var(--fw-body); color: var(--c-sub3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.progress-steps .done .progress-label { color: var(--c-sub2); }
+.progress-steps .current .progress-label { color: var(--c-text); font-weight: var(--fw-strong); }

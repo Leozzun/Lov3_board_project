@@ -235,20 +235,22 @@ img { max-width: 100%; display: block; }
 }
 .empty-icon { font-size: 40px; margin-bottom: 16px; opacity: 0.5; }
 
-/* Toast */
+/* Toast (2026-12-15): 검정 알약, 화면 아래 가운데 */
 .toast {
   position: fixed;
   bottom: 40px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--black);
-  color: var(--white);
-  padding: 14px 32px;
-  font-size: 13px;
-  letter-spacing: 0.3px;
+  max-width: calc(100vw - 32px);
+  background: var(--c-text);
+  color: var(--c-white);
+  padding: 12px 20px;
+  border-radius: var(--r-input);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-body);
   z-index: 9999;
   animation: toastIn 0.3s ease;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.2);
 }
 @keyframes toastIn {
   from { opacity: 0; transform: translateX(-50%) translateY(8px); }

@@ -10,29 +10,26 @@ const REASONS = {
 
 export const cancelReasonText = (reason) => REASONS[reason] || '신청이 취소됐어요.'
 
+// 2026-12-15 시안: 막대 4px(지난·지금 검정, 남은 단계 옅은 회색) + 아래 12px 글자(지금 단계 굵게)
 export default function ProgressSteps({ step, cancelReason, compact = false }) {
   if (!step) {
-    return <p role="status" style={{ fontSize: '12px', color: '#5a5a5a', margin: 0 }}>{cancelReasonText(cancelReason)}</p>
+    return <p role="status" className="ui-meta" style={{ margin: 0 }}>{cancelReasonText(cancelReason)}</p>
   }
   return (
     <div>
-      <ol aria-label={`진행 단계: ${STEPS[step - 1]}`} style={{ display: 'flex', listStyle: 'none', padding: 0, margin: 0, gap: '3px' }}>
+      <ol aria-label={`진행 단계: ${STEPS[step - 1]}`} className="progress-steps">
         {STEPS.map((label, i) => {
           const n = i + 1
-          const done = n < step
-          const current = n === step
+          const state = n < step ? 'done' : n === step ? 'current' : 'todo'
           return (
-            <li key={label} aria-current={current ? 'step' : undefined} style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ height: '4px', background: done || current ? '#0a0a0a' : '#e0e0e0', opacity: done ? 0.45 : 1 }} />
-              {!compact && (
-                <span style={{ display: 'block', fontSize: '10px', marginTop: '4px', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                  fontWeight: current ? 800 : 400, color: current ? '#0a0a0a' : '#a0a0a0' }}>{done ? '✓ ' : ''}{label}</span>
-              )}
+            <li key={label} aria-current={state === 'current' ? 'step' : undefined} className={state}>
+              <span className="progress-bar" />
+              {!compact && <span className="progress-label">{state === 'done' && <span className="sr-only">완료: </span>}{label}</span>}
             </li>
           )
         })}
       </ol>
-      {compact && <p style={{ fontSize: '12px', fontWeight: 700, margin: '6px 0 0' }}>{STEPS[step - 1]}</p>}
+      {compact && <p style={{ fontSize: 'var(--fs-13)', fontWeight: 700, margin: '6px 0 0' }}>{STEPS[step - 1]}</p>}
     </div>
   )
 }
