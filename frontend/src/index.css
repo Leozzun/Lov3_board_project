@@ -508,6 +508,8 @@ img { max-width: 100%; display: block; }
 .meeting-card-deadline.soon { color: var(--c-text); }      /* D-3 이하 검정 (굵기는 기본 700) */
 .meeting-apply { flex: 0 0 auto; height: var(--h-40); padding: 0 14px; background: rgba(0,0,0,0.07); font-size: var(--fs-14); }
 .meeting-applied { flex: 0 0 auto; background: var(--c-shade); color: var(--c-text); box-shadow: inset 0 0 0 1px var(--course-line); }   /* 공강(검정)과 구분 */
+.leader-banner { display: flex; align-items: center; gap: 8px; padding: 14px 16px; margin-bottom: 14px; font-size: var(--fs-14); font-weight: var(--fw-strong);
+  color: var(--c-white); box-shadow: var(--glass-dark-shadow), inset 3px 0 0 var(--c-danger); }
 .meetings-empty { padding: 24px 16px; text-align: center; }
 
 /* 홈 (U6, 2026-12-15 B안 흑백·투명 유리 시안): 모바일 1단(769~1023은 가운데 720) → 1024px 이상 2단(왼쪽 1.75 / 오른쪽 1)

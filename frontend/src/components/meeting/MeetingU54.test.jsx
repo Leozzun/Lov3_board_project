@@ -68,6 +68,7 @@ describe('U5-4 화면', () => {
     render(<RestrictionNotice restriction={{ restrictedUntil: '2027-01-14T10:00:00', total: 3, limit: 3,
       warnings: [{ reason: 'LATE_CANCEL', count: 1, regDate: '2026-12-15T10:00:00' }, { reason: 'NO_SHOW', count: 2, regDate: '2026-12-01T10:00:00' }] }} />)
     expect(screen.getByRole('alert').textContent).toContain('까지 미팅을 신청할 수 없어요')
+    expect(screen.getByRole('alert').classList.contains('ui-warn')).toBe(true)          // 2026-12-15: 빨간 바탕 대신 왼쪽 선만
     expect(screen.getByText(/24시간 안 취소 · 경고 1회/)).toBeTruthy()
     expect(screen.getByText(/노쇼 확정 · 경고 2회/)).toBeTruthy()
     cleanup()
