@@ -155,7 +155,7 @@ export default function Timetable() {
         ) : courses.length === 0 ? (
           <div style={{ padding: '24px 0' }}>
             <p style={{ fontSize: '15px', fontWeight: 700, marginBottom: '6px' }}>아직 과목이 없어요</p>
-            <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '20px' }}>시간표는 나만 볼 수 있어요. 미팅에서는 과목 없이 빈 시간만 쓰여요.</p>
+            <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '20px' }}>시간표는 나만 볼 수 있어요. 미팅에서는 모임 시각에 내 수업이 있는지만 확인해요.</p>
             <div style={{ display: 'grid', gap: '8px' }}>
               <button type="button" className="btn btn-dark" style={{ minHeight: '52px', fontSize: '14px' }} onClick={() => setSheet({})}>직접 추가</button>
               <button type="button" className="btn btn-outline-dark" style={{ minHeight: '52px', fontSize: '14px' }} onClick={() => setPasting(true)}>글 붙여넣기 (AI로 정리)</button>
