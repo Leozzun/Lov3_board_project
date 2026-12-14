@@ -204,7 +204,8 @@ function CreateForm({ busy, onSubmit, onCancel }) {
   const [query, setQuery] = useState('')
   const [form, setForm] = useState({ kind: 'SCHOOL', teamSize: 3, schoolIds: [], meetAt: '', applyEnd: '', genderCap: '', intro: '' })
 
-  useEffect(() => { adminGetSchools().then(r => setSchools(r.data.filter(s => s.active))).catch(() => setSchools([]))       // 학교 목록 실패: 고를 학교 없음(만들기 버튼은 서버가 다시 확인) }, [])
+  // 학교 목록 실패: 고를 학교 없음(만들기는 서버가 다시 확인)
+  useEffect(() => { adminGetSchools().then(r => setSchools(r.data.filter(s => s.active))).catch(() => setSchools([])) }, [])
 
   const toggle = (id) => setForm(f => {
     if (f.kind === 'DEPT') return { ...f, schoolIds: [id] }
