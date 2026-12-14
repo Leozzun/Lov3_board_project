@@ -471,6 +471,30 @@ img { max-width: 100%; display: block; }
 }
 
 
+/* 미팅 목록 (2026-12-15 B안 흑백 시안) */
+.meetings-page { display: flex; flex-direction: column; gap: 14px; padding: 12px 16px 48px; max-width: 640px; }
+.meetings-desc { margin: 0 4px; font-size: var(--fs-14); color: var(--c-sub1); line-height: 1.55; }
+.meetings-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.meetings-head { margin-top: 4px; }
+.class-hint { display: flex; align-items: center; gap: 6px; padding: 0 4px; margin: 0; font-size: var(--fs-12); color: var(--c-sub1); line-height: 1.5; }
+.class-hint-dot { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 3px; background: var(--c-text); }
+.my-app { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.my-app-head { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-13); font-weight: var(--fw-strong); color: var(--c-sub2); }
+.my-app-head b { color: var(--c-text); }
+.my-app-title { margin: 0; font-size: var(--fs-18); font-weight: var(--fw-title); }
+.meeting-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.meeting-card-row { display: flex; align-items: center; gap: 14px; }
+.meeting-tile { flex: 0 0 60px; height: 64px; border-radius: var(--r-icon); background: var(--glass-soft); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.meeting-tile span { font-size: var(--fs-12); color: var(--c-sub2); }
+.meeting-tile strong { font-size: var(--fs-18); font-weight: var(--fw-title); }
+.meeting-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.meeting-card-kind { display: flex; align-items: center; gap: 6px; font-size: var(--fs-16); font-weight: var(--fw-title); }
+.meeting-card-sub { margin: 0; font-size: var(--fs-13); color: var(--c-sub2); overflow-wrap: anywhere; }
+.meeting-card-deadline { margin: 0; font-size: var(--fs-12); font-weight: var(--fw-strong); color: var(--c-sub2); }
+.meeting-card-deadline.urgent { color: var(--c-text); }
+.meeting-apply { flex: 0 0 auto; height: var(--h-40); padding: 0 14px; background: rgba(0,0,0,0.07); font-size: var(--fs-14); }
+.meetings-empty { padding: 24px 16px; text-align: center; }
+
 /* 홈 (U6, 2026-12-15 B안 흑백·투명 유리 시안): 모바일 1단(769~1023은 가운데 720) → 1024px 이상 2단(왼쪽 1.75 / 오른쪽 1)
    - home-mobile-only: 1023px 이하에서만 / home-pc-only: 1024px 이상에서만 (가려진 쪽은 display:none이라 화면 읽기에도 한 번만)
    - 카드는 유리(--glass-card-*), blur 없음. 학교 이름은 모바일 위쪽 바, 769px 이상은 홈 제목(h1) */

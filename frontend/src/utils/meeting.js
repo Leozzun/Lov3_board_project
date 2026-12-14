@@ -37,11 +37,6 @@ export function dateBlock(value) {
   return { date: `${d.getMonth() + 1}/${d.getDate()}`, day: DAYS[d.getDay()], time: `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 }
 
-// 학팅 학교 이니셜 배지 색: school_id로 정해진 팔레트에서 (흰 글자와 대비 4.5:1 이상인 진한 색만). 학교 로고는 쓰지 않음(상표)
-const SCHOOL_COLORS = ['#1f4e8c', '#8c1f3d', '#1a6b3c', '#6b3fa0', '#9a4a00', '#0f6b73', '#7a2e8e', '#3d4f5c']
-export const schoolColor = (schoolId) => SCHOOL_COLORS[Math.abs(Number(schoolId) || 0) % SCHOOL_COLORS.length]
-export const schoolInitial = (name) => (name || '?').trim().charAt(0)
-
 // 남은 시간 한 줄: "14시간 20분", "35분", 지났으면 null (U5-3 링크 마감)
 export function remainText(deadline, nowMs) {
   const diff = parseServerTime(deadline).getTime() - nowMs

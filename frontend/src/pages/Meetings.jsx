@@ -5,7 +5,9 @@ import { formatMeetingTime, parseServerTime } from '../utils/meeting'
 import ApplySheet from '../components/meeting/ApplySheet'
 import MeetingCard from '../components/meeting/MeetingCard'
 import { CLASS_HINT } from '../components/meeting/ClassBadge'
-import ProgressSteps from '../components/meeting/ProgressSteps'
+import ProgressSteps, { STEPS } from '../components/meeting/ProgressSteps'
+import Segmented from '../components/ui/Segmented'
+import Toast from '../components/ui/Toast'
 import LeaderLinkBanner from '../components/meeting/LeaderLinkBanner'
 import RestrictionNotice from '../components/meeting/RestrictionNotice'
 import { useAuth } from '../contexts/AuthContext'
@@ -19,6 +21,7 @@ const KINDS = [
  * 미팅 탭 (SPEC 9). 안에서 과팅 / 학팅, 고른 종류는 주소(?kind=SCHOOL)에 남김
  * U5-1: 우리 학교 모집 중 모임 목록. 신청·매칭은 U5-2
  * 마감 카운트다운은 목록 응답의 서버 시각(now) 기준: 휴대폰 시계가 틀려도 맞게 (받을 때 차이를 기억해 두고 30초마다 다시 계산)
+ * 2026-12-15 B안 흑백 시안: 과팅/학팅 세그먼트 → 설명 한 줄 → 내 신청 카드(단계 막대·신청 취소) → "모집 중인 모임" 머리 + 공강 안내 점 → 모임 카드
  */
 export default function Meetings() {
   const [params, setParams] = useSearchParams()
@@ -69,34 +72,31 @@ export default function Meetings() {
 
   return (
     <div className="page">
-      <div className="container" style={{ padding: '20px 20px 48px', maxWidth: '640px' }}>
-        <div className="board-type-chips" role="tablist" aria-label="미팅 종류" style={{ marginBottom: '20px' }}>
-          {KINDS.map(k => (
-            <button key={k.key} type="button" role="tab" aria-selected={k.key === kind.key} aria-pressed={k.key === kind.key}
-              onClick={() => setParams(k.key === 'DEPT' ? {} : { kind: k.key }, { replace: true })} style={{ minHeight: '44px', padding: '0 20px' }}>
-              {k.label}
-            </button>
-          ))}
-        </div>
-        <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '6px' }}>{kind.description}</p>
-        <p style={{ fontSize: '12px', color: '#a0a0a0', lineHeight: 1.7, marginBottom: '24px' }}>만 19세 이상, 한 주에 미팅 하나만 신청할 수 있어요. 매칭되면 대표가 올린 오픈채팅방에서 만나요.</p>
+      <div className="container meetings-page">
+        <Segmented label="미팅 종류" items={KINDS} value={kind.key} onChange={k => setParams(k === 'DEPT' ? {} : { kind: k }, { replace: true })} />
+        <p className="meetings-desc">{kind.description} 매칭되면 대표가 올린 오픈채팅방에서 만나요.</p>
 
         <LeaderLinkBanner mine={mine} />
         <RestrictionNotice restriction={restriction} />
         <MyApplications mine={mine} />
 
+        <div className="ui-section-head meetings-head">
+          <h2>모집 중인 모임</h2>
+          <span className="ui-meta">만 19세 이상 · 한 주에 하나</span>
+        </div>
+
         {meetings === null ? (
           <div className="loading">불러오는 중</div>
         ) : error ? (
-          <p role="alert" style={{ fontSize: '14px', color: '#c8102e' }}>{error}</p>
+          <p role="alert" className="ui-error">{error}</p>
         ) : meetings.length === 0 ? (
           <EmptyState kindLabel={kind.label} />
         ) : (
           <>
           {meetings.some(m => m.classAtMeeting === true || m.classAtMeeting === false) && (
-            <p className="class-hint" style={{ fontSize: '12px', color: '#5a5a5a', lineHeight: 1.6, margin: '0 0 10px' }}>{CLASS_HINT}</p>
+            <p className="class-hint"><span className="class-hint-dot" aria-hidden="true" />{CLASS_HINT}</p>
           )}
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '12px' }}>
+          <ul className="meetings-list">
             {meetings.map(m => (
               <MeetingCard key={m.meetingId} meeting={m} nowMs={nowMs} mine={mine.find(a => a.meeting.meetingId === m.meetingId)}
                 weekTaken={mine.some(a => a.meeting.meetingId !== m.meetingId && ['WAITING', 'MATCHED'].includes(a.status) && sameWeek(a.meeting.meetAt, m.meetAt))}
@@ -110,31 +110,31 @@ export default function Meetings() {
         <ApplySheet meeting={applying} onClose={() => setApplying(null)}
           onDone={(msg) => { setApplying(null); setReload(n => n + 1); if (msg) { setToast(msg); setTimeout(() => setToast(''), 3000) } }} />
       )}
-      {toast && <div className="toast">{toast}</div>}
+      <Toast message={toast} />
     </div>
   )
 }
 
-// 모집 중인 모임이 없을 때: 직접 그린 달력 + 커피잔 두 개
+// 모집 중인 모임이 없을 때: 직접 그린 달력 + 컵 두 개 (흑백, 2026-12-15)
 function EmptyState({ kindLabel }) {
   return (
-    <div style={{ padding: '24px 0', textAlign: 'center' }}>
+    <div className="ui-card meetings-empty">
       <svg width="160" height="120" viewBox="0 0 160 120" role="img" aria-label="월요일에 표시된 달력과 커피잔 두 개" style={{ marginBottom: '16px' }}>
-        <rect x="20" y="16" width="84" height="76" fill="#fff" stroke="#0a0a0a" strokeWidth="2" />
-        <rect x="20" y="16" width="84" height="18" fill="#0a0a0a" />
-        <path d="M38 10v12M86 10v12" stroke="#0a0a0a" strokeWidth="2" strokeLinecap="round" />
+        <rect x="20" y="16" width="84" height="76" fill="#fff" stroke="#111111" strokeWidth="2" />
+        <rect x="20" y="16" width="84" height="18" fill="#111111" />
+        <path d="M38 10v12M86 10v12" stroke="#111111" strokeWidth="2" strokeLinecap="round" />
         {[0, 1, 2, 3].map(r => [0, 1, 2, 3, 4].map(c => (
           <rect key={`${r}-${c}`} x={27 + c * 15} y={41 + r * 12} width="10" height="7"
-            fill={r === 1 && c === 0 ? '#c8102e' : '#e0e0e0'} />
+            fill={r === 1 && c === 0 ? '#111111' : '#E5E8EB'} />
         )))}
-        <path d="M108 78h22v14a8 8 0 0 1-8 8h-6a8 8 0 0 1-8-8z" fill="#fff1dc" stroke="#0a0a0a" strokeWidth="2" />
-        <path d="M130 82h4a4 4 0 0 1 0 8h-4" fill="none" stroke="#0a0a0a" strokeWidth="2" />
-        <path d="M80 92h20v12a7 7 0 0 1-7 7h-6a7 7 0 0 1-7-7z" fill="#fff" stroke="#0a0a0a" strokeWidth="2" />
-        <path d="M115 72c0-4 4-4 4-8M123 72c0-4 4-4 4-8" fill="none" stroke="#a0a0a0" strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M108 78h22v14a8 8 0 0 1-8 8h-6a8 8 0 0 1-8-8z" fill="#E5E8EB" stroke="#111111" strokeWidth="2" />
+        <path d="M130 82h4a4 4 0 0 1 0 8h-4" fill="none" stroke="#111111" strokeWidth="2" />
+        <path d="M80 92h20v12a7 7 0 0 1-7 7h-6a7 7 0 0 1-7-7z" fill="#fff" stroke="#111111" strokeWidth="2" />
+        <path d="M115 72c0-4 4-4 4-8M123 72c0-4 4-4 4-8" fill="none" stroke="#8E8E93" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
-      <p style={{ fontSize: '15px', fontWeight: 700, marginBottom: '6px' }}>지금 모집 중인 {kindLabel}이 없어요</p>
-      <p style={{ fontSize: '13px', color: '#5a5a5a', lineHeight: 1.6, marginBottom: '20px' }}>새 미팅은 매주 월요일에 열려요.<br />시간표를 넣어 두면 모임 시각에 수업이 있는지 알려 드려요.</p>
-      <Link to="/timetable" className="btn btn-outline-dark" style={{ fontSize: '13px' }}>시간표 넣어 두기</Link>
+      <p style={{ fontSize: 'var(--fs-16)', fontWeight: 'var(--fw-title)', margin: '0 0 6px' }}>지금 모집 중인 {kindLabel}이 없어요</p>
+      <p className="ui-meta" style={{ lineHeight: 1.6, margin: '0 0 20px' }}>새 미팅은 매주 월요일에 열려요.<br />시간표를 넣어 두면 모임 시각에 수업이 있는지 알려 드려요.</p>
+      <Link to="/timetable" className="ui-btn soft">시간표 넣어 두기</Link>
     </div>
   )
 }
@@ -150,21 +150,25 @@ function sameWeek(a, b) {
   return weekStart(a) === weekStart(b)
 }
 
-// 내 신청: 진행 단계(취소·만료면 이유 한 줄)
+// 내 신청 (시안): 유리 카드마다 "내 신청" + 지금 단계 / 형태 · 시각 / 단계 막대(취소·만료면 이유 한 줄) / 신청 취소·매칭 결과
 function MyApplications({ mine }) {
   if (!mine.length) return null
   return (
-    <section aria-labelledby="my-apps" style={{ marginBottom: '24px' }}>
-      <h2 id="my-apps" style={{ fontSize: '14px', fontWeight: 800, marginBottom: '10px' }}>내 신청</h2>
-      <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+    <section aria-labelledby="my-apps">
+      <h2 id="my-apps" className="sr-only">내 신청</h2>
+      <ul className="meetings-list">
         {mine.map(a => (
-          <li key={a.applicationId} style={{ padding: '12px', background: '#f5f5f5' }}>
-            <p style={{ fontSize: '13px', fontWeight: 700, marginBottom: '8px' }}>
-              {a.meeting.teamSize}:{a.meeting.teamSize} {a.meeting.kind === 'DEPT' ? '과팅' : '학팅'} · {formatMeetingTime(a.meeting.meetAt)}
+          <li key={a.applicationId} className="ui-card my-app">
+            <div className="my-app-head" aria-hidden="true">
+              <span>내 신청</span>
+              <b>{a.step ? STEPS[a.step - 1] : '끝남'}</b>
+            </div>
+            <p className="my-app-title">
+              {a.meeting.kind === 'DEPT' ? '과팅' : '학팅'} {a.meeting.teamSize}:{a.meeting.teamSize} · {formatMeetingTime(a.meeting.meetAt)}
             </p>
             <ProgressSteps step={a.step} cancelReason={a.cancelReason} />
             {a.status === 'WAITING' && <CancelButton applicationId={a.applicationId} />}
-            {a.matchId && <Link to={`/meetings/matches/${a.matchId}`} style={{ display: 'inline-block', fontSize: '12px', fontWeight: 700, marginTop: '8px' }}>매칭 결과 보기 →</Link>}
+            {a.matchId && <Link to={`/meetings/matches/${a.matchId}`} className="ui-btn primary">매칭 결과 보기</Link>}
           </li>
         ))}
       </ul>
@@ -185,5 +189,5 @@ function CancelButton({ applicationId }) {
       setBusy(false)
     }
   }
-  return <button type="button" className="board-small-btn" disabled={busy} onClick={cancel} style={{ marginTop: '8px', minHeight: '36px' }}>신청 취소</button>
+  return <button type="button" className="ui-btn soft" disabled={busy} onClick={cancel}>신청 취소</button>
 }

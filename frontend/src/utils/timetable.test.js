@@ -39,7 +39,7 @@ test('미팅 시각 표시: 요일과 시:분', () => {
   assert.equal(formatMeetingTime(null), '')
 })
 
-import { deadlineLabel, dateBlock, schoolColor, schoolInitial } from './meeting.js'
+import { deadlineLabel, dateBlock } from './meeting.js'
 
 test('마감 카운트다운: D-n, 시간·분, 1시간 안 강조, 마감됨', () => {
   const now = new Date('2026-12-16T10:00:00').getTime()
@@ -51,11 +51,8 @@ test('마감 카운트다운: D-n, 시간·분, 1시간 안 강조, 마감됨', 
   assert.equal(deadlineLabel('2026-12-16T10:00:00', now).closed, true)
 })
 
-test('달력 블록과 학교 배지', () => {
+test('달력 블록 (학교 앞 글자 배지는 2026-12-15 삭제)', () => {
   assert.deepEqual(dateBlock('2026-12-18T18:00:00'), { date: '12/18', day: '금', time: '18:00' })
-  assert.equal(schoolColor(3), schoolColor(11))
-  assert.notEqual(schoolColor(3), schoolColor(4))
-  assert.equal(schoolInitial(' 서울대학교'), '서')
 })
 
 // 24시간 시간 고르기 (2026-12-12)
