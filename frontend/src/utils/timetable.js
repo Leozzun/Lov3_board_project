@@ -20,6 +20,10 @@ export const PALETTE = [
   { bg: '#dbeafe', fg: '#1e3a8a' }, { bg: '#e0e7ff', fg: '#312e81' }, { bg: '#f3e8ff', fg: '#581c87' },
   { bg: '#fce7f3', fg: '#831843' },
 ]
+// 과목 흑백 명암 (2026-12-15 B안): colorIndex 0~9 → 검정 6%~20% 5단계 (DB colorIndex는 그대로), 칸마다 1px 옅은 테두리. 지금 수업만 검정
+export const SHADES = [0.06, 0.095, 0.13, 0.165, 0.2]
+export const shadeOf = (index) => SHADES[((Number(index) || 0) % SHADES.length + SHADES.length) % SHADES.length]
+export const shadeBg = (index) => `rgba(0, 0, 0, ${shadeOf(index)})`
 export const colorOf = (index) => PALETTE[((index % PALETTE.length) + PALETTE.length) % PALETTE.length]
 
 // "09:30" 또는 "09:30:00" → 570 (분)

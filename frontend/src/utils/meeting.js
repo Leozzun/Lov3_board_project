@@ -15,20 +15,21 @@ export const parseServerTime = (value) => new Date(value.length === 16 ? `${valu
 
 const pad = (n) => String(n).padStart(2, '0')
 
-// 마감 카운트다운: 하루 넘게 → "마감 D-2"(날짜 차이), 하루 안 → "마감까지 5시간 20분", 1시간 안 → 강조, 지나면 "마감됨"
+// 마감 카운트다운: 하루 넘게 → "마감 D-2"(날짜 차이), 하루 안 → "마감까지 5시간 20분", 1시간 안 → urgent, 지나면 "마감됨"
+// soon: D-3 이하(하루 안 포함) → 화면에서 검정 굵게, 더 남으면 회색 (2026-12-15 시안)
 export function deadlineLabel(applyEnd, nowMs) {
   const end = parseServerTime(applyEnd)
   const diff = end.getTime() - nowMs
-  if (diff <= 0) return { text: '마감됨', urgent: false, closed: true }
+  if (diff <= 0) return { text: '마감됨', urgent: false, soon: false, closed: true }
   const minutes = Math.ceil(diff / 60000)
   if (diff > 24 * 3600000) {
     const now = new Date(nowMs)
     const days = Math.round((new Date(end.getFullYear(), end.getMonth(), end.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000)
-    return { text: `마감 D-${days}`, urgent: false, closed: false }
+    return { text: `마감 D-${days}`, urgent: false, soon: days <= 3, closed: false }
   }
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
-  return { text: `마감까지 ${h > 0 ? `${h}시간 ` : ''}${m}분`.replace(' 0분', ''), urgent: diff <= 3600000, closed: false }
+  return { text: `마감까지 ${h > 0 ? `${h}시간 ` : ''}${m}분`.replace(' 0분', ''), urgent: diff <= 3600000, soon: true, closed: false }
 }
 
 // 달력 블록: "12/18", "금", "18:00"

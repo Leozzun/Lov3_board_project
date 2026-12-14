@@ -43,11 +43,13 @@ import { deadlineLabel, dateBlock } from './meeting.js'
 
 test('마감 카운트다운: D-n, 시간·분, 1시간 안 강조, 마감됨', () => {
   const now = new Date('2026-12-16T10:00:00').getTime()
-  assert.deepEqual(deadlineLabel('2026-12-18T18:00:00', now), { text: '마감 D-2', urgent: false, closed: false })
+  assert.deepEqual(deadlineLabel('2026-12-18T18:00:00', now), { text: '마감 D-2', urgent: false, soon: true, closed: false })
+  assert.equal(deadlineLabel('2026-12-19T18:00:00', now).soon, true)          // D-3까지 검정 굵게
+  assert.equal(deadlineLabel('2026-12-20T18:00:00', now).soon, false)         // D-4부터 회색
   assert.equal(deadlineLabel('2026-12-17T10:00:01', now).text, '마감 D-1')
-  assert.deepEqual(deadlineLabel('2026-12-16T15:20:00', now), { text: '마감까지 5시간 20분', urgent: false, closed: false })
+  assert.deepEqual(deadlineLabel('2026-12-16T15:20:00', now), { text: '마감까지 5시간 20분', urgent: false, soon: true, closed: false })
   assert.equal(deadlineLabel('2026-12-16T13:00:00', now).text, '마감까지 3시간')
-  assert.deepEqual(deadlineLabel('2026-12-16T10:45:00', now), { text: '마감까지 45분', urgent: true, closed: false })
+  assert.deepEqual(deadlineLabel('2026-12-16T10:45:00', now), { text: '마감까지 45분', urgent: true, soon: true, closed: false })
   assert.equal(deadlineLabel('2026-12-16T10:00:00', now).closed, true)
 })
 
@@ -83,4 +85,15 @@ test('minuteOptions: 5분 단위 밖 값(AI가 읽은 52분)도 선택지에 넣
   const odd = minuteOptions('52')
   assert.equal(odd.length, 13)
   assert.ok(odd.indexOf('52') === odd.indexOf('50') + 1)
+})
+
+// 과목 흑백 명암 (2026-12-15): colorIndex 0~9 → 검정 6%~20% 5단계
+import { SHADES, shadeOf, shadeBg } from './timetable.js'
+test('과목 명암: 6%~20% 사이 5단계, colorIndex를 돌려 씀', () => {
+  assert.equal(SHADES[0], 0.06)
+  assert.equal(SHADES[SHADES.length - 1], 0.2)
+  assert.ok(SHADES.every((v, i) => i === 0 || v > SHADES[i - 1]))
+  assert.equal(shadeOf(0), shadeOf(5))
+  assert.notEqual(shadeOf(0), shadeOf(1))
+  assert.equal(shadeBg(4), 'rgba(0, 0, 0, 0.2)')
 })

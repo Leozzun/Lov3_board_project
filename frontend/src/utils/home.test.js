@@ -100,6 +100,13 @@ test('압축 시간표: 9~12, 15~18 수업이면 12~15 빈 3시간을 띠 하나
   assert.equal(g.y(16 * 60 + 30), 4.5 * HOUR_PX + GAP_PX)
 })
 
+test('압축 시간표: 16시 뒤 수업이 있으면 표가 마지막 수업 끝(21시)까지 늘어남', () => {
+  const g = compressHours([wc(1, 1, '09:00:00', '10:15:00'), wc(2, 2, '14:00:00', '16:00:00'), wc(3, 4, '19:30:00', '21:00:00')])
+  assert.equal(g.segments.at(-1).to, 21)
+  assert.equal(g.y(21 * 60), g.height)
+  assert.ok(g.y(19 * 60 + 30) < g.height)
+})
+
 test('압축 시간표: 빈 1시간은 접지 않음, 최소 4시간, 08~22시도 336px, 온라인은 격자에서 빼고 수만', () => {
   const one = compressHours([wc(1, 1, '09:00:00', '10:00:00'), wc(2, 1, '11:00:00', '12:00:00')])
   assert.deepEqual(one.segments.map(s => s.type), ['hours'])

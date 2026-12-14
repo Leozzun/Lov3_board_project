@@ -16,7 +16,8 @@ test('색: 흑백 + 빨강 하나(위험 안내 전용)', () => {
 test('유리: 카드·검은 카드·바 값이 시안 그대로', () => {
   assert.match(tokens, /--glass-card-bg: rgba\(255,255,255,0\.22\);/)
   assert.match(tokens, /--glass-card-shadow: inset 0 0 0 1px rgba\(255,255,255,0\.7\), inset 0 1px 0 #FFFFFF, 0 8px 24px rgba\(0,0,0,0\.06\);/)
-  assert.match(tokens, /--glass-dark-bg: rgba\(17,17,17,0\.62\);/)
+  assert.match(tokens, /--glass-dark-bg: rgba\(17,17,17,0\.85\);/)                 // 2026-12-15 사용자 확인: 0.62 → 0.85
+  assert.match(tokens, /--course-line: rgba\(0,0,0,0\.08\);/)
   assert.match(tokens, /--glass-bar-bg: rgba\(255,255,255,0\.28\);/)
 })
 

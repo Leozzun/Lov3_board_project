@@ -57,11 +57,21 @@ describe('미팅 탭 카드', () => {
     expect(button.disabled).toBe(true)
   })
 
-  test('신청한 모임 카드에는 진행 단계와 매칭 결과 링크', async () => {
-    show([meeting(1)], [{ applicationId: 7, status: 'MATCHED', step: 3, meeting: meeting(1), matchId: 42, matchStatus: 'PENDING_LINK', leader: false }])
+  test('신청한 모임 카드는 "신청함" 배지 + 매칭 결과 링크만, 진행 막대는 위 "내 신청" 카드에만 하나', async () => {
+    const { container } = show([meeting(1)], [{ applicationId: 7, status: 'MATCHED', step: 3, meeting: meeting(1), matchId: 42, matchStatus: 'PENDING_LINK', leader: false }])
     const links = await screen.findAllByRole('link', { name: '매칭 결과 보기' })     // 내 신청 카드 + 모임 카드
     expect(links.map(l => l.getAttribute('href'))).toEqual(['/meetings/matches/42', '/meetings/matches/42'])
-    expect(screen.getAllByLabelText('진행 단계: 매칭됨').length).toBeGreaterThan(0)
+    expect(screen.getAllByLabelText('진행 단계: 매칭됨')).toHaveLength(1)
+    const card = container.querySelector('li.meeting-card')
+    expect(card.querySelector('.progress-steps')).toBeNull()
+    expect(card.querySelector('.meeting-applied').textContent).toBe('신청함')
+    expect(card.querySelector('button')).toBeNull()
+  })
+
+  test('마감 글자: D-3 이하 검정 굵게(soon), 더 남으면 회색', async () => {
+    const { container } = show([meeting(1, { applyEnd: '2026-12-19T18:00:00' }), meeting(2, { applyEnd: '2026-12-20T18:00:00', meetAt: '2026-12-26T18:00:00' })])
+    await screen.findAllByRole('button', { name: '신청' })
+    expect([...container.querySelectorAll('.meeting-card-deadline')].map(p => p.className)).toEqual(['meeting-card-deadline soon', 'meeting-card-deadline'])
   })
 
   test('학교 인증 전이면 학교 인증 링크', async () => {

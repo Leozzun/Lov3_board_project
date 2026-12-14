@@ -246,7 +246,7 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
       ['금 · 18:0012/25과팅 2:2마감 D-7', '/meetings'],
       ['금 · 18:0012/25학팅 2:2마감 D-7', '/meetings?kind=SCHOOL'],
     ])
-    expect(links[0].querySelector('.home-deadline').className).toBe('home-deadline')      // D-7은 임박 아님 → 보조 회색
+    expect(links[0].querySelector('.home-deadline').className).toBe('home-deadline')      // D-7은 D-3 넘음 → 보조 회색
     expect(links[0].querySelector('.home-meeting-date').textContent).toBe('12/25')
     expect(links[0].getAttribute('aria-label')).toContain('신청함')
     const section = list.closest('section')

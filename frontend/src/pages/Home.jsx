@@ -386,7 +386,7 @@ function OpenMeetings({ data, mine, nowMs }) {
               <strong className="home-meeting-date" aria-hidden="true">{b.date}</strong>
               <span className="home-meeting-kind" aria-hidden="true">
                 {kind} {m.teamSize}:{m.teamSize}
-                <span className={dl.urgent ? 'home-deadline urgent' : 'home-deadline'}>{deadline}</span>
+                <span className={dl.soon ? 'home-deadline soon' : 'home-deadline'}>{deadline}</span>
               </span>
               {applied && <span className="home-applied" aria-hidden="true">신청함</span>}
             </Link>
