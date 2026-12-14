@@ -10,14 +10,15 @@ import { STEPS } from '../components/meeting/ProgressSteps'
 import MiniWeekGrid from '../components/home/MiniWeekGrid'
 import { BOARD_TYPES, boardTypeLabel } from '../utils/board'
 import { dateBlock, deadlineLabel, formatMeetingTime, parseServerTime } from '../utils/meeting'
-import { activeMeetings, classNowNext, endsInText, hasNew, hm, nextClassLine, previewEmpty, startsInText } from '../utils/home'
+import { activeMeetings, classNowNext, endsInText, hasNew, hm, nextClassLine, previewEmpty, startsInShort } from '../utils/home'
 
 const DAY_NAMES = ['월', '화', '수', '목', '금', '토', '일']
 
 /**
  * 홈 (U6, SPEC 10). GET /home 한 번 (섹션마다 { data, error }, 실패한 섹션만 "불러오지 못했어요")
- * 시안(2026-12-10) 기준
- * 모바일(1023px 이하): 대표 링크 띠 → 제한 띠 → 헤더(768px 이하만: 학교·검색·프로필) → 프로필 줄 → 스와이프 카드(어두운 지금·다음 수업 /
+ * 2026-12-15 B안 흑백·투명 유리 시안(docs/DESIGN_SPEC.md) 기준. 학교 앞 글자 배지 없음
+ * 모바일(1023px 이하, 769~1023은 가운데 720 한 단): 대표 링크 띠 → 제한 띠 → 프로필 줄 → 스와이프 카드(검은 유리 지금·다음 수업 /
+ *   학교 이름·검색·프로필은 위쪽 바(Navbar)가 맡음 (홈 제목 h1은 769px 이상에서만 보임)
  *   오늘의 수업 / 내 미팅 작은 카드) → 바로가기 → 모집 중 미팅(작은 카드 2열) → 우리 학교 게시판 → 인기글
  * PC(1024px 이상) 2단 카드: 왼쪽 = 오늘의 시간표(압축 주간표 + 다음 수업 한 줄) / 모집 중 미팅 4열 / 게시판 2×2,
  *   오른쪽 = 프로필(프로필·학점 계산 버튼) / 내 미팅 / 인기글. 바로가기 줄은 없음(위쪽 메뉴·프로필 카드가 대신)
@@ -51,8 +52,8 @@ export default function Home() {
     return (
       <Page>
         <div role="alert" style={{ padding: '24px 0' }}>
-          <p style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px' }}>홈을 불러오지 못했어요</p>
-          <button type="button" className="btn btn-outline-dark" onClick={load}>다시 시도</button>
+          <p style={{ fontSize: 'var(--fs-15)', fontWeight: 700, marginBottom: '12px' }}>홈을 불러오지 못했어요</p>
+          <button type="button" className="ui-btn primary" onClick={load}>다시 시도</button>
         </div>
       </Page>
     )
@@ -74,7 +75,7 @@ export default function Home() {
       <MatchGuide mine={mine} />
       <LeaderLinkBanner mine={mine} />
       {restriction?.restrictedUntil && (
-        <Link to="/meetings" role="alert" style={{ display: 'block', padding: '12px 14px', marginBottom: '12px', background: '#fdecee', border: '1px solid #c8102e', borderRadius: '12px', color: '#c8102e', fontSize: '14px', fontWeight: 700 }}>
+        <Link to="/meetings" role="alert" className="ui-warn home-warn">
           {formatMeetingTime(restriction.restrictedUntil)}까지 미팅 신청 제한 · 경고 {restriction.total}회 →
         </Link>
       )}
@@ -142,7 +143,7 @@ export default function Home() {
 function Page({ children }) {
   return (
     <div className="page home-page">
-      <div className="container" style={{ padding: '0 16px 32px', maxWidth: '1240px' }}>{children}</div>
+      <div className="container home-container">{children}</div>
     </div>
   )
 }
@@ -153,7 +154,7 @@ function Section({ title, note, id, section, onRetry, more, children }) {
     <section aria-labelledby={id} className="home-section">
       <div className="home-section-head">
         <h2 id={id}>{title}</h2>
-        {note && <span style={{ fontSize: '12px', color: '#5a5a5a' }}>{note}</span>}
+        {note && <span className="home-note">{note}</span>}
         {more && !section?.error && <Link to={more.to} className="home-more">{more.label}</Link>}
       </div>
       {!section || section.error ? <SectionError onRetry={onRetry} /> : children(section.data)}
@@ -161,40 +162,41 @@ function Section({ title, note, id, section, onRetry, more, children }) {
   )
 }
 
+// 섹션 오류: 문구 + 다시 시도 (검은 카드 안에서는 흰 글자)
 function SectionError({ onRetry, dark }) {
   return (
-    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: dark ? 0 : '12px', background: dark ? 'transparent' : '#f5f5f5', borderRadius: '8px', fontSize: '13px', color: dark ? '#fff' : '#5a5a5a' }}>
+    <div role="status" className={dark ? 'home-error dark' : 'home-error'}>
       <span style={{ flex: 1 }}>불러오지 못했어요</span>
-      <button type="button" className={dark ? 'btn btn-outline-white' : 'btn btn-outline-dark'} style={{ fontSize: '12px' }} onClick={onRetry}>다시 시도</button>
+      <button type="button" className="ui-btn soft sm" onClick={onRetry}>다시 시도</button>
     </div>
   )
 }
 
-const muted = { fontSize: '13px', color: '#5a5a5a', margin: 0 }
+const muted = { fontSize: 'var(--fs-13)', color: 'var(--c-sub2)', margin: 0 }
 
 const dateLabel = (today) => {
   const [, m, d] = today.date.split('-').map(Number)
   return `${m}월 ${d}일 (${DAY_NAMES[today.dayOfWeek - 1]})`
 }
 
-// 헤더: 모바일 = 학교 이니셜 배지 + 학교 이름 + 검색(우리 학교 게시판 검색창) + 프로필 / 769px 이상 = 학교 풀네임 제목만 (배지·아이콘은 CSS로 숨김, 검색·프로필은 위쪽 바)
+// 홈 제목: 학교 풀네임만 (앞 글자 배지 없음, 2026-12-15). 769px 이상에서만 보임 — 모바일은 위쪽 바가 학교 이름·검색·프로필
 // 학교 이름: /home profile.schoolName → 없으면 로그인 응답 schoolName (API 추가 호출 없음). 관리자는 "UNIV3 관리자"
 function HomeHeader({ profile, admin }) {
   const { member } = useAuth()
   const schoolName = admin ? 'UNIV3 관리자' : (profile?.data?.schoolName || member?.schoolName || 'UNIV3')
   return (
     <header className="home-header">
-      <span aria-hidden="true" className="home-header-badge" style={{ width: '28px', height: '28px', borderRadius: '8px', background: '#0a0a0a', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 800 }}>
-        {schoolName.trim().charAt(0)}
-      </span>
       <h1>{schoolName}</h1>
-      <Link to={admin ? '/boards?scope=ALL' : '/boards?scope=SCHOOL'} state={{ search: true }} className="home-icon-btn" aria-label="게시판 검색"><Icon name="search" /></Link>
-      <Link to="/mypage" className="home-icon-btn" aria-label="프로필"><Icon name="my" /></Link>
     </header>
   )
 }
 
-const profileSub = (p, admin) => `${p.department || '학과 미입력'} · ${admin ? '관리자' : p.schoolVerified ? '학교 인증됨' : '학교 인증 전'}`
+const profileStatus = (p, admin) => admin ? '관리자' : p.schoolVerified ? '학교 인증됨' : '학교 인증 전'
+const profileSub = (p, admin) => `${p.department || '학과 미입력'} · ${profileStatus(p, admin)}`
+// 학과 · (인증 상태는 검정 굵게) — 글자는 profileSub와 같음
+function ProfileSub({ p, admin }) {
+  return <>{p.department || '학과 미입력'} · <b className="home-status">{profileStatus(p, admin)}</b></>
+}
 
 function Avatar({ url, size }) {
   return url
@@ -207,13 +209,13 @@ function ProfileRow({ section, admin, onRetry }) {
   if (!section || section.error) return <SectionError onRetry={onRetry} />
   const p = section.data
   return (
-    <Link to="/mypage" aria-label={`내 프로필: ${p.name || ''}`} style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#0a0a0a' }}>
-      <Avatar url={p.photoUrl} size={36} />
+    <Link to="/mypage" aria-label={`내 프로필: ${p.name || ''}`} className="home-profile-row">
+      <Avatar url={p.photoUrl} size={44} />
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: '14px', fontWeight: 700 }}>{p.name}님</span>
-        <span style={{ display: 'block', fontSize: '12px', color: '#5a5a5a' }}>{profileSub(p, admin)}</span>
+        <span className="home-profile-name">{p.name}님</span>
+        <span className="home-profile-sub"><ProfileSub p={p} admin={admin} /></span>
       </span>
-      <span style={{ color: '#a0a0a0', display: 'inline-flex' }}><Icon name="chevron" size={18} /></span>
+      <span className="home-chevron"><Icon name="chevron" size={18} /></span>
     </Link>
   )
 }
@@ -224,14 +226,14 @@ function ProfileCard({ section, admin, onRetry }) {
     <section aria-label="내 프로필" className="home-section">
       {!section || section.error ? <SectionError onRetry={onRetry} /> : (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Avatar url={section.data.photoUrl} size={40} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <Avatar url={section.data.photoUrl} size={56} />
             <div style={{ minWidth: 0 }}>
-              <p style={{ fontSize: '14px', fontWeight: 700, margin: 0 }}>{section.data.name}님</p>
-              <p style={{ fontSize: '12px', color: '#5a5a5a', margin: 0 }}>{profileSub(section.data, admin)}</p>
+              <p className="home-profile-name lg">{section.data.name}님</p>
+              <p className="home-profile-sub lg"><ProfileSub p={section.data} admin={admin} /></p>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
+          <div className="home-btns">
             <Link to="/mypage" className="home-btn">프로필</Link>
             <Link to="/timetable?view=grades" className="home-btn">학점 계산</Link>
           </div>
@@ -244,27 +246,26 @@ function ProfileCard({ section, admin, onRetry }) {
 function NoTimetable({ dark }) {
   return (
     <div>
-      <p style={{ ...muted, color: dark ? 'rgba(255,255,255,0.75)' : '#5a5a5a', marginBottom: '10px' }}>이번 학기 시간표가 아직 없어요</p>
-      <Link to="/timetable" className={dark ? 'btn btn-outline-white' : 'btn btn-dark'} style={{ fontSize: '12px' }}>시간표 넣기</Link>
+      <p style={{ ...muted, color: dark ? 'rgba(255,255,255,0.85)' : 'var(--c-sub2)', marginBottom: '10px' }}>이번 학기 시간표가 아직 없어요</p>
+      <Link to="/timetable" className={dark ? 'ui-btn sm home-btn-on-dark' : 'ui-btn primary sm'}>시간표 넣기</Link>
     </div>
   )
 }
 
-// 스와이프 1장 (어두운 카드): 수업명 / "29분 후 수업 시작" / 아래 시각 · 장소. 수업 없음·끝·시간표 없음도 같은 크기
+// 스와이프 1장 (검은 유리 카드, 시안): 작은 제목 / 수업명 / "29분 후 시작" / 아래 시각 · 장소 알약. 수업 없음·끝·시간표 없음도 같은 크기
 function ClassCard({ section, nowMinutes, onRetry }) {
-  const big = { fontSize: '15px', fontWeight: 700, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-  const sub = { fontSize: '12px', opacity: 0.75, margin: '2px 0 0' }
-  const foot = { fontSize: '12px', opacity: 0.75, margin: 'auto 0 0' }
   let body
   if (!section || section.error) body = <SectionError onRetry={onRetry} dark />
   else {
     const today = section.data
     const { current, next, done } = classNowNext(today.courses, nowMinutes)
+    const card = (label, big, sub, foot) => <><p className="cc-label">{label}</p><p className="cc-big">{big}</p><p className="cc-sub">{sub}</p>{foot}</>
+    const toTimetable = <Link to="/timetable" className="cc-pill">시간표 보기</Link>
     if (!today.hasTimetable) body = <NoTimetable dark />
-    else if (today.courses.length === 0) body = <><p style={big}>오늘 수업 없음</p><p style={sub}>{dateLabel(today)}</p><Link to="/timetable" style={foot}>시간표 보기 →</Link></>
-    else if (done) body = <><p style={big}>오늘 수업 끝</p><p style={sub}>{today.courses.length}과목 들었어요</p><Link to="/timetable" style={foot}>시간표 보기 →</Link></>
-    else if (current) body = <><p style={big}>{current.name}</p><p style={sub}>수업 중 · {endsInText(current, nowMinutes)}</p><p style={foot}>{hm(current.startTime)}~{hm(current.endTime)}{current.room ? ` · ${current.room}` : ''}</p></>
-    else body = <><p style={big}>{next.name}</p><p style={sub}>{startsInText(next, nowMinutes)}</p><p style={foot}>{hm(next.startTime)}{next.room ? ` · ${next.room}` : ''}</p></>
+    else if (today.courses.length === 0) body = card('오늘', '오늘 수업 없음', dateLabel(today), toTimetable)
+    else if (done) body = card('오늘', '오늘 수업 끝', `${today.courses.length}과목 들었어요`, toTimetable)
+    else if (current) body = card('지금 수업', current.name, endsInText(current, nowMinutes), <p className="cc-pill">{hm(current.startTime)}~{hm(current.endTime)}{current.room ? ` · ${current.room}` : ''}</p>)
+    else body = card('다음 수업', next.name, startsInShort(next, nowMinutes), <p className="cc-pill">{hm(next.startTime)}{next.room ? ` · ${next.room}` : ''}</p>)
   }
   return <li className="home-card-dark" data-testid="class-card">{body}</li>
 }
@@ -276,18 +277,16 @@ function TodayCard({ section, onRetry }) {
   const shown = today.courses.slice(0, 3)
   return (
     <li className="home-card-today" data-testid="today-card">
-      <p style={{ fontSize: '14px', fontWeight: 700, margin: 0 }}>오늘의 수업</p>
-      <p style={{ fontSize: '12px', color: '#5a5a5a', margin: '2px 0 0' }}>{dateLabel(today)}</p>
-      {!today.hasTimetable ? <p style={{ ...muted, fontSize: '12px', marginTop: '10px' }}>시간표 없음</p>
-        : today.courses.length === 0 ? <p style={{ ...muted, fontSize: '12px', marginTop: '10px' }}>오늘 수업 없음</p>
+      <p className="tc-title">오늘의 수업</p>
+      <p className="tc-date">{dateLabel(today)}</p>
+      {!today.hasTimetable ? <p className="tc-row">시간표 없음</p>
+        : today.courses.length === 0 ? <p className="tc-row">오늘 수업 없음</p>
         : (
-          <ol style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', fontSize: '12px', lineHeight: 1.6 }}>
+          <ol className="tc-list">
             {shown.map((c, i) => (
-              <li key={`${c.courseId}-${i}`} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                <span style={{ color: '#5a5a5a', marginRight: '6px' }}>{hm(c.startTime)}</span>{c.name}
-              </li>
+              <li key={`${c.courseId}-${i}`} className="tc-row"><span className="tc-time">{hm(c.startTime)}</span>{c.name}</li>
             ))}
-            {today.courses.length > shown.length && <li style={{ color: '#a0a0a0' }}>+{today.courses.length - shown.length}과목</li>}
+            {today.courses.length > shown.length && <li className="tc-row tc-more">+{today.courses.length - shown.length}과목</li>}
           </ol>
         )}
     </li>
@@ -298,8 +297,9 @@ function TodayCard({ section, onRetry }) {
 function MyMeetingMini({ section, active }) {
   return (
     <li className="home-card-mini">
-      <Link to="/meetings" style={{ display: 'block', height: '100%', fontSize: '12px', color: '#5a5a5a', lineHeight: 1.5 }}>
-        내 미팅<br />{section?.error ? '불러오지 못했어요' : `신청 중 ${active.length}`}
+      <Link to="/meetings" className="mm-link">
+        <span className="tc-title">내 미팅</span>
+        <span className="tc-date">{section?.error ? '불러오지 못했어요' : `신청 중 ${active.length}`}</span>
       </Link>
     </li>
   )
@@ -315,7 +315,7 @@ function WeekTimetable({ today, nowMinutes }) {
     <div>
       <MiniWeekGrid weekCourses={today.weekCourses} todayDow={today.dayOfWeek}
         highlight={target ? { courseId: target.courseId, startTime: target.startTime } : null} />
-      <p style={{ fontSize: '12px', color: '#5a5a5a', margin: '8px 0 0' }} data-testid="next-class-line">
+      <p className="home-next-line" data-testid="next-class-line">
         {nextClassLine(today.courses, nowMinutes)}{online > 0 && ` · 온라인 ${online}과목`}
       </p>
     </div>
@@ -325,12 +325,12 @@ function WeekTimetable({ today, nowMinutes }) {
 // PC 내 미팅: "과팅 3:3 · 12/18" + 단계 표시
 function MyMeetingList({ active }) {
   return (
-    <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+    <ul className="home-my-list">
       {active.map(a => (
         <li key={a.applicationId}>
-          <Link to={a.matchId ? `/meetings/matches/${a.matchId}` : '/meetings'} className="home-row" style={{ justifyContent: 'space-between' }}>
+          <Link to={a.matchId ? `/meetings/matches/${a.matchId}` : '/meetings'} className="home-row home-my-row">
             <span>{a.meeting.kind === 'DEPT' ? '과팅' : '학팅'} {a.meeting.teamSize}:{a.meeting.teamSize} · {dateBlock(a.meeting.meetAt).date}</span>
-            <span className="home-pill">{STEPS[a.step - 1]}</span>
+            <span className="home-my-step">{STEPS[a.step - 1]}</span>
           </Link>
         </li>
       ))}
@@ -364,7 +364,7 @@ function Shortcuts() {
 // 모집 중 미팅: 과팅 2 + 학팅 2, 작은 카드(요일·큰 날짜·형태·마감). 카드 전체가 미팅 탭 링크
 function OpenMeetings({ data, mine, nowMs }) {
   if (data.deptTotal === 0 && data.schoolTotal === 0) {
-    return <p style={{ ...muted, padding: '12px', background: '#f5f5f5', borderRadius: '12px' }}>새 미팅은 매주 월요일에 열려요</p>
+    return <p className="home-empty">새 미팅은 매주 월요일에 열려요</p>
   }
   const list = [...data.dept.map(m => ({ m, to: '/meetings' })), ...data.school.map(m => ({ m, to: '/meetings?kind=SCHOOL' }))]
   return (
@@ -372,19 +372,23 @@ function OpenMeetings({ data, mine, nowMs }) {
       {list.map(({ m, to }) => {
         const b = dateBlock(m.meetAt)
         const kind = m.kind === 'DEPT' ? '과팅' : '학팅'
-        const deadline = deadlineLabel(m.applyEnd, nowMs).text
+        const dl = deadlineLabel(m.applyEnd, nowMs)
+        const deadline = dl.text
         const applied = mine.some(a => a.meeting.meetingId === m.meetingId && a.step > 0)
         const classText = m.classAtMeeting === false ? ', 공강' : m.classAtMeeting === true ? ', 수업 있어요' : ''
         return (
           <li key={m.meetingId}>
             <Link to={to} className="home-meeting" aria-label={`${kind} ${m.teamSize}:${m.teamSize}, ${formatMeetingTime(m.meetAt)}, ${deadline}${classText}${applied ? ', 신청함' : ''}`}>
-              <span className="home-meeting-date" aria-hidden="true"><span>{b.day}</span><strong>{b.date}</strong></span>
-              <span className="home-meeting-info" aria-hidden="true">
-                <strong>{kind} {m.teamSize}:{m.teamSize}</strong>
-                <span>{deadline}</span>
+              <span className="home-meeting-top" aria-hidden="true">
+                <span className="home-meeting-day">{b.day}<span className="home-meeting-time"> · {b.time}</span></span>
                 <ClassBadge value={m.classAtMeeting} small />
-                {applied && <span className="home-pill" style={{ marginTop: '2px', display: 'inline-block' }}>신청함</span>}
               </span>
+              <strong className="home-meeting-date" aria-hidden="true">{b.date}</strong>
+              <span className="home-meeting-kind" aria-hidden="true">
+                {kind} {m.teamSize}:{m.teamSize}
+                <span className={dl.urgent ? 'home-deadline urgent' : 'home-deadline'}>{deadline}</span>
+              </span>
+              {applied && <span className="home-applied" aria-hidden="true">신청함</span>}
             </Link>
           </li>
         )
@@ -397,9 +401,9 @@ function OpenMeetings({ data, mine, nowMs }) {
 function BoardPreview({ rows }) {
   if (previewEmpty(rows)) {
     return (
-      <div style={{ padding: '12px', background: '#f5f5f5', borderRadius: '12px' }}>
+      <div className="home-empty">
         <p style={{ ...muted, marginBottom: '10px' }}>첫 글을 남겨 보세요</p>
-        <Link to="/boards?scope=SCHOOL" state={{ write: true }} className="btn btn-dark" style={{ fontSize: '13px' }}>글쓰기</Link>
+        <Link to="/boards?scope=SCHOOL" state={{ write: true }} className="ui-btn primary sm">글쓰기</Link>
       </div>
     )
   }
@@ -411,8 +415,8 @@ function BoardPreview({ rows }) {
         {sorted.map(r => (
           <li key={r.boardType}>
             <Link to={r.latest ? `/boards/${r.latest.boardId}` : `/boards?scope=SCHOOL&type=${r.boardType}`} className="home-row">
-              <span style={{ flex: '0 0 62px', fontWeight: 700 }}>{boardTypeLabel(r.boardType)}</span>
-              <span className="home-row-title" style={r.latest ? undefined : { color: '#a0a0a0' }}>
+              <span className="home-row-type">{boardTypeLabel(r.boardType)}</span>
+              <span className={r.latest ? 'home-row-title' : 'home-row-title none'}>
                 {r.latest ? `${r.latest.anonymous ? '익명 · ' : ''}${r.latest.title}` : '아직 글이 없어요'}
               </span>
               {hasNew(r) && <span className="home-n" aria-label={`새 글 ${r.newCount}개`}>N</span>}
@@ -424,19 +428,20 @@ function BoardPreview({ rows }) {
   )
 }
 
-// 인기글 3개: 제목 왼쪽, 공감 수 오른쪽. 없으면 섹션을 숨김 (오류면 오류 표시)
+// 인기글 3개 (시안): 순위 숫자 / 제목 / 공감 수, 제목 옆 "최근 7일". 없으면 섹션을 숨김 (오류면 오류 표시)
 function PopularSection({ section, onRetry, title, id }) {
   if (!section?.error && !(section?.data?.length > 0)) return null
   return (
-    <Section title={title} id={id} section={section} onRetry={onRetry}>
+    <Section title={title} note="최근 7일" id={id} section={section} onRetry={onRetry}>
       {d => (
         <div className="home-box">
-          <ol style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            {d.map(b => (
+          <ol className="home-popular">
+            {d.map((b, i) => (
               <li key={b.boardId}>
-                <Link to={`/boards/${b.boardId}`} className="home-row" style={{ justifyContent: 'space-between' }}>
-                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.title}</span>
-                  <span style={{ flex: '0 0 auto', fontSize: '12px', color: '#5a5a5a' }}>공감 {b.likeCount}</span>
+                <Link to={`/boards/${b.boardId}`} className="home-row home-popular-row">
+                  <span className="home-rank" aria-hidden="true">{i + 1}</span>
+                  <span className="home-popular-title">{b.title}</span>
+                  <span className="home-popular-like">공감 {b.likeCount}</span>
                 </Link>
               </li>
             ))}
@@ -451,13 +456,12 @@ function PopularSection({ section, onRetry, title, id }) {
 function HomeSkeleton() {
   const block = (h, w = '100%') => <div className="home-skeleton" style={{ height: h, width: w, marginBottom: '12px' }} />
   return (
-    <div aria-busy="true" aria-label="홈 불러오는 중" data-testid="home-skeleton" style={{ paddingTop: '12px' }}>
-      {block('36px', '60%')}
-      {block('44px')}
-      {block('112px')}
-      {block('64px')}
-      {block('120px')}
-      {block('180px')}
+    <div aria-busy="true" aria-label="홈 불러오는 중" data-testid="home-skeleton" style={{ paddingTop: '4px' }}>
+      {block('52px', '70%')}
+      {block('156px')}
+      {block('96px')}
+      {block('140px')}
+      {block('140px')}
     </div>
   )
 }

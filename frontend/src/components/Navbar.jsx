@@ -68,8 +68,8 @@ export default function Navbar() {
 
   return (
     <>
-      {/* 모바일 홈(/)은 홈 헤더(학교·검색·프로필)가 맨 위를 맡음 → 위쪽 바 숨김 (U6, 관리자도 같은 홈). 거기 있던 건 로고뿐 (로그아웃은 원래 프로필 화면) */}
-      <nav aria-label="상단 메뉴" className={member && location.pathname === '/' ? 'nav-top ui-bar nav-top-home' : 'nav-top ui-bar'}>
+      {/* 모바일 홈도 다른 탭과 같은 위쪽 바(학교 이름 + 검색·프로필, 2026-12-15 시안) */}
+      <nav aria-label="상단 메뉴" className="nav-top ui-bar">
         <div className="container nav-top-inner">
           {/* 모바일 앱 바: 뒤로 가기 + 제목 */}
           {appBar && (

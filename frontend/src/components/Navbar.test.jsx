@@ -33,7 +33,7 @@ describe('U6 위쪽 바', () => {
       expect(within(nav).getByRole('link', { name: '게시판 검색' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
       expect(within(nav).getByRole('link', { name: '내 프로필' }).getAttribute('href')).toBe('/mypage')
       expect(within(nav).queryByRole('button', { name: '로그아웃' })).toBeNull()
-      expect(nav.classList.contains('nav-top-home')).toBe(path === '/')     // 모바일 홈만 위쪽 바 숨김
+      expect(nav.classList.contains('nav-top-home')).toBe(false)            // 2026-12-15: 모바일 홈도 위쪽 바를 보임 (학교 이름 + 검색·프로필)
     })
   }
 
@@ -49,11 +49,17 @@ describe('U6 위쪽 바', () => {
     expect(nav.classList.contains('nav-top-home')).toBe(false)
   })
 
-  test('관리자도 모바일 홈(/)에서는 위쪽 바를 숨김 (같은 홈 헤더를 씀)', () => {
+  test('모바일 홈(/)도 위쪽 바: 학교 이름(배지 없음) + 검색·프로필, 관리자는 UNIV3 + 검색은 전체 게시판', () => {
+    auth.member = USER
+    at('/')
+    expect(within(top().querySelector('.nav-appbar-title')).getByRole('heading').textContent).toBe('신구대학교')
+    expect(within(top().querySelector('.nav-appbar-actions')).getByRole('link', { name: '검색' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
+    cleanup()
     auth.member = { memberNo: 9, name: '관리자', role: 'ROLE_ADMIN', schoolName: null }
     auth.isAdmin = true
     at('/')
-    expect(top().classList.contains('nav-top-home')).toBe(true)
+    expect(within(top().querySelector('.nav-appbar-title')).getByRole('heading').textContent).toBe('UNIV3')
+    expect(within(top().querySelector('.nav-appbar-actions')).getByRole('link', { name: '검색' }).getAttribute('href')).toBe('/boards?scope=ALL')
   })
 
   test('비로그인: 로고 + 로그인·회원가입 (그대로), 검색·프로필 없음', () => {

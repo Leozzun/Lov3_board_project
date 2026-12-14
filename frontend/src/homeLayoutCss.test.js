@@ -26,14 +26,14 @@ test('1024px 이상은 모바일용을 숨기고 PC용을 보임 + 2단', () => 
   assert.match(pc, /\.home-mobile-only\s*\{\s*display:\s*none\s*!important;\s*\}/)
   assert.match(pc, /\.home-pc-only\s*\{\s*display:\s*block\s*!important;\s*\}/)
   assert.match(pc, /\.home-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1\.75fr\) minmax\(0, 1fr\)/)
-  assert.match(pc, /\.home-section\s*\{[^}]*border-radius:\s*12px/)
-  assert.match(pc, /\.home-stack\s*\{\s*gap:\s*12px;/)
+  assert.match(pc, /\.home-section\s*\{[^}]*border-radius:\s*var\(--r-lg\)[^}]*background:\s*var\(--glass-card-bg\)[^}]*box-shadow:\s*var\(--glass-card-shadow\)/)   // 큰 카드 20 + 유리
+  assert.match(pc, /\.home-stack\s*\{\s*gap:\s*20px;/)
   assert.match(pc, /\.home-meetings\s*\{[^}]*repeat\(4/)
   assert.match(pc, /\.home-preview\s*\{[^}]*repeat\(2/)
 })
 
-test('모바일(768px 이하) 홈은 위쪽 바를 숨김, 움직임 줄이기면 스켈레톤 멈춤', () => {
-  assert.ok(css.includes('.nav-top-home { display: none !important; }'))
+test('모바일 홈도 위쪽 바를 보임(숨기는 규칙 없음), 움직임 줄이기면 스켈레톤 멈춤', () => {
+  assert.doesNotMatch(css, /nav-top-home/)
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.home-skeleton \{ animation: none; \} \}/)
 })
 
@@ -44,12 +44,13 @@ test('모바일 하단 탭: 반투명 유리 고정(2026-12-15 시안, .ui-bar�
   assert.match(mobile, /--nav-bottom-h:\s*60px/)
 })
 
-test('769px 이상은 홈 헤더의 배지·아이콘만 숨기고 학교 제목(h1)은 보임, 카드 간격은 home-stack(flex gap)', () => {
-  const wide = block('(min-width: 769px)')
-  assert.match(wide, /\.home-header-badge, \.home-header \.home-icon-btn \{ display: none !important; \}/)
-  assert.match(wide, /\.home-header h1 \{ font-size: 22px; \}/)
-  assert.doesNotMatch(wide, /\.home-header\s*\{[^}]*display:\s*none/)
-  assert.doesNotMatch(css, /nav-school-badge/)
+test('홈 제목(학교 풀네임 26px)은 769px 이상에서만, 학교 앞 글자 배지 규칙 없음, 769~1023은 가운데 720, 스와이프 카드 높이 고정', () => {
+  const outside = css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
+  assert.match(outside, /\.home-header \{ display: none; \}/)
+  assert.match(outside, /\.home-header h1 \{ font-size: 26px;/)
+  assert.match(block('(min-width: 769px)'), /\.home-header \{ display: flex;/)
+  assert.match(css, /@media \(min-width: 769px\) and \(max-width: 1023px\) \{\s*\.home-container \{ max-width: 720px; \}/)
+  assert.doesNotMatch(css, /home-header-badge|nav-school-badge/)
   assert.match(css, /\.home-stack\s*\{\s*display:\s*flex;\s*flex-direction:\s*column;\s*gap:/)
-  assert.match(css, /\.home-swipe > li\s*\{[^}]*height:\s*112px/)
+  assert.match(css, /\.home-swipe > li\s*\{[^}]*height:\s*156px/)
 })

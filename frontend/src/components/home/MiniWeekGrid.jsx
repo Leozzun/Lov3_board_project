@@ -6,7 +6,7 @@ import { lanes } from '../timetable/WeekGrid'
  * 홈 PC용 압축 주간 시간표 (U6 시안). 시간표 화면의 WeekGrid와 별개 (그쪽은 그대로)
  * - 1시간 24px 고정, 사이 빈 시간 2시간 이상은 "⋯" 띠로 접음 (utils/home compressHours)
  * - 열: 월~금 + 수업 있는 주말, 오늘 요일 헤더 굵게
- * - 칸은 회색 + 과목명만, 오늘의 지금(없으면 다음) 수업 하나만 검은 칸. 16px보다 낮은 칸은 글자 없이
+ * - 칸(2026-12-15 시안): 다른 요일은 흰 유리, 오늘은 옅은 검정, 오늘의 지금(없으면 다음) 수업 하나만 검은 칸. 16px보다 낮은 칸은 글자 없이
  * - 누르는 버튼 없음 (카드의 "시간표 보기"로 이동). 화면 읽기는 칸마다 이름·요일·시각
  */
 export default function MiniWeekGrid({ weekCourses, todayDow, highlight }) {
@@ -30,7 +30,7 @@ export default function MiniWeekGrid({ weekCourses, todayDow, highlight }) {
             const height = Math.max(g.y(slot.end) - top - 1, 4)
             const hl = isHighlight(slot)
             return (
-              <div key={slot.key} className={hl ? 'mini-block highlight' : 'mini-block'} data-highlight={hl ? 'true' : undefined}
+              <div key={slot.key} className={hl ? 'mini-block highlight' : d === todayDow ? 'mini-block today' : 'mini-block'} data-highlight={hl ? 'true' : undefined}
                 role="img" aria-label={`${slot.course.name} ${DAYS[d - 1]} ${Math.floor(slot.start / 60)}시${slot.start % 60 ? ` ${slot.start % 60}분` : ''}${hl ? ', 지금·다음 수업' : ''}`}
                 style={{ top, height, left: `calc(${(lane / laneCount) * 100}%)`, width: `calc(${100 / laneCount}% - 1px)`, padding: height < 16 ? 0 : undefined }}>
                 {height >= 16 && slot.course.name}
