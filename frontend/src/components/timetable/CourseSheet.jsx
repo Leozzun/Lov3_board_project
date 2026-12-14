@@ -59,16 +59,16 @@ export default function CourseSheet({ year, term, course, courses, onClose, onSa
     <div className="modal-overlay tt-sheet-overlay" onClick={onClose}>
       <div className="modal tt-sheet" role="dialog" aria-modal="true" aria-labelledby="course-sheet-title" onClick={e => e.stopPropagation()}>
         <h2 id="course-sheet-title" className="modal-title" style={{ marginBottom: '20px' }}>{course ? '과목 수정' : '과목 추가'}</h2>
-        {!course && withoutTime && <p style={{ fontSize: '12px', color: '#5a5a5a', marginTop: '-12px', marginBottom: '16px' }}>{semesterLabel(year, term)} · 성적은 저장한 뒤 학점 화면에서 골라요</p>}
+        {!course && withoutTime && <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginTop: '-12px', marginBottom: '16px' }}>{semesterLabel(year, term)} · 성적은 저장한 뒤 학점 화면에서 골라요</p>}
         <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <CourseFields value={form} onChange={setForm} />
-          {overlap && <p role="status" style={{ fontSize: '13px', fontWeight: 600, color: '#8a3b0a', background: '#fff4e5', padding: '10px 12px' }}>⚠ 다른 과목과 시간이 겹쳐요 (저장은 돼요)</p>}
-          {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>}
+          {overlap && <p role="status" className="ui-warn" style={{ fontSize: 'var(--fs-14)', fontWeight: 'var(--fw-strong)', margin: 0 }}>⚠ 다른 과목과 시간이 겹쳐요 (저장은 돼요)</p>}
+          {error && <p role="alert" className="ui-error" style={{ margin: 0 }}>{error}</p>}
           <div style={{ display: 'flex', gap: '8px' }}>
-            {course && <button type="button" onClick={handleDelete} className="btn btn-outline-dark" style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }}>삭제</button>}
+            {course && <button type="button" onClick={handleDelete} className="ui-btn soft" style={{ color: 'var(--c-danger)' }}>삭제</button>}
             <span style={{ flex: 1 }} />
-            <button type="button" onClick={onClose} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>취소</button>
-            <button type="submit" disabled={saving || !form.name.trim()} className="btn btn-dark" style={{ fontSize: '12px' }}>{saving ? '저장 중...' : '저장'}</button>
+            <button type="button" onClick={onClose} className="ui-btn soft">취소</button>
+            <button type="submit" disabled={saving || !form.name.trim()} className="ui-btn primary">{saving ? '저장 중...' : '저장'}</button>
           </div>
         </form>
       </div>

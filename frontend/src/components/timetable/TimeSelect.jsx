@@ -12,7 +12,7 @@ export default function TimeSelect({ id, label, value, onChange, fallback = '09:
     if (!value) onChange(joinTime(h, m))
   }, [value])      // eslint-disable-line react-hooks/exhaustive-deps
 
-  const select = { minHeight: '44px', padding: '0 6px', border: '1.5px solid #e8e8e8', background: '#fff', fontSize: '16px' }
+  const select = { minHeight: '44px', padding: '0 6px', border: '1px solid rgba(0,0,0,0.12)', borderRadius: '10px', background: 'var(--c-white)', fontSize: '16px' }
   return (
     <span role="group" aria-label={label} className="time-select" style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
       <label className="sr-only" htmlFor={`${id}-h`}>{label} 시</label>

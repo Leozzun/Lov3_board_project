@@ -72,7 +72,7 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
   return (
     <>
       {(checkDays || source === 'AI_IMAGE') && (
-        <p role="alert" style={{ fontSize: '14px', fontWeight: 700, color: '#7a3b00', background: '#fff1dc', border: '1px solid #f5c98a', padding: '10px 12px', marginBottom: '12px', lineHeight: 1.5 }}>
+        <p role="alert" className="ui-warn" style={{ fontSize: 'var(--fs-14)', fontWeight: 'var(--fw-strong)', margin: '0 0 12px', lineHeight: 1.5 }}>
           {checkDays
             ? 'AI가 요일을 잘못 읽었을 수 있어요. 사진과 비교해서 요일을 꼭 확인해 주세요.'
             : '사진 인식은 아직 정확하지 않아요. 요일·시간·과목명을 사진과 비교해서 꼭 확인해 주세요.'}
@@ -81,17 +81,17 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
       {thumbnail && (
         <details style={{ marginBottom: '12px' }}>
           <summary style={{ fontSize: '13px', cursor: 'pointer', minHeight: '36px', display: 'flex', alignItems: 'center' }}>올린 사진 보기 (저장 안 됨)</summary>
-          <img src={thumbnail} alt="올린 시간표 사진" style={{ width: '100%', maxHeight: '50dvh', objectFit: 'contain', background: '#f5f5f5', marginTop: '6px' }} />
+          <img src={thumbnail} alt="올린 시간표 사진" style={{ width: '100%', maxHeight: '50dvh', objectFit: 'contain', background: 'var(--c-shade)', borderRadius: '12px', marginTop: '6px' }} />
         </details>
       )}
-      {notices.map(n => <p key={n} role="status" style={{ fontSize: '12px', color: '#8a3b0a', marginBottom: '8px' }}>{n}</p>)}
+      {notices.map(n => <p key={n} role="status" style={{ fontSize: 'var(--fs-13)', fontWeight: 'var(--fw-strong)', color: 'var(--c-text)', marginBottom: '8px' }}>{n}</p>)}
       {drafts.length === 0 ? (
         onPaste || onDirect ? (
           <div role="status" style={{ padding: '12px 0' }}>
             <p style={{ fontSize: '14px', fontWeight: 600 }}>과목을 찾지 못했어요. 글 붙여넣기나 직접 추가를 써 보세요</p>
             <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
-              {onPaste && <button type="button" className="board-small-btn" style={{ minHeight: '44px' }} onClick={onPaste}>글 붙여넣기</button>}
-              {onDirect && <button type="button" className="board-small-btn" style={{ minHeight: '44px' }} onClick={onDirect}>직접 추가</button>}
+              {onPaste && <button type="button" className="ui-btn soft sm" style={{ minHeight: '44px' }} onClick={onPaste}>글 붙여넣기</button>}
+              {onDirect && <button type="button" className="ui-btn soft sm" style={{ minHeight: '44px' }} onClick={onDirect}>직접 추가</button>}
             </div>
           </div>
         ) : (
@@ -100,7 +100,7 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
       ) : (
         <>
           {drafts.some(d => d.periods) && (
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap', padding: '10px 12px', background: '#f5f5f5', marginBottom: '12px' }}>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap', padding: '10px 12px', background: 'var(--c-shade)', borderRadius: '12px', marginBottom: '12px' }}>
               <p style={{ fontSize: '12px', fontWeight: 700, width: '100%' }}>교시 → 시각 (학교마다 달라요)</p>
               <div className="form-group">
                 <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }} aria-hidden="true">1교시 시작</span>
@@ -118,31 +118,31 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
           )}
           <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '10px' }}>
             {drafts.map(d => (
-              <li key={d.key} style={{ border: `1.5px solid ${d.include ? '#0a0a0a' : '#e8e8e8'}`, padding: '10px 12px', opacity: d.include ? 1 : 0.6 }}>
+              <li key={d.key} className="ui-card sm" style={{ padding: '10px 14px', opacity: d.include ? 1 : 0.6, boxShadow: d.include ? 'var(--glass-card-shadow), inset 0 0 0 2px var(--c-text)' : undefined }}>
                 <label className="board-check" style={{ fontSize: '14px', fontWeight: 700, minHeight: '44px' }}>
                   <input type="checkbox" checked={d.include} onChange={e => update(d.key, { include: e.target.checked })} />
                   넣기 · {d.form.name || '(이름 없음)'}
-                  {d.duplicate && <span style={{ fontSize: '11px', fontWeight: 600, color: '#8a3b0a' }}> 이미 있어요</span>}
+                  {d.duplicate && <span className="ui-badge" style={{ background: 'var(--c-shade)', marginLeft: '4px' }}>이미 있어요</span>}
                 </label>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', margin: '2px 0 6px' }} aria-label="요일과 시간">
                   {d.form.times.length === 0 ? (
-                    <span style={{ fontSize: '14px', color: '#5a5a5a' }}>시간 없음</span>
+                    <span style={{ fontSize: '14px', color: 'var(--c-sub2)' }}>시간 없음</span>
                   ) : d.form.times.map((t, i) => (
-                    <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#f0f0f0', padding: '2px 8px 2px 2px' }}>
+                    <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'var(--c-shade)', borderRadius: '10px', padding: '2px 10px 2px 2px' }}>
                       <label className="sr-only" htmlFor={`draft-${d.key}-day-${i}`}>{d.form.name} 요일</label>
                       <select id={`draft-${d.key}-day-${i}`} value={t.dayOfWeek} onChange={e => setDay(d, i, Number(e.target.value))}
-                        style={{ fontSize: '16px', fontWeight: 800, minHeight: '40px', padding: '0 6px', border: '1.5px solid #0a0a0a', background: '#fff' }}>
+                        style={{ fontSize: '16px', fontWeight: 800, minHeight: '40px', padding: '0 6px', border: '1.5px solid var(--c-text)', borderRadius: '8px', background: 'var(--c-white)' }}>
                         {DAYS.map((day, j) => <option key={day} value={j + 1}>{day}</option>)}
                       </select>
                       <span style={{ fontSize: '16px', fontWeight: 600 }}>{t.startTime}~{t.endTime}</span>
                     </span>
                   ))}
                 </div>
-                {d.problems.map(p => <p key={p} style={{ fontSize: '12px', color: '#c8102e', margin: '2px 0' }}>• {p}</p>)}
+                {d.problems.map(p => <p key={p} style={{ fontSize: 'var(--fs-13)', fontWeight: 'var(--fw-strong)', color: 'var(--c-text)', margin: '2px 0' }}>• {p}</p>)}
                 {d.periods && (
                   <p style={{ fontSize: '12px', margin: '6px 0', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     교시: {d.periods}
-                    <button type="button" className="board-small-btn" style={{ minHeight: '36px' }} onClick={() => fillPeriods(d)}>교시로 시간 채우기</button>
+                    <button type="button" className="ui-btn soft sm" style={{ minHeight: '36px' }} onClick={() => fillPeriods(d)}>교시로 시간 채우기</button>
                   </p>
                 )}
                 <details open={d.problems.length > 0} style={{ marginTop: '6px' }}>
@@ -156,11 +156,11 @@ export default function DraftPreview({ year, term, initialDrafts, notices, sourc
           </ul>
         </>
       )}
-      {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e', marginTop: '12px' }}>{error}</p>}
+      {error && <p role="alert" className="ui-error" style={{ marginTop: '12px' }}>{error}</p>}
       <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '16px', flexWrap: 'wrap' }}>
-        <button type="button" onClick={onBack} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>{backLabel}</button>
+        <button type="button" onClick={onBack} className="ui-btn soft">{backLabel}</button>
         <button type="button" onClick={handleSave} disabled={saving || chosen.length === 0 || chosen.some(d => !d.form.name.trim())}
-          className="btn btn-dark" style={{ fontSize: '12px' }}>
+          className="ui-btn primary">
           {saving ? '저장 중...' : `${chosen.length}과목 저장`}
         </button>
       </div>
