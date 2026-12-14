@@ -103,41 +103,48 @@ img { max-width: 100%; display: block; }
   min-height: 100vh;
 }
 
-/* 메뉴 (Navbar, 2026-12-09 화면 개편): 넓은 화면은 위쪽 가로 메뉴, 모바일은 앱 바 + 아이콘 하단 탭 */
+/* 메뉴 (Navbar, 2026-12-15 시안): 위쪽 바·하단 탭 모두 반투명 고정(.ui-bar) → 스크롤하면 내용이 뒤로 비쳐 지나감
+   넓은 화면: UNIV3 / 메뉴 알약 / 검색칸 260 / 프로필 원 40. 모바일: 탭 첫 화면은 학교 이름 + 검색·프로필, 상세는 뒤로 + 제목 */
 :root { --nav-top-h: 64px; --nav-bottom-h: 0px; }
 .nav-top {
   position: fixed; top: 0; left: 0; right: 0; z-index: 100;
   height: calc(var(--nav-top-h) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top);
-  display: flex; align-items: center;
-  background: rgba(255,255,255,0.97); border-bottom: 1px solid #e8e8e8; backdrop-filter: blur(12px);
+  display: flex; align-items: center; border-bottom: 1px solid var(--c-line);
 }
-.nav-top-inner { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 24px; }
-.nav-logo { font-size: 20px; font-weight: 800; letter-spacing: 4px; color: #0a0a0a; }
-.nav-top-menu { display: flex; align-items: center; gap: 28px; flex: 1; justify-content: flex-start; margin-left: 8px; }
-.nav-search { display: inline-flex; align-items: center; gap: 6px; width: 180px; height: 36px; padding: 0 12px; border: 1px solid var(--gray-200);
-  border-radius: 8px; color: var(--gray-600); font-size: 13px; background: #fff; }
-.nav-search:hover { border-color: var(--black); }
-.nav-avatar { width: 36px; height: 36px; border-radius: 50%; background: #f0f0f0; color: #0a0a0a; display: inline-flex; align-items: center; justify-content: center; }
-@media (min-width: 769px) and (max-width: 900px) {
-  .nav-top-menu { gap: 18px; }
-  .nav-search { width: 120px; }
+.nav-top-inner { display: flex; align-items: center; width: 100%; gap: 36px; }
+.nav-logo { font-size: var(--fs-20); font-weight: var(--fw-title); letter-spacing: 3px; color: var(--c-text); }
+.nav-top-menu { display: flex; align-items: center; gap: 4px; flex: 1; }
+.nav-top-link { height: 40px; padding: 0 14px; border-radius: 10px; display: inline-flex; align-items: center;
+  font-size: var(--fs-15); font-weight: var(--fw-body); color: var(--c-sub1); }
+.nav-top-link.active { background: var(--c-shade); color: var(--c-text); font-weight: var(--fw-strong); }
+.nav-top-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.nav-search { display: inline-flex; align-items: center; gap: 8px; width: 260px; height: 40px; padding: 0 14px;
+  border-radius: var(--r-input); background: var(--glass-soft); color: var(--c-sub3); font-size: var(--fs-14); }
+.nav-search svg { color: var(--c-text); }
+.nav-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--c-avatar); color: var(--c-sub2); display: inline-flex; align-items: center; justify-content: center; }
+@media (min-width: 769px) and (max-width: 1023px) {
+  .nav-top-inner { gap: 16px; }
+  .nav-top-link { padding: 0 10px; }
+  .nav-search { width: 160px; }
 }
 .nav-mobile-only { display: none !important; }
 .nav-appbar-title { align-items: center; gap: 4px; min-width: 0; flex: 1; }
-.nav-appbar-title h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-appbar-title h1 { font-size: var(--fs-18); font-weight: var(--fw-title); letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+.nav-appbar-actions { gap: 4px; margin-right: -10px; }
 .nav-icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px; margin-left: -10px; padding: 0; border: none; background: none; color: #0a0a0a; cursor: pointer;
+  width: 44px; height: 44px; margin-left: -10px; padding: 0; border: none; background: none; color: var(--c-text); cursor: pointer;
 }
+.nav-appbar-actions .nav-icon-btn { margin-left: 0; }
 
-/* 하단 고정 탭 (768px 이하에서만 보임): 아이콘 + 작은 글자, 탭마다 44px 이상 */
+/* 하단 고정 탭 (768px 이하에서만 보임): 아이콘 24 + 12px 글자, 지금 탭은 검정 굵게 */
 .nav-bottom { display: none; }
 .nav-bottom-tab {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-height: 44px; height: 100%; font-size: 11px; font-weight: 500; color: var(--gray-600);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 44px; height: 100%; font-size: var(--fs-12); font-weight: var(--fw-body); color: var(--c-sub2);
   -webkit-tap-highlight-color: transparent;
 }
-.nav-bottom-tab.active { color: var(--black); font-weight: 700; }
+.nav-bottom-tab.active { color: var(--c-text); font-weight: var(--fw-strong); }
 
 /* Section */
 .section {
@@ -305,7 +312,7 @@ img { max-width: 100%; display: block; }
   .container { padding: 0 20px; }
   .section { padding: 80px 0; }
   .section-title { font-size: 26px; }
-  :root { --nav-top-h: 56px; --nav-bottom-h: 64px; }   /* 앱 바 56px, 아래 탭 64px (+ safe-area) */
+  :root { --nav-top-h: 56px; --nav-bottom-h: 60px; }   /* 앱 바 56px, 아래 탭 60px (+ safe-area = 시안 84) */
 
   /* Modal */
   .modal { padding: 28px 20px; max-height: 85vh; overflow-y: auto; border-radius: 12px; }
@@ -325,12 +332,14 @@ img { max-width: 100%; display: block; }
   .nav-desktop-only { display: none !important; }
   .nav-mobile-only { display: flex !important; }
   .nav-logo { font-size: 18px; }
+  .nav-top-inner { gap: 8px; padding: 0 16px !important; }
   .nav-bottom {
     display: grid; position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
-    height: calc(var(--nav-bottom-h) + env(safe-area-inset-bottom)); padding: 4px 0 env(safe-area-inset-bottom);
-    background: #fff; border-top: 1px solid var(--gray-200);      /* 불투명: 본문 글자가 비치지 않게 (U6) */
+    height: calc(var(--nav-bottom-h) + env(safe-area-inset-bottom)); padding: 4px 8px env(safe-area-inset-bottom);
+    border-top: 1px solid var(--c-line);      /* 반투명 유리(.ui-bar): 스크롤하면 내용이 비쳐 지나감 (시안) */
   }
-  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(var(--nav-bottom-h) + 20px + env(safe-area-inset-bottom)); }
+  .page { padding-bottom: calc(var(--nav-bottom-h) + 16px + env(safe-area-inset-bottom)); }
 
   /* MyPage tabs */
   .mypage-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }

@@ -69,4 +69,37 @@ describe('U6 위쪽 바', () => {
     at('/', { toast: '로그아웃 되었습니다' })
     expect(screen.getByText('로그아웃 되었습니다').className).toBe('toast')
   })
+
+  test('모바일 위쪽 바(2026-12-15 시안): 탭 첫 화면은 학교 이름만(앞 글자 배지 없음) + 검색·프로필, 상세는 뒤로 가기 + 제목', () => {
+    auth.member = USER
+    for (const path of ['/timetable', '/boards', '/meetings', '/mypage']) {
+      at(path)
+      const bar = top().querySelector('.nav-appbar-title')
+      expect(within(bar).getByRole('heading').textContent, path).toBe('신구대학교')
+      expect(bar.querySelector('button[aria-label="뒤로 가기"]')).toBeNull()
+      const actions = top().querySelector('.nav-appbar-actions')
+      expect(within(actions).getByRole('link', { name: '검색' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
+      expect(within(actions).getByRole('link', { name: '프로필' }).getAttribute('href')).toBe('/mypage')
+      cleanup()
+    }
+    at('/boards/12')
+    const bar = top().querySelector('.nav-appbar-title')
+    expect(within(bar).getByRole('heading').textContent).toBe('게시글')
+    expect(within(bar).getByRole('button', { name: '뒤로 가기' })).toBeTruthy()
+    expect(top().querySelector('.nav-appbar-actions')).toBeNull()
+  })
+
+  test('위쪽 바·하단 탭 모두 반투명 유리(ui-bar)', () => {
+    auth.member = USER
+    at('/boards')
+    expect(top().classList.contains('ui-bar')).toBe(true)
+    expect(screen.getByRole('navigation', { name: '하단 메뉴' }).classList.contains('ui-bar')).toBe(true)
+  })
+
+  test('학교가 없는 관리자는 탭 첫 화면 제목이 UNIV3', () => {
+    auth.member = { memberNo: 9, name: '관리자', role: 'ROLE_ADMIN', schoolName: null }
+    auth.isAdmin = true
+    at('/admin')
+    expect(within(top().querySelector('.nav-appbar-title')).getByRole('heading').textContent).toBe('UNIV3')
+  })
 })

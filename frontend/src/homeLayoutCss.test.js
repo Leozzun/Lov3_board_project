@@ -37,10 +37,11 @@ test('모바일(768px 이하) 홈은 위쪽 바를 숨김, 움직임 줄이기�
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.home-skeleton \{ animation: none; \} \}/)
 })
 
-test('모바일 하단 탭은 불투명 배경 (본문 글자가 비치지 않게)', () => {
+test('모바일 하단 탭: 반투명 유리 고정(2026-12-15 시안, .ui-bar가 바탕을 맡음) + 위 1px 선, 높이 60 + 안전 영역', () => {
   const mobile = block('(max-width: 768px)')
-  assert.match(mobile, /\.nav-bottom\s*\{[^}]*background:\s*#fff;/)
-  assert.doesNotMatch(mobile, /\.nav-bottom\s*\{[^}]*rgba\(/)
+  assert.doesNotMatch(mobile, /\.nav-bottom\s*\{[^}]*background:/)       // 바탕은 .ui-bar(rgba 0.28 + blur)
+  assert.match(mobile, /\.nav-bottom\s*\{[^}]*border-top:\s*1px solid var\(--c-line\)/)
+  assert.match(mobile, /--nav-bottom-h:\s*60px/)
 })
 
 test('769px 이상은 홈 헤더의 배지·아이콘만 숨기고 학교 제목(h1)은 보임, 카드 간격은 home-stack(flex gap)', () => {

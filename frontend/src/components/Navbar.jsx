@@ -2,6 +2,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useEffect, useState } from 'react'
 import Icon from './Icon'
+import Toast from './ui/Toast'
 
 // 사용자 메뉴 (UNIV3). 탭을 추가하려면 여기에 한 줄. label: 하단 탭·위쪽 메뉴, topLabel: 넓은 화면 위쪽 메뉴만 다르게 쓸 때
 const TABS = [
@@ -13,9 +14,11 @@ const TABS = [
 ]
 const ADMIN_TAB = { to: '/admin', label: '관리자', icon: 'admin' }
 
-// 모바일 상단 바 제목. back: 뒤로 가기 버튼과 돌아갈 곳(앞 화면 기록이 없을 때)
+// 모바일 상단 바 (2026-12-15 시안): 탭 첫 화면은 학교 이름 + 검색·프로필(root), 상세는 뒤로 가기 + 제목
+// back: 뒤로 가기 버튼과 돌아갈 곳(앞 화면 기록이 없을 때)
+const TAB_ROOTS = ['/', '/timetable', '/boards', '/meetings', '/mypage', '/admin']
 function screenOf(pathname) {
-  if (pathname === '/') return { title: null }
+  if (TAB_ROOTS.includes(pathname)) return { root: true }
   if (/^\/boards\/\d+/.test(pathname)) return { title: '게시글', back: '/boards' }
   const titles = {
     '/timetable': { title: '시간표' }, '/boards': { title: '게시판' }, '/meetings': { title: '미팅' },
@@ -60,18 +63,13 @@ export default function Navbar() {
     else navigate(screen.back)
   }
 
-  const topLink = ({ isActive }) => ({
-    fontSize: '14px', fontWeight: isActive ? 700 : 500, color: '#0a0a0a',
-    opacity: isActive ? 1 : 0.55, padding: '8px 0',
-    borderBottom: isActive ? '2px solid #0a0a0a' : '2px solid transparent',
-  })
-
-  const appBar = member && screen.title   // 모바일에서 로고 대신 화면 제목
+  const appBar = member && (screen.title || screen.root)   // 모바일에서 로고 대신 학교 이름 또는 화면 제목
+  const searchTo = isAdmin ? '/boards?scope=ALL' : '/boards?scope=SCHOOL'
 
   return (
     <>
       {/* 모바일 홈(/)은 홈 헤더(학교·검색·프로필)가 맨 위를 맡음 → 위쪽 바 숨김 (U6, 관리자도 같은 홈). 거기 있던 건 로고뿐 (로그아웃은 원래 프로필 화면) */}
-      <nav aria-label="상단 메뉴" className={member && location.pathname === '/' ? 'nav-top nav-top-home' : 'nav-top'}>
+      <nav aria-label="상단 메뉴" className={member && location.pathname === '/' ? 'nav-top ui-bar nav-top-home' : 'nav-top ui-bar'}>
         <div className="container nav-top-inner">
           {/* 모바일 앱 바: 뒤로 가기 + 제목 */}
           {appBar && (
@@ -81,7 +79,14 @@ export default function Navbar() {
                   <Icon name="back" />
                 </button>
               )}
-              <h1>{screen.title}</h1>
+              {/* 탭 첫 화면: 학교 이름만(앞 글자 배지 없음). 학교가 없는 관리자는 UNIV3 */}
+              <h1>{screen.root ? (member.schoolName || 'UNIV3') : screen.title}</h1>
+            </div>
+          )}
+          {member && screen.root && (
+            <div className="nav-mobile-only nav-appbar-actions">
+              <Link to={searchTo} state={{ search: true }} className="nav-icon-btn" aria-label="검색"><Icon name="search" size={22} /></Link>
+              <Link to="/mypage" className="nav-icon-btn" aria-label="프로필"><Icon name="person" size={22} /></Link>
             </div>
           )}
 
@@ -90,18 +95,18 @@ export default function Navbar() {
           {/* 넓은 화면: 메뉴 (로그인했을 때만) */}
           {member && (
             <div className="nav-top-menu">
-              {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} style={topLink}>{t.topLabel || t.label}</NavLink>)}
+              {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} className="nav-top-link">{t.topLabel || t.label}</NavLink>)}
             </div>
           )}
 
-          <div className={member ? 'nav-desktop-only' : undefined} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className={member ? 'nav-desktop-only nav-top-actions' : 'nav-top-actions'}>
             {member ? (
               <>
                 {/* 검색칸 모양 링크: 우리 학교 게시판 검색창으로 (관리자는 학교가 없어 전체 게시판) */}
-                <Link to={isAdmin ? '/boards?scope=ALL' : '/boards?scope=SCHOOL'} state={{ search: true }} className="nav-search" aria-label="게시판 검색">
-                  <Icon name="search" size={16} /><span>검색</span>
+                <Link to={searchTo} state={{ search: true }} className="nav-search" aria-label="게시판 검색">
+                  <Icon name="search" size={18} /><span>검색</span>
                 </Link>
-                <Link to="/mypage" className="nav-avatar" aria-label="내 프로필"><Icon name="person" size={18} /></Link>
+                <Link to="/mypage" className="nav-avatar" aria-label="내 프로필"><Icon name="person" size={20} /></Link>
               </>
             ) : (
               <>
@@ -115,7 +120,7 @@ export default function Navbar() {
 
       {/* 768px 이하: 아래 고정 탭 (로그인했을 때만) */}
       {member && (
-        <nav aria-label="하단 메뉴" className="nav-bottom" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+        <nav aria-label="하단 메뉴" className="nav-bottom ui-bar" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
           {tabs.map(t => (
             <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => isActive ? 'nav-bottom-tab active' : 'nav-bottom-tab'}>
               <Icon name={t.icon} size={24} />
@@ -124,7 +129,7 @@ export default function Navbar() {
           ))}
         </nav>
       )}
-      {toast && <div className="toast">{toast}</div>}
+      <Toast message={toast} />
     </>
   )
 }
