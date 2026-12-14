@@ -1,6 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'   // 글꼴 직접 포함 (OFL, 필요한 글자 묶음만 받음)
+import './styles/tokens.css'
 import './index.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(

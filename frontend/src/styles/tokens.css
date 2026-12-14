@@ -1,0 +1,112 @@
+/*
+ * UNIV3 디자인 토큰 (2026-12-15, B안 흑백·투명 유리 — docs/DESIGN_SPEC.md)
+ * 값은 시안(univ3_design_ref) 인라인 스타일 그대로. 화면은 여기 변수와 아래 ui-* 클래스만 씀
+ * 결정: 카드는 blur 없이(단색 바탕이라 보이는 결과가 같고 저사양 스크롤이 가벼움), 위쪽 바·하단 탭만 blur
+ *       빨강(--c-danger)은 오류 문구·마지막 파괴 버튼·경고 띠 선에만
+ */
+:root {
+  /* 색 (흑백) */
+  --c-bg: #F2F2F2;
+  --c-text: #111111;
+  --c-sub1: #3A3A3C;       /* 칩·바로가기 글자 */
+  --c-sub2: #5C5C60;       /* 안내·메타 (흰 바탕 6.5:1) */
+  --c-sub3: #8E8E93;       /* 입력 예시 글자·화살표 아이콘만 */
+  --c-white: #FFFFFF;
+  --c-faint: rgba(255,255,255,0.12);
+  --c-shade: rgba(0,0,0,0.06);
+  --c-avatar: #E5E8EB;
+  --c-line: rgba(229,232,235,0.8);
+  --c-danger: #C8102E;
+
+  /* 유리 */
+  --glass-card-bg: rgba(255,255,255,0.22);
+  --glass-card-shadow: inset 0 0 0 1px rgba(255,255,255,0.7), inset 0 1px 0 #FFFFFF, 0 8px 24px rgba(0,0,0,0.06);
+  --glass-dark-bg: rgba(17,17,17,0.62);
+  --glass-dark-shadow: inset 0 0 0 1px rgba(255,255,255,0.14), inset 0 1px 0 rgba(255,255,255,0.25), 0 12px 30px rgba(0,0,0,0.2);
+  --glass-bar-bg: rgba(255,255,255,0.28);
+  --glass-bar-blur: blur(24px);
+  --glass-seg-bg: rgba(255,255,255,0.18);
+  --glass-soft: rgba(255,255,255,0.3);     /* 보조 버튼·날짜 칸 */
+  --glass-inner-line: rgba(255,255,255,0.7);
+
+  /* 모양 */
+  --r-lg: 20px;      /* 큰 카드 */
+  --r-md: 16px;      /* 작은 카드 */
+  --r-icon: 14px;    /* 바로가기 아이콘 칸 */
+  --r-input: 12px;   /* 입력·세그먼트·버튼 */
+  --r-badge: 8px;
+  --r-pill: 999px;
+
+  /* 글자 (11px 없음) */
+  --fs-12: 12px; --fs-13: 13px; --fs-14: 14px; --fs-15: 15px; --fs-16: 16px; --fs-18: 18px; --fs-20: 20px; --fs-22: 22px;
+  --fw-title: 800; --fw-strong: 700; --fw-body: 500;
+  --font: 'Pretendard Variable', Pretendard, 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+
+  /* 버튼 높이 */
+  --h-48: 48px; --h-44: 44px; --h-40: 40px; --h-36: 36px;
+}
+
+/* 카드 */
+.ui-card { background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); border-radius: var(--r-lg); color: var(--c-text); }
+.ui-card.sm { border-radius: var(--r-md); }
+.ui-card-dark { background: var(--glass-dark-bg); box-shadow: var(--glass-dark-shadow); border-radius: var(--r-lg); color: var(--c-white); }
+
+/* 반투명 바 (위쪽 바·하단 탭): 스크롤하면 내용이 뒤로 비쳐 지나감 */
+.ui-bar { background: var(--glass-bar-bg); -webkit-backdrop-filter: var(--glass-bar-blur); backdrop-filter: var(--glass-bar-blur); }
+
+/* 세그먼트 (우리 학교/전체, 과팅/학팅) */
+.ui-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px; border-radius: var(--r-input);
+  background: var(--glass-seg-bg); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.ui-seg button { height: 38px; border: 0; border-radius: 9px; background: transparent; font-size: var(--fs-15); font-weight: var(--fw-body); color: var(--c-sub1); cursor: pointer; }
+.ui-seg button[aria-selected="true"] { background: var(--glass-card-bg); box-shadow: 0 1px 3px rgba(0,0,0,0.08); font-weight: var(--fw-strong); color: var(--c-text); }
+.ui-seg button:disabled { opacity: 0.45; cursor: default; }
+
+/* 알약 칩 (게시판 종류) */
+.ui-chips { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.ui-chips::-webkit-scrollbar { display: none; }
+.ui-chip { flex-shrink: 0; white-space: nowrap; height: var(--h-36); padding: 0 14px; border: 0; border-radius: 18px; font-size: var(--fs-14); font-weight: var(--fw-strong);
+  background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); color: var(--c-sub1); cursor: pointer; }
+.ui-chip[aria-pressed="true"] { background: var(--c-text); box-shadow: none; color: var(--c-white); }
+
+/* 버튼 */
+.ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--h-44); padding: 0 16px; border: 0; border-radius: var(--r-input);
+  font-size: var(--fs-15); font-weight: var(--fw-strong); cursor: pointer; text-decoration: none; white-space: nowrap; }
+.ui-btn.primary { background: var(--c-text); color: var(--c-white); }
+.ui-btn.soft { background: var(--glass-soft); color: var(--c-text); }
+.ui-btn.quiet { background: rgba(0,0,0,0.07); color: var(--c-text); }
+.ui-btn.danger { background: var(--c-danger); color: var(--c-white); }
+.ui-btn.sm { height: var(--h-40); padding: 0 14px; font-size: var(--fs-14); }
+.ui-btn.lg { height: var(--h-48); }
+.ui-btn:disabled { opacity: 0.45; cursor: default; }
+/* 떠 있는 글쓰기 알약 (하단 탭 위 16px) */
+.ui-fab { position: fixed; right: 16px; bottom: calc(var(--nav-bottom-h) + 16px + env(safe-area-inset-bottom)); z-index: 90;
+  display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 20px; border: 0; border-radius: 26px;
+  background: var(--c-text); color: var(--c-white); font-size: var(--fs-16); font-weight: var(--fw-strong); box-shadow: 0 8px 20px rgba(0,0,0,0.25); cursor: pointer; }
+
+/* 배지 */
+.ui-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 7px; font-size: var(--fs-12); font-weight: var(--fw-strong); white-space: nowrap; }
+.ui-badge.lg { height: 24px; border-radius: var(--r-badge); }
+.ui-badge.free { background: var(--c-text); color: var(--c-white); }                 /* 공강 */
+.ui-badge.class { background: rgba(255,255,255,0.4); color: var(--c-sub1); box-shadow: inset 0 0 0 1px rgba(0,0,0,0.04); }   /* 수업 있어요 */
+.ui-new { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 5px; background: var(--c-text); color: var(--c-white);
+  font-size: var(--fs-12); font-weight: var(--fw-title); display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+
+/* 글자 */
+.ui-page-title { font-size: var(--fs-22); font-weight: var(--fw-title); letter-spacing: -0.4px; margin: 0; }
+.ui-section-head { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; gap: 8px; }
+.ui-section-head h2 { font-size: var(--fs-18); font-weight: var(--fw-title); margin: 0; }
+.ui-section-head a, .ui-section-head .more { font-size: var(--fs-14); font-weight: var(--fw-strong); color: var(--c-text); }
+.ui-meta { font-size: var(--fs-13); color: var(--c-sub2); }
+.ui-error { font-size: var(--fs-14); font-weight: var(--fw-strong); color: var(--c-danger); }
+/* 경고 띠: 왼쪽 선만 빨강 */
+.ui-warn { padding: 12px 14px; border-radius: var(--r-md); background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow), inset 3px 0 0 var(--c-danger); }
+
+/* backdrop-filter 미지원: 바·세그먼트를 거의 불투명하게 (SPEC 2절) */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ui-bar { background: rgba(255,255,255,0.85); }
+  .ui-seg { background: rgba(255,255,255,0.6); }
+}
+/* 투명도 줄이기 설정: 바를 불투명하게 */
+@media (prefers-reduced-transparency: reduce) {
+  .ui-bar { background: #FAFAFA; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
