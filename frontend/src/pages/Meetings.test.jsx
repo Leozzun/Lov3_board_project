@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 // 미팅 탭 카드 (MeetingCard를 components/meeting으로 옮기기 전후 같은 동작인지 고정, U6)
@@ -16,7 +16,7 @@ vi.mock('../api/axios', () => ({
 const auth = { member: { memberNo: 1, role: 'ROLE_USER', schoolVerified: true } }
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
 
-import { getMeetings, getMyMeetings } from '../api/axios'
+import { getMeetings, getMyMeetings, cancelMeetingApplication } from '../api/axios'
 import Meetings from './Meetings'
 
 const NOW = '2026-12-16T10:00:00'
@@ -126,5 +126,18 @@ describe('미팅 탭 카드', () => {
     await screen.findAllByRole('button', { name: '신청' })
     expect(container.querySelector('.class-badge')).toBeNull()
     expect(container.querySelector('.class-hint')).toBeNull()
+  })
+
+  test('신청 취소: 공용 확인 창(그대로 두기 = 취소 안 함), 실패하면 alert 대신 버튼 아래 오류 글자 (2026-12-16)', async () => {
+    cancelMeetingApplication.mockRejectedValue({ response: { data: { message: '이미 매칭됐어요' } } })
+    show([meeting(1)], [{ applicationId: 7, status: 'WAITING', step: 2, meeting: meeting(1), matchId: null }])
+    fireEvent.click(await screen.findByRole('button', { name: '신청 취소' }))
+    expect(screen.getByRole('alertdialog', { name: '신청을 취소할까요?' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '그대로 두기' }))
+    expect(cancelMeetingApplication).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '신청 취소' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '신청 취소' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('이미 매칭됐어요')
+    expect(cancelMeetingApplication).toHaveBeenCalledWith(7)
   })
 })

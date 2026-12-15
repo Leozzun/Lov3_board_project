@@ -5,6 +5,7 @@ import { writerName, shortDate, errorMessage } from '../../utils/board'
 import LikeButton from './LikeButton'
 import ReportModal from './ReportModal'
 import VerifiedBadge from '../profile/VerifiedBadge'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 /**
  * 댓글·답글 (U3-2): 답글은 1단계(답글에 답하면 같은 댓글 아래로), 수정 없음·삭제만
@@ -16,6 +17,7 @@ import VerifiedBadge from '../profile/VerifiedBadge'
  * canWrite: 학교 인증(관리자 예외). 학교 게시판 권한은 서버가 다시 확인하고 안내 문구를 돌려줌
  */
 export default function CommentSection({ board, canWrite, showToast, onCount }) {
+  const [confirmEl, confirm] = useConfirm()
   const { isAdmin } = useAuth()
   const [comments, setComments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -41,7 +43,7 @@ export default function CommentSection({ board, canWrite, showToast, onCount }) 
   }
 
   const remove = async (comment) => {
-    if (!window.confirm('댓글을 지울까요?')) return
+    if (!(await confirm({ title: '댓글을 지울까요?', confirmLabel: '삭제', danger: true }))) return
     try {
       await deleteComment(board.boardId, comment.commentId)
       await load()
@@ -71,6 +73,7 @@ export default function CommentSection({ board, canWrite, showToast, onCount }) 
 
   return (
     <section aria-labelledby="comments-title" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {confirmEl}
       <h2 id="comments-title" style={{ fontSize: 'var(--fs-18)', fontWeight: 'var(--fw-title)', margin: '0 4px' }}>댓글 {total}</h2>
 
       {canWrite && <CommentForm secret={secret} onSubmit={submit} placeholder="댓글을 남겨 주세요" />}

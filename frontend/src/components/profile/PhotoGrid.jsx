@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { uploadUserImage } from '../../api/axios'
 import { checkImageFile, uploadErrorMessage, IMAGE_ACCEPT } from '../../utils/imageFile'
 import Icon from '../Icon'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 const MAX_PHOTOS = 6
 
@@ -10,9 +11,10 @@ const MAX_PHOTOS = 6
  * - photos: [{ key, url }]
  * - onSave(keys): 저장 요청. 성공하면 부모가 새 사진 목록을 내려줌
  * - 저장(업로드 포함) 중에는 모든 사진 버튼을 막음 (연속으로 눌러 순서가 꼬이지 않게)
- * - confirmChange(nextKeys): 저장 전 확인 (예: 대표 사진이 바뀌어 본인확인 배지가 해제될 때). false면 저장 안 함
+ * - confirmChange(nextKeys): 저장 전 확인(Promise<boolean>도 됨) (예: 대표 사진이 바뀌어 본인확인 배지가 해제될 때). false면 저장 안 함
  */
 export default function PhotoGrid({ photos, onSave, showToast, confirmChange }) {
+  const [confirmEl, confirm] = useConfirm()
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState('')
   const inputRef = useRef(null)
@@ -20,7 +22,7 @@ export default function PhotoGrid({ photos, onSave, showToast, confirmChange }) 
   const emptySlots = MAX_PHOTOS - photos.length
 
   const save = async (nextKeys, doneMessage) => {
-    if (confirmChange && !confirmChange(nextKeys)) return
+    if (confirmChange && !(await confirmChange(nextKeys))) return
     setBusy(true)
     try {
       await onSave(nextKeys)
@@ -39,8 +41,8 @@ export default function PhotoGrid({ photos, onSave, showToast, confirmChange }) 
     save(next)
   }
 
-  const remove = (i) => {
-    if (!window.confirm('이 사진을 삭제할까요? 삭제하면 되돌릴 수 없어요.')) return
+  const remove = async (i) => {
+    if (!(await confirm({ title: '이 사진을 삭제할까요?', message: '삭제하면 되돌릴 수 없어요.', confirmLabel: '삭제', danger: true }))) return
     save(keys.filter((_, idx) => idx !== i), '사진을 삭제했어요')
   }
 
@@ -69,7 +71,7 @@ export default function PhotoGrid({ photos, onSave, showToast, confirmChange }) 
       }
       setProgress('')
       if (uploaded.length > 0) {
-        if (confirmChange && !confirmChange([...keys, ...uploaded])) return
+        if (confirmChange && !(await confirmChange([...keys, ...uploaded]))) return
         await onSave([...keys, ...uploaded])
       }
       if (reasons.length > 0) {
@@ -92,6 +94,7 @@ export default function PhotoGrid({ photos, onSave, showToast, confirmChange }) 
 
   return (
     <div>
+      {confirmEl}
       <div className="photo-grid" aria-busy={busy}>
         {photos.map((photo, i) => (
           <div key={photo.key} className="photo-frame">

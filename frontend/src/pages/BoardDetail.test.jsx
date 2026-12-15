@@ -19,7 +19,7 @@ vi.mock('../api/axios', () => ({
 const auth = { member: { memberNo: 1, role: 'ROLE_USER', schoolVerified: true, schoolName: '신구대학교' }, isAdmin: false }
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
 
-import { getBoard, getComments, likeBoard } from '../api/axios'
+import { getBoard, getComments, likeBoard, deleteBoard } from '../api/axios'
 import BoardDetail from './BoardDetail'
 
 const board = (over = {}) => ({ boardId: 7, scope: 'SCHOOL', boardType: 'FREE', schoolName: '신구대학교', title: '기말 스터디 구해요', content: '같이 해요',
@@ -61,5 +61,19 @@ describe('글 상세 (B안)', () => {
   test('숨긴 글 안내는 왼쪽 빨간 선(ui-warn)', async () => {
     show(board({ hidden: true }), [])
     expect((await screen.findByText(/신고로 숨겨진 글이에요/)).classList.contains('ui-warn')).toBe(true)
+  })
+
+  test('내 글 삭제: 공용 확인 창(빨간 삭제 버튼), 취소하면 안 지움, 확인하면 지움 (2026-12-16)', async () => {
+    deleteBoard.mockResolvedValue({})
+    show(board({ mine: true }), [])
+    fireEvent.click(await screen.findByRole('button', { name: '삭제' }))
+    const dialog = screen.getByRole('alertdialog', { name: '게시글을 삭제할까요?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }))
+    expect(deleteBoard).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+    const ok = within(screen.getByRole('alertdialog')).getByRole('button', { name: '삭제' })
+    expect(ok.className).toBe('ui-btn danger')
+    fireEvent.click(ok)
+    await vi.waitFor(() => expect(deleteBoard).toHaveBeenCalled())
   })
 })

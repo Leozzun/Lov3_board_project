@@ -9,6 +9,7 @@ import LeaveMeeting from '../components/meeting/LeaveMeeting'
 import NoShowReport from '../components/meeting/NoShowReport'
 import Icon from '../components/Icon'
 import Toast, { useToast } from '../components/ui/Toast'
+import { useConfirm } from '../components/ui/ConfirmDialog'
 
 /**
  * 매칭 결과 (U5-2, SPEC 9-5): 같은 매칭의 2×N명만 볼 수 있음
@@ -18,6 +19,7 @@ import Toast, { useToast } from '../components/ui/Toast'
  * - 2026-12-16 B안: 부분마다 큰 유리 카드, 오픈채팅 들어가기는 검정 주 버튼, 카페 카드는 사진 위 유리 이름표
  */
 export default function MeetingMatch() {
+  const [confirmEl, confirm] = useConfirm()
   const { matchId } = useParams()
   const [match, setMatch] = useState(null)
   const [error, setError] = useState('')
@@ -34,7 +36,7 @@ export default function MeetingMatch() {
   }, [match])
 
   const block = async (p) => {
-    if (!window.confirm(`${p.profile.name}님을 차단할까요? 앞으로 같은 매칭에 묶이지 않아요. 마이페이지에서 풀 수 있어요.`)) return
+    if (!(await confirm({ title: `${p.profile.name}님을 차단할까요?`, message: '앞으로 같은 매칭에 묶이지 않아요. 프로필의 차단한 계정에서 풀 수 있어요.', confirmLabel: '차단', danger: true }))) return
     try {
       await blockMember(p.profile.memberNo)
       setOpen(null)
@@ -55,6 +57,7 @@ export default function MeetingMatch() {
 
   return (
     <div className="page">
+      {confirmEl}
       <div className="container mm-page">
         <div className="ui-card mm-card">
         <h1 className="ui-page-title" style={{ margin: '0 0 4px' }}>

@@ -4,6 +4,7 @@ import { checkImageFile, uploadErrorMessage, IMAGE_ACCEPT } from '../utils/image
 // currentImg: 처음 미리보기에 쓸 이미지 URL (서명 URL)
 // onUploaded: 업로드 성공 시 S3 키(imageKey)를 넘겨줌 → 폼에 저장해서 등록/수정 요청에 그대로 보냄
 export default function ImageUploader({ currentImg, onUploaded, uploadFn }) {
+  const [error, setError] = useState('')
   const [preview, setPreview] = useState(currentImg || '')
   const [uploading, setUploading] = useState(false)
 
@@ -12,8 +13,9 @@ export default function ImageUploader({ currentImg, onUploaded, uploadFn }) {
     e.target.value = ''   // 같은 파일을 다시 골라도 onChange가 동작하도록
     if (!file) return
     const problem = checkImageFile(file)
+    setError('')
     if (problem) {
-      alert(problem)
+      setError(problem)
       return
     }
     setPreview(URL.createObjectURL(file))
@@ -22,7 +24,7 @@ export default function ImageUploader({ currentImg, onUploaded, uploadFn }) {
       const res = await uploadFn(file)
       onUploaded(res.data.imageKey)
     } catch (err) {
-      alert(uploadErrorMessage(err))
+      setError(uploadErrorMessage(err))   // 2026-12-16 alert 대신 아래 글자
       setPreview(currentImg || '')
     } finally {
       setUploading(false)
@@ -42,9 +44,10 @@ export default function ImageUploader({ currentImg, onUploaded, uploadFn }) {
         {uploading ? '업로드 중...' : preview ? '사진 변경' : '사진 선택'}
         <input type="file" accept={IMAGE_ACCEPT} onChange={handleFile} style={{ display: 'none' }} disabled={uploading} />
       </label>
-      {preview && !uploading && (
+      {preview && !uploading && !error && (
         <span className="ui-meta" style={{ marginLeft: '12px' }}>업로드 완료</span>
       )}
+      {error && <p role="alert" className="ui-error" style={{ margin: '8px 0 0' }}>{error}</p>}
     </div>
   )
 }

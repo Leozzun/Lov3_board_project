@@ -11,6 +11,7 @@ import Toast, { useToast } from '../components/ui/Toast'
 import LeaderLinkBanner from '../components/meeting/LeaderLinkBanner'
 import RestrictionNotice from '../components/meeting/RestrictionNotice'
 import { useAuth } from '../contexts/AuthContext'
+import { useConfirm } from '../components/ui/ConfirmDialog'
 
 const KINDS = [
   { key: 'DEPT', label: '과팅', description: '우리 학교 다른 학과 사람들과 2:2·3:3·4:4로 만나요. 혼자 신청하면 같은 과 사람들끼리 한 팀이 되고, 다른 과 팀과 바로 이어져요.' },
@@ -168,16 +169,25 @@ function MyApplications({ mine }) {
 
 function CancelButton({ applicationId }) {
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [confirmEl, confirm] = useConfirm()
   const cancel = async () => {
-    if (!window.confirm('신청을 취소할까요? 같은 주 다른 모임에 다시 신청할 수 있어요.')) return
+    if (!(await confirm({ title: '신청을 취소할까요?', message: '같은 주 다른 모임에 다시 신청할 수 있어요.', confirmLabel: '신청 취소', cancelLabel: '그대로 두기' }))) return
     setBusy(true)
+    setError('')
     try {
       await cancelMeetingApplication(applicationId)
       window.location.reload()
     } catch (err) {
-      alert(err.response?.data?.message || '취소하지 못했어요.')
+      setError(err.response?.data?.message || '취소하지 못했어요.')   // 2026-12-16 alert 대신 버튼 아래 글자
       setBusy(false)
     }
   }
-  return <button type="button" className="ui-btn soft" disabled={busy} onClick={cancel}>신청 취소</button>
+  return (
+    <>
+      {confirmEl}
+      <button type="button" className="ui-btn soft" disabled={busy} onClick={cancel}>신청 취소</button>
+      {error && <p role="alert" className="ui-error" style={{ margin: 0, flexBasis: '100%' }}>{error}</p>}
+    </>
+  )
 }

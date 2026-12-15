@@ -17,6 +17,7 @@ import { loadFeatures } from '../utils/features'
 import Segmented from '../components/ui/Segmented'
 import Toast, { useToast } from '../components/ui/Toast'
 import Icon from '../components/Icon'
+import { useConfirm } from '../components/ui/ConfirmDialog'
 
 
 // 2026-12-16 B안: 검은 큰 헤더·큰 제목 없이 바로 "내 프로필 / 내 게시글" 세그먼트. 로그아웃은 맨 위 프로필 카드의 "프로필 미리보기" 옆 검정 버튼
@@ -95,6 +96,7 @@ function MyBoardsTab() {
 /* ── 프로필 탭 ── */
 // 카드마다 톱니로 자기 항목만 수정 (PUT /members/my는 보낸 항목만 바꿈), 사진은 누를 때마다 바로 저장
 function ProfileTab({ showToast, onLogout }) {
+  const [confirmEl, confirm] = useConfirm()
   const [info, setInfo] = useState(null)
   const [editingCard, setEditingCard] = useState(null)   // 'account' | 'public' | 'intro' | 'tags' | null (한 번에 하나)
   const [form, setForm] = useState({})
@@ -153,7 +155,7 @@ function ProfileTab({ showToast, onLogout }) {
   const confirmMainChange = (nextKeys) => {
     const oldMain = (info.photos || [])[0]?.key
     if (oldMain === nextKeys[0] || verification?.status !== 'SUBMITTED') return true
-    return window.confirm('대표 사진을 바꾸면 검수 중인 본인확인 신청이 취소돼요.\n계속할까요?')
+    return confirm({ title: '대표 사진을 바꿀까요?', message: '대표 사진을 바꾸면 검수 중인 본인확인 신청이 취소돼요.', confirmLabel: '바꾸기' })
   }
 
   // 탈퇴: 비밀번호 재확인 → 익명화 (개인정보 삭제, 작성한 글·댓글도 모두 삭제)
@@ -162,7 +164,7 @@ function ProfileTab({ showToast, onLogout }) {
 
   const handleWithdraw = async () => {
     if (!withdrawPwd) { showToast('비밀번호를 입력해 주세요'); return }
-    if (!window.confirm('정말 탈퇴하시겠어요? 되돌릴 수 없어요.')) return
+    if (!(await confirm({ title: '정말 탈퇴할까요?', message: '개인정보와 작성한 글·댓글이 모두 삭제되고 되돌릴 수 없어요.', confirmLabel: '탈퇴하기', danger: true }))) return
     try {
       await withdrawMyAccount(withdrawPwd)
       onLogout()
@@ -191,6 +193,7 @@ function ProfileTab({ showToast, onLogout }) {
 
   return (
     <div className="mp-stack">
+      {confirmEl}
       {/* 맨 위: 대표 사진(보기 전용) + 닉네임 */}
       <div className="ui-card mp-head">
         <div className="photo-frame mp-head-photo">

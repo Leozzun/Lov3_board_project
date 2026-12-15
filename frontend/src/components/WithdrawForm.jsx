@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { withdrawMyAccount } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
+import { useConfirm } from './ui/ConfirmDialog'
 
 /**
  * 작게 접힌 "회원 탈퇴" (비밀번호 확인). 온보딩·학교 인증 전 계정 화면 공용
@@ -10,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext'
 const linkButton = { background: 'none', border: 'none', padding: '8px 0', fontSize: 'var(--fs-13)', color: 'var(--c-sub2)', textDecoration: 'underline', cursor: 'pointer' }
 
 export default function WithdrawForm({ label = '회원 탈퇴' }) {
+  const [confirmEl, confirm] = useConfirm()
   const { logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -18,7 +20,7 @@ export default function WithdrawForm({ label = '회원 탈퇴' }) {
 
   const handleWithdraw = async () => {
     if (!pwd) { setError('비밀번호를 입력해 주세요.'); return }
-    if (!window.confirm('정말 탈퇴하시겠어요? 되돌릴 수 없어요.')) return
+    if (!(await confirm({ title: '정말 탈퇴할까요?', message: '개인정보와 작성한 글·댓글이 모두 삭제되고 되돌릴 수 없어요.', confirmLabel: '탈퇴하기', danger: true }))) return
     try {
       await withdrawMyAccount(pwd)
       logout()
@@ -30,6 +32,7 @@ export default function WithdrawForm({ label = '회원 탈퇴' }) {
 
   return (
     <>
+      {confirmEl}
       <button type="button" onClick={() => { setOpen(o => !o); setPwd(''); setError('') }} aria-expanded={open} style={linkButton}>
         {label}
       </button>

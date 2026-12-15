@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import TagSelector from '../components/TagSelector'
 import PhotoGrid from '../components/profile/PhotoGrid'
 import WithdrawForm from '../components/WithdrawForm'
+import { useConfirm } from '../components/ui/ConfirmDialog'
 
 /**
  * 가입 후 온보딩
@@ -70,6 +71,7 @@ function NameStep({ onDone }) {
 }
 
 function GenderStep({ onDone }) {
+  const [confirmEl, confirm] = useConfirm()
   const [gender, setGender] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -78,7 +80,7 @@ function GenderStep({ onDone }) {
     e.preventDefault()
     if (!gender) { setError('성별을 선택해 주세요.'); return }
     const label = gender === 'MALE' ? '남성' : '여성'
-    if (!window.confirm(`${label}으로 저장할까요?\n저장 후에는 바꿀 수 없어요.`)) return
+    if (!(await confirm({ title: `${label}으로 저장할까요?`, message: '저장 후에는 바꿀 수 없어요.', confirmLabel: '저장' }))) return
     setError('')
     setSaving(true)
     try {
@@ -93,6 +95,7 @@ function GenderStep({ onDone }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {confirmEl}
       <p style={{ fontSize: '14px', color: 'var(--c-sub2)', lineHeight: 1.7 }}>
         과팅·학팅 매칭은 남녀 기준으로 이뤄져요. <b>저장 후에는 바꿀 수 없어요.</b>
       </p>

@@ -10,6 +10,7 @@ import PhotoSheet from '../components/timetable/PhotoSheet'
 import Icon from '../components/Icon'
 import Segmented from '../components/ui/Segmented'
 import Toast, { useToast } from '../components/ui/Toast'
+import { useConfirm } from '../components/ui/ConfirmDialog'
 
 /**
  * 시간표 (U4-1, 모바일 먼저, 나만 보기)
@@ -23,6 +24,7 @@ import Toast, { useToast } from '../components/ui/Toast'
 const TOOL_BTN = { padding: '0 10px', whiteSpace: 'nowrap', gap: '4px' }
 
 export default function Timetable() {
+  const [confirmEl, confirm] = useConfirm()
   const [params, setParams] = useSearchParams()
   const [list, setList] = useState(null)            // { currentYear, currentTerm, semesters }
   const [semester, setSemester] = useState(null)    // { year, term, courses }
@@ -65,7 +67,7 @@ export default function Timetable() {
   const afterSave = (msg) => { setSheet(null); showToast(msg); loadSemester(); loadList() }
 
   const handleDeleteSemester = async () => {
-    if (!window.confirm(`${semesterLabel(year, term)} 시간표를 통째로 지울까요? 되돌릴 수 없어요.`)) return
+    if (!(await confirm({ title: `${semesterLabel(year, term)} 시간표를 지울까요?`, message: '이 학기 과목이 모두 지워지고 되돌릴 수 없어요.', confirmLabel: '삭제', danger: true }))) return
     try {
       await deleteTimetableSemester(year, term)
       showToast('학기를 지웠어요')
@@ -86,6 +88,7 @@ export default function Timetable() {
 
   return (
     <div className="page">
+      {confirmEl}
       <div className="container tt-page">
         <Segmented label="시간표·학점" items={[{ key: 'timetable', label: '시간표' }, { key: 'grades', label: '학점' }]} value={view} onChange={setView} />
 

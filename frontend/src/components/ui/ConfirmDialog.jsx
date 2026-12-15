@@ -24,7 +24,7 @@ export default function ConfirmDialog({ title, message, confirmLabel = '확인',
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
   }
   return createPortal(
-    <div className="modal-overlay confirm-overlay" onClick={() => onClose(false)}>
+    <div className="modal-overlay confirm-overlay" onClick={e => { e.stopPropagation(); onClose(false) }}>
       <div ref={boxRef} className="modal confirm-dialog" role="alertdialog" aria-modal="true"
         aria-labelledby="confirm-title" aria-describedby={message ? 'confirm-message' : undefined}
         onClick={e => e.stopPropagation()} onKeyDown={onKeyDown}>

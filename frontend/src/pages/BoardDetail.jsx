@@ -10,6 +10,7 @@ import ReportModal from '../components/board/ReportModal'
 import CommentSection from '../components/board/CommentSection'
 import Icon from '../components/Icon'
 import Toast, { useToast } from '../components/ui/Toast'
+import { useConfirm } from '../components/ui/ConfirmDialog'
 
 /**
  * 글 상세 (U3-5, 모바일 먼저)
@@ -22,6 +23,7 @@ import Toast, { useToast } from '../components/ui/Toast'
  * - 2026-12-15 B안: 글은 큰 유리 카드, 공감은 알약, 댓글은 작은 카드 목록, 숨김 안내는 왼쪽 빨간 선
  */
 export default function BoardDetail() {
+  const [confirmEl, confirm] = useConfirm()
   const { boardId } = useParams()
   const [board, setBoard] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -53,7 +55,7 @@ export default function BoardDetail() {
   }, [board, listPath])
 
   const handleDelete = async () => {
-    if (!window.confirm('게시글을 삭제할까요?')) return
+    if (!(await confirm({ title: '게시글을 삭제할까요?', message: '댓글도 함께 삭제돼요.', confirmLabel: '삭제', danger: true }))) return
     try {
       await deleteBoard(boardId)
     } catch (err) {
@@ -82,6 +84,7 @@ export default function BoardDetail() {
 
   return (
     <div className="page">
+      {confirmEl}
       <div className="container bd-page">
         <article className="ui-card bd-article">
         <nav aria-label="위치" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
