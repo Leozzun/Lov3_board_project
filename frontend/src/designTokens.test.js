@@ -56,3 +56,7 @@ test('파괴 버튼 두 단계 (2026-12-16): danger-soft(연한 분홍·빨강 �
   assert.match(tokens, /\.ui-btn\.danger-soft \{ background: rgba\(200,16,46,0\.08\); color: var\(--c-danger\); box-shadow: inset 0 0 0 1px rgba\(200,16,46,0\.2\); \}/)
   assert.match(tokens, /\.ui-btn\.danger-soft:active:not\(:disabled\) \{ background: rgba\(200,16,46,0\.14\); \}/)
 })
+
+test('키보드 포커스는 검정 2px (파란 기본 테두리 없음, 2026-12-16)', () => {
+  assert.match(tokens, /:where\(a, button, \[role="button"\], \[tabindex\], summary\):focus-visible \{ outline: 2px solid var\(--c-text\); outline-offset: 2px; \}/)
+})

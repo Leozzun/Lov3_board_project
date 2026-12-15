@@ -70,6 +70,9 @@
   background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); color: var(--c-sub1); cursor: pointer; }
 .ui-chip[aria-pressed="true"] { background: var(--c-text); box-shadow: none; color: var(--c-white); }
 
+/* 키보드 포커스 (2026-12-16): 브라우저 기본 파란 테두리 대신 검정 2px (흑백 규칙). 마우스 클릭에는 안 보임(:focus-visible) */
+:where(a, button, [role="button"], [tabindex], summary):focus-visible { outline: 2px solid var(--c-text); outline-offset: 2px; }
+
 /* 버튼 */
 .ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--h-44); padding: 0 16px; border: 0; border-radius: var(--r-input);
   font-size: var(--fs-15); font-weight: var(--fw-strong); cursor: pointer; text-decoration: none; white-space: nowrap; }
