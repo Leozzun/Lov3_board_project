@@ -65,7 +65,8 @@
 /* 알약 칩 (게시판 종류) */
 .ui-chips { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .ui-chips::-webkit-scrollbar { display: none; }
-.ui-chip { flex-shrink: 0; white-space: nowrap; height: var(--h-36); padding: 0 14px; border: 0; border-radius: 18px; font-size: var(--fs-14); font-weight: var(--fw-strong);
+/* 칩 (2026-12-16): span으로 써도 높이 고정·세로 가운데 (span은 inline이라 height가 안 먹고 line-height 1.6 기준으로 글자가 위로 떠 보였음) */
+.ui-chip { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; line-height: 1; flex-shrink: 0; white-space: nowrap; height: var(--h-36); padding: 0 14px; border: 0; border-radius: 18px; font-size: var(--fs-14); font-weight: var(--fw-strong);
   background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); color: var(--c-sub1); cursor: pointer; }
 .ui-chip[aria-pressed="true"] { background: var(--c-text); box-shadow: none; color: var(--c-white); }
 

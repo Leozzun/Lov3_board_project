@@ -42,3 +42,11 @@ test('글꼴: Pretendard 직접 포함, 외부 글꼴 요청 없음', () => {
   assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com/)
   assert.match(tokens, /--font: 'Pretendard Variable', Pretendard/)
 })
+
+test('칩: span이어도 높이 고정·세로 가운데 (2026-12-16 프로필 태그 글자가 위로 뜨던 문제)', () => {
+  const chip = /\.ui-chip \{[^}]*\}/.exec(tokens)[0]
+  assert.match(chip, /display: inline-flex;/)
+  assert.match(chip, /align-items: center;/)
+  assert.match(chip, /line-height: 1;/)
+  assert.match(chip, /height: var\(--h-36\);/)
+})
