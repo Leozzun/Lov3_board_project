@@ -35,21 +35,15 @@ export default function ImageUploader({ currentImg, onUploaded, uploadFn }) {
         <div style={{
           width: '100%', height: '160px', marginBottom: '12px',
           background: `url(${preview}) center/cover`,
-          border: '1px solid #e8e8e8',
+          borderRadius: 'var(--r-md)', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.06)',
         }} />
       )}
-      <label style={{
-        display: 'inline-block', padding: '10px 20px',
-        border: '1.5px solid #0a0a0a', fontSize: '12px', fontWeight: '700',
-        letterSpacing: '0.5px', cursor: 'pointer',
-        background: uploading ? '#f0f0f0' : '#fff',
-        color: uploading ? '#a0a0a0' : '#0a0a0a',
-      }}>
+      <label className="ui-btn soft sm" style={{ cursor: uploading ? 'default' : 'pointer', opacity: uploading ? 0.45 : 1 }}>
         {uploading ? '업로드 중...' : preview ? '사진 변경' : '사진 선택'}
         <input type="file" accept={IMAGE_ACCEPT} onChange={handleFile} style={{ display: 'none' }} disabled={uploading} />
       </label>
       {preview && !uploading && (
-        <span style={{ marginLeft: '12px', fontSize: '12px', color: '#a0a0a0' }}>✓ 업로드 완료</span>
+        <span className="ui-meta" style={{ marginLeft: '12px' }}>업로드 완료</span>
       )}
     </div>
   )

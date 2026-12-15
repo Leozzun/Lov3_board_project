@@ -14,8 +14,12 @@ import VerificationCard from '../components/profile/VerificationCard'
 import SchoolCard from '../components/profile/SchoolCard'
 import BlockList from '../components/profile/BlockList'
 import { loadFeatures } from '../utils/features'
+import Segmented from '../components/ui/Segmented'
+import Toast from '../components/ui/Toast'
+import Icon from '../components/Icon'
 
 
+// 2026-12-16 B안: 검은 큰 헤더·큰 제목 없이 바로 "내 프로필 / 내 게시글" 세그먼트. 로그아웃은 내 프로필 탭 맨 아래(탈퇴 카드 바로 위) 옅은 버튼
 // 프로필 탭 (UNIV3: 하단 탭 "프로필" /mypage, 2026-12-09 "마이페이지"에서 이름 변경. 학교 인증은 내 프로필 탭의 카드(U2), 차단·알림은 이후 단계에서 추가)
 const tabs = [
   { key: 'profile',  label: '내 프로필' },
@@ -34,65 +38,17 @@ export default function MyPage() {
 
   return (
     <div className="page">
-      {/* Profile header */}
-      <div style={{ background: '#0a0a0a', padding: '100px 0 80px' }}>
-        <div className="container">
-          <p style={{
-            fontSize: '11px', fontWeight: '700', letterSpacing: '4px',
-            color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', marginBottom: '20px',
-          }}>
-            Profile
-          </p>
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '24px' }}>
-            <div>
-              <h1 style={{ fontSize: 'clamp(32px, 5vw, 56px)', fontWeight: '800', color: '#fff', letterSpacing: '-1px', lineHeight: 1.05 }}>
-                {member?.name}
-              </h1>
-              <p style={{ fontSize: '15px', color: 'rgba(255,255,255,0.4)', marginTop: '12px', letterSpacing: '0.3px' }}>
-                @{member?.id}
-                {member?.role === 'ROLE_ADMIN' && (
-                  <span style={{
-                    marginLeft: '12px', fontSize: '10px', fontWeight: '700', letterSpacing: '2px',
-                    background: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.6)',
-                    padding: '3px 10px', textTransform: 'uppercase',
-                  }}>ADMIN</span>
-                )}
-              </p>
-            </div>
-            <button onClick={handleLogout} className="btn btn-outline-white" style={{ fontSize: '12px' }}>
-              로그아웃
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="container" style={{ padding: '0 40px' }}>
-        {/* Tabs */}
-        <div className="mypage-tabs" style={{ display: 'flex', borderBottom: '1px solid #e8e8e8' }}>
-          {tabs.map(({ key, label }) => (
-            <button key={key} onClick={() => setActiveTab(key)} className="mypage-tab-btn" style={{
-              padding: '24px 0', marginRight: '40px',
-              background: 'none', border: 'none',
-              fontSize: '14px', fontWeight: '700', letterSpacing: '0.5px',
-              color: activeTab === key ? '#0a0a0a' : '#c0c0c0',
-              borderBottom: activeTab === key ? '2px solid #0a0a0a' : '2px solid transparent',
-              marginBottom: '-1px', transition: 'all 0.2s', cursor: 'pointer',
-            }}>
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="container mp-page">
+        <Segmented label="프로필 메뉴" items={tabs} value={activeTab} onChange={setActiveTab} />
 
         {/* Content */}
-        <div style={{ padding: '64px 0' }}>
-          {activeTab === 'boards' && <MyBoardsTab />}
-          {activeTab === 'profile' && (
-            <ProfileTab showToast={showToast} onLogout={handleLogout} />
-          )}
-        </div>
+        {activeTab === 'boards' && <MyBoardsTab />}
+        {activeTab === 'profile' && (
+          <ProfileTab showToast={showToast} onLogout={handleLogout} />
+        )}
       </div>
 
-      {toast && <div className="toast">{toast}</div>}
+      <Toast message={toast} />
     </div>
   )
 }
@@ -110,51 +66,30 @@ function MyBoardsTab() {
 
   if (loading) return <div className="loading">불러오는 중</div>
   if (boards.length === 0) return (
-    <div className="empty">
-      <div className="empty-icon">📝</div>
-      <p>작성한 게시글이 없어요</p>
+    <div className="ui-card" style={{ padding: '32px 20px', textAlign: 'center' }}>
+      <p className="ui-meta" style={{ margin: 0, fontSize: 'var(--fs-15)' }}>작성한 게시글이 없어요</p>
     </div>
   )
 
   return (
-    <div>
-      <div style={{
-        display: 'grid', gridTemplateColumns: '1fr 80px',
-        padding: '12px 0', borderBottom: '2px solid #0a0a0a',
-        fontSize: '11px', fontWeight: '700', letterSpacing: '1.5px',
-        textTransform: 'uppercase', color: '#a0a0a0',
-      }}>
-        <span>제목</span>
-        <span style={{ textAlign: 'right' }}>조회</span>
-      </div>
-      {boards.map((board, i) => (
-        <div key={board.boardId}>
-          <Link to={`/boards/${board.boardId}`} style={{
-            display: 'grid', gridTemplateColumns: '1fr 80px',
-            alignItems: 'center', padding: '24px 0', gap: '24px',
-            transition: 'opacity 0.2s',
-          }}
-            onMouseEnter={e => e.currentTarget.style.opacity = '0.5'}
-            onMouseLeave={e => e.currentTarget.style.opacity = '1'}
+    <ul className="ui-card mp-boards" aria-label="내 게시글">
+      {boards.map(board => (
+        <li key={board.boardId}>
+          <Link to={`/boards/${board.boardId}`} className="mp-board-row"
             onClick={e => { if (board.hidden) e.preventDefault() }}   // 숨겨진 글은 관리자만 열 수 있음
           >
-            <div>
-              <p style={{ fontSize: '16px', fontWeight: '600', letterSpacing: '-0.2px', marginBottom: '4px' }}>
-                {board.title}
-                {board.hidden && <span style={{ marginLeft: '8px', fontSize: '11px', fontWeight: 700, color: '#c8102e' }}>신고로 숨겨짐</span>}
-              </p>
-              <p style={{ fontSize: '13px', color: '#a0a0a0' }}>
-                {board.regDate?.slice(0, 10)}
-              </p>
-            </div>
-            <span style={{ fontSize: '13px', color: '#a0a0a0', textAlign: 'right' }}>
-              {board.viewCount || 0}
+            <span style={{ minWidth: 0 }}>
+              <span className="mp-board-title">{board.title}</span>
+              <span className="ui-meta" style={{ display: 'block', fontSize: 'var(--fs-12)', marginTop: '2px' }}>
+                {board.regDate?.slice(0, 10)} · 조회 {board.viewCount || 0}
+                {board.hidden && <b className="board-hidden" style={{ marginLeft: '6px' }}>신고로 숨겨짐</b>}
+              </span>
             </span>
+            <Icon name="chevron" size={16} />
           </Link>
-          {i < boards.length - 1 && <div className="divider" />}
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   )
 }
 
@@ -256,30 +191,30 @@ function ProfileTab({ showToast, onLogout }) {
   const inputStyle = { marginTop: '6px' }
 
   return (
-    <div>
+    <div className="mp-stack">
       {/* 맨 위: 대표 사진(보기 전용) + 닉네임 */}
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: '28px', flexWrap: 'wrap', marginBottom: '48px' }}>
-        <div className="photo-frame" style={{ width: '200px', flexShrink: 0 }}>
+      <div className="ui-card mp-head">
+        <div className="photo-frame mp-head-photo">
           {info.profileImg ? (
             <img src={info.profileImg} alt="대표 사진" />
           ) : (
-            <div style={{ width: '100%', height: '100%', background: '#0a0a0a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ fontSize: '56px', color: '#fff', fontWeight: '700' }}>{info.name?.[0]}</span>
+            <div style={{ width: '100%', height: '100%', background: 'var(--c-avatar)', color: 'var(--c-sub3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="person" size={40} />
             </div>
           )}
         </div>
         <div>
-          <p style={{ fontSize: '28px', fontWeight: '800', letterSpacing: '-0.5px' }}>{info.name}{info.schoolVerified && <VerifiedBadge size={22} schoolName={info.schoolName} />}</p>
-          {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
-          <button onClick={() => setPreviewOpen(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', marginTop: '16px' }}>
+          <p style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', letterSpacing: '-0.4px', margin: 0 }}>{info.name}{info.schoolVerified && <VerifiedBadge size={22} schoolName={info.schoolName} />}</p>
+          {meta && <p className="ui-meta" style={{ fontSize: 'var(--fs-14)', margin: '4px 0 0' }}>{meta}</p>}
+          <button type="button" onClick={() => setPreviewOpen(true)} className="ui-btn soft sm" style={{ marginTop: '12px' }}>
             프로필 미리보기
           </button>
         </div>
       </div>
 
       {/* 사진 */}
-      <section style={{ marginBottom: '48px' }}>
-        <h3 style={{ fontSize: '15px', fontWeight: '700', marginBottom: '16px' }}>사진</h3>
+      <section className="ui-card mp-card">
+        <h3 className="mp-h3">사진</h3>
         <PhotoGrid photos={info.photos || []} onSave={handleSavePhotos} showToast={showToast} confirmChange={confirmMainChange} />
       </section>
 
@@ -307,7 +242,7 @@ function ProfileTab({ showToast, onLogout }) {
                 <input type="password" value={form.pwd || ''} required placeholder="8~64자, 영문과 숫자 포함" style={inputStyle}
                   onChange={e => setForm(p => ({ ...p, pwd: e.target.value }))} />
               </div>
-              <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '10px' }}>이메일·생년월일은 바꿀 수 없어요.</p>
+              <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginTop: '10px' }}>이메일·생년월일은 바꿀 수 없어요.</p>
               <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
             </form>
           }
@@ -327,7 +262,7 @@ function ProfileTab({ showToast, onLogout }) {
                 <input value={form.name || ''} required maxLength={10} placeholder="2~10자" style={inputStyle}
                   onChange={e => setForm(p => ({ ...p, name: e.target.value }))} />
               </div>
-              <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '10px' }}>성별·나이는 바꿀 수 없어요.</p>
+              <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginTop: '10px' }}>성별·나이는 바꿀 수 없어요.</p>
               <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
             </form>
           }
@@ -342,19 +277,19 @@ function ProfileTab({ showToast, onLogout }) {
           edit={
             <form onSubmit={e => saveCard(e, { headline: form.headline, introduce: form.introduce }, '소개를 수정했습니다')}>
               <div className="form-group">
-                <label>한 줄 메시지 <span style={{ fontWeight: 400, color: '#a0a0a0' }}>(로그인하지 않은 사람에게도 보여요)</span></label>
+                <label>한 줄 메시지 <span style={{ fontWeight: 400, color: 'var(--c-sub2)' }}>(로그인하지 않은 사람에게도 보여요)</span></label>
                 <input value={form.headline || ''} maxLength={40} placeholder="예: 주말엔 전시 보러 가요" style={inputStyle}
                   onChange={e => setForm(p => ({ ...p, headline: e.target.value }))} />
-                <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{(form.headline || '').length}/40</p>
+                <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{(form.headline || '').length}/40</p>
               </div>
               <div className="form-group" style={{ marginTop: '8px' }}>
                 <label>자기소개</label>
                 <textarea value={form.introduce || ''} maxLength={500} placeholder="간단한 자기소개를 입력하세요"
                   style={{ minHeight: '120px', marginTop: '6px' }}
                   onChange={e => setForm(p => ({ ...p, introduce: e.target.value }))} />
-                <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{(form.introduce || '').length}/500</p>
+                <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{(form.introduce || '').length}/500</p>
               </div>
-              <p style={{ fontSize: '12px', color: '#a0a0a0' }}>전화번호, 이메일, 카카오톡·인스타그램 아이디, 링크는 적을 수 없어요.</p>
+              <p style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>전화번호, 이메일, 카카오톡·인스타그램 아이디, 링크는 적을 수 없어요.</p>
               <EditActions saving={saving} error={cardError} onCancel={cancelEdit} />
             </form>
           }
@@ -364,7 +299,7 @@ function ProfileTab({ showToast, onLogout }) {
           editing={editingCard === 'tags'} onEdit={() => startEdit('tags')}
           view={info.tags?.length ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              {info.tags.map(t => <span key={t.tagId} style={{ fontSize: '13px', padding: '4px 10px', border: '1px solid #e0e0e0' }}>{t.name}</span>)}
+              {info.tags.map(t => <span key={t.tagId} className="ui-chip" style={{ cursor: 'default' }}>{t.name}</span>)}
             </div>
           ) : <Field label="태그" value={null} />}
           edit={
@@ -383,29 +318,32 @@ function ProfileTab({ showToast, onLogout }) {
 
       <BlockList showToast={showToast} />
 
+      {/* 로그아웃 (2026-12-16: 맨 위 헤더에서 옮김) — 탈퇴 카드 바로 위 */}
+      <button type="button" onClick={onLogout} className="ui-btn soft lg" style={{ width: '100%' }}>로그아웃</button>
+
       {/* 회원 탈퇴 */}
-      <div style={{ marginTop: '64px' }}>
-        <button onClick={() => { setWithdrawOpen(o => !o); setWithdrawPwd('') }} className="btn btn-outline-dark"
-          style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }}>
+      <section className="ui-card mp-card" aria-labelledby="withdraw-title">
+        <h3 id="withdraw-title" className="mp-h3" style={{ marginBottom: '4px' }}>회원 탈퇴</h3>
+        <p className="ui-meta" style={{ margin: '0 0 12px' }}>탈퇴하면 되돌릴 수 없어요.</p>
+        <button type="button" onClick={() => { setWithdrawOpen(o => !o); setWithdrawPwd('') }} className="ui-btn soft sm" aria-expanded={withdrawOpen}>
           회원 탈퇴
         </button>
         {withdrawOpen && (
-          <div style={{ marginTop: '24px', padding: '24px', border: '1px solid #c8102e', maxWidth: '420px' }}>
-            <p style={{ fontSize: '13px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '16px' }}>
+          <div className="ui-warn" style={{ marginTop: '14px' }}>
+            <p style={{ fontSize: 'var(--fs-14)', color: 'var(--c-sub1)', lineHeight: 1.7, margin: '0 0 12px' }}>
               탈퇴하면 프로필·사진·이메일·생년월일 등 개인정보는 바로 삭제되고,
               <strong> 작성한 글과 댓글이 모두 삭제돼요.</strong> 되돌릴 수 없어요.
             </p>
             <div className="form-group">
-              <label>비밀번호 확인</label>
-              <input type="password" value={withdrawPwd} onChange={e => setWithdrawPwd(e.target.value)} placeholder="현재 비밀번호" />
+              <label htmlFor="withdraw-pwd">비밀번호 확인</label>
+              <input id="withdraw-pwd" type="password" value={withdrawPwd} onChange={e => setWithdrawPwd(e.target.value)} placeholder="현재 비밀번호" />
             </div>
-            <button onClick={handleWithdraw} className="btn btn-outline-dark"
-              style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e', marginTop: '16px' }}>
+            <button type="button" onClick={handleWithdraw} className="ui-btn danger" style={{ marginTop: '12px' }}>
               탈퇴하기
             </button>
           </div>
         )}
-      </div>
+      </section>
 
       {previewOpen && (
         <ProfileModal profile={publicView} title="프로필 미리보기" onClose={() => setPreviewOpen(false)} />

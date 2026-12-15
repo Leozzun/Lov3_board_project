@@ -43,7 +43,7 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
   }
 
   if (!school) {
-    return <ProfileSection title="학교 인증" note="나만 볼 수 있어요" view={<p style={{ fontSize: '13px', color: '#a0a0a0' }}>불러오는 중</p>} />
+    return <ProfileSection title="학교 인증" note="나만 볼 수 있어요" view={<p style={{ fontSize: '13px', color: 'var(--c-sub2)' }}>불러오는 중</p>} />
   }
 
   // 인증 전
@@ -64,7 +64,7 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
         <Field label="학과" value={info.department} />
         {changing ? (
           <div style={{ marginTop: '20px' }}>
-            <p style={{ fontSize: '12px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '12px' }}>
+            <p style={{ fontSize: '12px', color: 'var(--c-sub2)', lineHeight: 1.7, marginBottom: '12px' }}>
               같은 학교의 다른 메일로는 언제든 다시 인증할 수 있어요.
               {school.nextChangeDate
                 ? <> 다른 학교로는 <b>{school.nextChangeDate}</b>부터 바꿀 수 있어요 (30일에 한 번).</>
@@ -72,17 +72,17 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
             </p>
             <SchoolVerificationForm school={school} onVerified={handleVerified} />
             <button type="button" onClick={() => setChanging(false)}
-              style={{ background: 'none', border: 'none', padding: 0, marginTop: '12px', fontSize: '12px', color: '#a0a0a0', textDecoration: 'underline', cursor: 'pointer' }}>
+              className="ui-btn quiet sm" style={{ marginTop: '12px' }}>
               취소
             </button>
           </div>
         ) : (
           <div style={{ marginTop: '16px' }}>
-            <button type="button" onClick={() => setChanging(true)} className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '8px 16px' }}>
+            <button type="button" onClick={() => setChanging(true)} className="ui-btn soft sm">
               학교 메일 다시 인증 · 학교 변경
             </button>
             {school.nextChangeDate && (
-              <p style={{ fontSize: '11px', color: '#a0a0a0', marginTop: '6px' }}>다른 학교로는 {school.nextChangeDate}부터 바꿀 수 있어요.</p>
+              <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', marginTop: '6px' }}>다른 학교로는 {school.nextChangeDate}부터 바꿀 수 있어요.</p>
             )}
           </div>
         )}
@@ -90,11 +90,11 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
       edit={
         <form onSubmit={handleSaveDepartment}>
           <div className="form-group">
-            <label>학과 <span style={{ fontWeight: 400, color: '#a0a0a0' }}>(선택, 비우면 삭제)</span></label>
+            <label>학과 <span style={{ fontWeight: 400, color: 'var(--c-sub2)' }}>(선택, 비우면 삭제)</span></label>
             <input value={department} onChange={e => setDepartment(e.target.value)} maxLength={30} placeholder="예: 컴퓨터공학과" style={{ marginTop: '6px' }} />
-            <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{department.length}/30</p>
+            <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{department.length}/30</p>
           </div>
-          <p style={{ fontSize: '12px', color: '#a0a0a0' }}>과팅에서 같은 과 사람과 매칭되지 않게 할 때 써요.</p>
+          <p style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>과팅에서 같은 과 사람과 매칭되지 않게 할 때 써요.</p>
           <EditActions saving={saving} error={error} onCancel={() => setEditing(false)} />
         </form>
       }

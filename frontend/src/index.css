@@ -275,9 +275,9 @@ img { max-width: 100%; display: block; }
 }
 
 /* 프로필: 정보 카드(PC 2열 / 모바일 1열), 사진 6칸(PC 한 줄 / 모바일 3x2), 사진은 4:5로 잘라서 표시 */
-.profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .photo-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
-.photo-frame { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #f5f5f5; }
+.photo-frame { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: var(--c-avatar); }
 .photo-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* 프로필 대표 사진: 4:5 비율이라 너비를 화면 높이의 32%로 묶으면 높이가 화면의 40%를 넘지 않음 (dvh: 모바일 주소창 제외 높이) */
 .profile-main-photo { width: min(100%, 320px, 32vh); width: min(100%, 320px, 32dvh); margin: 0 auto; }
@@ -352,6 +352,20 @@ img { max-width: 100%; display: block; }
 .board-card-title { font-size: var(--fs-16); font-weight: var(--fw-strong); letter-spacing: -0.3px; margin: 0 0 4px; overflow-wrap: anywhere; }
 .board-meta { font-size: var(--fs-13); color: var(--c-sub2); margin: 0; }
 .board-hidden { font-size: var(--fs-12); font-weight: var(--fw-strong); color: var(--c-white); background: var(--c-text); padding: 1px 6px; border-radius: 6px; margin-right: 6px; vertical-align: 2px; }
+/* 프로필 (2026-12-16 B안): 헤더 없이 세그먼트부터, 부분마다 유리 카드 */
+.mp-page { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 48px; max-width: 960px; }
+.mp-stack { display: flex; flex-direction: column; gap: 14px; }
+.mp-card { padding: 18px; }
+.mp-h3 { font-size: var(--fs-18); font-weight: var(--fw-title); margin: 0 0 12px; }
+.mp-head { display: flex; align-items: center; gap: 18px; padding: 18px; }
+.mp-head-photo { width: 96px; flex-shrink: 0; border-radius: var(--r-md); }
+.mp-boards { list-style: none; margin: 0; padding: 4px 18px; }
+.mp-boards li + li { border-top: 1px solid var(--glass-inner-line); }
+.mp-board-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 0; color: var(--c-text); }
+.mp-board-row svg { color: var(--c-sub3); margin-left: auto; flex-shrink: 0; }
+.mp-board-title { display: block; font-size: var(--fs-15); font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.photo-grid .photo-frame { border-radius: 12px; }
+
 /* 매칭 결과 (2026-12-16 B안): 부분마다 큰 유리 카드 */
 .mm-page { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 48px; max-width: 640px; }
 .mm-card { padding: 18px; }

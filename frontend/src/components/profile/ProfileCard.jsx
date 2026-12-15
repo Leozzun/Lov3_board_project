@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import VerifiedBadge from './VerifiedBadge'
+import Icon from '../Icon'
 
 export const genderLabel = (g) => g === 'MALE' ? '남성' : g === 'FEMALE' ? '여성' : g === 'OTHER' ? '기타' : null
 
@@ -25,10 +26,10 @@ export default function ProfileCard({ profile }) {
         {main ? (
           <img src={main} alt={`${profile?.name} 사진`} />
         ) : (
-          <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0a0a0a' }}>
-            <span style={{ fontSize: '56px', color: '#fff', fontWeight: '700' }}>{profile?.name?.[0]}</span>
+          <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--c-avatar)', color: 'var(--c-sub3)' }}>
+            <Icon name="person" size={56} />
             {!loggedInView && (
-              <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)', marginTop: '12px' }}>로그인하면 사진을 볼 수 있어요</span>
+              <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', marginTop: '12px' }}>로그인하면 사진을 볼 수 있어요</span>
             )}
           </div>
         )}
@@ -39,7 +40,7 @@ export default function ProfileCard({ profile }) {
         <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', marginTop: '8px', flexWrap: 'wrap' }}>
           {photos.map((url, i) => (
             <button key={url + i} type="button" onClick={() => setSelected(i)} aria-label={`${i + 1}번째 사진 보기`}
-              style={{ width: '36px', minHeight: '44px', padding: 0, border: `2px solid ${i === selected ? '#0a0a0a' : 'transparent'}`, background: 'none', cursor: 'pointer' }}>
+              style={{ width: '36px', minHeight: '44px', padding: 0, border: `2px solid ${i === selected ? 'var(--c-text)' : 'transparent'}`, borderRadius: '8px', overflow: 'hidden', background: 'none', cursor: 'pointer' }}>
               <div className="photo-frame"><img src={url} alt="" /></div>
             </button>
           ))}
@@ -48,23 +49,23 @@ export default function ProfileCard({ profile }) {
 
       {/* 정보 */}
       <div style={{ textAlign: 'center', marginTop: '12px' }}>
-        <h2 style={{ fontSize: '20px', fontWeight: '800', letterSpacing: '-0.5px' }}>
+        <h2 style={{ fontSize: 'var(--fs-20)', fontWeight: 'var(--fw-title)', letterSpacing: '-0.4px' }}>
           {profile?.name}
           {profile?.verified && <VerifiedBadge size={18} schoolName={profile.schoolName} />}
         </h2>
-        {meta && <p style={{ fontSize: '14px', color: '#5a5a5a', marginTop: '4px' }}>{meta}</p>}
+        {meta && <p style={{ fontSize: '14px', color: 'var(--c-sub2)', marginTop: '4px' }}>{meta}</p>}
         {profile?.headline && <p style={{ fontSize: '14px', marginTop: '6px' }}>{profile.headline}</p>}
       </div>
 
       {loggedInView && (
-        <div style={{ borderTop: '1px solid #e8e8e8', marginTop: '14px', paddingTop: '12px' }}>
-          <p style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '1.5px', color: '#a0a0a0', marginBottom: '6px' }}>자기소개</p>
-          <p style={{ fontSize: '14px', lineHeight: 1.7, whiteSpace: 'pre-wrap', color: profile?.introduce ? '#0a0a0a' : '#a0a0a0' }}>
+        <div className="ui-card sm" style={{ marginTop: '14px', padding: '14px' }}>
+          <p style={{ fontSize: 'var(--fs-13)', fontWeight: 'var(--fw-strong)', color: 'var(--c-sub2)', marginBottom: '6px' }}>자기소개</p>
+          <p style={{ fontSize: '14px', lineHeight: 1.7, whiteSpace: 'pre-wrap', color: profile?.introduce ? 'var(--c-text)' : 'var(--c-sub2)' }}>
             {profile?.introduce || '아직 자기소개가 없어요'}
           </p>
           {profile?.tags?.length > 0 && (
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '10px' }}>
-              {profile.tags.map(t => <span key={t} style={{ fontSize: '12px', padding: '4px 10px', border: '1px solid #e0e0e0' }}>{t}</span>)}
+              {profile.tags.map(t => <span key={t} className="ui-chip" style={{ cursor: 'default' }}>{t}</span>)}
             </div>
           )}
         </div>

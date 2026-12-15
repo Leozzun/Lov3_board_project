@@ -17,7 +17,7 @@ export default function TagSelector({ value, onChange, disabled }) {
     else if (value.length < MAX_TAGS) onChange([...value, tagId])
   }
 
-  if (error) return <p role="alert" style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>
+  if (error) return <p role="alert" className="ui-error">{error}</p>
 
   return (
     <div>
@@ -27,18 +27,13 @@ export default function TagSelector({ value, onChange, disabled }) {
           const full = !selected && value.length >= MAX_TAGS
           return (
             <button key={tag.tagId} type="button" onClick={() => toggle(tag.tagId)} disabled={disabled || full}
-              aria-pressed={selected}
-              style={{
-                fontSize: '13px', padding: '6px 12px', cursor: disabled || full ? 'default' : 'pointer',
-                border: `1px solid ${selected ? '#0a0a0a' : '#e0e0e0'}`,
-                background: selected ? '#0a0a0a' : '#fff', color: selected ? '#fff' : full ? '#c0c0c0' : '#0a0a0a',
-              }}>
+              aria-pressed={selected} className="ui-chip" style={full ? { opacity: 0.45, cursor: 'default' } : undefined}>
               {tag.name}
             </button>
           )
         })}
       </div>
-      <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '8px' }}>{value.length} / {MAX_TAGS}개 선택</p>
+      <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', marginTop: '8px' }}>{value.length} / {MAX_TAGS}개 선택</p>
     </div>
   )
 }

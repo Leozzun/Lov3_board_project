@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { uploadUserImage } from '../../api/axios'
 import { checkImageFile, uploadErrorMessage, IMAGE_ACCEPT } from '../../utils/imageFile'
+import Icon from '../Icon'
 
 const MAX_PHOTOS = 6
 
@@ -85,8 +86,8 @@ export default function PhotoGrid({ photos, onSave, showToast, confirmChange }) 
   }
 
   const smallBtn = {
-    background: 'rgba(0,0,0,0.65)', color: '#fff', border: 'none', fontSize: '11px',
-    padding: '4px 6px', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.4 : 1,
+    background: 'var(--glass-dark-bg)', color: 'var(--c-white)', border: 'none', fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-strong)',
+    padding: '4px 7px', borderRadius: '7px', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.4 : 1,
   }
 
   return (
@@ -96,7 +97,7 @@ export default function PhotoGrid({ photos, onSave, showToast, confirmChange }) 
           <div key={photo.key} className="photo-frame">
             <img src={photo.url} alt={`내 사진 ${i + 1}`} />
             {i === 0 && (
-              <span style={{ position: 'absolute', top: '6px', left: '6px', background: '#0a0a0a', color: '#fff', fontSize: '10px', fontWeight: '700', padding: '2px 6px' }}>
+              <span className="ui-badge" style={{ position: 'absolute', top: '6px', left: '6px', background: 'var(--c-text)', color: 'var(--c-white)' }}>
                 대표
               </span>
             )}
@@ -113,13 +114,13 @@ export default function PhotoGrid({ photos, onSave, showToast, confirmChange }) 
         {Array.from({ length: emptySlots }).map((_, i) => (
           <button key={`empty-${i}`} type="button" className="photo-frame" disabled={busy}
             onClick={() => inputRef.current?.click()} aria-label="사진 추가"
-            style={{ border: '1px dashed #c0c0c0', cursor: busy ? 'default' : 'pointer', fontSize: '28px', color: '#a0a0a0', padding: 0 }}>
-            {busy && i === 0 && progress ? <span style={{ fontSize: '13px' }}>올리는 중 {progress}</span> : '+'}
+            style={{ border: '1px dashed rgba(0,0,0,0.18)', cursor: busy ? 'default' : 'pointer', color: 'var(--c-sub2)', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {busy && i === 0 && progress ? <span style={{ fontSize: 'var(--fs-13)' }}>올리는 중 {progress}</span> : <Icon name="plus" size={24} />}
           </button>
         ))}
       </div>
       <input ref={inputRef} type="file" accept={IMAGE_ACCEPT} multiple onChange={handleFiles} style={{ display: 'none' }} />
-      <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '10px' }}>
+      <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', margin: '10px 0 0' }}>
         최대 {MAX_PHOTOS}장, 첫 번째 사진이 대표 사진이에요. jpg·png·webp, 10MB 이하. 사진은 4:5로 잘려 보여요.
       </p>
     </div>

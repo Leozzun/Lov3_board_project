@@ -7,8 +7,8 @@ export default function VerifiedBadge({ size = 16, schoolName }) {
     <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={label}
       style={{ display: 'inline-block', verticalAlign: '-0.12em', marginLeft: '0.3em', flexShrink: 0 }}>
       <title>{label}</title>
-      <circle cx="12" cy="12" r="12" fill="var(--black, #0a0a0a)" />
-      <path d="M6.8 12.4l3.4 3.4 7-7.2" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r="12" fill="var(--c-text)" />
+      <path d="M6.8 12.4l3.4 3.4 7-7.2" fill="none" stroke="var(--c-white)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
