@@ -20,6 +20,7 @@ const TAB_ROOTS = ['/', '/timetable', '/boards', '/meetings', '/mypage', '/admin
 function screenOf(pathname) {
   if (TAB_ROOTS.includes(pathname)) return { root: true }
   if (/^\/boards\/\d+/.test(pathname)) return { title: '게시글', back: '/boards' }
+  if (/^\/meetings\/matches\/\d+/.test(pathname)) return { title: '매칭 결과', back: '/meetings' }
   const titles = {
     '/timetable': { title: '시간표' }, '/boards': { title: '게시판' }, '/meetings': { title: '미팅' },
     '/mypage': { title: '프로필' }, '/admin': { title: '관리자' }, '/onboarding': { title: '시작하기' },

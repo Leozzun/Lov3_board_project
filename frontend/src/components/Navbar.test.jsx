@@ -93,6 +93,11 @@ describe('U6 위쪽 바', () => {
     expect(within(bar).getByRole('heading').textContent).toBe('게시글')
     expect(within(bar).getByRole('button', { name: '뒤로 가기' })).toBeTruthy()
     expect(top().querySelector('.nav-appbar-actions')).toBeNull()
+    cleanup()
+    at('/meetings/matches/9')                                                         // 2026-12-16: 매칭 결과도 상세 규칙
+    const mbar = top().querySelector('.nav-appbar-title')
+    expect(within(mbar).getByRole('heading').textContent).toBe('매칭 결과')
+    expect(within(mbar).getByRole('button', { name: '뒤로 가기' })).toBeTruthy()
   })
 
   test('위쪽 바·하단 탭 모두 반투명 유리(ui-bar)', () => {

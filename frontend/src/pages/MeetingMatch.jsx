@@ -60,8 +60,7 @@ export default function MeetingMatch() {
     <div className="page">
       <div className="container mm-page">
         <div className="ui-card mm-card">
-        <Link to="/meetings" className="ui-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', fontWeight: 'var(--fw-strong)', minHeight: '32px' }}><Icon name="back" size={16} />미팅</Link>
-        <h1 className="ui-page-title" style={{ margin: '4px 0 4px' }}>
+        <h1 className="ui-page-title" style={{ margin: '0 0 4px' }}>
           {match.meeting.teamSize}:{match.meeting.teamSize} {match.meeting.kind === 'DEPT' ? '과팅' : '학팅'} 매칭
         </h1>
         <p className="ui-meta" style={{ margin: '0 0 14px' }}>{formatMeetingTime(match.meeting.meetAt)}에 만나요</p>

@@ -41,6 +41,7 @@ describe('매칭 결과 (B안)', () => {
     expect(screen.getByRole('region', { name: '참가자' }).classList.contains('ui-card')).toBe(true)
     expect(screen.getByRole('heading', { name: '만날 카페' }).closest('section').classList.contains('ui-card')).toBe(true)
     expect((await screen.findByText('카페 하나')).closest('.cafe-glass')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /미팅$/ })).toBeNull()                    // 카드 안 "< 미팅" 링크 없음 (위쪽 바 뒤로 가기가 대신)
     expect(screen.getByText('Google Maps', { exact: false })).toBeTruthy()
   })
 
