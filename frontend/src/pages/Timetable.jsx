@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getTimetables, getTimetable, deleteTimetableSemester } from '../api/axios'
-import { TERMS, semesterLabel, colorOf, nowNextSlot } from '../utils/timetable'
+import { TERMS, semesterLabel, colorOf } from '../utils/timetable'
 import WeekGrid from '../components/timetable/WeekGrid'
 import CourseSheet from '../components/timetable/CourseSheet'
 import GradesView from '../components/timetable/GradesView'
@@ -33,8 +33,6 @@ export default function Timetable() {
   const [pasting, setPasting] = useState(false)
   const [photo, setPhoto] = useState(false)
   const [toast, setToast] = useState('')
-  const [nowMs, setNowMs] = useState(Date.now())
-  useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 60000); return () => clearInterval(t) }, [])
 
   const year = Number(params.get('year')) || list?.currentYear
   const term = TERMS.some(t => t.key === params.get('term')) ? params.get('term') : list?.currentTerm
@@ -84,10 +82,6 @@ export default function Timetable() {
   const timed = courses.filter(c => c.times.length > 0)
   const untimed = courses.filter(c => c.times.length === 0)
   const credits = courses.reduce((n, c) => n + Number(c.credit), 0)
-  // 검은 칸: 이번 학기를 볼 때만 (브라우저 시각 기준, 1분마다 다시)
-  const now = new Date(nowMs)
-  const highlight = year === list.currentYear && term === list.currentTerm
-    ? nowNextSlot(timed, ((now.getDay() + 6) % 7) + 1, now.getHours() * 60 + now.getMinutes()) : null
   const years = Array.from(new Set([list.currentYear + 1, list.currentYear, list.currentYear - 1, list.currentYear - 2, list.currentYear - 3,
     ...list.semesters.map(s => s.year)])).sort((a, b) => b - a)
 
@@ -168,7 +162,7 @@ export default function Timetable() {
           </div>
         ) : (
           <>
-            {timed.length > 0 && <div className="ui-card tt-card"><WeekGrid courses={timed} onSelect={c => setSheet({ course: c })} highlight={highlight} /></div>}
+            {timed.length > 0 && <div className="ui-card tt-card"><WeekGrid courses={timed} onSelect={c => setSheet({ course: c })} /></div>}
             {timed.some(c => c.overlapWith.length > 0) && (
               <p role="status" className="ui-meta" style={{ margin: 0, padding: '0 4px', color: 'var(--c-text)', fontWeight: 'var(--fw-strong)' }}>⚠ 표시된 과목은 다른 과목과 시간이 겹쳐요.</p>
             )}

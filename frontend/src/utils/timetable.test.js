@@ -96,15 +96,3 @@ test('과목 색: 파스텔 10가지, colorIndex를 돌려 씀', () => {
   assert.deepEqual(colorOf(-1), colorOf(9))
 })
 
-import { nowNextSlot } from './timetable.js'
-test('시간표 탭 검은 칸: 오늘 지금 수업 → 없으면 오늘 다음 수업, 다른 요일·끝난 뒤는 없음', () => {
-  const cs = [
-    { courseId: 1, times: [{ dayOfWeek: 2, startTime: '13:00:00', endTime: '14:15:00' }] },
-    { courseId: 2, times: [{ dayOfWeek: 2, startTime: '10:30:00', endTime: '11:45:00' }, { dayOfWeek: 4, startTime: '09:00:00', endTime: '10:00:00' }] },
-  ]
-  assert.deepEqual(nowNextSlot(cs, 2, 601), { courseId: 2, day: 2, startTime: '10:30:00' })   // 10:01 → 다음 10:30
-  assert.deepEqual(nowNextSlot(cs, 2, 700), { courseId: 2, day: 2, startTime: '10:30:00' })   // 11:40 수업 중
-  assert.deepEqual(nowNextSlot(cs, 2, 720), { courseId: 1, day: 2, startTime: '13:00:00' })
-  assert.equal(nowNextSlot(cs, 2, 900), null)
-  assert.equal(nowNextSlot(cs, 3, 600), null)
-})

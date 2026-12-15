@@ -7,9 +7,9 @@ const ROW = 28        // 30분 칸 높이(px)
  * - 열: 월~금, 토·일은 그 요일에 과목이 있을 때만
  * - 행: 30분 칸, 기본 09:00~18:00, 더 이른·늦은 과목이 있으면 그 시각까지 늘어남
  * - 겹치는 과목은 같은 요일 안에서 나란히(반씩) + ⚠
- * - 칸 (2026-12-15): 과목 파스텔 색(colorIndex) + 1px 옅은 테두리, highlight(오늘 지금·다음 수업 하나)만 검은 칸
+ * - 칸 (2026-12-16): 모든 과목 칸은 파스텔 색(colorIndex) + 1px 옅은 테두리 (검은 칸 없음)
  */
-export default function WeekGrid({ courses, onSelect, highlight }) {
+export default function WeekGrid({ courses, onSelect }) {
   const slots = courses.flatMap(c => c.times.map((t, i) => ({ course: c, key: `${c.courseId}-${i}`, day: t.dayOfWeek, start: toMinutes(t.startTime), end: toMinutes(t.endTime) })))
   const days = [1, 2, 3, 4, 5, ...[6, 7].filter(d => slots.some(s => s.day === d))]
   const startHour = Math.min(9, ...slots.map(s => Math.floor(s.start / 60)))
@@ -33,15 +33,14 @@ export default function WeekGrid({ courses, onSelect, highlight }) {
           {lanes(slots.filter(s => s.day === d)).map(({ slot, lane, laneCount }) => {
             const warn = slot.course.overlapWith?.length > 0
             const color = colorOf(slot.course.colorIndex)
-            const hl = !!highlight && highlight.day === d && highlight.courseId === slot.course.courseId && toMinutes(highlight.startTime) === slot.start
             return (
-              <button key={slot.key} type="button" className={hl ? 'tt-block highlight' : 'tt-block'} data-highlight={hl ? 'true' : undefined} onClick={() => onSelect(slot.course)}
+              <button key={slot.key} type="button" className="tt-block" onClick={() => onSelect(slot.course)}
                 style={{
                   top: top(slot.start), height: Math.max(top(slot.end) - top(slot.start) - 2, 18),
                   left: `calc(${(lane / laneCount) * 100}% + 1px)`, width: `calc(${100 / laneCount}% - 2px)`,
-                  ...(hl ? {} : { background: color.bg, color: color.fg }),
+                  background: color.bg, color: color.fg,
                 }}
-                aria-label={`${slot.course.name} ${DAYS[d - 1]} ${Math.floor(slot.start / 60)}시${slot.start % 60 ? ` ${slot.start % 60}분` : ''}${warn ? ', 다른 과목과 시간이 겹침' : ''}${hl ? ', 지금·다음 수업' : ''}`}>
+                aria-label={`${slot.course.name} ${DAYS[d - 1]} ${Math.floor(slot.start / 60)}시${slot.start % 60 ? ` ${slot.start % 60}분` : ''}${warn ? ', 다른 과목과 시간이 겹침' : ''}`}>
                 <strong>{warn && '⚠ '}{slot.course.name}</strong>
                 {slot.course.room && <span>{slot.course.room}</span>}
               </button>

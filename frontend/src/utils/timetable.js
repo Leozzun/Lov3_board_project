@@ -14,7 +14,7 @@ export const DAYS = ['월', '화', '수', '목', '금', '토', '일']
 export const dayLabel = (day) => DAYS[day - 1]
 
 // 과목 색 10가지 (서버 colorIndex 0~9). 글자는 진한 색이라 배경과 대비가 충분함
-// 2026-12-15 B안 흑백의 예외: 시간표 과목 칸만 파스텔 (사용자 확인, docs/DESIGN_SPEC.md [변경]). 칸마다 1px 테두리, 지금·다음 수업만 검은 칸
+// 2026-12-15 B안 흑백의 예외: 시간표 과목 칸만 파스텔 (사용자 확인, docs/DESIGN_SPEC.md [변경]). 칸마다 1px 테두리. 2026-12-16 검은 칸(지금·다음 수업) 삭제
 export const PALETTE = [
   { bg: '#ffe3e3', fg: '#8a1c1c' }, { bg: '#ffedd5', fg: '#8a3b0a' }, { bg: '#fef3c7', fg: '#7a5200' },
   { bg: '#dcfce7', fg: '#14532d' }, { bg: '#d1fae5', fg: '#064e3b' }, { bg: '#cffafe', fg: '#155e75' },
@@ -22,16 +22,6 @@ export const PALETTE = [
   { bg: '#fce7f3', fg: '#831843' },
 ]
 export const colorOf = (index) => PALETTE[((index % PALETTE.length) + PALETTE.length) % PALETTE.length]
-
-// 시간표 탭 검은 칸: 오늘 지금 수업, 없으면 오늘 다음 수업 하나 (PC 홈 압축표와 같은 규칙). 없으면 null
-// courses: [{ courseId, times: [{ dayOfWeek, startTime, endTime }] }], dow 1=월~7=일, nowMinutes: 0~1439
-export function nowNextSlot(courses, dow, nowMinutes) {
-  const today = (courses || []).flatMap(c => (c.times || []).filter(t => t.dayOfWeek === dow)
-    .map(t => ({ courseId: c.courseId, startTime: t.startTime, start: toMinutes(t.startTime), end: toMinutes(t.endTime) })))
-    .sort((a, b) => a.start - b.start)
-  const hit = today.find(s => s.start <= nowMinutes && nowMinutes < s.end) || today.find(s => s.start > nowMinutes)
-  return hit ? { courseId: hit.courseId, day: dow, startTime: hit.startTime } : null
-}
 
 // "09:30" 또는 "09:30:00" → 570 (분)
 export const toMinutes = (time) => {

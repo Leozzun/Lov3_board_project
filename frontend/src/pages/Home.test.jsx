@@ -126,14 +126,14 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     }
   })
 
-  test('PC 압축 시간표: home-pc-only 안, 이번 주 전체, 지금·다음 수업 하나만 검은 칸, 아래 한 줄', async () => {
+  test('PC 압축 시간표: home-pc-only 안, 이번 주 전체, 검은 칸 없이 모두 파스텔, 아래 지금·다음 수업 한 줄', async () => {
     const { container } = show(base())
     const grid = await screen.findByTestId('mini-week-grid')
     expect(pc(container).some(el => el.contains(grid))).toBe(true)
     expect(within(grid).getByRole('img', { name: '목요일 과목 목 9시' })).toBeTruthy()
-    const hl = grid.querySelectorAll('[data-highlight="true"]')
-    expect(hl).toHaveLength(1)
-    expect(hl[0].getAttribute('aria-label')).toBe('자료구조 수 10시 30분, 지금·다음 수업')
+    expect(grid.querySelectorAll('.highlight, [data-highlight]')).toHaveLength(0)
+    const ds = within(grid).getByRole('img', { name: '자료구조 수 10시 30분' })
+    expect(ds.style.background).not.toBe('')                                          // 지금·다음 수업도 파스텔 그대로
     expect(screen.getByTestId('next-class-line').textContent).toBe('다음 수업 · 자료구조 · 29분 후 시작 · A101')
     expect(grid.querySelector('.mini-grid-head.today').textContent).toBe('수')
     cleanup()
@@ -142,7 +142,6 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     cleanup()
     show(base({ now: '2026-12-16T15:00:00' }))
     const done = await screen.findByTestId('mini-week-grid')
-    expect(done.querySelectorAll('[data-highlight="true"]')).toHaveLength(0)
     expect(screen.getByTestId('next-class-line').textContent).toBe('오늘 수업 끝 · 2과목')
   })
 

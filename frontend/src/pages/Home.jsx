@@ -311,13 +311,10 @@ function MyMeetingMini({ section, active }) {
 // PC: 압축 주간표 + 다음 수업 한 줄 + 온라인 과목 수
 function WeekTimetable({ today, nowMinutes }) {
   if (!today.hasTimetable) return <NoTimetable />
-  const { current, next } = classNowNext(today.courses, nowMinutes)
-  const target = current || next
   const online = (today.weekCourses || []).filter(c => !c.times || c.times.length === 0).length
   return (
     <div>
-      <MiniWeekGrid weekCourses={today.weekCourses} todayDow={today.dayOfWeek}
-        highlight={target ? { courseId: target.courseId, startTime: target.startTime } : null} />
+      <MiniWeekGrid weekCourses={today.weekCourses} todayDow={today.dayOfWeek} />
       <p className="home-next-line" data-testid="next-class-line">
         {nextClassLine(today.courses, nowMinutes)}{online > 0 && ` · 온라인 ${online}과목`}
       </p>
