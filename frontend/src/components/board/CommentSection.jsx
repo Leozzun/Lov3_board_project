@@ -12,6 +12,7 @@ import VerifiedBadge from '../profile/VerifiedBadge'
  * - 지운·숨긴 댓글은 답글이 남아 있을 때만 "삭제된 댓글이에요" 자리
  * - 비밀 게시판은 항상 익명 (체크 없이 고정)
  * - 신고로 숨긴 댓글은 관리자에게만 "신고로 숨김" 표시와 함께 옴 (답글·공감·신고 버튼 없음)
+ * - 2026-12-15 B안: 댓글(+답글)마다 작은 유리 카드, "글쓴이"는 검정 배지, 숨김 표시는 검정 배지
  * canWrite: 학교 인증(관리자 예외). 학교 게시판 권한은 서버가 다시 확인하고 안내 문구를 돌려줌
  */
 export default function CommentSection({ board, canWrite, showToast, onCount }) {
@@ -69,22 +70,22 @@ export default function CommentSection({ board, canWrite, showToast, onCount }) 
   const total = countOf(comments)
 
   return (
-    <section aria-labelledby="comments-title" style={{ marginTop: '40px' }}>
-      <h2 id="comments-title" style={{ fontSize: '16px', fontWeight: 800, marginBottom: '16px' }}>댓글 {total}</h2>
+    <section aria-labelledby="comments-title" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <h2 id="comments-title" style={{ fontSize: 'var(--fs-18)', fontWeight: 'var(--fw-title)', margin: '0 4px' }}>댓글 {total}</h2>
 
       {canWrite && <CommentForm secret={secret} onSubmit={submit} placeholder="댓글을 남겨 주세요" />}
 
       {loading ? (
         <div className="loading">불러오는 중</div>
       ) : comments.length === 0 ? (
-        <p style={{ fontSize: '14px', color: '#a0a0a0', padding: '24px 0' }}>첫 댓글을 남겨 보세요.</p>
+        <p className="ui-meta" style={{ padding: '8px 4px', margin: 0 }}>첫 댓글을 남겨 보세요.</p>
       ) : (
-        <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {comments.map(c => (
-            <li key={c.commentId} style={{ borderTop: '1px solid #e8e8e8' }}>
+            <li key={c.commentId} className="ui-card sm" style={{ padding: '0 16px' }}>
               {item(c, c.commentId)}
               {(c.replies.length > 0 || replyTo === c.commentId) && (
-                <ul style={{ listStyle: 'none', margin: 0, padding: '0 0 8px 20px', borderLeft: '2px solid #e8e8e8', marginLeft: '4px' }}>
+                <ul style={{ listStyle: 'none', margin: '0 0 12px', padding: '0 0 0 14px', borderLeft: '2px solid rgba(0,0,0,0.08)' }}>
                   {c.replies.map(r => <li key={r.commentId}>{item(r, c.commentId)}</li>)}
                   {replyTo === c.commentId && (
                     <li style={{ paddingTop: '8px' }}>
@@ -114,21 +115,21 @@ function countOf(list) {
 
 function CommentItem({ comment: c, isAdmin, canWrite, onReply, onDelete, onReport, onLike, onUnlike, onError }) {
   if (c.deleted) {
-    return <p style={{ padding: '14px 0', fontSize: '14px', color: '#a0a0a0' }}>삭제된 댓글이에요.</p>
+    return <p className="ui-meta" style={{ padding: '14px 0', margin: 0 }}>삭제된 댓글이에요.</p>
   }
   const isWriter = c.anonymous && c.writerLabel === '글쓴이'
   return (
     <div style={{ padding: '14px 0' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '13px', fontWeight: 700, color: isWriter ? '#c8102e' : '#0a0a0a' }}>
+        <span className={isWriter ? 'ui-badge' : undefined} style={isWriter ? { background: 'var(--c-text)', color: 'var(--c-white)' } : { fontSize: 'var(--fs-14)', fontWeight: 'var(--fw-strong)' }}>
           {writerName(c)}
           {!c.anonymous && c.member?.verified && <VerifiedBadge size={13} schoolName={c.member.schoolName} />}
         </span>
-        {c.mine && <span style={{ fontSize: '11px', color: '#a0a0a0' }}>(나)</span>}
-        {c.hidden && <span style={{ fontSize: '11px', fontWeight: 700, color: '#fff', background: '#c8102e', padding: '1px 6px' }}>신고로 숨김 (관리자만 보여요)</span>}
-        <span style={{ fontSize: '11px', color: '#a0a0a0' }}>{shortDate(c.regDate)}</span>
+        {c.mine && <span className="ui-meta" style={{ fontSize: 'var(--fs-12)' }}>(나)</span>}
+        {c.hidden && <span className="board-hidden">신고로 숨김 (관리자만 보여요)</span>}
+        <span className="ui-meta" style={{ fontSize: 'var(--fs-12)' }}>{shortDate(c.regDate)}</span>
       </div>
-      <p style={{ fontSize: '14px', lineHeight: 1.7, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', marginBottom: '8px' }}>{c.content}</p>
+      <p style={{ fontSize: 'var(--fs-15)', lineHeight: 1.7, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: '0 0 10px' }}>{c.content}</p>
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
         {canWrite && !c.hidden && <button type="button" className="board-small-btn" onClick={onReply}>답글</button>}
         {!c.hidden && <LikeButton liked={c.liked} count={c.likeCount} disabled={c.mine} onLike={onLike} onUnlike={onUnlike} onError={onError} />}
@@ -161,12 +162,12 @@ function CommentForm({ secret, parentId, onSubmit, onCancel, placeholder, autoFo
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ marginBottom: '16px' }}>
+    <form onSubmit={handleSubmit} className={parentId ? undefined : 'ui-card sm'} style={parentId ? { paddingBottom: '4px' } : { padding: '12px' }}>
       <label className="sr-only" htmlFor={`comment-${parentId ?? 'new'}`}>{placeholder}</label>
       <textarea id={`comment-${parentId ?? 'new'}`} value={content} maxLength={1000} onChange={e => setContent(e.target.value)}
         placeholder={placeholder} autoFocus={autoFocus} required
-        style={{ width: '100%', minHeight: '72px', padding: '10px 12px', fontSize: '14px', border: '1.5px solid #e8e8e8', resize: 'vertical', fontFamily: 'inherit' }} />
-      {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e', margin: '4px 0' }}>{error}</p>}
+        style={{ width: '100%', minHeight: '72px', padding: '10px 12px', fontSize: 'var(--fs-15)', border: '1px solid rgba(0,0,0,0.12)', borderRadius: '10px', background: 'var(--c-white)', resize: 'vertical', fontFamily: 'inherit' }} />
+      {error && <p role="alert" className="ui-error" style={{ margin: '4px 0' }}>{error}</p>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
         <label className="board-check" style={{ fontSize: '13px' }}>
           <input type="checkbox" checked={secret || anonymous} disabled={secret} onChange={e => setAnonymous(e.target.checked)} />
@@ -174,7 +175,7 @@ function CommentForm({ secret, parentId, onSubmit, onCancel, placeholder, autoFo
         </label>
         <div style={{ display: 'flex', gap: '6px' }}>
           {onCancel && <button type="button" className="board-small-btn" onClick={onCancel}>취소</button>}
-          <button type="submit" disabled={saving || !content.trim()} className="btn btn-dark" style={{ fontSize: '12px', padding: '8px 16px' }}>
+          <button type="submit" disabled={saving || !content.trim()} className="ui-btn primary sm">
             {saving ? '등록 중...' : '등록'}
           </button>
         </div>

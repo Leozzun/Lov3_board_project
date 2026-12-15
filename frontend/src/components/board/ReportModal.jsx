@@ -30,7 +30,7 @@ export default function ReportModal({ target, onClose, onDone }) {
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="report-title" onClick={e => e.stopPropagation()} style={{ maxWidth: '460px' }}>
         <h2 id="report-title" className="modal-title" style={{ marginBottom: '8px' }}>{target.title} 신고</h2>
-        <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '20px', lineHeight: 1.6 }}>
+        <p className="ui-meta" style={{ marginBottom: '20px', lineHeight: 1.6 }}>
           학교 인증 회원 여러 명이 신고하면 자동으로 숨겨지고, 관리자가 확인해요. 신고한 사람은 알려지지 않아요.
         </p>
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -48,7 +48,7 @@ export default function ReportModal({ target, onClose, onDone }) {
             <textarea id="report-detail" value={detail} maxLength={500} onChange={e => setDetail(e.target.value)}
               placeholder="관리자만 봐요" style={{ minHeight: '80px' }} />
           </div>
-          {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>}
+          {error && <p role="alert" className="ui-error">{error}</p>}
           <div className="modal-actions">
             <button type="button" onClick={onClose} className="btn btn-outline-dark" style={{ fontSize: '12px' }}>취소</button>
             <button type="submit" disabled={saving} className="btn btn-dark" style={{ fontSize: '12px' }}>{saving ? '보내는 중...' : '신고하기'}</button>
