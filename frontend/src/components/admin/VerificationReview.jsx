@@ -57,7 +57,7 @@ export default function VerificationReview({ showToast, onCount }) {
       </p>
       {items.length === 0 && <p style={{ fontSize: '14px', color: 'var(--c-sub2)' }}>검수할 신청이 없어요.</p>}
       {items.map(item => (
-        <div key={item.verificationId} style={{ border: '1px solid rgba(0,0,0,0.08)', padding: '20px', marginBottom: '16px' }}>
+        <div key={item.verificationId} className="ui-card sm" style={{ padding: '20px', marginBottom: '16px' }}>
           <p style={{ fontSize: '15px', fontWeight: '700' }}>
             {item.name} <span style={{ fontWeight: 400, color: 'var(--c-sub2)', fontSize: '13px' }}>
               {[genderLabel(item.gender), item.age != null ? `${item.age}세` : null].filter(Boolean).join(' · ')} · {item.submitDate?.slice(0, 16).replace('T', ' ')}

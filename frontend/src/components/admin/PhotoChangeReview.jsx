@@ -51,7 +51,7 @@ export default function PhotoChangeReview({ showToast, onCount }) {
       </p>
       {items.length === 0 && <p style={{ fontSize: '14px', color: 'var(--c-sub2)' }}>확인할 사진 변경이 없어요.</p>}
       {items.map(item => (
-        <div key={item.reviewId} style={{ border: '1px solid rgba(0,0,0,0.08)', padding: '20px', marginBottom: '16px' }}>
+        <div key={item.reviewId} className="ui-card sm" style={{ padding: '20px', marginBottom: '16px' }}>
           <p style={{ fontSize: '15px', fontWeight: '700' }}>
             {item.name} <span style={{ fontWeight: 400, color: 'var(--c-sub2)', fontSize: '13px' }}>
               배지 {item.verifiedDate?.slice(0, 10)} · 변경 {item.requestDate?.slice(0, 16).replace('T', ' ')}

@@ -107,9 +107,9 @@ export default function ReportManager({ showToast, onCount }) {
             const writer = revealed[k]
             const isPost = r.targetType !== 'MEMBER'
             return (
-              <li key={k} style={{ border: '1px solid rgba(0,0,0,0.08)', padding: '16px' }}>
+              <li key={k} className="ui-card sm" style={{ padding: '16px' }}>
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px', fontSize: '12px' }}>
-                  <span style={{ fontWeight: 800, background: 'var(--c-text)', color: 'var(--c-white)', padding: '2px 8px' }}>{TARGET_LABEL[r.targetType]}</span>
+                  <span className="ui-badge" style={{ background: 'var(--c-text)', color: 'var(--c-white)' }}>{TARGET_LABEL[r.targetType]}</span>
                   <span style={{ fontWeight: 'var(--fw-strong)', color: r.targetStatus === 'HIDDEN' ? 'var(--c-text)' : 'var(--c-sub2)' }}>{STATUS_LABEL[r.targetStatus] || r.targetStatus}</span>
                   {r.schoolName && <span style={{ color: 'var(--c-sub2)' }}>{r.schoolName}</span>}
                   <span style={{ color: 'var(--c-sub2)' }}>신고 {r.reportCount} (인증 {r.countedCount}) · 최근 {r.lastReportDate?.slice(5, 16).replace('T', ' ')}</span>
