@@ -79,8 +79,8 @@ export default function ReportManager({ showToast, onCount }) {
 
   return (
     <div style={{ maxWidth: '800px' }}>
-      <div className="board-type-chips" role="group" aria-label="보기" style={{ marginBottom: '20px' }}>
-        {tabs.map(t => <button key={t.key} type="button" aria-pressed={view === t.key} onClick={() => setView(t.key)}>{t.label}</button>)}
+      <div className="ui-chips" role="group" aria-label="보기" style={{ marginBottom: '20px' }}>
+        {tabs.map(t => <button key={t.key} type="button" className="ui-chip" aria-pressed={view === t.key} onClick={() => setView(t.key)}>{t.label}</button>)}
       </div>
 
       {loading ? (

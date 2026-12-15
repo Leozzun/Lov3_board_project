@@ -95,9 +95,9 @@ export default function MeetingManager({ showToast }) {
       {creating && <CreateForm busy={busy} onCancel={() => setCreating(false)}
         onSubmit={(data) => run(async () => { await adminCreateMeeting(data); setCreating(false) }, '초안으로 등록했습니다. 확인 후 승인해 주세요')} />}
 
-      <div className="board-type-chips" style={{ marginBottom: '12px', flexWrap: 'wrap' }}>
+      <div className="ui-chips" style={{ marginBottom: '12px', flexWrap: 'wrap' }}>
         {FILTERS.map(f => (
-          <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</button>
+          <button key={f.key} type="button" className="ui-chip" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</button>
         ))}
       </div>
 
