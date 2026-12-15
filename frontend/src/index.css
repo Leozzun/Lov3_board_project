@@ -601,6 +601,9 @@ li:last-child > .home-row { border-bottom: none; }
 .home-my-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .home-my-row { justify-content: space-between; padding: 14px 16px; border-radius: var(--r-icon); background: var(--c-shade); border-bottom: none !important; font-weight: var(--fw-strong); }
 .home-my-step { font-size: var(--fs-13); font-weight: var(--fw-strong); }
+.home-free-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-15); color: var(--c-sub1); }
+.home-free-list b { color: var(--c-text); font-weight: var(--fw-strong); }
+.home-free-link { justify-content: space-between; margin-top: 12px; border-top: 1px solid var(--glass-inner-line); border-bottom: none; font-size: var(--fs-14); font-weight: var(--fw-strong); }
 .home-next-line { font-size: var(--fs-14); color: var(--c-sub1); margin: 14px 0 0; }
 /* PC 압축 시간표 (MiniWeekGrid): 1시간 24px 고정, 빈 시간 2시간 이상은 12px 띠로 접음 */
 .mini-grid { display: grid; gap: 0 6px; font-size: var(--fs-12); color: var(--c-sub2); }

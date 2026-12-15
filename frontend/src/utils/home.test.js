@@ -122,3 +122,25 @@ test('압축 시간표: 빈 1시간은 접지 않음, 최소 4시간, 08~22시�
   assert.equal(none.height, 0)
   assert.equal(none.online, 1)
 })
+
+import { freeGaps, durationText, freeMeetingCount } from './home.js'
+test('오늘의 공강: 수업 사이 1시간 이상만, 앞뒤 빼고, 겹친 수업은 묶음, 지난 공강은 뺌', () => {
+  const c = (s, e) => ({ startTime: `${s}:00`, endTime: `${e}:00` })
+  const day = [c('13:00', '14:15'), c('09:00', '10:15'), c('10:30', '11:45'), c('16:00', '17:15'), c('16:30', '18:00'), c('19:00', '20:00')]
+  // 10:15~10:30(15분) 빼고, 11:45~13:00(75분), 14:15~16:00(105분), 18:00~19:00(60분)
+  assert.deepEqual(freeGaps(day, 8 * 60), { state: 'ok', gaps: [
+    { start: '11:45', end: '13:00', minutes: 75 }, { start: '14:15', end: '16:00', minutes: 105 }, { start: '18:00', end: '19:00', minutes: 60 }] })
+  assert.deepEqual(freeGaps(day, 15 * 60).gaps.map(g => g.start), ['14:15', '18:00'])     // 지금 공강 중인 것은 남김
+  assert.deepEqual(freeGaps(day, 19 * 60 + 30), { state: 'ok', gaps: [] })                // 수업은 남았지만 남은 공강 없음
+  assert.deepEqual(freeGaps(day, 20 * 60), { state: 'done', gaps: [] })
+  assert.deepEqual(freeGaps([], 600), { state: 'none', gaps: [] })
+  assert.deepEqual(freeGaps([c('09:00', '10:00'), c('10:59', '12:00')], 0).gaps, [])     // 59분은 뺌
+})
+
+test('공강 길이 글자, 공강에 맞는 모집 미팅 수(classAtMeeting === false만)', () => {
+  assert.equal(durationText(120), '2시간')
+  assert.equal(durationText(90), '1시간 30분')
+  assert.equal(durationText(60), '1시간')
+  assert.equal(freeMeetingCount({ dept: [{ classAtMeeting: false }, { classAtMeeting: true }], school: [{ classAtMeeting: false }, { classAtMeeting: null }] }), 2)
+  assert.equal(freeMeetingCount(null), 0)
+})

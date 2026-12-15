@@ -10,7 +10,7 @@ import { STEPS } from '../components/meeting/ProgressSteps'
 import MiniWeekGrid from '../components/home/MiniWeekGrid'
 import { BOARD_TYPES, boardTypeLabel } from '../utils/board'
 import { dateBlock, deadlineLabel, formatMeetingTime, parseServerTime } from '../utils/meeting'
-import { activeMeetings, classNowNext, endsInText, hasNew, hm, nextClassLine, previewEmpty, startsInShort } from '../utils/home'
+import { activeMeetings, classNowNext, durationText, endsInText, freeGaps, freeMeetingCount, hasNew, hm, nextClassLine, previewEmpty, startsInShort } from '../utils/home'
 
 const DAY_NAMES = ['월', '화', '수', '목', '금', '토', '일']
 
@@ -21,7 +21,7 @@ const DAY_NAMES = ['월', '화', '수', '목', '금', '토', '일']
  *   학교 이름·검색·프로필은 위쪽 바(Navbar)가 맡음 (홈 제목 h1은 769px 이상에서만 보임)
  *   오늘의 수업 / 내 미팅 작은 카드) → 바로가기 → 모집 중 미팅(작은 카드 2열) → 우리 학교 게시판 → 인기글
  * PC(1024px 이상) 2단 카드: 왼쪽 = 오늘의 시간표(압축 주간표 + 다음 수업 한 줄) / 모집 중 미팅 4열 / 게시판 2×2,
- *   오른쪽 = 프로필(프로필·학점 계산 버튼) / 내 미팅 / 인기글. 바로가기 줄은 없음(위쪽 메뉴·프로필 카드가 대신)
+ *   오른쪽 = 프로필(프로필·학점 계산 버튼) / 내 미팅(신청이 없어도 항상, 관리자는 없음) / 오늘의 공강 / 인기글. 바로가기 줄은 없음(위쪽 메뉴·프로필 카드가 대신)
  * - 모바일·PC에서 모양이 다른 곳만 두 벌(home-mobile-only / home-pc-only, index.css), 데이터는 같은 응답
  * - 내 미팅은 /home 응답으로 링크 띠·매칭 안내 창에 넘김 (홈에서 /meetings/my를 부르지 않음)
  * - 관리자(학교 없음): 같은 화면. 본인 프로필·본인 시간표·전체 게시판 인기글, 학교 섹션(내 미팅·모집 중 미팅·게시판 미리보기)은 응답이 null → 숨김
@@ -127,11 +127,14 @@ export default function Home() {
         <aside className="home-pc-only" aria-label="내 정보">
           <div className="home-stack">
             <ProfileCard section={home.profile} admin={admin} onRetry={load} />
-            {showMyMeetings && (
-              <Section title="내 미팅" id="home-my-meetings-pc" section={home.myMeetings} onRetry={load} more={{ to: '/meetings', label: '미팅 탭' }}>
-                {() => <MyMeetingList active={active} />}
+            {home.myMeetings && (
+              <Section title="내 미팅" id="home-my-meetings-pc" section={home.myMeetings} onRetry={load} more={active.length > 0 ? { to: '/meetings', label: '미팅 탭' } : null}>
+                {() => active.length > 0 ? <MyMeetingList active={active} /> : <NoMyMeeting />}
               </Section>
             )}
+            <Section title="오늘의 공강" id="home-free-pc" section={home.timetable} onRetry={load}>
+              {d => <FreeTimeCard today={d} nowMinutes={nowMinutes} freeCount={freeMeetingCount(home.openMeetings?.data)} />}
+            </Section>
             <PopularSection section={home.popular} onRetry={load} title={popularTitle} id="home-popular-pc" />
           </div>
         </aside>
@@ -335,6 +338,39 @@ function MyMeetingList({ active }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+// PC 내 미팅이 비었을 때 (2026-12-15): 안내 한 줄 + 미팅 둘러보기
+function NoMyMeeting() {
+  return (
+    <div>
+      <p style={{ ...muted, marginBottom: '12px' }}>이번 주 신청한 미팅이 없어요</p>
+      <Link to="/meetings" className="ui-btn soft" style={{ width: '100%' }}>미팅 둘러보기</Link>
+    </div>
+  )
+}
+
+// PC 오늘의 공강 (2026-12-15): 오늘 수업 사이 1시간 이상 빈 시간(앞뒤 빼고, 지난 것 빼고) + 공강에 맞는 모집 미팅 수
+function FreeTimeCard({ today, nowMinutes, freeCount }) {
+  let body
+  if (!today.hasTimetable) body = <p style={muted}>시간표를 넣으면 오늘 공강을 알려 드려요</p>
+  else {
+    const { state, gaps } = freeGaps(today.courses, nowMinutes)
+    if (state === 'none') body = <p style={muted}>오늘은 수업이 없어요</p>
+    else if (state === 'done') body = <p style={muted}>오늘 수업이 끝났어요</p>
+    else if (gaps.length === 0) body = <p style={muted}>오늘 남은 공강이 없어요</p>
+    else body = (
+      <ul className="home-free-list" aria-label="오늘 공강 목록">
+        {gaps.map(g => <li key={g.start}><b>{g.start}–{g.end}</b> · {durationText(g.minutes)}</li>)}
+      </ul>
+    )
+  }
+  return (
+    <div>
+      {body}
+      {freeCount > 0 && <Link to="/meetings" className="home-row home-free-link"><span>공강에 맞는 모집 미팅 {freeCount}개</span><Icon name="chevron" size={16} /></Link>}
+    </div>
   )
 }
 

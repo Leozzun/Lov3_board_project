@@ -110,3 +110,34 @@ export function compressHours(weekCourses) {
   }
   return { segments, height: y, y: yOf, slots, online }
 }
+
+// 오늘의 공강 (PC 홈 오른쪽, 2026-12-15): 오늘 수업 사이 빈 시간. 첫 수업 전·마지막 수업 뒤는 빼고, 1시간 미만은 뺌
+// - 겹치거나 붙은 수업은 하나로 묶은 뒤 그 사이를 셈. 이미 끝난 공강(끝 ≤ 지금)은 뺌
+// - 결과 { state, gaps }: state = 'none'(오늘 수업 없음) | 'done'(오늘 수업 끝) | 'ok', gaps = [{ start: '13:00', end: '15:00', minutes: 120 }]
+const fromMinutes = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+export function freeGaps(courses, nowMinutes) {
+  const list = (courses || []).map(c => [toMinutes(c.startTime), toMinutes(c.endTime)]).sort((a, b) => a[0] - b[0])
+  if (list.length === 0) return { state: 'none', gaps: [] }
+  if (nowMinutes >= Math.max(...list.map(x => x[1]))) return { state: 'done', gaps: [] }
+  const merged = []
+  for (const [s, e] of list) {
+    const last = merged[merged.length - 1]
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e)
+    else merged.push([s, e])
+  }
+  const gaps = []
+  for (let i = 1; i < merged.length; i++) {
+    const start = merged[i - 1][1], end = merged[i][0]
+    if (end - start >= 60 && end > nowMinutes) gaps.push({ start: fromMinutes(start), end: fromMinutes(end), minutes: end - start })
+  }
+  return { state: 'ok', gaps }
+}
+
+// 120 → "2시간", 90 → "1시간 30분"
+export const durationText = (minutes) => {
+  const h = Math.floor(minutes / 60), m = minutes % 60
+  return h === 0 ? `${m}분` : m === 0 ? `${h}시간` : `${h}시간 ${m}분`
+}
+
+// 공강에 맞는 모집 미팅 수: /home으로 이미 받은 모집 미팅(과팅·학팅) 중 classAtMeeting === false
+export const freeMeetingCount = (openMeetings) => [...(openMeetings?.dept || []), ...(openMeetings?.school || [])].filter(m => m.classAtMeeting === false).length
