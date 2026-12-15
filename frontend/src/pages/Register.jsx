@@ -277,7 +277,7 @@ export default function Register() {
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', textTransform: 'none', letterSpacing: 0, cursor: 'pointer' }}>
                       <input type="checkbox" checked={agreements[key]}
                         onChange={e => setAgreements(p => ({ ...p, [key]: e.target.checked }))} />
-                      <span><span style={{ color: required ? 'var(--c-danger)' : 'var(--c-sub2)', fontWeight: 700 }}>{required ? '(필수)' : '(선택)'}</span> {title}</span>
+                      <span><span style={{ color: required ? 'var(--c-text)' : 'var(--c-sub2)', fontWeight: 700 }}>{required ? '(필수)' : '(선택)'}</span> {title}</span>
                     </label>
                     <p style={{ fontSize: '12px', color: 'var(--c-sub2)', margin: '4px 0 0 24px', lineHeight: 1.5 }}>
                       {summary}{link && <> <Link to={link} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>요약 보기</Link></>}
