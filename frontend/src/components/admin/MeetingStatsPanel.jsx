@@ -13,9 +13,9 @@ export default function MeetingStatsPanel({ meetingId, dept }) {
   }, [meetingId])
   if (error) return <p role="alert" style={{ fontSize: '12px', color: 'var(--c-danger)' }}>{error}</p>
   if (!s) return <div className="loading">불러오는 중</div>
-  const cell = { fontSize: '12px', padding: '4px 8px', background: 'var(--c-white)', border: '1px solid rgba(0,0,0,0.08)' }
+  const cell = { fontSize: 'var(--fs-12)', padding: '4px 10px', background: 'var(--glass-card-bg)', boxShadow: 'var(--glass-card-shadow)', borderRadius: '10px' }
   return (
-    <div style={{ padding: '12px', background: 'var(--c-shade)', marginBottom: '8px', display: 'grid', gap: '8px' }}>
+    <div style={{ padding: '12px', background: 'var(--c-shade)', borderRadius: '12px', marginBottom: '8px', display: 'grid', gap: '8px' }}>
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
         <span style={cell}>대기 남 <b>{s.waitingMale}</b></span>
         <span style={cell}>대기 여 <b>{s.waitingFemale}</b></span>

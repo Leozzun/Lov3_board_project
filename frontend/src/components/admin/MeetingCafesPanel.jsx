@@ -22,7 +22,7 @@ export default function MeetingCafesPanel({ meetingId, showToast }) {
     }
   }
   return (
-    <div style={{ padding: '10px 12px', background: 'var(--c-shade)', marginBottom: '8px', fontSize: '12px' }}>
+    <div style={{ padding: '10px 12px', background: 'var(--c-shade)', borderRadius: '12px', marginBottom: '8px', fontSize: '12px' }}>
       {ids === null ? '불러오는 중' : ids.length === 0 ? <span>추천 카페 없음 (학교 위치가 없거나 받지 못함 → 대표는 검색만)</span> : (
         <span>추천 카페 {ids.length}곳: {ids.map((id, i) => <a key={id} href={mapUrl(id)} target="_blank" rel="noopener noreferrer" style={{ marginLeft: '6px' }}>{i + 1}번</a>)}</span>
       )}

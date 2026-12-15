@@ -66,7 +66,7 @@ export default function MeetingWarningManager({ showToast }) {
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '2px solid var(--c-text)' }}>
+              <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>
                 <th scope="col">회원</th><th scope="col">이유</th><th scope="col">횟수</th><th scope="col">매칭</th><th scope="col">받은 시각</th><th scope="col">90일 누적·제한</th><th scope="col">상태</th>
               </tr>
             </thead>
@@ -78,7 +78,7 @@ export default function MeetingWarningManager({ showToast }) {
                   <td>{w.count}</td>
                   <td>{w.matchId ? `#${w.matchId}` : '-'}</td>
                   <td>{formatMeetingTime(w.regDate)}</td>
-                  <td>{w.memberTotal}회{w.restrictedUntil && <span style={{ color: 'var(--c-danger)' }}> · {formatMeetingTime(w.restrictedUntil)}까지 제한</span>}</td>
+                  <td>{w.memberTotal}회{w.restrictedUntil && <span style={{ fontWeight: 'var(--fw-strong)', color: 'var(--c-text)' }}> · {formatMeetingTime(w.restrictedUntil)}까지 제한</span>}</td>
                   <td>{w.canceledDate
                     ? <span>취소됨 ({formatMeetingTime(w.canceledDate)})</span>
                     : <button type="button" className="btn btn-outline-dark" disabled={busy} style={small} onClick={() => cancel(w)}>경고 취소</button>}</td>
@@ -100,14 +100,14 @@ export default function MeetingWarningManager({ showToast }) {
               <b>#{m.matchId}</b>
               <span>{m.kind === 'DEPT' ? '과팅' : '학팅'} {m.teamSize}:{m.teamSize} · {formatMeetingTime(m.meetAt)}</span>
               <span style={{ color: 'var(--c-sub2)' }}>신고 {m.reports}건 · 신고자 {m.reporters}명 · 대상 {m.targets}명</span>
-              {m.confirmed ? <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--c-danger)' }}>노쇼 확정</span> : <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)' }}>확정 안 됨</span>}
+              {m.confirmed ? <span style={{ fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-strong)', color: 'var(--c-text)' }}>노쇼 확정</span> : <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)' }}>확정 안 됨</span>}
               <button type="button" className="btn btn-outline-dark" style={{ ...small, marginLeft: 'auto' }} onClick={() => openMatch(m.matchId)}>열어 보기</button>
             </li>
           ))}
         </ul>
       )}
       {detail && (
-        <div role="region" aria-label={`매칭 ${detail.matchId} 상세`} style={{ marginTop: '12px', padding: '12px', background: 'var(--c-shade)', fontSize: '12px' }}>
+        <div role="region" aria-label={`매칭 ${detail.matchId} 상세`} style={{ marginTop: '12px', padding: '12px', background: 'var(--c-shade)', borderRadius: '12px', fontSize: '12px' }}>
           <p style={{ fontWeight: 800, margin: '0 0 6px' }}>매칭 #{detail.matchId} · {detail.status} · {formatMeetingTime(detail.meetAt)}
             <button type="button" className="board-small-btn" onClick={() => setDetail(null)} style={{ marginLeft: '8px' }}>닫기</button></p>
           <p style={{ margin: '0 0 4px' }}>참가자: {detail.members.map(m => `${m.team}팀 ${m.name || '-'}(#${m.memberNo}${m.leader ? ', 대표' : ''})`).join(' / ')}</p>

@@ -44,11 +44,11 @@ export default function SchoolPlacePicker({ school, onSaved, showToast }) {
       <span style={{ fontWeight: 700 }}>학교 위치</span>
       {school.googlePlaceId
         ? <a href={mapUrl(school.googlePlaceId)} target="_blank" rel="noopener noreferrer">지도에서 확인</a>
-        : <span style={{ color: school.meetingEnabled ? 'var(--c-danger)' : 'var(--c-sub2)' }}>없음{school.meetingEnabled ? ' (추천 카페 없이 검색만)' : ''}</span>}
+        : <span style={{ fontWeight: 'var(--fw-strong)', color: school.meetingEnabled ? 'var(--c-text)' : 'var(--c-sub2)' }}>없음{school.meetingEnabled ? ' (추천 카페 없이 검색만)' : ''}</span>}
       <button type="button" className="btn btn-outline-dark" style={small} onClick={() => setOpen(o => !o)} aria-expanded={open}>{open ? '닫기' : school.googlePlaceId ? '바꾸기' : '정하기'}</button>
       {school.googlePlaceId && !open && <button type="button" className="btn btn-outline-dark" style={{ ...small, color: 'var(--c-danger)' }} disabled={busy} onClick={() => window.confirm('학교 위치를 지울까요?') && save('')}>지우기</button>}
       {open && (
-        <div style={{ flexBasis: '100%', padding: '10px', background: 'var(--c-shade)' }}>
+        <div style={{ flexBasis: '100%', padding: '10px', background: 'var(--c-shade)', borderRadius: '12px' }}>
           <form onSubmit={search} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <input value={q} onChange={e => setQ(e.target.value)} maxLength={50} aria-label={`${school.schoolName} 위치 검색어`} style={{ flex: '1 1 200px' }} />
             <button type="submit" className="btn btn-dark" style={small} disabled={busy || !q.trim()}>Google에서 찾기</button>

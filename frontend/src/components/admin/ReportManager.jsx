@@ -110,7 +110,7 @@ export default function ReportManager({ showToast, onCount }) {
               <li key={k} style={{ border: '1px solid rgba(0,0,0,0.08)', padding: '16px' }}>
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px', fontSize: '12px' }}>
                   <span style={{ fontWeight: 800, background: 'var(--c-text)', color: 'var(--c-white)', padding: '2px 8px' }}>{TARGET_LABEL[r.targetType]}</span>
-                  <span style={{ fontWeight: 700, color: r.targetStatus === 'HIDDEN' ? 'var(--c-danger)' : 'var(--c-sub2)' }}>{STATUS_LABEL[r.targetStatus] || r.targetStatus}</span>
+                  <span style={{ fontWeight: 'var(--fw-strong)', color: r.targetStatus === 'HIDDEN' ? 'var(--c-text)' : 'var(--c-sub2)' }}>{STATUS_LABEL[r.targetStatus] || r.targetStatus}</span>
                   {r.schoolName && <span style={{ color: 'var(--c-sub2)' }}>{r.schoolName}</span>}
                   <span style={{ color: 'var(--c-sub2)' }}>신고 {r.reportCount} (인증 {r.countedCount}) · 최근 {r.lastReportDate?.slice(5, 16).replace('T', ' ')}</span>
                 </div>
@@ -122,7 +122,7 @@ export default function ReportManager({ showToast, onCount }) {
                         {r.targetType === 'COMMENT' ? `글: ${r.title}` : r.title}
                       </Link>
                     )}
-                    <p style={{ fontSize: '14px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', background: 'var(--c-shade)', padding: '10px 12px', marginBottom: '8px', maxHeight: '160px', overflow: 'auto' }}>
+                    <p style={{ fontSize: '14px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', background: 'var(--c-shade)', borderRadius: '12px', padding: '10px 12px', marginBottom: '8px', maxHeight: '160px', overflow: 'auto' }}>
                       {r.content || '(내용 없음)'}
                     </p>
                   </>

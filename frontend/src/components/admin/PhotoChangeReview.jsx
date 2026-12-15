@@ -38,7 +38,7 @@ export default function PhotoChangeReview({ showToast, onCount }) {
     run(() => adminRejectPhotoReview(item.reviewId, reason), '배지를 해제했습니다')
   }
 
-  const img = { width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block', background: 'var(--c-shade)' }
+  const img = { width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block', background: 'var(--c-shade)', borderRadius: '12px' }
 
   return (
     <section>
@@ -59,8 +59,8 @@ export default function PhotoChangeReview({ showToast, onCount }) {
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '8px', marginTop: '16px' }}>
             <figure style={{ margin: 0 }}>
-              <img src={item.newPhotoUrl} alt="새 대표 사진" style={{ ...img, outline: '3px solid var(--c-danger)' }} />
-              <figcaption style={{ fontSize: 'var(--fs-12)', color: 'var(--c-danger)', marginTop: '4px' }}>새 대표 사진</figcaption>
+              <img src={item.newPhotoUrl} alt="새 대표 사진" style={{ ...img, outline: '3px solid var(--c-text)' }} />
+              <figcaption style={{ fontWeight: 'var(--fw-strong)', fontSize: 'var(--fs-12)', color: 'var(--c-text)', marginTop: '4px' }}>새 대표 사진</figcaption>
             </figure>
             {item.verifiedPhotoUrls.map((url, i) => (
               <figure key={i} style={{ margin: 0 }}>
@@ -70,7 +70,7 @@ export default function PhotoChangeReview({ showToast, onCount }) {
             ))}
           </div>
           {item.verifiedPhotoUrls.length === 0 && (
-            <p style={{ fontSize: '13px', color: 'var(--c-danger)', marginTop: '8px' }}>비교할 승인 때 사진이 없어요 (회원이 모두 삭제함).</p>
+            <p style={{ fontWeight: 'var(--fw-strong)', fontSize: '13px', color: 'var(--c-text)', marginTop: '8px' }}>비교할 승인 때 사진이 없어요 (회원이 모두 삭제함).</p>
           )}
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '16px', alignItems: 'center' }}>
             <button type="button" className="btn btn-dark" disabled={busy}

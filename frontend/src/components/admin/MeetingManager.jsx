@@ -13,7 +13,7 @@ import MeetingCafesPanel from './MeetingCafesPanel'
 // - 학팅은 여기서 학교 2곳 이상을 골라 등록 → 승인
 // - 승인 안 된 초안은 모집 마감 시각이 지나면 자동으로 취소
 const STATUS_LABEL = { DRAFT: '초안', OPEN: '모집 중', CLOSED: '마감', DONE: '끝', CANCELED: '취소' }
-const STATUS_COLOR = { DRAFT: 'var(--c-text)', OPEN: 'var(--c-text)', CLOSED: 'var(--c-sub2)', DONE: 'var(--c-sub2)', CANCELED: 'var(--c-danger)' }
+const STATUS_COLOR = { DRAFT: 'var(--c-text)', OPEN: 'var(--c-text)', CLOSED: 'var(--c-sub2)', DONE: 'var(--c-sub2)', CANCELED: 'var(--c-text)' }   // 2026-12-16: 상태 글자는 검정 굵게, 빨강은 마지막 파괴 버튼만
 const FILTERS = [{ key: '', label: '지난주부터' }, { key: 'DRAFT', label: '초안' }, { key: 'OPEN', label: '모집 중' }, { key: 'CLOSED', label: '마감' }, { key: 'HIDDEN', label: '숨긴 모임 보기' }]
 const small = { fontSize: 'var(--fs-12)', padding: '6px 10px' }
 
@@ -104,7 +104,7 @@ export default function MeetingManager({ showToast }) {
       {loading ? <div className="loading">불러오는 중</div> : meetings.length === 0 ? (
         <p style={{ fontSize: '13px', color: 'var(--c-sub2)', padding: '24px 0' }}>모임이 없어요.</p>
       ) : (
-        <div style={{ borderTop: '2px solid var(--c-text)' }}>
+        <div style={{ borderTop: '1px solid rgba(0,0,0,0.08)' }}>
           {meetings.map(m => (
             <div key={m.meetingId} style={{ padding: '16px 0', borderBottom: '1px solid rgba(0,0,0,0.08)', opacity: ['DONE', 'CANCELED'].includes(m.status) ? 0.6 : 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
@@ -157,7 +157,7 @@ export default function MeetingManager({ showToast }) {
               )}
 
               {editing?.meetingId === m.meetingId ? (
-                <form onSubmit={save} style={{ display: 'grid', gap: '8px', padding: '12px', background: 'var(--c-shade)' }}>
+                <form onSubmit={save} style={{ display: 'grid', gap: '8px', padding: '12px', background: 'var(--c-shade)', borderRadius: '12px' }}>
                   {m.status === 'DRAFT' && (
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <label style={{ fontSize: '12px' }}>만나는 시각<br />
@@ -223,7 +223,7 @@ function CreateForm({ busy, onSubmit, onCancel }) {
   }
 
   return (
-    <form onSubmit={submit} style={{ display: 'grid', gap: '10px', padding: '16px', background: 'var(--c-shade)', marginBottom: '20px' }}>
+    <form onSubmit={submit} style={{ display: 'grid', gap: '10px', padding: '16px', background: 'var(--c-shade)', borderRadius: '12px', marginBottom: '20px' }}>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <select value={form.kind} onChange={e => setForm(f => ({ ...f, kind: e.target.value, schoolIds: [] }))} aria-label="종류">
           <option value="SCHOOL">학팅 (학교 2곳 이상)</option>

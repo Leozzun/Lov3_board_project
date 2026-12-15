@@ -44,7 +44,7 @@ export default function VerificationReview({ showToast, onCount }) {
     run(() => adminRejectVerification(item.verificationId, reason), '거절했습니다')
   }
 
-  const img = { width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block', background: 'var(--c-shade)' }
+  const img = { width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block', background: 'var(--c-shade)', borderRadius: '12px' }
 
   return (
     <section>
@@ -66,8 +66,8 @@ export default function VerificationReview({ showToast, onCount }) {
           <p style={{ fontSize: '14px', margin: '8px 0 16px' }}>요청한 포즈: <strong>{item.pose}</strong></p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '8px' }}>
             <figure style={{ margin: 0 }}>
-              <img src={item.selfieUrl} alt="셀카" style={{ ...img, outline: '3px solid var(--c-danger)' }} />
-              <figcaption style={{ fontSize: 'var(--fs-12)', color: 'var(--c-danger)', marginTop: '4px' }}>셀카</figcaption>
+              <img src={item.selfieUrl} alt="셀카" style={{ ...img, outline: '3px solid var(--c-text)' }} />
+              <figcaption style={{ fontWeight: 'var(--fw-strong)', fontSize: 'var(--fs-12)', color: 'var(--c-text)', marginTop: '4px' }}>셀카</figcaption>
             </figure>
             {item.photoUrls.map((url, i) => (
               <figure key={i} style={{ margin: 0 }}>

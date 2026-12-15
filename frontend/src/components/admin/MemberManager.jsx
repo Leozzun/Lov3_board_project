@@ -64,17 +64,17 @@ export default function MemberManager({ showToast }) {
   return (
     <section>
       {/* 통계 */}
-      <div style={{ display: 'flex', gap: '2px', marginBottom: '64px' }}>
+      <div className="adm-stats">
         {[
           { label: '전체 회원', value: allMembers.length },
           { label: '일반 회원', value: allMembers.filter(m => m.role !== 'ROLE_ADMIN').length },
           { label: '관리자', value: allMembers.filter(m => m.role === 'ROLE_ADMIN').length },
         ].map(({ label, value }) => (
-          <div key={label} style={{ background: 'var(--c-shade)', padding: '28px 36px', flex: 1 }}>
-            <p style={{ fontSize: 'var(--fs-12)', fontWeight: '700', letterSpacing: '2px', color: 'var(--c-sub2)', textTransform: 'uppercase', marginBottom: '12px' }}>
+          <div key={label} className="ui-card sm adm-stat">
+            <p className="ui-meta" style={{ fontWeight: 'var(--fw-strong)', marginBottom: '6px' }}>
               {label}
             </p>
-            <p style={{ fontSize: '36px', fontWeight: '800', letterSpacing: '-1px', color: 'var(--c-text)' }}>
+            <p style={{ fontSize: '28px', fontWeight: 'var(--fw-title)', letterSpacing: '-0.5px', color: 'var(--c-text)', margin: 0 }}>
               {loading ? '—' : value}
             </p>
           </div>
@@ -93,9 +93,8 @@ export default function MemberManager({ showToast }) {
             display: 'grid',
             gridTemplateColumns: '50px 1fr 1fr 130px 120px 70px 210px',
             padding: '12px 0',
-            borderBottom: '2px solid var(--c-text)',
-            fontSize: 'var(--fs-12)', fontWeight: '700', letterSpacing: '1.5px',
-            textTransform: 'uppercase', color: 'var(--c-sub2)',
+            borderBottom: '1px solid rgba(0,0,0,0.08)',
+            fontSize: 'var(--fs-13)', fontWeight: 'var(--fw-strong)', letterSpacing: 0, color: 'var(--c-sub2)',
           }}>
             <span>No</span>
             <span>이름 / 아이디</span>
@@ -131,13 +130,13 @@ export default function MemberManager({ showToast }) {
                 <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>
                   {m.birthDate || '미입력'} · {genderLabel(m.gender)}
                 </span>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: m.status === 'SUSPENDED' ? 'var(--c-danger)' : 'var(--c-text)' }}>
+                <span style={{ fontSize: '12px', fontWeight: 'var(--fw-strong)', color: m.status === 'SUSPENDED' ? 'var(--c-text)' : 'var(--c-text)' }}>
                   {m.status === 'SUSPENDED' ? `정지 (${reasonLabel(m.statusReason)})` : m.status === 'WITHDRAWN' ? '탈퇴' : '정상'}
                 </span>
                 <span>
                   <span style={{
-                    fontSize: 'var(--fs-12)', fontWeight: '700', letterSpacing: '1.5px',
-                    padding: '3px 8px',
+                    fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-strong)', letterSpacing: 0,
+                    padding: '3px 8px', borderRadius: '7px',
                     background: m.role === 'ROLE_ADMIN' ? 'var(--c-text)' : 'var(--c-shade)',
                     color: m.role === 'ROLE_ADMIN' ? 'var(--c-white)' : 'var(--c-sub2)',
                   }}>

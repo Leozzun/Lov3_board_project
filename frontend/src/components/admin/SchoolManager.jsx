@@ -136,8 +136,8 @@ export default function SchoolManager({ showToast }) {
       </p>
 
       {/* 우리 학교 추가 요청 */}
-      <div style={{ marginBottom: '40px', padding: '20px', background: 'var(--c-shade)' }}>
-        <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '4px' }}>추가 요청 {requests.length > 0 && <span style={{ color: 'var(--c-danger)' }}>{requests.length}</span>}</h3>
+      <div style={{ marginBottom: '40px', padding: '20px', background: 'var(--c-shade)', borderRadius: '12px' }}>
+        <h3 style={{ fontSize: '15px', fontWeight: 'var(--fw-strong)', marginBottom: '4px' }}>추가 요청 {requests.length > 0 && <span style={{ color: 'var(--c-text)' }}>{requests.length}</span>}</h3>
         <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginBottom: '12px' }}>
           지원 안 하는 학교 메일로 인증하려던 회원이 보낸 요청이에요(도메인만, 같은 회원은 1번). 학교 공식 안내로 학생 메일 도메인인지 확인한 뒤 처리해 주세요.
         </p>
@@ -201,7 +201,7 @@ export default function SchoolManager({ showToast }) {
         <span role="status" style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>{shownSchools.length} / {schools.length}곳</span>
       </div>
 
-      <div style={{ borderTop: '2px solid var(--c-text)' }}>
+      <div style={{ borderTop: '1px solid rgba(0,0,0,0.08)' }}>
         {shownSchools.length === 0 && schools.length > 0 && (
           <p style={{ fontSize: '13px', color: 'var(--c-sub2)', padding: '20px 0' }}>찾는 학교가 없어요.</p>
         )}
@@ -220,7 +220,7 @@ export default function SchoolManager({ showToast }) {
                 <span style={{ fontSize: '16px', fontWeight: 700 }}>{school.schoolName}</span>
                 <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>{school.regionName}</span>
                 <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>인증 회원 {school.memberCount}명</span>
-                {!school.active && <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--c-danger)' }}>사용 안 함</span>}
+                {!school.active && <span style={{ fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-strong)', color: 'var(--c-text)' }}>사용 안 함</span>}
                 {school.meetingEnabled && <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--c-text)' }}>미팅 켬</span>}
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
                   <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
@@ -239,7 +239,7 @@ export default function SchoolManager({ showToast }) {
             <SchoolPlacePicker school={school} onSaved={replace} showToast={showToast} />
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
-              {school.domains.length === 0 && <span style={{ fontSize: '12px', color: 'var(--c-danger)' }}>도메인 없음 (이 학교로 인증할 수 없어요)</span>}
+              {school.domains.length === 0 && <span style={{ fontWeight: 'var(--fw-strong)', fontSize: '12px', color: 'var(--c-text)' }}>도메인 없음 (이 학교로 인증할 수 없어요)</span>}
               {school.domains.map(d => (
                 <span key={d.domainId} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', padding: '4px 4px 4px 10px', border: '1px solid rgba(0,0,0,0.08)' }}>
                   @{d.domain}{d.includeSubdomains && <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)' }}>(하위 포함)</span>}

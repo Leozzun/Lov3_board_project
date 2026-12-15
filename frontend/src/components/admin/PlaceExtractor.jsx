@@ -11,8 +11,8 @@ import { PLACE_CATEGORIES, placeCategoryLabel } from '../../utils/placeCategory'
 const CONFIDENCE = {
   HIGH: { label: '확실', color: 'var(--c-text)', help: '1위 후보를 미리 골라 뒀어요. 확인만 하세요.' },
   MEDIUM: { label: '후보 중 선택', color: 'var(--c-sub1)', help: '주소와 지도를 보고 맞는 곳을 고르세요.' },
-  LOW: { label: '직접 검색', color: 'var(--c-danger)', help: '맞는 후보가 없을 수 있어요. 직접 검색하세요.' },
-  NOT_FOUND: { label: '못 찾음', color: 'var(--c-danger)', help: '검색 결과가 없어요. 이름을 바꿔 직접 검색하세요.' },
+  LOW: { label: '직접 검색', color: 'var(--c-text)', help: '맞는 후보가 없을 수 있어요. 직접 검색하세요.' },
+  NOT_FOUND: { label: '못 찾음', color: 'var(--c-text)', help: '검색 결과가 없어요. 이름을 바꿔 직접 검색하세요.' },
   MANUAL: { label: '직접 추가', color: 'var(--c-sub2)', help: '직접 검색해서 고른 장소예요.' },
 }
 
@@ -20,7 +20,7 @@ const MAX_TEXT = 6000
 
 // 점수(0~1) → 쉬운 표시. 기준은 서버 신뢰도와 같음 (높음 ≥ 0.85, 보통 ≥ 0.60)
 const scoreLevel = (score) => score >= 0.85 ? { label: '높음', color: 'var(--c-text)' }
-  : score >= 0.6 ? { label: '보통', color: 'var(--c-sub1)' } : { label: '낮음', color: 'var(--c-danger)' }
+  : score >= 0.6 ? { label: '보통', color: 'var(--c-sub1)' } : { label: '낮음', color: 'var(--c-text)' }
 
 let nextUid = 1
 
@@ -209,15 +209,15 @@ export default function PlaceExtractor({ showToast }) {
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '14px', fontWeight: chosen ? 700 : 400 }}>{c.name}</span>
                 {level && (
-                  <span title={`점수 ${c.score.toFixed(2)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: 'var(--fs-12)', color: level.color }}>
-                    <span style={{ width: '48px', height: '6px', background: 'var(--c-shade)', display: 'inline-block' }}>
+                  <span title={`점수 ${c.score.toFixed(2)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-strong)', color: level.color }}>
+                    <span style={{ width: '48px', height: '6px', background: 'var(--c-shade)', borderRadius: '12px', display: 'inline-block' }}>
                       <span style={{ display: 'block', height: '100%', width: `${Math.round(c.score * 100)}%`, background: level.color }} />
                     </span>
                     {level.label}
                   </span>
                 )}
                 {c.registeredPlaceId && <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', border: '1px solid rgba(0,0,0,0.12)', padding: '0 4px' }}>이미 등록됨</span>}
-                {c.lodging && <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-white)', background: 'var(--c-danger)', padding: '0 4px' }}>숙박</span>}
+                {c.lodging && <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-white)', background: 'var(--c-text)', padding: '0 6px', borderRadius: '6px', fontWeight: 'var(--fw-strong)' }}>숙박</span>}
               </div>
               <div style={{ fontSize: '12px', color: 'var(--c-sub2)', marginTop: '2px' }}>
                 {c.address}
@@ -239,7 +239,7 @@ export default function PlaceExtractor({ showToast }) {
       </p>
 
       {notice && (
-        <div role="status" style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', padding: '12px', marginBottom: '16px', background: 'var(--c-shade)', color: 'var(--c-text)', fontSize: '13px' }}>
+        <div role="status" style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', padding: '12px', marginBottom: '16px', background: 'var(--c-shade)', borderRadius: '12px', color: 'var(--c-text)', fontSize: '13px' }}>
           <span style={{ fontWeight: 700 }}>{notice.total}곳 추가했어요 (새로 등록 {notice.created}곳 / 이미 있던 장소 {notice.total - notice.created}곳)</span>
           <Link to="/admin?tab=places">장소 관리에서 보기</Link>
           <button type="button" className="btn btn-outline-dark" style={{ ...small, marginLeft: 'auto' }} onClick={() => setNotice(null)}>닫기</button>
@@ -247,10 +247,10 @@ export default function PlaceExtractor({ showToast }) {
       )}
 
       {/* 상태: AI 연결, 오늘 사용량 */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center', fontSize: '12px', padding: '10px 12px', background: 'var(--c-shade)', marginBottom: '16px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center', fontSize: '12px', padding: '10px 12px', background: 'var(--c-shade)', borderRadius: '12px', marginBottom: '16px' }}>
         {ai === null ? <span>상태 확인 중…</span> : (
           <>
-            <span style={{ fontWeight: 700, color: ai.ok ? 'var(--c-text)' : 'var(--c-danger)' }}>
+            <span style={{ fontWeight: 'var(--fw-strong)', color: ai.ok ? 'var(--c-text)' : 'var(--c-text)' }}>
               AI {ai.ok ? '연결됨' : `사용 불가 (${ai.message})`}
             </span>
             {ai.ok && <span style={{ color: 'var(--c-sub2)' }}>모델 {ai.models?.place_extract || '설정 없음'}</span>}
@@ -258,7 +258,7 @@ export default function PlaceExtractor({ showToast }) {
           </>
         )}
         {google && (
-          <span style={{ color: google.configured ? 'var(--c-text)' : 'var(--c-danger)' }}>
+          <span style={{ fontWeight: 'var(--fw-strong)', color: google.configured ? 'var(--c-text)' : 'var(--c-text)' }}>
             {google.configured ? `Google 검색 ${google.textSearchCount} / ${google.textSearchLimit}` : 'Google 키 없음'}
           </span>
         )}
@@ -279,13 +279,13 @@ export default function PlaceExtractor({ showToast }) {
             {manual.open ? '직접 검색 닫기' : '직접 검색으로 추가'}
           </button>
           <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>{text.length} / {MAX_TEXT}</span>
-          {ai?.ok === false && <span style={{ fontSize: '12px', color: 'var(--c-danger)' }}>지금은 AI를 쓸 수 없어요. 직접 검색으로 추가할 수 있어요.</span>}
+          {ai?.ok === false && <span style={{ fontWeight: 'var(--fw-strong)', fontSize: '12px', color: 'var(--c-text)' }}>지금은 AI를 쓸 수 없어요. 직접 검색으로 추가할 수 있어요.</span>}
         </div>
       </form>
 
       {/* 직접 검색 패널: 버튼 바로 아래. 고르면 카드 목록 맨 위에 추가 */}
       {manual.open && (
-        <div style={{ background: 'var(--c-shade)', padding: '12px', marginBottom: '16px' }}>
+        <div style={{ background: 'var(--c-shade)', borderRadius: '12px', padding: '12px', marginBottom: '16px' }}>
           <form onSubmit={e => { e.preventDefault(); runSearch(manual.query, results => setManual(m => ({ ...m, results })), loading => setManual(m => ({ ...m, loading }))) }}
             style={{ display: 'flex', gap: '6px', marginBottom: manual.results ? '8px' : 0, maxWidth: '480px' }}>
             <input value={manual.query} onChange={e => setManual(m => ({ ...m, query: e.target.value }))} maxLength={100}
@@ -312,18 +312,18 @@ export default function PlaceExtractor({ showToast }) {
         const regionHint = c && touched.region && c.suggestedRegionId && String(c.suggestedRegionId) !== String(pick.regionId)
         const categoryHint = c && touched.category && c.suggestedCategory && c.suggestedCategory !== pick.category
         return (
-          <div key={uid} ref={el => { cardRefs.current[uid] = el }} style={{ borderTop: '2px solid var(--c-text)', padding: '16px 0', scrollMarginTop: '80px' }}>
+          <div key={uid} ref={el => { cardRefs.current[uid] = el }} style={{ borderTop: '1px solid rgba(0,0,0,0.08)', padding: '16px 0', scrollMarginTop: '80px' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>{idx + 1}</span>
               <strong style={{ fontSize: '16px' }}>{item.name}</strong>
-              <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--c-white)', background: conf.color, padding: '2px 6px' }}>{conf.label}</span>
+              <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--c-white)', background: conf.color, padding: '2px 8px', borderRadius: '7px' }}>{conf.label}</span>
               {item.category && <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>{item.category}</span>}
               {item.region && <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>· {item.region}</span>}
             </div>
             {item.evidence && <p style={{ fontSize: '12px', color: 'var(--c-sub2)', margin: '4px 0 0' }}>“{item.evidence}”</p>}
             <p style={{ fontSize: '12px', color: 'var(--c-sub2)', margin: '4px 0 8px' }}>{conf.help}</p>
             {item.searchLimited && (
-              <p style={{ fontSize: '12px', color: 'var(--c-danger)', margin: '0 0 8px' }}>오늘 Google 검색 한도 때문에 일부만 검색했어요.</p>
+              <p style={{ fontWeight: 'var(--fw-strong)', fontSize: '12px', color: 'var(--c-text)', margin: '0 0 8px' }}>오늘 Google 검색 한도 때문에 일부만 검색했어요.</p>
             )}
 
             <>
@@ -349,7 +349,7 @@ export default function PlaceExtractor({ showToast }) {
 
                 {/* 고른 장소 → 확정 정보 */}
                 {c && (
-                  <div style={{ background: 'var(--c-shade)', padding: '12px', display: 'grid', gap: '8px', maxWidth: '520px' }}>
+                  <div style={{ background: 'var(--c-shade)', borderRadius: '12px', padding: '12px', display: 'grid', gap: '8px', maxWidth: '520px' }}>
                     <div style={{ border: '1px solid rgba(0,0,0,0.12)', background: 'var(--c-white)', padding: '8px 10px', fontSize: '12px', color: 'var(--c-sub2)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
                         <span>선택한 장소 (참고용, 저장하지 않음)</span>
@@ -404,7 +404,7 @@ export default function PlaceExtractor({ showToast }) {
                       <p style={{ fontSize: '12px', color: 'var(--c-sub1)', margin: 0 }}>주소에서 지역을 찾지 못했어요. 직접 골라 주세요.</p>
                     )}
                     {c.lodging && (
-                      <p style={{ fontSize: '12px', color: 'var(--c-danger)', margin: 0 }}>Google 유형이 숙박이에요. 숙박업소는 등록하지 마세요.</p>
+                      <p style={{ fontWeight: 'var(--fw-strong)', fontSize: '12px', color: 'var(--c-text)', margin: 0 }}>Google 유형이 숙박이에요. 숙박업소는 등록하지 마세요.</p>
                     )}
                     {c.registeredPlaceId && (
                       <p style={{ fontSize: '12px', color: 'var(--c-sub2)', margin: 0 }}>이미 등록된 장소예요. 확정하면 기존 장소를 그대로 써요 (이름·지역은 바뀌지 않음).</p>
@@ -429,7 +429,7 @@ export default function PlaceExtractor({ showToast }) {
       })}
 
       {cards.length > 0 && (
-        <div style={{ borderTop: '2px solid var(--c-text)', paddingTop: '16px', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ borderTop: '1px solid rgba(0,0,0,0.08)', paddingTop: '16px', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-dark" disabled={confirming || selected.length === 0} onClick={confirm} style={{ fontSize: '12px' }}>
             {confirming ? '등록 중…' : `선택한 ${selected.length}곳 확정`}
           </button>

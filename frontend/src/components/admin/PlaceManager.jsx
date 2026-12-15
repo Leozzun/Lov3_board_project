@@ -129,7 +129,7 @@ export default function PlaceManager({ showToast }) {
 
       {/* 추가 폼 */}
       {showAddForm && (
-        <div style={{ borderTop: '2px solid var(--c-text)', borderBottom: '1px solid rgba(0,0,0,0.08)', padding: '32px 0', marginBottom: '32px' }}>
+        <div style={{ borderTop: '1px solid rgba(0,0,0,0.08)', borderBottom: '1px solid rgba(0,0,0,0.08)', padding: '32px 0', marginBottom: '32px' }}>
           <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '24px' }}>새 장소 등록</h3>
           <form onSubmit={handleAdd} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '24px 48px' }}>
             <div className="form-group">
@@ -158,7 +158,7 @@ export default function PlaceManager({ showToast }) {
       ) : places.length === 0 ? (
         <div className="empty"><div className="empty-icon">📍</div><p>장소가 없어요</p></div>
       ) : (
-        <div style={{ borderTop: '2px solid var(--c-text)' }}>
+        <div style={{ borderTop: '1px solid rgba(0,0,0,0.08)' }}>
           {places.map(place => (
             <div key={place.placeId} style={{ borderBottom: '1px solid var(--c-shade)', padding: '16px 0' }}>
               {editTarget === place.placeId ? (
@@ -189,7 +189,7 @@ export default function PlaceManager({ showToast }) {
                       {place.placeName}
                       {place.google && <span style={{ marginLeft: '6px', fontSize: 'var(--fs-12)', fontWeight: 700, padding: '1px 6px', border: '1px solid rgba(0,0,0,0.12)', color: 'var(--c-sub2)' }}>Google 장소</span>}
                     </p>
-                    <p style={{ fontSize: '12px', color: place.regionName ? 'var(--c-sub2)' : 'var(--c-danger)', marginTop: '2px' }}>
+                    <p style={{ fontWeight: 'var(--fw-strong)', fontSize: '12px', color: place.regionName ? 'var(--c-sub2)' : 'var(--c-text)', marginTop: '2px' }}>
                       {[place.regionName || '지역 없음', placeCategoryLabel(place.placeCategory)].filter(Boolean).join(' · ')}
                     </p>
                     {place.placeInfo && <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginTop: '2px' }}>{place.placeInfo.slice(0, 60)}{place.placeInfo.length > 60 ? '...' : ''}</p>}

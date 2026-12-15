@@ -38,7 +38,7 @@ export default function DevPanel({ showToast }) {
 
   const small = { fontSize: '12px', padding: '0 10px', height: '32px' }
   return (
-    <div style={{ border: '1px dashed var(--c-text)', padding: '12px', marginBottom: '16px', background: 'var(--c-shade)' }}>
+    <div style={{ border: '1px dashed var(--c-text)', padding: '12px', marginBottom: '16px', background: 'var(--c-shade)', borderRadius: '12px' }}>
       <button type="button" className="btn btn-outline-dark" style={small} onClick={() => setOpen(o => !o)} aria-expanded={open}>
         {open ? 'dev 도구 닫기' : 'dev 도구: 테스트 계정'}
       </button>
@@ -121,7 +121,7 @@ export function DevMeetingDetail({ meetingId }) {
   if (error) return <p role="alert" style={{ fontSize: '12px', color: 'var(--c-danger)' }}>{error}</p>
   if (!d) return <div className="loading">불러오는 중</div>
   return (
-    <div style={{ border: '1px dashed var(--c-text)', padding: '10px', marginBottom: '8px', fontSize: '12px', background: 'var(--c-shade)' }}>
+    <div style={{ border: '1px dashed var(--c-text)', padding: '10px', marginBottom: '8px', fontSize: '12px', background: 'var(--c-shade)', borderRadius: '12px' }}>
       {note && <p role="status" style={{ color: 'var(--c-text)', marginBottom: '6px' }}>{note}</p>}
       <p style={{ margin: '0 0 8px', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
         <span style={{ fontWeight: 700 }}>미팅 시각 당기기 (U5-4)</span>

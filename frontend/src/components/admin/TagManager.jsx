@@ -68,7 +68,7 @@ export default function TagManager({ showToast }) {
         <button type="submit" className="btn btn-dark" disabled={busy} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>추가</button>
       </form>
 
-      <div style={{ borderTop: '2px solid var(--c-text)' }}>
+      <div style={{ borderTop: '1px solid rgba(0,0,0,0.08)' }}>
         {tags.map((tag, i) => (
           <div key={tag.tagId} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '1px solid var(--c-shade)', flexWrap: 'wrap' }}>
             <span style={{ width: '28px', fontSize: '12px', color: 'var(--c-sub2)' }}>{i + 1}</span>

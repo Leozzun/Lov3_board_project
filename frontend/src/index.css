@@ -364,13 +364,16 @@ img { max-width: 100%; display: block; }
 @media (min-width: 769px) { .landing { padding-left: 24px; padding-right: 24px; } .landing-block { padding-left: 40px !important; padding-right: 40px !important; } }
 
 /* 관리자 (2026-12-16 B안): 작은 제목 + 칩 탭 + 유리 카드 하나 */
-.adm-page { display: flex; flex-direction: column; gap: 14px; padding: 20px 16px 64px; }
+.adm-page { display: flex; flex-direction: column; gap: 14px; padding: 12px 16px 64px !important; max-width: 1240px; }   /* 좌우 = 홈(.home-container)과 같은 폭 */
+.adm-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
+.adm-stat { padding: 16px 18px; }
 .adm-tabs { padding: 2px 0; }
 .adm-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px;
   font-size: var(--fs-12); font-weight: var(--fw-strong); background: var(--c-text); color: var(--c-white); }
 .ui-chip[aria-pressed="true"] .adm-count { background: var(--c-white); color: var(--c-text); }
 .adm-body { padding: 20px; min-width: 0; overflow-x: auto; }
 @media (max-width: 768px) { .adm-body { padding: 16px; } }
+@media (min-width: 769px) { .adm-page { padding: 12px 40px 64px !important; } }
 
 /* 프로필 (2026-12-16 B안): 헤더 없이 세그먼트부터, 부분마다 유리 카드 */
 .mp-page { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 48px; max-width: 960px; }
