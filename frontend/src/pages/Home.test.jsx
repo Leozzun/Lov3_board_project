@@ -266,7 +266,7 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     expect(links[2].getAttribute('aria-label')).not.toMatch(/공강|수업 있어요/)
   })
 
-  test('PC 오늘의 공강: 오늘 수업 사이 1시간 이상 빈 시간, 공강에 맞는 모임 수 → 미팅 탭 (0개면 줄 숨김), 모바일에는 없음', async () => {
+  test('PC 오늘의 공강: 오늘 수업 사이 1시간 이상 빈 시간, 공강에 맞는 모임 수 → 미팅 탭 (0개면 줄 숨김), 이 카드는 PC에만', async () => {
     const { container } = show(base({ openMeetings: ok({ dept: [{ ...meeting(1), classAtMeeting: false }, { ...meeting(2), classAtMeeting: true }], deptTotal: 2,
       school: [{ ...meeting(3, 'SCHOOL'), classAtMeeting: false }], schoolTotal: 1, restriction: null }) }))
     const card = (await screen.findByRole('heading', { name: '오늘의 공강' })).closest('section')
@@ -284,6 +284,33 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     cleanup()
     show(base({ timetable: today([course(3, '목요일 과목', '09:00:00', '10:00:00', 4)]) }))
     expect(within((await screen.findByRole('heading', { name: '오늘의 공강' })).closest('section')).getByText('오늘은 수업이 없어요')).toBeTruthy()
+  })
+
+  test('모바일 오늘의 공강 한 줄 (A안): 바로가기와 "모집 중인 모임" 사이, 첫 공강 + 외 N, 맞는 모임 링크, 시간표 없으면 안내만', async () => {
+    const { container } = show(base({ openMeetings: ok({ dept: [{ ...meeting(1), classAtMeeting: false }, { ...meeting(2), classAtMeeting: false }], deptTotal: 2,
+      school: [], schoolTotal: 0, restriction: null }) }))
+    const line = await screen.findByTestId('free-line')
+    expect(mobile(container).some(el => el.contains(line))).toBe(true)
+    expect(pc(container).some(el => el.contains(line))).toBe(false)
+    const order = [...container.querySelectorAll('.home-stack > *')]
+    const at = (el) => order.findIndex(x => x.contains(el))
+    expect(at(screen.getByRole('navigation', { name: '바로가기' }))).toBe(at(line) - 1)
+    expect(at(line)).toBeLessThan(at(screen.getByRole('heading', { name: '모집 중인 모임' })))
+    expect(line.textContent).toBe('오늘 공강11:45–13:00맞는 모임 2개')
+    expect(within(line).getByRole('link').getAttribute('href')).toBe('/meetings')
+    cleanup()
+    show(base({ timetable: today([course(1, '자료구조', '10:30:00', '11:45:00'), course(2, '운영체제', '13:00:00', '14:15:00'), course(4, '알고리즘', '15:30:00', '16:30:00')]) }))
+    expect((await screen.findByTestId('free-line')).textContent).toBe('오늘 공강11:45–13:00 외 1')
+    cleanup()
+    show(base({ now: '2026-12-16T15:00:00' }))
+    const done = await screen.findByTestId('free-line')
+    expect(done.textContent).toBe('오늘 공강오늘 수업이 끝났어요')
+    expect(within(done).queryByRole('link')).toBeNull()
+    cleanup()
+    show(base({ timetable: ok({ ...base().timetable.data, hasTimetable: false, courses: [], weekCourses: [] }) }))
+    const none = await screen.findByTestId('free-line')
+    expect(none.textContent).toBe('오늘 공강시간표를 넣으면 오늘 공강을 알려 드려요')
+    expect(within(none).queryByRole('link')).toBeNull()                                    // 시간표 넣기는 수업 카드에만 (중복 없음)
   })
 
   test('제한 중이면 제한 띠, 아니면 없음', async () => {

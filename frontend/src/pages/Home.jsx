@@ -104,6 +104,9 @@ export default function Home() {
           </div>
 
           <div className="home-mobile-only"><Shortcuts /></div>
+          <div className="home-mobile-only">
+            <FreeTimeLine section={home.timetable} nowMinutes={nowMinutes} freeCount={freeMeetingCount(home.openMeetings?.data)} />
+          </div>
 
           {/* null = 이 회원에게 없는 섹션(관리자) → 그리지 않음. 실패는 { error }라서 따로 "불러오지 못했어요" */}
           {home.openMeetings && (
@@ -349,24 +352,44 @@ function NoMyMeeting() {
 }
 
 // PC 오늘의 공강 (2026-12-15): 오늘 수업 사이 1시간 이상 빈 시간(앞뒤 빼고, 지난 것 빼고) + 공강에 맞는 모임 수
+// 공강 상태: 남은 공강 목록, 없으면 안내 한 줄 (PC 카드·모바일 한 줄 공용)
+function freeState(today, nowMinutes) {
+  if (!today.hasTimetable) return { message: '시간표를 넣으면 오늘 공강을 알려 드려요' }
+  const { state, gaps } = freeGaps(today.courses, nowMinutes)
+  if (state === 'none') return { message: '오늘은 수업이 없어요' }
+  if (state === 'done') return { message: '오늘 수업이 끝났어요' }
+  if (gaps.length === 0) return { message: '오늘 남은 공강이 없어요' }
+  return { gaps }
+}
+
 function FreeTimeCard({ today, nowMinutes, freeCount }) {
   let body
-  if (!today.hasTimetable) body = <p style={muted}>시간표를 넣으면 오늘 공강을 알려 드려요</p>
-  else {
-    const { state, gaps } = freeGaps(today.courses, nowMinutes)
-    if (state === 'none') body = <p style={muted}>오늘은 수업이 없어요</p>
-    else if (state === 'done') body = <p style={muted}>오늘 수업이 끝났어요</p>
-    else if (gaps.length === 0) body = <p style={muted}>오늘 남은 공강이 없어요</p>
-    else body = (
+  const { message, gaps } = freeState(today, nowMinutes)
+  if (message) body = <p style={muted}>{message}</p>
+  else body = (
       <ul className="home-free-list" aria-label="오늘 공강 목록">
         {gaps.map(g => <li key={g.start}><b>{g.start}–{g.end}</b> · {durationText(g.minutes)}</li>)}
       </ul>
     )
-  }
   return (
     <div>
       {body}
       {freeCount > 0 && <Link to="/meetings" className="home-row home-free-link"><span>공강에 맞는 모임 {freeCount}개</span><Icon name="chevron" size={16} /></Link>}
+    </div>
+  )
+}
+
+// 모바일 오늘의 공강 (2026-12-16 A안): 바로가기와 "모집 중인 모임" 사이 한 줄. "오늘 공강 12:00–13:30 외 1 · 맞는 모임 2개 →"
+// 맞는 모임이 있으면 미팅 탭 링크. 시간표가 없으면 안내만("시간표 넣기"는 위 수업 카드에 이미 있음). 시간표를 못 불러왔으면 줄 없음
+function FreeTimeLine({ section, nowMinutes, freeCount }) {
+  if (!section?.data) return null
+  const { message, gaps } = freeState(section.data, nowMinutes)
+  const text = message || `${gaps[0].start}–${gaps[0].end}${gaps.length > 1 ? ` 외 ${gaps.length - 1}` : ''}`
+  return (
+    <div className="ui-card sm home-free-line" data-testid="free-line">
+      <span className="home-free-line-label">오늘 공강</span>
+      <span className={message ? 'home-free-line-text muted' : 'home-free-line-text'}>{text}</span>
+      {freeCount > 0 && <Link to="/meetings" className="home-free-line-link">맞는 모임 {freeCount}개<Icon name="chevron" size={14} /></Link>}
     </div>
   )
 }

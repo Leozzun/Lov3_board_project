@@ -525,6 +525,12 @@ li:last-child > .home-row { border-bottom: none; }
 .home-my-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .home-my-row { justify-content: space-between; padding: 14px 16px; border-radius: var(--r-icon); background: var(--c-shade); border-bottom: none !important; font-weight: var(--fw-strong); }
 .home-my-step { font-size: var(--fs-13); font-weight: var(--fw-strong); }
+/* 모바일 오늘의 공강 한 줄 (2026-12-16) */
+.home-free-line { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 12px 16px; font-size: var(--fs-14); }
+.home-free-line-label { flex-shrink: 0; font-weight: var(--fw-title); }
+.home-free-line-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-strong); }
+.home-free-line-text.muted { color: var(--c-sub2); font-weight: var(--fw-body); }
+.home-free-line-link { flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; font-weight: var(--fw-strong); color: var(--c-text); text-decoration: none; white-space: nowrap; }
 .home-free-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-15); color: var(--c-sub1); }
 .home-free-list b { color: var(--c-text); font-weight: var(--fw-strong); }
 .home-free-link { justify-content: space-between; margin-top: 12px; border-top: 1px solid var(--glass-inner-line); border-bottom: none; font-size: var(--fs-14); font-weight: var(--fw-strong); }
