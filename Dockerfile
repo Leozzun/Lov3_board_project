@@ -1,5 +1,5 @@
-# 1. OpenJDK 17 기반의 슬림 이미지 사용 (필수 최소 구성만 포함)
-FROM eclipse-temurin:21-jdk
+# 1. Java 21 실행 환경(JRE)만 있는 Eclipse Temurin 이미지 (빌드는 GitHub Actions에서 하므로 JDK 불필요, 2026-12-16 jdk → jre)
+FROM eclipse-temurin:21-jre
 
 # 2. 컨테이너 내에서 앱이 실행될 디렉토리 지정
 WORKDIR /app

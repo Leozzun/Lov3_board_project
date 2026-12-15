@@ -12,6 +12,13 @@ services:
     networks:
       - mynet
     restart: unless-stopped
+    # MySQL이 TCP로 응답할 때 healthy (첫 초기화 중 임시 서버는 TCP를 안 열어서 걸러짐). 비밀번호는 컨테이너 안 환경변수에서 읽음
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
 
   backend:
     image: ${DOCKER_USERNAME}/jwt-app:latest
@@ -32,7 +39,8 @@ services:
       JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Seoul -Dfile.encoding=UTF-8 -Xmx512m -XX:+ExitOnOutOfMemoryError"
       SPRING_PROFILES_ACTIVE: prod
     depends_on:
-      - db
+      db:
+        condition: service_healthy        # compose up 때 MySQL 준비 뒤에 시작 (재부팅 때는 Docker가 각자 다시 띄우고, 먼저 떠서 실패하면 restart 정책으로 재시작)
     networks:
       - mynet
     restart: unless-stopped
