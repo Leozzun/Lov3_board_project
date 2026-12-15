@@ -19,7 +19,7 @@ import Toast from '../components/ui/Toast'
 import Icon from '../components/Icon'
 
 
-// 2026-12-16 B안: 검은 큰 헤더·큰 제목 없이 바로 "내 프로필 / 내 게시글" 세그먼트. 로그아웃은 내 프로필 탭 맨 아래(탈퇴 카드 바로 위) 옅은 버튼
+// 2026-12-16 B안: 검은 큰 헤더·큰 제목 없이 바로 "내 프로필 / 내 게시글" 세그먼트. 로그아웃은 맨 위 프로필 카드의 "프로필 미리보기" 옆 검정 버튼
 // 프로필 탭 (UNIV3: 하단 탭 "프로필" /mypage, 2026-12-09 "마이페이지"에서 이름 변경. 학교 인증은 내 프로필 탭의 카드(U2), 차단·알림은 이후 단계에서 추가)
 const tabs = [
   { key: 'profile',  label: '내 프로필' },
@@ -206,9 +206,11 @@ function ProfileTab({ showToast, onLogout }) {
         <div>
           <p style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', letterSpacing: '-0.4px', margin: 0 }}>{info.name}{info.schoolVerified && <VerifiedBadge size={22} schoolName={info.schoolName} />}</p>
           {meta && <p className="ui-meta" style={{ fontSize: 'var(--fs-14)', margin: '4px 0 0' }}>{meta}</p>}
-          <button type="button" onClick={() => setPreviewOpen(true)} className="ui-btn soft sm" style={{ marginTop: '12px' }}>
-            프로필 미리보기
-          </button>
+        </div>
+        {/* 2026-12-16: 미리보기·로그아웃을 프로필 카드 안에 나란히 (검정 바탕·흰 글자, 같은 높이, 좁은 화면에서도 한 줄) */}
+        <div className="mp-head-actions">
+          <button type="button" onClick={() => setPreviewOpen(true)} className="ui-btn primary sm">프로필 미리보기</button>
+          <button type="button" onClick={onLogout} className="ui-btn primary sm">로그아웃</button>
         </div>
       </div>
 
@@ -317,9 +319,6 @@ function ProfileTab({ showToast, onLogout }) {
       </div>
 
       <BlockList showToast={showToast} />
-
-      {/* 로그아웃 (2026-12-16: 맨 위 헤더에서 옮김) — 탈퇴 카드 바로 위 */}
-      <button type="button" onClick={onLogout} className="ui-btn soft lg" style={{ width: '100%' }}>로그아웃</button>
 
       {/* 회원 탈퇴 */}
       <section className="ui-card mp-card" aria-labelledby="withdraw-title">

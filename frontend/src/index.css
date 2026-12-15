@@ -311,7 +311,10 @@ img { max-width: 100%; display: block; }
 .mp-stack { display: flex; flex-direction: column; gap: 14px; }
 .mp-card { padding: 18px; }
 .mp-h3 { font-size: var(--fs-18); font-weight: var(--fw-title); margin: 0 0 12px; }
-.mp-head { display: flex; align-items: center; gap: 18px; padding: 18px; }
+.mp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 18px; }
+/* 미리보기·로그아웃: 사진·이름 아래 카드 폭 한 줄, 두 버튼 같은 폭·높이 (320px 화면에서도 한 줄) */
+.mp-head-actions { flex-basis: 100%; display: flex; gap: 8px; }
+.mp-head-actions .ui-btn { flex: 1 1 0; min-width: 0; white-space: nowrap; }
 .mp-head-photo { width: 96px; flex-shrink: 0; border-radius: var(--r-md); }
 .mp-boards { list-style: none; margin: 0; padding: 4px 18px; }
 .mp-boards li + li { border-top: 1px solid var(--glass-inner-line); }
