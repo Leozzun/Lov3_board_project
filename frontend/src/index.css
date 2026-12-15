@@ -310,6 +310,15 @@ img { max-width: 100%; display: block; }
 .mp-page { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 48px; max-width: 960px; }
 .mp-stack { display: flex; flex-direction: column; gap: 14px; }
 .mp-card { padding: 18px; }
+/* 취향 태그 + 차단한 계정 (2026-12-16): 2열, 간격 12, 같은 높이. 360px 미만 1열. 태그 수정 중이면 그 카드만 한 줄 전체 */
+.mp-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.mp-pair-wide { grid-column: 1 / -1; }
+@media (max-width: 359.98px) { .mp-pair { grid-template-columns: minmax(0, 1fr); } }
+.mp-block-list { list-style: none; padding: 0; margin: 0; }
+.mp-block-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(0,0,0,0.06); font-size: var(--fs-15); }
+.mp-block-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-block-list .ui-btn { flex-shrink: 0; height: 32px; padding: 0 12px; }
+.mp-block-more { margin-top: 8px; padding: 0; border: 0; background: none; font-size: var(--fs-13); font-weight: var(--fw-strong); color: var(--c-sub1); cursor: pointer; }
 .mp-h3 { font-size: var(--fs-18); font-weight: var(--fw-title); margin: 0 0 12px; }
 .mp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 18px; }
 /* 미리보기·로그아웃: 사진·이름 아래 카드 폭 한 줄, 두 버튼 같은 폭·높이 (320px 화면에서도 한 줄) */

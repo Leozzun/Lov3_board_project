@@ -1,5 +1,7 @@
-import { test, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { test, expect, vi, afterEach } from 'vitest'
+import { render, screen, fireEvent, within, cleanup, waitFor } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 // U6: 위쪽 바에서 로그아웃을 뺀 뒤 로그아웃은 프로필 화면에서만 → 로그아웃하면 "로그아웃 되었습니다" 토스트 (Navbar가 화면 이동 뒤에도 보여줌)
@@ -19,6 +21,9 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
 
 import Navbar from '../components/Navbar'
 import MyPage from './MyPage'
+import { getBlocks, unblockMember } from '../api/axios'
+
+afterEach(() => { cleanup(); getBlocks.mockImplementation(() => Promise.resolve({ data: [] })) })
 
 const show = () => render(
   <MemoryRouter initialEntries={['/mypage']}>
@@ -53,4 +58,57 @@ test('프로필 화면 로그아웃: logout 호출 → 홈으로 이동 → "로
   expect(logout.calls).toBe(1)
   expect(await screen.findByText('시작 페이지')).toBeTruthy()
   expect(screen.getByText('로그아웃 되었습니다').className).toBe('toast')
+})
+
+// 2026-12-16: 취향 태그 + 차단한 계정 2열, 이름 "차단한 계정"
+const blocks = (n) => Array.from({ length: n }, (_, i) => ({ memberNo: i + 10, name: `회원${i + 1}` }))
+const blockCard = async () => (await screen.findByRole('heading', { name: '차단한 계정' })).closest('section')
+
+test('취향 태그와 차단한 계정은 같은 2열 줄(mp-pair), 360px 미만 1열 CSS', async () => {
+  const { container } = show()
+  const card = await blockCard()
+  const pair = card.parentElement
+  expect(pair.className).toBe('mp-pair')
+  expect(pair.children).toHaveLength(2)
+  expect(within(pair.children[0]).getByRole('heading').textContent).toBe('취향 태그')
+  expect(within(pair.children[0]).getByRole('button', { name: '취향 태그 수정' })).toBeTruthy()
+  expect(container.textContent).not.toContain('차단한 사람')
+  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+  expect(css).toMatch(/\.mp-pair \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 12px; align-items: stretch; \}/)
+  expect(css).toMatch(/@media \(max-width: 359\.98px\) \{ \.mp-pair \{ grid-template-columns: minmax\(0, 1fr\); \} \}/)
+})
+
+test('차단 0명: "없어요", 짧은 설명 + 긴 설명은 title·화면 읽기 글자', async () => {
+  show()
+  const card = await blockCard()
+  await within(card).findByText('없어요')
+  const note = within(card).getByText('매칭에서 제외돼요').parentElement
+  expect(note.title).toContain('상대에게 알리지 않아요')
+  expect(note.querySelector('.sr-only').textContent).toContain('상대에게 알리지 않아요')
+})
+
+test('차단 2명: 둘 다 이름 + 해제, 전체 보기 없음', async () => {
+  getBlocks.mockImplementation(() => Promise.resolve({ data: blocks(2) }))
+  show()
+  const card = await blockCard()
+  await within(card).findByText('회원2')
+  expect(within(card).getAllByRole('button', { name: /차단 해제$/ })).toHaveLength(2)
+  expect(within(card).queryByRole('button', { name: /전체 보기/ })).toBeNull()
+})
+
+test('차단 3명: 2명만, "외 1명 · 전체 보기"로 펼침, 해제는 그대로 동작', async () => {
+  getBlocks.mockImplementation(() => Promise.resolve({ data: blocks(3) }))
+  unblockMember.mockResolvedValue({})
+  show()
+  const card = await blockCard()
+  await within(card).findByText('회원1')
+  expect(within(card).queryByText('회원3')).toBeNull()
+  fireEvent.click(within(card).getByRole('button', { name: '외 1명 · 전체 보기' }))
+  expect(within(card).getByText('회원3')).toBeTruthy()
+  expect(within(card).queryByRole('button', { name: /전체 보기/ })).toBeNull()
+  getBlocks.mockImplementation(() => Promise.resolve({ data: blocks(3).filter(b => b.memberNo !== 12) }))
+  fireEvent.click(within(card).getByRole('button', { name: '회원3 차단 해제' }))
+  expect(unblockMember).toHaveBeenCalledWith(12)
+  await waitFor(() => expect(within(card).queryByText('회원3')).toBeNull())
+  expect(await screen.findByText('차단을 풀었어요')).toBeTruthy()
 })

@@ -1,15 +1,15 @@
 // 내 정보 카드 틀: 제목 + (편집 가능하면) 톱니 버튼. 편집 중이면 edit, 아니면 view를 보여줌
-export default function ProfileSection({ title, note, editing, onEdit, view, edit }) {
+export default function ProfileSection({ title, note, editing, onEdit, view, edit, className }) {
   return (
-    <section className="ui-card mp-card" style={{ minWidth: 0 }}>
+    <section className={className ? `ui-card mp-card ${className}` : 'ui-card mp-card'} style={{ minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', gap: '8px' }}>
-        <div>
+        <div style={{ minWidth: 0 }}>
           <h3 className="mp-h3" style={{ margin: 0 }}>{title}</h3>
           {note && <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', margin: '2px 0 0' }}>{note}</p>}
         </div>
         {onEdit && !editing && (
           <button type="button" onClick={onEdit} aria-label={`${title} 수정`} title="수정"
-            className="ui-btn soft sm">
+            className="ui-btn soft sm" style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
             수정
           </button>
         )}

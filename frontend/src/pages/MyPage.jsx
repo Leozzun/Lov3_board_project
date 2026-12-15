@@ -296,13 +296,21 @@ function ProfileTab({ showToast, onLogout }) {
           }
         />
 
-        <ProfileSection title="취향 태그" note="로그인한 사람에게 보여요"
+        {identityOn && (
+          <VerificationCard verification={verification} hasPhoto={(info.photos || []).length > 0}
+            onChange={setVerification} showToast={showToast} />
+        )}
+      </div>
+
+      {/* 2026-12-16: 취향 태그 + 차단한 계정 2열(같은 높이), 360px 미만 1열. 태그 수정 중에는 태그 카드만 한 줄 전체 */}
+      <div className="mp-pair">
+        <ProfileSection title="취향 태그" className={editingCard === 'tags' ? 'mp-pair-wide' : undefined} note="로그인한 사람에게 보여요"
           editing={editingCard === 'tags'} onEdit={() => startEdit('tags')}
           view={info.tags?.length ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
               {info.tags.map(t => <span key={t.tagId} className="ui-chip" style={{ cursor: 'default' }}>{t.name}</span>)}
             </div>
-          ) : <Field label="태그" value={null} />}
+          ) : <p className="ui-meta" style={{ margin: 0 }}>없어요</p>}
           edit={
             <form onSubmit={e => saveCard(e, form.tagIds, '취향 태그를 저장했습니다', saveMyTags)}>
               <TagSelector value={form.tagIds || []} onChange={ids => setForm(p => ({ ...p, tagIds: ids }))} disabled={saving} />
@@ -310,14 +318,8 @@ function ProfileTab({ showToast, onLogout }) {
             </form>
           }
         />
-
-        {identityOn && (
-          <VerificationCard verification={verification} hasPhoto={(info.photos || []).length > 0}
-            onChange={setVerification} showToast={showToast} />
-        )}
+        <BlockList showToast={showToast} />
       </div>
-
-      <BlockList showToast={showToast} />
 
       {/* 회원 탈퇴 */}
       <section className="ui-card mp-card" aria-labelledby="withdraw-title">
