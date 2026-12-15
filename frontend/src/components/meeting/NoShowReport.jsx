@@ -30,31 +30,31 @@ export default function NoShowReport({ match, onDone, onError }) {
   }
 
   return (
-    <section aria-labelledby="noshow-title" style={{ marginTop: '24px', padding: '14px', border: '1px solid #e0e0e0' }}>
-      <h2 id="noshow-title" style={{ fontSize: '14px', fontWeight: 800, marginBottom: '4px' }}>노쇼 신고</h2>
-      <p style={{ fontSize: '12px', color: '#5a5a5a', margin: '0 0 10px', lineHeight: 1.6 }}>
+    <section aria-labelledby="noshow-title" className="ui-card mm-card">
+      <h2 id="noshow-title" className="mm-h2">노쇼 신고</h2>
+      <p className="ui-meta" style={{ margin: '0 0 10px', lineHeight: 1.6 }}>
         미팅에 나오지 않은 사람이 있으면 {formatMeetingTime(match.reportUntil)}까지 신고할 수 있어요. 서로 다른 두 사람이 신고하면 노쇼로 확정돼요.
       </p>
       <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
         {others.map(p => (
-          <li key={p.profile.memberNo} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 0', borderBottom: '1px solid #f0f0f0' }}>
-            <span style={{ flex: 1, fontSize: '13px' }}>{p.profile.name}</span>
+          <li key={p.profile.memberNo} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 0', borderBottom: '1px solid var(--glass-inner-line)' }}>
+            <span style={{ flex: 1, fontSize: 'var(--fs-14)' }}>{p.profile.name}</span>
             {reported.has(p.profile.memberNo)
-              ? <span style={{ fontSize: '12px', color: '#a0a0a0' }}>신고함</span>
-              : <button type="button" className="board-small-btn" onClick={() => { setTarget(p); setAgree(false) }} style={{ minHeight: '36px' }}>노쇼 신고</button>}
+              ? <span className="ui-badge" style={{ background: 'var(--c-shade)', color: 'var(--c-sub2)' }}>신고함</span>
+              : <button type="button" className="ui-btn soft sm" onClick={() => { setTarget(p); setAgree(false) }}>노쇼 신고</button>}
           </li>
         ))}
       </ul>
       {target && (
-        <div role="dialog" aria-modal="false" aria-labelledby="noshow-confirm-title" style={{ marginTop: '12px', padding: '12px', background: '#f5f5f5' }}>
-          <p id="noshow-confirm-title" style={{ fontSize: '13px', fontWeight: 800, margin: '0 0 6px' }}>{target.profile.name}님을 노쇼로 신고할까요?</p>
-          <p style={{ fontSize: '12px', color: '#c8102e', margin: '0 0 8px', lineHeight: 1.6 }}>허위 신고는 신고한 사람에게 불이익이 있을 수 있어요.</p>
-          <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', marginBottom: '10px' }}>
+        <div role="dialog" aria-modal="false" aria-labelledby="noshow-confirm-title" className="ui-warn" style={{ marginTop: '12px' }}>
+          <p id="noshow-confirm-title" style={{ fontSize: 'var(--fs-14)', fontWeight: 'var(--fw-title)', margin: '0 0 6px' }}>{target.profile.name}님을 노쇼로 신고할까요?</p>
+          <p style={{ fontSize: 'var(--fs-13)', fontWeight: 'var(--fw-strong)', margin: '0 0 8px', lineHeight: 1.6 }}>허위 신고는 신고한 사람에게 불이익이 있을 수 있어요.</p>
+          <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: 'var(--fs-14)', marginBottom: '10px', minHeight: '32px' }}>
             <input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /> 이 사람은 미팅에 나오지 않았어요
           </label>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" className="btn btn-dark" disabled={!agree || busy} onClick={submit} style={{ fontSize: '13px', minHeight: '40px' }}>{busy ? '신고하는 중' : '신고하기'}</button>
-            <button type="button" className="btn btn-outline-dark" disabled={busy} onClick={() => setTarget(null)} style={{ fontSize: '13px', minHeight: '40px' }}>닫기</button>
+            <button type="button" className="ui-btn primary sm" disabled={!agree || busy} onClick={submit}>{busy ? '신고하는 중' : '신고하기'}</button>
+            <button type="button" className="ui-btn soft sm" disabled={busy} onClick={() => setTarget(null)}>닫기</button>
           </div>
         </div>
       )}

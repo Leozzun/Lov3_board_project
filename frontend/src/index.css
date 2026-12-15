@@ -352,6 +352,24 @@ img { max-width: 100%; display: block; }
 .board-card-title { font-size: var(--fs-16); font-weight: var(--fw-strong); letter-spacing: -0.3px; margin: 0 0 4px; overflow-wrap: anywhere; }
 .board-meta { font-size: var(--fs-13); color: var(--c-sub2); margin: 0; }
 .board-hidden { font-size: var(--fs-12); font-weight: var(--fw-strong); color: var(--c-white); background: var(--c-text); padding: 1px 6px; border-radius: 6px; margin-right: 6px; vertical-align: 2px; }
+/* 매칭 결과 (2026-12-16 B안): 부분마다 큰 유리 카드 */
+.mm-page { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 48px; max-width: 640px; }
+.mm-card { padding: 18px; }
+.mm-card.mm-urgent { box-shadow: var(--glass-card-shadow), inset 3px 0 0 var(--c-danger); }
+.mm-h2 { font-size: var(--fs-18); font-weight: var(--fw-title); margin: 0 0 10px; }
+.mm-team + .mm-team { margin-top: 18px; }
+.mm-person { width: 100%; text-align: left; border: 0; background: var(--c-white); padding: 0; cursor: pointer; border-radius: var(--r-md); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06); color: var(--c-text); }
+.mm-person-photo { aspect-ratio: 1 / 1; background: var(--c-avatar); color: var(--c-sub3); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.mm-person > div:last-child { padding: 8px 10px 10px; }
+.mm-soft-box { font-size: var(--fs-14); background: var(--c-shade); color: var(--c-sub1); padding: 12px 14px; margin: 0; line-height: 1.6; border-radius: var(--r-input); }
+.mm-input { min-height: var(--h-44); padding: 0 14px; border: 1px solid rgba(0,0,0,0.12); border-radius: 10px; background: var(--c-white); font-size: var(--fs-16); color: var(--c-text); }
+.mm-input:focus { outline: none; border-color: var(--c-text); box-shadow: 0 0 0 1px var(--c-text); }
+/* 카페 카드: 사진 위 유리 이름표 */
+.cafe-card { display: flex; flex-direction: column; overflow: hidden; }
+.cafe-photo { aspect-ratio: 4 / 3; background: var(--c-avatar); position: relative; overflow: hidden; }
+.cafe-glass { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 8px 10px; border-radius: var(--r-input);
+  background: rgba(255,255,255,0.72); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 2px 10px rgba(0,0,0,0.12); color: var(--c-text); }
+
 /* 글 상세 (2026-12-15 B안) */
 .bd-page { display: flex; flex-direction: column; gap: 14px; padding: 12px 16px 64px; max-width: 800px; }
 .bd-article { padding: 20px; }

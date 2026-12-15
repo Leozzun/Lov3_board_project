@@ -7,12 +7,15 @@ import ProfileModal from '../components/profile/ProfileModal'
 import ProgressSteps from '../components/meeting/ProgressSteps'
 import LeaveMeeting from '../components/meeting/LeaveMeeting'
 import NoShowReport from '../components/meeting/NoShowReport'
+import Icon from '../components/Icon'
+import Toast from '../components/ui/Toast'
 
 /**
  * 매칭 결과 (U5-2, SPEC 9-5): 같은 매칭의 2×N명만 볼 수 있음
  * - 우리 팀 / 상대 팀 프로필(사진·나이·한 줄 메시지·학과), 대표 표시, 링크 마감
  * - U5-3: 대표는 오픈채팅 링크 올리기(마감 전, open.kakao.com만)·카페 고르기(추천 3곳 또는 검색), 모두에게 링크·고른 카페
  * - U5-4: 미팅 취소(24시간 안이면 경고 확인), 미팅 시각부터 24시간 노쇼 신고
+ * - 2026-12-16 B안: 부분마다 큰 유리 카드, 오픈채팅 들어가기는 검정 주 버튼, 카페 카드는 사진 위 유리 이름표
  */
 export default function MeetingMatch() {
   const { matchId } = useParams()
@@ -44,7 +47,7 @@ export default function MeetingMatch() {
     }
   }
 
-  if (error) return <div className="page"><div className="container" style={{ padding: '24px 20px' }}><p role="alert" style={{ color: '#c8102e' }}>{error}</p><Link to="/meetings">미팅으로 돌아가기</Link></div></div>
+  if (error) return <div className="page"><div className="container mm-page"><div className="ui-card mm-card"><p role="alert" className="ui-error" style={{ margin: '0 0 12px' }}>{error}</p><Link to="/meetings" className="ui-btn soft">미팅으로 돌아가기</Link></div></div></div>
   if (!match) return <div className="page"><div className="loading">불러오는 중</div></div>
 
   const mineTeam = match.myTeam === 'A' ? match.teamA : match.teamB
@@ -55,25 +58,27 @@ export default function MeetingMatch() {
 
   return (
     <div className="page">
-      <div className="container" style={{ padding: '20px 20px 48px', maxWidth: '640px' }}>
-        <Link to="/meetings" style={{ fontSize: '12px', color: '#5a5a5a' }}>← 미팅</Link>
-        <h1 style={{ fontSize: '20px', fontWeight: 800, margin: '10px 0 4px' }}>
+      <div className="container mm-page">
+        <div className="ui-card mm-card">
+        <Link to="/meetings" className="ui-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', fontWeight: 'var(--fw-strong)', minHeight: '32px' }}><Icon name="back" size={16} />미팅</Link>
+        <h1 className="ui-page-title" style={{ margin: '4px 0 4px' }}>
           {match.meeting.teamSize}:{match.meeting.teamSize} {match.meeting.kind === 'DEPT' ? '과팅' : '학팅'} 매칭
         </h1>
-        <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '14px' }}>{formatMeetingTime(match.meeting.meetAt)}에 만나요</p>
+        <p className="ui-meta" style={{ margin: '0 0 14px' }}>{formatMeetingTime(match.meeting.meetAt)}에 만나요</p>
         {match.status === 'CANCELED' ? (
-          <p role="status" style={{ fontSize: '13px', background: '#f5f5f5', padding: '10px 12px', lineHeight: 1.6 }}>
+          <p role="status" className="ui-warn" style={{ fontSize: 'var(--fs-14)', lineHeight: 1.6, margin: 0 }}>
             {match.cancelReason === 'LINK_MISSED'
               ? (iAmLeader ? '마감까지 오픈채팅 링크를 올리지 않아 매칭이 취소됐어요. 경고 1회가 쌓였어요.' : '대표가 마감까지 오픈채팅 링크를 올리지 않아 매칭이 취소됐어요. 미팅 탭에서 내 신청 상태를 확인하세요.')
               : match.cancelReason === 'MEMBER_LEFT' ? '참가자 한 명이 취소해서 매칭이 취소됐어요. 미팅 탭에서 내 신청 상태를 확인하세요.'
               : '이 매칭은 취소됐어요.'}
           </p>
         ) : <ProgressSteps step={step} />}
+        </div>
         {/* 순서 (U5-3 로컬 확인 요청): ① 오픈채팅 ② 참가자 프로필 ③ 카페. 한 줄 배치라 모바일·넓은 화면 모두 같은 순서 */}
         {match.status !== 'CANCELED' && (
           <OpenChatSection match={match} iAmLeader={iAmLeader} leaderName={leader?.profile.name} onSaved={(msg) => { notify(msg); load() }} />
         )}
-        <section aria-label="참가자" style={{ marginTop: '4px' }}>
+        <section aria-label="참가자" className="ui-card mm-card">
           <Team title="상대 팀" people={otherTeam} onOpen={setOpen} />
           <Team title="우리 팀" people={mineTeam} onOpen={setOpen} />
         </section>
@@ -82,13 +87,13 @@ export default function MeetingMatch() {
           <CafeSection match={match} iAmLeader={iAmLeader} onSaved={(msg) => { notify(msg); load() }} onError={notify} />
         )}
         <LeaveMeeting match={match} onError={notify} onDone={(msg) => navigate('/meetings', { state: { toast: msg } })} />
-        <p style={{ fontSize: '11px', color: '#a0a0a0', lineHeight: 1.6, marginTop: '16px' }}>이 화면은 매칭된 {match.meeting.teamSize * 2}명만 볼 수 있어요. 연락처는 보이지 않아요.</p>
+        <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', lineHeight: 1.6, margin: '0 4px' }}>이 화면은 매칭된 {match.meeting.teamSize * 2}명만 볼 수 있어요. 연락처는 보이지 않아요.</p>
       </div>
       {open && (
         <ProfileModal profile={open.profile} onClose={() => setOpen(null)} title={open.department || undefined}
-          actions={!open.me && <button type="button" className="btn btn-outline-dark" style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }} onClick={() => block(open)}>차단</button>} />
+          actions={!open.me && <button type="button" className="ui-btn danger" onClick={() => block(open)}>차단</button>} />
       )}
-      {toast && <div className="toast">{toast}</div>}
+      <Toast message={toast} />
     </div>
   )
 }
@@ -116,38 +121,38 @@ function OpenChatSection({ match, iAmLeader, leaderName, onSaved }) {
   }
   const showForm = iAmLeader && (match.status === 'PENDING_LINK' || editing)
   return (
-    <section id="open-chat" aria-labelledby="open-chat-title" style={{ marginTop: '20px', padding: '14px', border: match.status === 'PENDING_LINK' && iAmLeader ? '2px solid #c8102e' : '1px solid #e0e0e0' }}>
-      <h2 id="open-chat-title" style={{ fontSize: '14px', fontWeight: 800, marginBottom: '8px' }}>오픈채팅</h2>
+    <section id="open-chat" aria-labelledby="open-chat-title" className={`ui-card mm-card${match.status === 'PENDING_LINK' && iAmLeader ? ' mm-urgent' : ''}`}>
+      <h2 id="open-chat-title" className="mm-h2">오픈채팅</h2>
       {match.openChatUrl && !editing && (
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <a href={match.openChatUrl} target="_blank" rel="noopener noreferrer" className="btn btn-dark" style={{ fontSize: '13px', minHeight: '44px', display: 'inline-flex', alignItems: 'center' }}>오픈채팅방 들어가기</a>
-          {iAmLeader && <button type="button" className="board-small-btn" onClick={() => setEditing(true)}>링크 고치기</button>}
+          <a href={match.openChatUrl} target="_blank" rel="noopener noreferrer" className="ui-btn primary lg" style={{ flex: '1 1 220px' }}>오픈채팅방 들어가기</a>
+          {iAmLeader && <button type="button" className="ui-btn soft lg" onClick={() => setEditing(true)}>링크 고치기</button>}
         </div>
       )}
       {!match.openChatUrl && !iAmLeader && (
-        <p style={{ fontSize: '13px', background: '#fff1dc', color: '#8a3b0a', padding: '10px 12px', margin: 0, lineHeight: 1.6 }}>
+        <p className="mm-soft-box">
           대표 {leaderName}님이 올리면 여기 보여요{match.linkDeadline ? ` (${formatMeetingTime(match.linkDeadline)}까지)` : ''}. 올라오면 메일로도 알려 드릴게요.
         </p>
       )}
       {showForm && (
         <form onSubmit={submit}>
           {match.status === 'PENDING_LINK' && (
-            <p style={{ fontSize: '13px', color: '#c8102e', fontWeight: 700, marginBottom: '8px' }}>
+            <p className="ui-warn" style={{ fontSize: 'var(--fs-14)', fontWeight: 'var(--fw-strong)', margin: '0 0 10px' }}>
               {formatMeetingTime(match.linkDeadline)}까지{remain ? ` (남은 시간 ${remain})` : ''} · 안 올리면 매칭 취소 + 경고 1회
             </p>
           )}
-          <ol style={{ fontSize: '12px', color: '#5a5a5a', paddingLeft: '18px', margin: '0 0 8px', lineHeight: 1.7 }}>
+          <ol className="ui-meta" style={{ paddingLeft: '18px', margin: '0 0 10px', lineHeight: 1.7 }}>
             <li>카카오톡 → 오픈채팅 → 그룹 채팅방 만들기</li>
             <li>채팅방 공유 → 링크 복사 → 아래에 붙여넣기</li>
           </ol>
           <label className="sr-only" htmlFor="open-chat-url">오픈채팅 링크</label>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <input id="open-chat-url" type="url" inputMode="url" required value={url} onChange={e => setUrl(e.target.value)}
-              placeholder="https://open.kakao.com/o/..." style={{ flex: '1 1 220px', minHeight: '44px' }} />
-            <button type="submit" className="btn btn-dark" disabled={busy} style={{ fontSize: '13px', minHeight: '44px' }}>{busy ? '올리는 중' : match.status === 'PENDING_LINK' ? '링크 올리기' : '저장'}</button>
-            {editing && <button type="button" className="btn btn-outline-dark" style={{ fontSize: '13px', minHeight: '44px' }} onClick={() => { setEditing(false); setUrl(match.openChatUrl || '') }}>닫기</button>}
+              placeholder="https://open.kakao.com/o/..." className="mm-input" style={{ flex: '1 1 220px' }} />
+            <button type="submit" className="ui-btn primary" disabled={busy}>{busy ? '올리는 중' : match.status === 'PENDING_LINK' ? '링크 올리기' : '저장'}</button>
+            {editing && <button type="button" className="ui-btn soft" onClick={() => { setEditing(false); setUrl(match.openChatUrl || '') }}>닫기</button>}
           </div>
-          {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e', marginTop: '6px' }}>{error}</p>}
+          {error && <p role="alert" className="ui-error" style={{ margin: '6px 0 0' }}>{error}</p>}
         </form>
       )}
     </section>
@@ -187,22 +192,22 @@ function CafeSection({ match, iAmLeader, onSaved, onError }) {
   const recs = match.recommendedCafes || []
   if (!iAmLeader && !match.cafePlaceId) return null
   return (
-    <section aria-labelledby="cafe-title" style={{ marginTop: '20px' }}>
-      <h2 id="cafe-title" style={{ fontSize: '14px', fontWeight: 800, marginBottom: '8px' }}>만날 카페</h2>
+    <section aria-labelledby="cafe-title" className="ui-card mm-card">
+      <h2 id="cafe-title" className="mm-h2">만날 카페</h2>
       {match.cafePlaceId ? (
         <div style={{ maxWidth: '280px', marginBottom: '12px' }}><CafeCard matchId={match.matchId} placeId={match.cafePlaceId} /></div>
       ) : (
-        <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '10px' }}>아직 카페를 고르지 않았어요.{iAmLeader ? ' 추천 카페에서 고르거나 찾아 보세요.' : ''}</p>
+        <p className="ui-meta" style={{ margin: '0 0 10px' }}>아직 카페를 고르지 않았어요.{iAmLeader ? ' 추천 카페에서 고르거나 찾아 보세요.' : ''}</p>
       )}
       {iAmLeader && (
         <>
           {recs.length > 0 && (
             <>
-              <p style={{ fontSize: '12px', fontWeight: 700, margin: '6px 0' }}>학교 근처 추천 카페</p>
+              <p style={{ fontSize: 'var(--fs-13)', fontWeight: 'var(--fw-strong)', margin: '6px 0 8px' }}>학교 근처 추천 카페</p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '8px', marginBottom: '12px' }}>
                 {recs.map(id => (
                   <CafeCard key={id} matchId={match.matchId} placeId={id}
-                    action={<button type="button" className="board-small-btn" disabled={busy || id === match.cafePlaceId} onClick={() => pick(id)} style={{ marginTop: '6px', minHeight: '36px' }}>
+                    action={<button type="button" className={`ui-btn sm ${id === match.cafePlaceId ? 'primary' : 'soft'}`} disabled={busy || id === match.cafePlaceId} onClick={() => pick(id)} style={{ marginTop: '6px', width: '100%' }}>
                       {id === match.cafePlaceId ? '고른 카페' : '이 카페로'}</button>} />
                 ))}
               </div>
@@ -210,20 +215,20 @@ function CafeSection({ match, iAmLeader, onSaved, onError }) {
           )}
           <form onSubmit={search} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <label className="sr-only" htmlFor="cafe-q">카페 찾기</label>
-            <input id="cafe-q" value={q} maxLength={50} onChange={e => setQ(e.target.value)} placeholder="다른 카페 찾기 (예: 스타벅스)" style={{ flex: '1 1 200px', minHeight: '40px' }} />
-            <button type="submit" className="btn btn-outline-dark" disabled={busy} style={{ fontSize: '12px', minHeight: '40px' }}>찾기</button>
+            <input id="cafe-q" value={q} maxLength={50} onChange={e => setQ(e.target.value)} placeholder="다른 카페 찾기 (예: 스타벅스)" className="mm-input" style={{ flex: '1 1 200px' }} />
+            <button type="submit" className="ui-btn soft" disabled={busy}>찾기</button>
           </form>
-          <p style={{ fontSize: '11px', color: '#a0a0a0', marginTop: '4px' }}>학교 근처 카페가 먼저 나와요. 하루 10번까지 찾을 수 있어요.</p>
+          <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', margin: '6px 0 0' }}>학교 근처 카페가 먼저 나와요. 하루 10번까지 찾을 수 있어요.</p>
           {hits && (
-            hits.length === 0 ? <p style={{ fontSize: '12px', color: '#5a5a5a' }}>찾은 카페가 없어요.</p> : (
+            hits.length === 0 ? <p className="ui-meta" style={{ margin: '8px 0 0' }}>찾은 카페가 없어요.</p> : (
               <ul style={{ listStyle: 'none', padding: 0, margin: '6px 0 0' }}>
                 {hits.map(h => (
-                  <li key={h.placeId} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 0', borderBottom: '1px solid #eee' }}>
-                    <span style={{ flex: 1, fontSize: '13px' }}><b>{h.name}</b><br /><span style={{ fontSize: '11px', color: '#5a5a5a' }}>{h.address}</span></span>
-                    <button type="button" className="board-small-btn" disabled={busy} onClick={() => pick(h.placeId)} style={{ minHeight: '36px' }}>고르기</button>
+                  <li key={h.placeId} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 0', borderBottom: '1px solid var(--glass-inner-line)' }}>
+                    <span style={{ flex: 1, fontSize: 'var(--fs-14)' }}><b>{h.name}</b><br /><span className="ui-meta" style={{ fontSize: 'var(--fs-12)' }}>{h.address}</span></span>
+                    <button type="button" className="ui-btn soft sm" disabled={busy} onClick={() => pick(h.placeId)}>고르기</button>
                   </li>
                 ))}
-                <li style={{ fontSize: '10px', color: '#5a5a5a', paddingTop: '4px' }} translate="no">Google Maps</li>
+                <li className="ui-meta" style={{ fontSize: 'var(--fs-12)', paddingTop: '6px' }} translate="no">Google Maps</li>
               </ul>
             )
           )}
@@ -235,20 +240,20 @@ function CafeSection({ match, iAmLeader, onSaved, onError }) {
 
 function Team({ title, people, onOpen }) {
   return (
-    <section style={{ marginTop: '18px' }}>
-      <h2 style={{ fontSize: '14px', fontWeight: 800, marginBottom: '8px' }}>{title}</h2>
+    <section className="mm-team">
+      <h2 className="mm-h2">{title}</h2>
       <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '8px' }}>
         {people.map(p => (
           <li key={p.profile.memberNo}>
-            <button type="button" onClick={() => onOpen(p)} style={{ width: '100%', textAlign: 'left', border: '1px solid #e0e0e0', background: '#fff', padding: 0, cursor: 'pointer' }}>
-              <div style={{ aspectRatio: '1 / 1', background: '#0a0a0a', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+            <button type="button" onClick={() => onOpen(p)} className="mm-person">
+              <div className="mm-person-photo">
                 {p.profile.profileImg ? <img src={p.profile.profileImg} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : <span style={{ color: '#fff', fontSize: '32px', fontWeight: 700 }}>{p.profile.name?.[0]}</span>}
+                  : <Icon name="person" size={36} />}
               </div>
               <div style={{ padding: '8px' }}>
-                <p style={{ fontSize: '13px', fontWeight: 700, margin: 0 }}>{p.profile.name}{p.profile.age != null ? ` · ${p.profile.age}` : ''}{p.leader ? ' · 대표' : ''}{p.me ? ' (나)' : ''}</p>
-                {p.department && <p style={{ fontSize: '11px', color: '#5a5a5a', margin: '2px 0 0' }}>{p.department}</p>}
-                {p.profile.headline && <p style={{ fontSize: '11px', color: '#a0a0a0', margin: '2px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.profile.headline}</p>}
+                <p style={{ fontSize: 'var(--fs-14)', fontWeight: 'var(--fw-strong)', margin: 0 }}>{p.profile.name}{p.profile.age != null ? ` · ${p.profile.age}` : ''}{p.leader ? ' · 대표' : ''}{p.me ? ' (나)' : ''}</p>
+                {p.department && <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', margin: '2px 0 0' }}>{p.department}</p>}
+                {p.profile.headline && <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', margin: '2px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.profile.headline}</p>}
               </div>
             </button>
           </li>

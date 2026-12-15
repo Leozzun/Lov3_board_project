@@ -72,30 +72,30 @@ function LeaderGuide({ a, onDone }) {
   return (
     <div className="modal-overlay tt-sheet-overlay" style={{ zIndex: 1100 }}>
       <div className="modal tt-sheet" role="dialog" aria-modal="true" aria-labelledby="leader-guide-title" style={{ maxWidth: '520px' }}>
-        <p style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '2px', color: '#c8102e', marginBottom: '8px' }}>미팅 대표 안내</p>
-        <h2 id="leader-guide-title" style={{ fontSize: '22px', fontWeight: 800, lineHeight: 1.35, marginBottom: '6px' }}>당신이 이번 미팅의 대표예요</h2>
-        <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '18px' }}>
+        <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-title)', letterSpacing: '1px', marginBottom: '8px' }}>미팅 대표 안내</p>
+        <h2 id="leader-guide-title" style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', lineHeight: 1.35, marginBottom: '6px' }}>당신이 이번 미팅의 대표예요</h2>
+        <p className="ui-meta" style={{ marginBottom: '18px' }}>
           {a.meeting.teamSize}:{a.meeting.teamSize} {a.meeting.kind === 'DEPT' ? '과팅' : '학팅'} · {formatMeetingTime(a.meeting.meetAt)}에 만나요. 두 팀 중 가장 먼저 신청해서 대표가 됐어요.
         </p>
 
-        <div style={{ background: '#0a0a0a', color: '#fff', padding: '16px', marginBottom: '18px' }}>
-          <p style={{ fontSize: '12px', opacity: 0.7, marginBottom: '4px' }}>오픈채팅 링크 마감</p>
-          <p style={{ fontSize: '24px', fontWeight: 800, letterSpacing: '-0.5px' }}>
+        <div className="ui-card-dark" style={{ padding: '16px 18px', marginBottom: '18px' }}>
+          <p style={{ fontSize: 'var(--fs-12)', opacity: 0.7, marginBottom: '4px' }}>오픈채팅 링크 마감</p>
+          <p style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', letterSpacing: '-0.5px' }}>
             <time dateTime={a.linkDeadline}>{formatMeetingTime(a.linkDeadline)}</time>
           </p>
-          <p style={{ fontSize: '14px', fontWeight: 700, color: '#ffb3b3', marginTop: '4px' }} aria-live="polite">
+          <p style={{ fontSize: 'var(--fs-14)', fontWeight: 'var(--fw-strong)', marginTop: '4px' }} aria-live="polite">
             {remain ? `마감까지 ${remain}` : '마감 시각이 지났어요'}
           </p>
         </div>
 
-        <h3 style={{ fontSize: '14px', fontWeight: 800, marginBottom: '8px' }}>해야 할 일</h3>
+        <h3 style={{ fontSize: 'var(--fs-15)', fontWeight: 'var(--fw-title)', marginBottom: '8px' }}>해야 할 일</h3>
         <ol style={{ paddingLeft: '20px', margin: '0 0 18px', fontSize: '14px', lineHeight: 1.8 }}>
           <li>카카오톡에서 <b>오픈채팅방</b>을 만들어요 (그룹 채팅)</li>
           <li>매칭 결과 화면에 <b>오픈채팅 링크</b>를 올려요 (https://open.kakao.com/…)</li>
           <li>만날 <b>카페</b>를 골라요 (추천 3곳 또는 검색)</li>
         </ol>
 
-        <div role="note" style={{ border: '1px solid #c8102e', background: '#fff1f1', padding: '12px', fontSize: '13px', lineHeight: 1.7, marginBottom: '18px' }}>
+        <div role="note" className="ui-warn" style={{ fontSize: 'var(--fs-14)', lineHeight: 1.7, marginBottom: '18px' }}>
           <p style={{ margin: 0 }}><b>{deadline.getMonth() + 1}월 {deadline.getDate()}일 {String(deadline.getHours()).padStart(2, '0')}:{String(deadline.getMinutes()).padStart(2, '0')}까지 링크를 안 올리면 매칭이 취소되고 경고 1회가 쌓여요.</b> 다른 사람들은 다시 짝 찾기로 돌아가요.</p>
           <p style={{ margin: '6px 0 0' }}>90일 안에 경고가 3회 쌓이면 30일 동안 미팅을 신청할 수 없어요.</p>
         </div>
@@ -104,12 +104,12 @@ function LeaderGuide({ a, onDone }) {
           <input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)} style={{ width: '20px', height: '20px' }} />
           위 내용을 확인했어요
         </label>
-        {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e', margin: '4px 0 8px' }}>{error}</p>}
+        {error && <p role="alert" className="ui-error" style={{ margin: '4px 0 8px' }}>{error}</p>}
         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: '8px' }}>
-          <button type="button" className="btn btn-outline-dark" style={{ fontSize: '13px', minHeight: '44px' }} disabled={!checked || busy} onClick={() => confirm(false)}>확인</button>
-          <button type="button" className="btn btn-dark" style={{ fontSize: '13px', minHeight: '44px' }} disabled={!checked || busy} onClick={() => confirm(true)}>확인하고 지금 링크 올리기</button>
+          <button type="button" className="ui-btn soft" disabled={!checked || busy} onClick={() => confirm(false)}>확인</button>
+          <button type="button" className="ui-btn primary" disabled={!checked || busy} onClick={() => confirm(true)}>확인하고 지금 링크 올리기</button>
         </div>
-        {!checked && <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '6px' }}>체크해야 닫을 수 있어요</p>}
+        {!checked && <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', textAlign: 'right', marginTop: '6px' }}>체크해야 닫을 수 있어요</p>}
       </div>
     </div>
   )
@@ -120,22 +120,22 @@ function MemberGuide({ a, onDone }) {
   return (
     <div className="modal-overlay tt-sheet-overlay" style={{ zIndex: 1100 }}>
       <div className="modal tt-sheet" role="dialog" aria-modal="true" aria-labelledby="member-guide-title" style={{ maxWidth: '480px' }}>
-        <h2 id="member-guide-title" style={{ fontSize: '22px', fontWeight: 800, marginBottom: '6px' }}>매칭됐어요!</h2>
-        <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '16px' }}>
+        <h2 id="member-guide-title" style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', marginBottom: '6px' }}>매칭됐어요!</h2>
+        <p className="ui-meta" style={{ marginBottom: '16px' }}>
           {a.meeting.teamSize}:{a.meeting.teamSize} {a.meeting.kind === 'DEPT' ? '과팅' : '학팅'} · {formatMeetingTime(a.meeting.meetAt)}에 만나요
         </p>
-        <p style={{ fontSize: '15px', lineHeight: 1.7, marginBottom: '14px' }}>
+        <p style={{ fontSize: 'var(--fs-15)', lineHeight: 1.7, marginBottom: '14px' }}>
           {a.matchStatus === 'CONFIRMED'
             ? <>대표 <b>{a.leaderName}</b>님이 오픈채팅 링크를 올렸어요. 매칭 결과에서 들어가 보세요.</>
             : <>대표 <b>{a.leaderName}</b>님이 오픈채팅 링크를 올리면 메일로 알려 드릴게요.</>}
         </p>
-        <ul style={{ paddingLeft: '18px', margin: '0 0 18px', fontSize: '13px', lineHeight: 1.8, color: '#333' }}>
+        <ul style={{ paddingLeft: '18px', margin: '0 0 18px', fontSize: 'var(--fs-14)', lineHeight: 1.8, color: 'var(--c-sub1)' }}>
           {a.matchStatus !== 'CONFIRMED' && <li>대표가 {formatMeetingTime(a.linkDeadline)}까지 링크를 안 올리면 이 매칭은 취소되고, 회원님은 다시 짝 찾기로 돌아가요.</li>}
           <li>모임 24시간 전 이후에 내가 취소하면 경고 1회가 쌓여요.</li>
         </ul>
         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-          <button type="button" className="btn btn-outline-dark" style={{ fontSize: '13px', minHeight: '44px' }} onClick={onDone}>확인</button>
-          <button type="button" className="btn btn-dark" style={{ fontSize: '13px', minHeight: '44px' }} onClick={() => { onDone(); navigate(`/meetings/matches/${a.matchId}`) }}>매칭 결과 보기</button>
+          <button type="button" className="ui-btn soft" onClick={onDone}>확인</button>
+          <button type="button" className="ui-btn primary" onClick={() => { onDone(); navigate(`/meetings/matches/${a.matchId}`) }}>매칭 결과 보기</button>
         </div>
       </div>
     </div>
