@@ -67,3 +67,11 @@ test('PALETTE는 시간표 파일에만', () => {
     else assert.doesNotMatch(code(f), /\bPALETTE\s*=/, f)
   }
 })
+
+test('window.confirm·alert() 없음 — 확인은 공용 ConfirmDialog, 오류는 화면 글자·토스트 (2026-12-16)', () => {
+  for (const f of files) {
+    if (!/\.jsx?$/.test(f) || /\.test\./.test(f)) continue
+    const s = code(f)
+    assert.ok(!/window\.confirm\(|\balert\(/.test(s), `${f}: window.confirm 또는 alert() 사용`)
+  }
+})

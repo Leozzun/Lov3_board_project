@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { adminGetReports, adminHandleReport, adminRevealWriter, adminGetRevealLogs } from '../../api/axios'
 import { reportReasonLabel } from '../../utils/board'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 const TARGET_LABEL = { BOARD: '글', COMMENT: '댓글', MEMBER: '사용자' }
 const STATUS_LABEL = { ACTIVE: '보이는 중', HIDDEN: '숨김', DELETED: '삭제됨', SUSPENDED: '정지', WITHDRAWN: '탈퇴' }
@@ -14,6 +15,7 @@ const ACTION_LABEL = { HIDE: '숨김', RESTORE: '복구', DELETE: '삭제', DISM
  * - 익명 글·댓글은 "작성자 확인"(사유 필수) → 열람 기록에 남음
  */
 export default function ReportManager({ showToast, onCount }) {
+  const [confirmEl, confirm] = useConfirm()
   const [view, setView] = useState('PENDING')     // PENDING | HANDLED | LOGS
   const [items, setItems] = useState([])
   const [logs, setLogs] = useState([])
@@ -44,7 +46,7 @@ export default function ReportManager({ showToast, onCount }) {
   const key = (r) => `${r.targetType}:${r.targetId}`
 
   const handle = async (r, action) => {
-    if (action === 'DELETE' && !window.confirm(`이 ${TARGET_LABEL[r.targetType]}을(를) 삭제할까요? 30일 보관 뒤 완전히 지워져요.`)) return
+    if (action === 'DELETE' && !(await confirm({ title: `이 ${TARGET_LABEL[r.targetType]}을(를) 삭제할까요?`, message: '30일 보관 뒤 완전히 지워져요.', confirmLabel: '삭제', danger: true }))) return
     setBusy(true)
     try {
       await adminHandleReport({ targetType: r.targetType, targetId: r.targetId, action })
@@ -79,6 +81,7 @@ export default function ReportManager({ showToast, onCount }) {
 
   return (
     <div style={{ maxWidth: '800px' }}>
+      {confirmEl}
       <div className="ui-chips" role="group" aria-label="보기" style={{ marginBottom: '20px' }}>
         {tabs.map(t => <button key={t.key} type="button" className="ui-chip" aria-pressed={view === t.key} onClick={() => setView(t.key)}>{t.label}</button>)}
       </div>

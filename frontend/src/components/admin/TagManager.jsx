@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { adminGetTags, adminAddTag, adminUpdateTag, adminReorderTags } from '../../api/axios'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 // 관리자: 취향 태그 추가·이름 변경·숨김·순서 변경 (삭제 대신 숨김 → 이미 고른 회원 데이터는 유지)
 export default function TagManager({ showToast }) {
+  const [confirmEl, confirm] = useConfirm()
   const [tags, setTags] = useState([])
   const [newName, setNewName] = useState('')
   const [renaming, setRenaming] = useState(null)      // { tagId, name }
@@ -41,8 +43,8 @@ export default function TagManager({ showToast }) {
     }, '이름을 바꿨습니다')
   }
 
-  const toggleActive = (tag) => {
-    if (tag.active && !window.confirm(`'${tag.name}' 태그를 숨길까요?\n목록과 프로필에서 안 보이고, 이미 고른 회원 데이터는 남아요.`)) return
+  const toggleActive = async (tag) => {
+    if (tag.active && !(await confirm({ title: `'${tag.name}' 태그를 숨길까요?`, message: '목록과 프로필에서 안 보이고, 이미 고른 회원 데이터는 남아요.', confirmLabel: '숨기기' }))) return
     run(async () => replace((await adminUpdateTag(tag.tagId, { active: !tag.active })).data),
       tag.active ? '태그를 숨겼습니다' : '태그를 다시 보이게 했습니다')
   }
@@ -58,6 +60,7 @@ export default function TagManager({ showToast }) {
 
   return (
     <section>
+      {confirmEl}
       <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>취향 태그</h2>
       <p style={{ fontSize: '13px', color: 'var(--c-sub2)', marginBottom: '24px' }}>
         회원은 이 목록에서 최대 5개를 골라요. 삭제 대신 숨기면 목록·프로필에서 빠지고, 다시 보이게 하면 돌아와요.

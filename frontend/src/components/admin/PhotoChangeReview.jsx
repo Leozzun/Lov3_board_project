@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { adminGetPhotoReviews, adminApprovePhotoReview, adminRejectPhotoReview } from '../../api/axios'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 const REJECT_REASONS = [
   { code: 'NOT_SAME_PERSON', label: '승인 때 사진과 같은 사람으로 보기 어려워요' },
@@ -10,6 +11,7 @@ const REJECT_REASONS = [
 
 // 관리자: 본인확인 회원의 대표 사진 변경 확인 (같은 사람 → 유지, 다른 사람 → 배지 해제). 확인 중에도 배지는 유지
 export default function PhotoChangeReview({ showToast, onCount }) {
+  const [confirmEl, confirm] = useConfirm()
   const [items, setItems] = useState([])
   const [reasons, setReasons] = useState({})
   const [busy, setBusy] = useState(false)
@@ -31,10 +33,10 @@ export default function PhotoChangeReview({ showToast, onCount }) {
     }
   }
 
-  const reject = (item) => {
+  const reject = async (item) => {
     const reason = reasons[item.reviewId]
     if (!reason) { showToast('거절 사유를 골라 주세요'); return }
-    if (!window.confirm(`${item.name}님의 본인확인 배지를 해제할까요?`)) return
+    if (!(await confirm({ title: `${item.name}님의 본인확인 배지를 해제할까요?`, confirmLabel: '배지 해제', danger: true }))) return
     run(() => adminRejectPhotoReview(item.reviewId, reason), '배지를 해제했습니다')
   }
 
@@ -42,6 +44,7 @@ export default function PhotoChangeReview({ showToast, onCount }) {
 
   return (
     <section>
+      {confirmEl}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', marginBottom: '8px' }}>
         <h2 style={{ fontSize: '20px', fontWeight: '800' }}>사진 변경 확인</h2>
         <button type="button" onClick={load} className="btn btn-outline-dark" style={{ fontSize: 'var(--fs-12)', padding: '6px 10px' }}>새로고침</button>

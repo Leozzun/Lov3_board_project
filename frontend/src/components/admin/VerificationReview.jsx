@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { adminGetVerifications, adminApproveVerification, adminRejectVerification } from '../../api/axios'
 import { genderLabel } from '../profile/ProfileCard'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 const REJECT_REASONS = [
   { code: 'POSE_MISMATCH', label: '포즈가 달라요' },
@@ -12,6 +13,7 @@ const REJECT_REASONS = [
 
 // 관리자: 본인확인 검수 (셀카 URL은 10분 유효 → 오래 열어 뒀으면 새로고침)
 export default function VerificationReview({ showToast, onCount }) {
+  const [confirmEl, confirm] = useConfirm()
   const [items, setItems] = useState([])
   const [reasons, setReasons] = useState({})    // verificationId → 거절 사유 코드
   const [busy, setBusy] = useState(false)
@@ -33,8 +35,8 @@ export default function VerificationReview({ showToast, onCount }) {
     }
   }
 
-  const approve = (item) => {
-    if (!window.confirm(`${item.name}님을 본인확인 승인할까요? 셀카는 바로 삭제돼요.`)) return
+  const approve = async (item) => {
+    if (!(await confirm({ title: `${item.name}님을 본인확인 승인할까요?`, message: '셀카는 바로 삭제돼요.', confirmLabel: '승인' }))) return
     run(() => adminApproveVerification(item.verificationId), '승인했습니다')
   }
 
@@ -48,6 +50,7 @@ export default function VerificationReview({ showToast, onCount }) {
 
   return (
     <section>
+      {confirmEl}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', marginBottom: '8px' }}>
         <h2 style={{ fontSize: '20px', fontWeight: '800' }}>본인확인 검수</h2>
         <button type="button" onClick={load} className="btn btn-outline-dark" style={{ fontSize: 'var(--fs-12)', padding: '6px 10px' }}>새로고침</button>

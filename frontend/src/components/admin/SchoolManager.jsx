@@ -5,10 +5,12 @@ import {
 } from '../../api/axios'
 import { sidoShortName, regionOptionLabel } from '../../utils/regionLabel'
 import SchoolPlacePicker from './SchoolPlacePicker'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 // 관리자: 학교 추가·이름/지역 수정·사용 안 함, 학교 메일 도메인 추가·삭제 (U2), 미팅 켜기 (U5-1)
 // 학교는 지우지 않음 (인증한 회원이 있어서). 사용 안 함이면 그 학교 메일로 새로 인증할 수 없음
 export default function SchoolManager({ showToast }) {
+  const [confirmEl, confirm] = useConfirm()
   const [schools, setSchools] = useState([])
   const [regions, setRegions] = useState([])
   const [newSchool, setNewSchool] = useState({ schoolName: '', regionId: '' })
@@ -79,8 +81,8 @@ export default function SchoolManager({ showToast }) {
     }, '학교 정보를 수정했습니다')
   }
 
-  const toggleActive = (school) => {
-    if (school.active && !window.confirm(`'${school.schoolName}'을(를) 사용 안 함으로 바꿀까요?\n이 학교 메일로 새로 인증할 수 없고, 이미 인증한 회원은 그대로예요.`)) return
+  const toggleActive = async (school) => {
+    if (school.active && !(await confirm({ title: `'${school.schoolName}'을(를) 사용 안 함으로 바꿀까요?`, message: '이 학교 메일로 새로 인증할 수 없고, 이미 인증한 회원은 그대로예요.', confirmLabel: '사용 안 함' }))) return
     run(async () => replace((await adminUpdateSchool(school.schoolId, { active: !school.active })).data),
       school.active ? '사용 안 함으로 바꿨습니다' : '다시 사용합니다')
   }
@@ -96,8 +98,8 @@ export default function SchoolManager({ showToast }) {
     }, '도메인을 추가했습니다')
   }
 
-  const handleDeleteDomain = (school, d) => {
-    if (!window.confirm(`'${d.domain}' 도메인을 삭제할까요?\n이 도메인 메일로는 새로 인증할 수 없고, 이미 인증한 회원은 그대로예요.`)) return
+  const handleDeleteDomain = async (school, d) => {
+    if (!(await confirm({ title: `'${d.domain}' 도메인을 삭제할까요?`, message: '이 도메인 메일로는 새로 인증할 수 없고, 이미 인증한 회원은 그대로예요.', confirmLabel: '삭제', danger: true }))) return
     run(async () => replace((await adminDeleteSchoolDomain(school.schoolId, d.domainId)).data), '도메인을 삭제했습니다')
   }
 
@@ -119,8 +121,8 @@ export default function SchoolManager({ showToast }) {
     }, h.mode === 'link' ? '기존 학교에 도메인을 연결했습니다' : '새 학교로 추가했습니다')
   }
 
-  const handleIgnore = (domain) => {
-    if (!window.confirm(`'${domain}' 요청을 무시할까요? 목록에서 빠져요.`)) return
+  const handleIgnore = async (domain) => {
+    if (!(await confirm({ title: `'${domain}' 요청을 무시할까요?`, message: '목록에서 빠져요.', confirmLabel: '무시' }))) return
     run(async () => { await adminIgnoreSchoolRequest(domain); doneRequest(domain) }, '요청을 무시했습니다')
   }
 
@@ -128,6 +130,7 @@ export default function SchoolManager({ showToast }) {
 
   return (
     <section>
+      {confirmEl}
       <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>학교 관리</h2>
       <p style={{ fontSize: '13px', color: 'var(--c-sub2)', lineHeight: 1.7, marginBottom: '24px' }}>
         회원은 여기 등록된 도메인의 학교 메일로만 인증할 수 있어요. 도메인은 정확히 같아야 하고,

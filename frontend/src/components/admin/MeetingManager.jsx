@@ -7,6 +7,7 @@ import { loadFeatures } from '../../utils/features'
 import DevPanel, { DevMeetingDetail } from './DevPanel'
 import MeetingStatsPanel from './MeetingStatsPanel'
 import MeetingCafesPanel from './MeetingCafesPanel'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 // 관리자: 모임 관리 (U5-1, SPEC 9-2)
 // - 과팅 초안은 매주 월요일 09:00에 "미팅 켜기"한 학교마다 자동 생성(2:2·3:3·4:4) → 여기서 고치고 승인하면 모집 시작
@@ -21,6 +22,7 @@ const small = { fontSize: 'var(--fs-12)', padding: '6px 10px' }
 const toInput = (v) => (v ? v.slice(0, 16) : '')
 
 export default function MeetingManager({ showToast }) {
+  const [confirmEl, confirm] = useConfirm()
   const [filter, setFilter] = useState('')
   const [meetings, setMeetings] = useState([])
   const [loading, setLoading] = useState(true)
@@ -55,8 +57,8 @@ export default function MeetingManager({ showToast }) {
 
   const drafts = meetings.filter(m => m.status === 'DRAFT')
 
-  const openAll = () => {
-    if (!window.confirm(`초안 ${drafts.length}개를 모두 승인할까요? 승인하면 바로 모집이 시작돼요.`)) return
+  const openAll = async () => {
+    if (!(await confirm({ title: `초안 ${drafts.length}개를 모두 승인할까요?`, message: '승인하면 바로 모집이 시작돼요.', confirmLabel: '모두 승인' }))) return
     run(async () => {
       let ok = 0
       for (const m of drafts) {
@@ -78,6 +80,7 @@ export default function MeetingManager({ showToast }) {
 
   return (
     <div>
+      {confirmEl}
       <p style={{ fontSize: '13px', color: 'var(--c-sub2)', lineHeight: 1.7, marginBottom: '16px' }}>
         과팅 초안은 매주 월요일 09:00에 학교 관리 탭에서 <b>미팅 켜기</b>한 학교마다 만들어져요(다음 주 금요일 18:00, 마감 이틀 전).
         승인하면 모집이 시작되고, 승인하지 않은 초안은 마감 시각이 지나면 자동으로 취소돼요.
@@ -137,12 +140,12 @@ export default function MeetingManager({ showToast }) {
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
                   {canDeleteMeeting(m) && (
                     <button type="button" className="ui-btn danger-soft sm" disabled={busy} style={{ ...small, height: 'auto' }}
-                      onClick={() => window.confirm('이 취소된 모임을 지울까요? 신청 기록·추천 카페·학교 연결도 같이 지워지고 되돌릴 수 없어요.') && run(() => adminDeleteMeeting(m.meetingId), '모임을 지웠어요')}>삭제</button>
+                      onClick={async () => (await confirm({ title: '이 취소된 모임을 지울까요?', message: '신청 기록·추천 카페·학교 연결도 같이 지워지고 되돌릴 수 없어요.', confirmLabel: '삭제', danger: true })) && run(() => adminDeleteMeeting(m.meetingId), '모임을 지웠어요')}>삭제</button>
                   )}
                   {canHideMeeting(m) && (
                     <>
                       <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
-                        onClick={() => window.confirm('목록에서 숨길까요? 매칭·경고 기록은 그대로 남고 "숨긴 모임 보기"에서 다시 볼 수 있어요.') && run(() => adminHideMeeting(m.meetingId), '목록에서 숨겼어요')}>목록에서 숨기기</button>
+                        onClick={async () => (await confirm({ title: '목록에서 숨길까요?', message: '매칭·경고 기록은 그대로 남고 "숨긴 모임 보기"에서 다시 볼 수 있어요.', confirmLabel: '숨기기' })) && run(() => adminHideMeeting(m.meetingId), '목록에서 숨겼어요')}>목록에서 숨기기</button>
                       <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)' }}>매칭 {m.matchCount}개가 있었던 모임이라 지우지 않아요 (경고 기록 근거)</span>
                     </>
                   )}
@@ -187,7 +190,7 @@ export default function MeetingManager({ showToast }) {
                     <button type="button" className="btn btn-dark" disabled={busy} style={small} onClick={() => run(() => adminOpenMeeting(m.meetingId), '승인했습니다. 모집이 시작됐어요')}>승인</button>
                   )}
                   <button type="button" className="ui-btn danger-soft sm" disabled={busy} style={{ ...small, height: 'auto' }}
-                    onClick={() => window.confirm('이 모임을 취소할까요? 되돌릴 수 없어요.') && run(() => adminCancelMeeting(m.meetingId), '취소했습니다')}>취소</button>
+                    onClick={async () => (await confirm({ title: '이 모임을 취소할까요?', message: '신청한 사람들의 신청도 취소되고 되돌릴 수 없어요.', confirmLabel: '모임 취소', danger: true })) && run(() => adminCancelMeeting(m.meetingId), '취소했습니다')}>취소</button>
                 </div>
               )}
             </div>

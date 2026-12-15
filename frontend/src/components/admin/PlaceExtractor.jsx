@@ -6,6 +6,7 @@ import {
 import { sidoShortName, regionOptionLabel } from '../../utils/regionLabel'
 import GoogleMapsAttribution from '../place/GoogleMapsAttribution'
 import { PLACE_CATEGORIES, placeCategoryLabel } from '../../utils/placeCategory'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 
 const CONFIDENCE = {
@@ -59,6 +60,7 @@ function applyCandidate(card, candidate) {
  * - AI를 못 써도 "직접 검색으로 추가"는 사용 가능 (Google 키가 있으면)
  */
 export default function PlaceExtractor({ showToast }) {
+  const [confirmEl, ask] = useConfirm()
   const [ai, setAi] = useState(null)              // /admin/ai/ping 결과
   const [google, setGoogle] = useState(null)      // /admin/places/google-status 결과
   const [regions, setRegions] = useState([])
@@ -99,7 +101,7 @@ export default function PlaceExtractor({ showToast }) {
   const extract = async (e) => {
     e.preventDefault()
     if (!text.trim()) return
-    if (cards.some(c => c.pick.candidate) && !window.confirm('아직 확정하지 않은 선택이 있어요. 새로 뽑으면 지금 결과가 사라져요. 계속할까요?')) return
+    if (cards.some(c => c.pick.candidate) && !(await ask({ title: '새로 뽑을까요?', message: '아직 확정하지 않은 선택이 있어요. 새로 뽑으면 지금 결과가 사라져요.', confirmLabel: '새로 뽑기' }))) return
     setExtracting(true)
     setNotice(null)
     setConfirmError('')
@@ -160,7 +162,7 @@ export default function PlaceExtractor({ showToast }) {
       setScrollTo(missing.uid)
       return
     }
-    if (!window.confirm(`${selected.length}곳을 장소로 등록할까요?`)) return
+    if (!(await ask({ title: `${selected.length}곳을 장소로 등록할까요?`, confirmLabel: '등록' }))) return
     setConfirming(true)
     setConfirmError('')
     try {
@@ -233,6 +235,7 @@ export default function PlaceExtractor({ showToast }) {
 
   return (
     <section>
+      {confirmEl}
       <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>AI 장소 추출</h2>
       <p style={{ fontSize: '13px', color: 'var(--c-sub2)', marginBottom: '16px' }}>
         인스타 캡션·블로그 글·메모를 붙여넣으면 AI가 장소를 뽑고 Google에서 찾아요. 확정한 장소는 장소 관리에 바로 추가돼요.

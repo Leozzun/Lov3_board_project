@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { adminGetMembers, adminDeleteMember, adminUpdateMember } from '../../api/axios'
 import { useAuth } from '../../contexts/AuthContext'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 // 관리자: 회원 목록·통계, 정지/해제, 생년월일·성별 수정, 강제 탈퇴 (Admin 페이지에서 옮김)
 export default function MemberManager({ showToast }) {
+  const [confirmEl, confirm] = useConfirm()
   const { member: me } = useAuth()
   const [allMembers, setAllMembers] = useState([])   // 통계용 전체
   const [members, setMembers] = useState([])          // 테이블용 (자기 자신 제외)
@@ -24,7 +26,7 @@ export default function MemberManager({ showToast }) {
   useEffect(() => { fetchMembers() }, [])
 
   const handleDelete = async (memberNo, name) => {
-    if (!window.confirm(`${name}님을 강제 탈퇴시킬까요?`)) return
+    if (!(await confirm({ title: `${name}님을 강제 탈퇴시킬까요?`, message: '개인정보가 지워지고 되돌릴 수 없어요.', confirmLabel: '강제탈퇴', danger: true }))) return
     try {
       await adminDeleteMember(memberNo)
       showToast(`${name}님을 탈퇴 처리했습니다`)
@@ -56,13 +58,14 @@ export default function MemberManager({ showToast }) {
     update(m, { status: 'SUSPENDED', statusReason: reason }, `${m.name}님을 정지했습니다`)
   }
 
-  const handleActivate = (m) => {
-    if (!window.confirm(`${m.name}님의 이용 정지를 해제할까요?`)) return
+  const handleActivate = async (m) => {
+    if (!(await confirm({ title: `${m.name}님의 이용 정지를 해제할까요?`, confirmLabel: '정지 해제' }))) return
     update(m, { status: 'ACTIVE' }, `${m.name}님의 정지를 해제했습니다`)
   }
 
   return (
     <section>
+      {confirmEl}
       {/* 통계 */}
       <div className="adm-stats">
         {[

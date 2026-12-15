@@ -3,6 +3,7 @@ import { getPlaces, searchPlaces, addPlace, updatePlace, deletePlace, uploadImag
 import { sidoShortName, regionOptionLabel } from '../../utils/regionLabel'
 import ImageUploader from '../ImageUploader'
 import { PLACE_CATEGORIES, placeCategoryLabel } from '../../utils/placeCategory'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 const EMPTY_FORM = { placeName: '', placeImg: '', placeInfo: '', regionId: '', placeCategory: '' }
 
@@ -12,6 +13,7 @@ const toRequest = (form) => ({ ...form, regionId: form.regionId ? Number(form.re
 // 관리자: 장소 직접 등록·수정·삭제 (장소 탭 페이지에 있던 관리자 기능을 옮김)
 // AI로 확정한 Google 장소도 여기서 이름·사진·설명·지역·카테고리를 고칠 수 있음 (사진은 8단계 전까지 관리자가 직접 올림)
 export default function PlaceManager({ showToast }) {
+  const [confirmEl, confirm] = useConfirm()
   const [places, setPlaces] = useState([])
   const [keyword, setKeyword] = useState('')
   const [loading, setLoading] = useState(true)
@@ -72,7 +74,7 @@ export default function PlaceManager({ showToast }) {
   }
 
   const handleDelete = async (placeId, placeName) => {
-    if (!window.confirm(`"${placeName}" 장소를 삭제할까요?`)) return
+    if (!(await confirm({ title: `"${placeName}" 장소를 삭제할까요?`, confirmLabel: '삭제', danger: true }))) return
     try {
       await deletePlace(placeId)
       fetchPlaces()
@@ -111,6 +113,7 @@ export default function PlaceManager({ showToast }) {
 
   return (
     <section>
+      {confirmEl}
       <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>장소 관리</h2>
       <p style={{ fontSize: '13px', color: 'var(--c-sub2)', marginBottom: '24px' }}>
         장소를 직접 등록하거나 이름·사진·설명을 고쳐요. AI로 찾은 장소는 "AI 장소 추출" 탭에서 등록해요.

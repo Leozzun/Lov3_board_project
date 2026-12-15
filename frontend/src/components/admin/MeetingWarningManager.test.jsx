@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 
 // 관리자 미팅 경고 탭: 경고 목록·취소, 노쇼 신고 매칭은 숫자만 → 열어 볼 때 확인 창
 vi.mock('../../api/axios', () => ({
@@ -24,7 +24,6 @@ describe('MeetingWarningManager', () => {
     adminGetNoShowMatches.mockImplementation(() => Promise.resolve({ data: [{ matchId: 3, meetingId: 1, kind: 'DEPT', teamSize: 2,
       meetAt: '2026-12-25T18:00:00', reports: 2, reporters: 2, targets: 1, confirmed: true, lastReportDate: '2026-12-25T20:00:00' }] }))
     adminCancelMeetingWarning.mockImplementation(() => Promise.resolve({ data: { ...warning, canceledDate: '2026-12-16T10:00:00', restrictedUntil: null } }))
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const toast = vi.fn()
     render(<MeetingWarningManager showToast={toast} />)
     expect(await screen.findByText('24시간 안 취소')).toBeTruthy()
@@ -32,6 +31,7 @@ describe('MeetingWarningManager', () => {
     expect(screen.getByText('노쇼 확정')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: '경고 취소' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '경고 취소' }))   // 공용 확인 창 (2026-12-16)
     await waitFor(() => expect(adminCancelMeetingWarning).toHaveBeenCalledWith(5))
     await waitFor(() => expect(toast).toHaveBeenCalledWith('취소했어요. 지금은 신청 제한이 없어요'))
     expect(adminGetMeetingWarnings).toHaveBeenCalledTimes(2)
@@ -41,10 +41,11 @@ describe('MeetingWarningManager', () => {
     adminGetMeetingWarnings.mockImplementation(() => Promise.resolve({ data: [] }))
     adminGetNoShowMatches.mockImplementation(() => Promise.resolve({ data: [{ matchId: 3, meetingId: 1, kind: 'DEPT', teamSize: 2,
       meetAt: '2026-12-25T18:00:00', reports: 1, reporters: 1, targets: 1, confirmed: false, lastReportDate: '2026-12-25T20:00:00' }] }))
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<MeetingWarningManager showToast={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: '열어 보기' }))
-    expect(confirm.mock.calls[0][0]).toContain('열람 기록')
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog.textContent).toContain('열람 기록')
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }))
     expect(adminOpenNoShowMatch).not.toHaveBeenCalled()
   })
 })

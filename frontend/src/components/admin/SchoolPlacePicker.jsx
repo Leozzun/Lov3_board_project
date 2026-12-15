@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { adminSearchSchoolPlaces, adminUpdateSchool } from '../../api/axios'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 const mapUrl = (placeId) => `https://www.google.com/maps/place/?q=place_id:${placeId}`
 
@@ -8,6 +9,7 @@ const mapUrl = (placeId) => `https://www.google.com/maps/place/?q=place_id:${pla
  * 추천 카페(학교 반경 1km)의 기준. 이름·주소·좌표는 저장하지 않음 → 저장된 값은 지도 링크로 확인
  */
 export default function SchoolPlacePicker({ school, onSaved, showToast }) {
+  const [confirmEl, confirm] = useConfirm()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState(school.schoolName)
   const [hits, setHits] = useState(null)
@@ -41,12 +43,13 @@ export default function SchoolPlacePicker({ school, onSaved, showToast }) {
 
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginBottom: '10px', fontSize: '12px' }}>
+      {confirmEl}
       <span style={{ fontWeight: 700 }}>학교 위치</span>
       {school.googlePlaceId
         ? <a href={mapUrl(school.googlePlaceId)} target="_blank" rel="noopener noreferrer">지도에서 확인</a>
         : <span style={{ fontWeight: 'var(--fw-strong)', color: school.meetingEnabled ? 'var(--c-text)' : 'var(--c-sub2)' }}>없음{school.meetingEnabled ? ' (추천 카페 없이 검색만)' : ''}</span>}
       <button type="button" className="btn btn-outline-dark" style={small} onClick={() => setOpen(o => !o)} aria-expanded={open}>{open ? '닫기' : school.googlePlaceId ? '바꾸기' : '정하기'}</button>
-      {school.googlePlaceId && !open && <button type="button" className="ui-btn danger-soft sm" style={small} disabled={busy} onClick={() => window.confirm('학교 위치를 지울까요?') && save('')}>지우기</button>}
+      {school.googlePlaceId && !open && <button type="button" className="ui-btn danger-soft sm" style={small} disabled={busy} onClick={async () => (await confirm({ title: '학교 위치를 지울까요?', message: '추천 카페를 찾을 기준 위치가 없어져요.', confirmLabel: '지우기', danger: true })) && save('')}>지우기</button>}
       {open && (
         <div style={{ flexBasis: '100%', padding: '10px', background: 'var(--c-shade)', borderRadius: '12px' }}>
           <form onSubmit={search} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>

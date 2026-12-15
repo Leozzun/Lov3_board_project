@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { adminGetMeetingWarnings, adminCancelMeetingWarning, adminGetNoShowMatches, adminOpenNoShowMatch, adminGetMatchAccessLogs } from '../../api/axios'
 import { formatMeetingTime, warningLabel } from '../../utils/meeting'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 const small = { fontSize: 'var(--fs-12)', padding: '6px 10px' }
 
@@ -10,6 +11,7 @@ const small = { fontSize: 'var(--fs-12)', padding: '6px 10px' }
  * - 노쇼 신고가 들어온 매칭은 숫자만. "열어 보기"를 누를 때마다 열람 기록이 남고, 참가자·신고·경고만 보임(오픈채팅·카페 없음)
  */
 export default function MeetingWarningManager({ showToast }) {
+  const [confirmEl, confirm] = useConfirm()
   const [warnings, setWarnings] = useState(null)
   const [memberNo, setMemberNo] = useState('')
   const [matches, setMatches] = useState(null)
@@ -26,7 +28,7 @@ export default function MeetingWarningManager({ showToast }) {
   useEffect(() => { loadWarnings(''); loadMatches() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const cancel = async (w) => {
-    if (!window.confirm(`${w.memberName || w.memberId}님의 경고(${warningLabel(w.reason)} ${w.count}회)를 취소할까요? 신청 제한은 바로 다시 계산돼요.`)) return
+    if (!(await confirm({ title: `${w.memberName || w.memberId}님의 경고(${warningLabel(w.reason)} ${w.count}회)를 취소할까요?`, message: '신청 제한은 바로 다시 계산돼요.', confirmLabel: '경고 취소' }))) return
     setBusy(true)
     try {
       const { data } = await adminCancelMeetingWarning(w.warningId)
@@ -40,7 +42,7 @@ export default function MeetingWarningManager({ showToast }) {
   }
 
   const openMatch = async (matchId) => {
-    if (!window.confirm(`매칭 #${matchId}을 열어 볼까요? 열 때마다 열람 기록(관리자·시각·매칭)이 남아요.`)) return
+    if (!(await confirm({ title: `매칭 #${matchId}을 열어 볼까요?`, message: '열 때마다 열람 기록(관리자·시각·매칭)이 남아요.', confirmLabel: '열어 보기' }))) return
     try {
       setDetail((await adminOpenNoShowMatch(matchId)).data)
     } catch (err) {
@@ -52,6 +54,7 @@ export default function MeetingWarningManager({ showToast }) {
 
   return (
     <div>
+      {confirmEl}
       <h2 style={{ fontSize: '16px', fontWeight: 800, marginBottom: '8px' }}>미팅 경고</h2>
       <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginBottom: '10px', lineHeight: 1.6 }}>
         링크 미등록 1회 · 24시간 안 취소 1회 · 노쇼 확정 2회. 최근 90일 합이 3회가 된 때부터 30일 동안 미팅을 신청할 수 없어요.

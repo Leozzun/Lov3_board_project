@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { devCreateTestMembers, devListTestMembers, devDeleteTestMembers, devTestMemberToken, devMeetingApplications, devExpireMatchLink, devShiftMeetingTime, adminGetSchools } from '../../api/axios'
 import { formatMeetingTime } from '../../utils/meeting'
 import { switchToTestAccount, testAccountLabel } from '../../utils/devSwitch'
+import { useConfirm } from '../ui/ConfirmDialog'
 
 /**
  * dev 전용 도구 (U5-2). GET /features의 devTools가 true일 때만 보임. 운영에는 서버 주소 자체가 없음
@@ -10,6 +11,7 @@ import { switchToTestAccount, testAccountLabel } from '../../utils/devSwitch'
  * - 한 번에 지우기
  */
 export default function DevPanel({ showToast }) {
+  const [confirmEl, confirm] = useConfirm()
   const [open, setOpen] = useState(false)
   const [schools, setSchools] = useState([])
   const [rows, setRows] = useState([{ school: '', department: '', gender: 'MALE', count: 2 }])
@@ -60,10 +62,10 @@ export default function DevPanel({ showToast }) {
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-outline-dark" style={small} onClick={() => setRows(rs => [...rs, { ...rs[rs.length - 1] }])}>+ 줄 추가</button>
             <button type="button" className="btn btn-dark" style={small} disabled={busy}
-              onClick={() => (members.length === 0 || window.confirm(`이미 ${members.length}명이 있어요. 더 만들까요?`))
+              onClick={async () => (members.length === 0 || (await confirm({ title: `이미 ${members.length}명이 있어요. 더 만들까요?`, confirmLabel: '더 만들기' })))
                 && run(async () => { const r = await devCreateTestMembers(rows); showToast(`${r.data.length}명을 만들었어요`) })}>만들기</button>
             <button type="button" className="ui-btn danger-soft sm" style={small} disabled={busy || members.length === 0}
-              onClick={() => window.confirm(`테스트 계정 ${members.length}명과 그 신청·매칭을 모두 지울까요?`) && run(async () => { const r = await devDeleteTestMembers(); showToast(`${r.data.deleted}명을 지웠어요`) })}>모두 지우기</button>
+              onClick={async () => (await confirm({ title: `테스트 계정 ${members.length}명과 그 신청·매칭을 모두 지울까요?`, confirmLabel: '모두 지우기', danger: true })) && run(async () => { const r = await devDeleteTestMembers(); showToast(`${r.data.deleted}명을 지웠어요`) })}>모두 지우기</button>
           </div>
           {members.length > 0 && (
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, maxHeight: '240px', overflowY: 'auto', borderTop: '1px solid rgba(0,0,0,0.08)' }}>
@@ -109,7 +111,7 @@ export function DevMeetingDetail({ meetingId }) {
   }
   // U5-3: 링크 마감 취소 흐름 확인용 (마감을 지금으로 당기고 바로 처리)
   const expire = async (matchId) => {
-    if (!window.confirm(`매칭 #${matchId}의 링크 마감을 지금으로 당길까요? 바로 매칭이 취소되고 대표에게 경고 1회가 쌓여요.`)) return
+    if (!(await confirm({ title: `매칭 #${matchId}의 링크 마감을 지금으로 당길까요?`, message: '바로 매칭이 취소되고 대표에게 경고 1회가 쌓여요.', confirmLabel: '당기기', danger: true }))) return
     try {
       const { data } = await devExpireMatchLink(matchId)
       setNote(data.expired ? `#${matchId} 마감 처리됨 (취소·경고·풀 복귀, 메일은 백엔드 로그)` : `#${matchId}는 이미 처리됐어요`)
@@ -122,6 +124,7 @@ export function DevMeetingDetail({ meetingId }) {
   if (!d) return <div className="loading">불러오는 중</div>
   return (
     <div style={{ border: '1px dashed var(--c-text)', padding: '10px', marginBottom: '8px', fontSize: '12px', background: 'var(--c-shade)', borderRadius: '12px' }}>
+      {confirmEl}
       {note && <p role="status" style={{ color: 'var(--c-text)', marginBottom: '6px' }}>{note}</p>}
       <p style={{ margin: '0 0 8px', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
         <span style={{ fontWeight: 700 }}>모임 시각 당기기 (U5-4)</span>
