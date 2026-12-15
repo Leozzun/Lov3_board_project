@@ -15,7 +15,7 @@ import SchoolCard from '../components/profile/SchoolCard'
 import BlockList from '../components/profile/BlockList'
 import { loadFeatures } from '../utils/features'
 import Segmented from '../components/ui/Segmented'
-import Toast from '../components/ui/Toast'
+import Toast, { useToast } from '../components/ui/Toast'
 import Icon from '../components/Icon'
 
 
@@ -30,9 +30,8 @@ export default function MyPage() {
   const { member, logout } = useAuth()
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('profile')
-  const [toast, setToast] = useState('')
+  const [toast, showToast] = useToast()
 
-  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
   // 화면이 바뀌어도 남아 있는 Navbar가 state.toast를 3초 보여줌 (위쪽 바 로그아웃이 하던 안내, U6)
   const handleLogout = () => { logout(); navigate('/', { state: { toast: '로그아웃 되었습니다' } }) }
 

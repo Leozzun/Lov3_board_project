@@ -9,7 +9,7 @@ import PasteSheet from '../components/timetable/PasteSheet'
 import PhotoSheet from '../components/timetable/PhotoSheet'
 import Icon from '../components/Icon'
 import Segmented from '../components/ui/Segmented'
-import Toast from '../components/ui/Toast'
+import Toast, { useToast } from '../components/ui/Toast'
 
 /**
  * 시간표 (U4-1, 모바일 먼저, 나만 보기)
@@ -32,12 +32,11 @@ export default function Timetable() {
   const [picking, setPicking] = useState(false)
   const [pasting, setPasting] = useState(false)
   const [photo, setPhoto] = useState(false)
-  const [toast, setToast] = useState('')
+  const [toast, showToast] = useToast()
 
   const year = Number(params.get('year')) || list?.currentYear
   const term = TERMS.some(t => t.key === params.get('term')) ? params.get('term') : list?.currentTerm
 
-  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
   const loadList = () => getTimetables().then(r => setList(r.data)).catch(() => setError('시간표를 불러오지 못했어요.'))
   const loadSemester = () => {

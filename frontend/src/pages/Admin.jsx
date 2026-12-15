@@ -13,7 +13,7 @@ import ReportManager from '../components/admin/ReportManager'
 import MeetingManager from '../components/admin/MeetingManager'
 import MeetingWarningManager from '../components/admin/MeetingWarningManager'
 import { loadFeatures } from '../utils/features'
-import Toast from '../components/ui/Toast'
+import Toast, { useToast } from '../components/ui/Toast'
 
 /**
  * 관리자 탭. 기능을 추가하려면 여기에 한 줄: { key(URL ?tab=), label, Component, countKey(대기 건수 배지, 선택), feature(켜졌을 때만, 선택) }
@@ -45,11 +45,10 @@ export default function Admin() {
   const { isAdmin } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [toast, setToast] = useState('')
+  const [toast, showToast] = useToast()
   const [counts, setCounts] = useState({})
   const [features, setFeatures] = useState({})
 
-  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
   const tabs = TABS.filter(t => !t.feature || features[t.feature])
   const current = tabs.find(t => t.key === searchParams.get('tab')) || tabs[0]
 

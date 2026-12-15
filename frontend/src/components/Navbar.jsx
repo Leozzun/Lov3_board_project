@@ -1,8 +1,7 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { useEffect, useState } from 'react'
 import Icon from './Icon'
-import Toast from './ui/Toast'
+import Toast, { useToast, usePassedToast } from './ui/Toast'
 
 // 사용자 메뉴 (UNIV3). 탭을 추가하려면 여기에 한 줄. label: 하단 탭·위쪽 메뉴, topLabel: 넓은 화면 위쪽 메뉴만 다르게 쓸 때
 const TABS = [
@@ -42,19 +41,13 @@ export default function Navbar() {
   const { member, isAdmin } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [toast, setToast] = useState('')
+  const [toast, showToast] = useToast()
 
   const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
   const screen = screenOf(location.pathname)
 
-  // 다른 화면이 navigate(..., { state: { toast } })로 넘긴 안내 (예: 프로필 화면 로그아웃) → 3초 토스트
-  const passedToast = location.state?.toast
-  useEffect(() => {
-    if (!passedToast) return
-    setToast(passedToast)
-    const t = setTimeout(() => setToast(''), 3000)
-    return () => clearTimeout(t)
-  }, [passedToast, location.key])
+  // 다른 화면이 navigate(..., { state: { toast } })로 넘긴 안내 (예: 프로필 화면 로그아웃, 미팅 취소 뒤 미팅 탭) → 3초 토스트 한 번
+  usePassedToast(showToast)
 
   // 글 상세는 보던 목록(BoardDetail이 넣어 둔 state.from)으로, 그 밖에는 앱 안에서 넘어왔으면 진짜 뒤로, 아니면 정해진 화면으로
   const goBack = () => {

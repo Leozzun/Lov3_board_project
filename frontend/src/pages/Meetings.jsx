@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { getMeetings, getMyMeetings, cancelMeetingApplication } from '../api/axios'
 import { formatMeetingTime, parseServerTime } from '../utils/meeting'
 import ApplySheet from '../components/meeting/ApplySheet'
@@ -7,7 +7,7 @@ import MeetingCard from '../components/meeting/MeetingCard'
 import { CLASS_HINT } from '../components/meeting/ClassBadge'
 import ProgressSteps, { STEPS } from '../components/meeting/ProgressSteps'
 import Segmented from '../components/ui/Segmented'
-import Toast from '../components/ui/Toast'
+import Toast, { useToast } from '../components/ui/Toast'
 import LeaderLinkBanner from '../components/meeting/LeaderLinkBanner'
 import RestrictionNotice from '../components/meeting/RestrictionNotice'
 import { useAuth } from '../contexts/AuthContext'
@@ -32,21 +32,11 @@ export default function Meetings() {
   const [nowMs, setNowMs] = useState(Date.now())
   const [mine, setMine] = useState([])                // 내 신청 (최근 2주, U5-2)
   const [applying, setApplying] = useState(null)      // 신청 창을 연 모임
-  const [toast, setToast] = useState('')
+  const [toast, showToast] = useToast()
   const [reload, setReload] = useState(0)
   const [restriction, setRestriction] = useState(null)  // 내 경고·신청 제한 (U5-4)
-  const location = useLocation()
-  const navigate = useNavigate()
 
-  // 매칭 결과 화면에서 미팅을 취소하고 돌아오면 안내 한 번 (U5-4)
-  useEffect(() => {
-    const msg = location.state?.toast
-    if (!msg) return
-    setToast(msg)
-    const t = setTimeout(() => setToast(''), 3000)
-    navigate(location.pathname + location.search, { replace: true, state: null })
-    return () => clearTimeout(t)
-  }, [location.state])   // eslint-disable-line react-hooks/exhaustive-deps
+  // 매칭 결과 화면에서 미팅을 취소하고 돌아올 때의 안내(state.toast)는 Navbar가 한 번 보여줌 (2026-12-16, 두 곳에서 겹쳐 뜨던 것 정리)
   const { member } = useAuth()
 
   useEffect(() => {
@@ -108,7 +98,7 @@ export default function Meetings() {
       </div>
       {applying && (
         <ApplySheet meeting={applying} onClose={() => setApplying(null)}
-          onDone={(msg) => { setApplying(null); setReload(n => n + 1); if (msg) { setToast(msg); setTimeout(() => setToast(''), 3000) } }} />
+          onDone={(msg) => { setApplying(null); setReload(n => n + 1); if (msg) showToast(msg) }} />
       )}
       <Toast message={toast} />
     </div>

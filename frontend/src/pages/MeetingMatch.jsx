@@ -8,7 +8,7 @@ import ProgressSteps from '../components/meeting/ProgressSteps'
 import LeaveMeeting from '../components/meeting/LeaveMeeting'
 import NoShowReport from '../components/meeting/NoShowReport'
 import Icon from '../components/Icon'
-import Toast from '../components/ui/Toast'
+import Toast, { useToast } from '../components/ui/Toast'
 
 /**
  * 매칭 결과 (U5-2, SPEC 9-5): 같은 매칭의 2×N명만 볼 수 있음
@@ -22,12 +22,11 @@ export default function MeetingMatch() {
   const [match, setMatch] = useState(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState(null)
-  const [toast, setToast] = useState('')
+  const [toast, notify] = useToast()
   const navigate = useNavigate()
 
   const load = () => getMeetingMatch(matchId).then(r => setMatch(r.data)).catch(err => setError(err.response?.data?.message || '매칭 결과를 불러오지 못했어요.'))
   useEffect(() => { load() }, [matchId])   // eslint-disable-line react-hooks/exhaustive-deps
-  const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
   // 안내 창·빨간 띠에서 "#open-chat"으로 오면 링크 칸으로
   useEffect(() => {
@@ -39,11 +38,9 @@ export default function MeetingMatch() {
     try {
       await blockMember(p.profile.memberNo)
       setOpen(null)
-      setToast('차단했어요')
-      setTimeout(() => setToast(''), 3000)
+      notify('차단했어요')
     } catch (err) {
-      setToast(err.response?.data?.message || '차단하지 못했어요')
-      setTimeout(() => setToast(''), 3000)
+      notify(err.response?.data?.message || '차단하지 못했어요')
     }
   }
 

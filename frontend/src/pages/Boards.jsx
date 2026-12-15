@@ -6,7 +6,7 @@ import { SCOPES, boardTypesOf, boardLabel, boardTypeLabel, writerName, shortDate
 import PopularBoards from '../components/board/PopularBoards'
 import Icon from '../components/Icon'
 import Segmented from '../components/ui/Segmented'
-import Toast from '../components/ui/Toast'
+import Toast, { useToast } from '../components/ui/Toast'
 
 const PAGE_SIZE = 20
 
@@ -37,7 +37,7 @@ export default function Boards() {
   const [searched, setSearched] = useState('')       // 검색 중인 단어 (비어 있으면 일반 목록)
   const location = useLocation()
   const [showForm, setShowForm] = useState(!!location.state?.write)   // 홈 "첫 글을 남겨 보세요"에서 오면 글쓰기 열린 채로 (U6)
-  const [toast, setToast] = useState('')
+  const [toast, showToast] = useToast()
   const [schools, setSchools] = useState([])
 
   const needsSchoolPick = scope === 'SCHOOL' && isAdmin && schoolId === null
@@ -45,7 +45,6 @@ export default function Boards() {
   const canWrite = isAdmin || verified
   const listParams = { scope, boardType: type, ...(schoolId ? { schoolId } : {}) }
 
-  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
   const update = (changes) => {
     if (['scope', 'type', 'schoolId'].some(k => k in changes)) { setSearched(''); setKeyword(''); setShowForm(false) }   // 다른 게시판으로 가면 검색·글쓰기 닫기

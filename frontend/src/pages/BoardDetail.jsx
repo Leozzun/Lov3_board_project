@@ -9,7 +9,7 @@ import LikeButton from '../components/board/LikeButton'
 import ReportModal from '../components/board/ReportModal'
 import CommentSection from '../components/board/CommentSection'
 import Icon from '../components/Icon'
-import Toast from '../components/ui/Toast'
+import Toast, { useToast } from '../components/ui/Toast'
 
 /**
  * 글 상세 (U3-5, 모바일 먼저)
@@ -29,7 +29,7 @@ export default function BoardDetail() {
   const [showEditModal, setShowEditModal] = useState(false)
   const [showProfileModal, setShowProfileModal] = useState(false)
   const [reporting, setReporting] = useState(false)
-  const [toast, setToast] = useState('')
+  const [toast, showToast] = useToast()
   const { member, isAdmin } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -43,7 +43,6 @@ export default function BoardDetail() {
       .finally(() => setLoading(false))
   }, [boardId])
 
-  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000) }
 
   const boardPath = board ? `/boards?scope=${board.scope}${board.scope === 'SCHOOL' && board.boardType !== 'FREE' ? `&type=${board.boardType}` : ''}` : '/boards'
   const listPath = typeof from === 'string' && from.startsWith('/boards') ? from : boardPath
