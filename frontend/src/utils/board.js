@@ -30,7 +30,8 @@ export const REPORT_REASONS = [
   { key: 'ETC', label: '기타' },
 ]
 
-export const reportReasonLabel = (key) => REPORT_REASONS.find(r => r.key === key)?.label || key
+// 목록에 없는 값(서버에 새 사유가 생겨도)은 영어 그대로 말고 "기타"로
+export const reportReasonLabel = (key) => REPORT_REASONS.find(r => r.key === key)?.label || '기타'
 
 // 글·댓글 작성자 표시: 익명이면 "익명1"·"글쓴이"(댓글) / "익명"(글), 실명이면 닉네임
 export const writerName = (item) => {

@@ -34,7 +34,7 @@ export default function MemberManager({ showToast }) {
     }
   }
 
-  const roleLabel = (role) => role === 'ROLE_ADMIN' ? 'ADMIN' : 'USER'
+  const roleLabel = (role) => role === 'ROLE_ADMIN' ? '관리자' : '회원'   // 표시만 (값은 ROLE_*)
   const genderLabel = (g) => g === 'MALE' ? '남' : g === 'FEMALE' ? '여' : g === 'OTHER' ? '기타' : '—'
   const reasonLabel = (r) => r === 'UNDER_AGE' ? '만 19세 미만' : r === 'ADMIN' ? '관리자' : r
 
@@ -96,7 +96,7 @@ export default function MemberManager({ showToast }) {
             borderBottom: '1px solid rgba(0,0,0,0.08)',
             fontSize: 'var(--fs-13)', fontWeight: 'var(--fw-strong)', letterSpacing: 0, color: 'var(--c-sub2)',
           }}>
-            <span>No</span>
+            <span>번호</span>
             <span>이름 / 아이디</span>
             <span>이메일 / 가입일</span>
             <span>생년월일 · 성별</span>
