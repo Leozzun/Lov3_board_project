@@ -163,8 +163,8 @@ export default function MemberManager({ showToast }) {
                   {m.role !== 'ROLE_ADMIN' && (
                     <button
                       onClick={() => handleDelete(m.memberNo, m.name)}
-                      className="btn btn-outline-dark"
-                      style={{ fontSize: 'var(--fs-12)', padding: '6px 14px', color: 'var(--c-danger)', borderColor: 'var(--c-danger)' }}
+                      className="ui-btn danger-soft sm"
+                      style={{ fontSize: 'var(--fs-12)', padding: '6px 14px', height: 'auto' }}
                     >
                       강제탈퇴
                     </button>

@@ -136,7 +136,7 @@ export default function MeetingManager({ showToast }) {
               {(canDeleteMeeting(m) || canHideMeeting(m) || m.hiddenDate) && (
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
                   {canDeleteMeeting(m) && (
-                    <button type="button" className="btn btn-outline-dark" disabled={busy} style={{ ...small, color: 'var(--c-danger)' }}
+                    <button type="button" className="ui-btn danger-soft sm" disabled={busy} style={{ ...small, height: 'auto' }}
                       onClick={() => window.confirm('이 취소된 모임을 지울까요? 신청 기록·추천 카페·학교 연결도 같이 지워지고 되돌릴 수 없어요.') && run(() => adminDeleteMeeting(m.meetingId), '모임을 지웠어요')}>삭제</button>
                   )}
                   {canHideMeeting(m) && (
@@ -186,7 +186,7 @@ export default function MeetingManager({ showToast }) {
                   {m.status === 'DRAFT' && (
                     <button type="button" className="btn btn-dark" disabled={busy} style={small} onClick={() => run(() => adminOpenMeeting(m.meetingId), '승인했습니다. 모집이 시작됐어요')}>승인</button>
                   )}
-                  <button type="button" className="btn btn-outline-dark" disabled={busy} style={{ ...small, color: 'var(--c-danger)' }}
+                  <button type="button" className="ui-btn danger-soft sm" disabled={busy} style={{ ...small, height: 'auto' }}
                     onClick={() => window.confirm('이 모임을 취소할까요? 되돌릴 수 없어요.') && run(() => adminCancelMeeting(m.meetingId), '취소했습니다')}>취소</button>
                 </div>
               )}

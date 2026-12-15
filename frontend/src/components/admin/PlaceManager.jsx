@@ -196,8 +196,8 @@ export default function PlaceManager({ showToast }) {
                   </div>
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <button onClick={() => startEdit(place)} className="btn btn-outline-dark" style={small}>수정</button>
-                    <button onClick={() => handleDelete(place.placeId, place.placeName)} className="btn btn-outline-dark"
-                      style={{ ...small, color: 'var(--c-danger)', borderColor: 'var(--c-danger)' }}>삭제</button>
+                    <button onClick={() => handleDelete(place.placeId, place.placeName)} className="ui-btn danger-soft sm"
+                      style={{ ...small, height: 'auto' }}>삭제</button>
                   </div>
                 </div>
               )}

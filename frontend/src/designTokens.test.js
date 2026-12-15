@@ -50,3 +50,9 @@ test('칩: span이어도 높이 고정·세로 가운데 (2026-12-16 프로필 �
   assert.match(chip, /line-height: 1;/)
   assert.match(chip, /height: var\(--h-36\);/)
 })
+
+test('파괴 버튼 두 단계 (2026-12-16): danger-soft(연한 분홍·빨강 글자·옅은 테두리, 누르면 조금 진하게) < danger(빨강 바탕·흰 글자)', () => {
+  assert.match(tokens, /\.ui-btn\.danger \{ background: var\(--c-danger\); color: var\(--c-white\); \}/)
+  assert.match(tokens, /\.ui-btn\.danger-soft \{ background: rgba\(200,16,46,0\.08\); color: var\(--c-danger\); box-shadow: inset 0 0 0 1px rgba\(200,16,46,0\.2\); \}/)
+  assert.match(tokens, /\.ui-btn\.danger-soft:active:not\(:disabled\) \{ background: rgba\(200,16,46,0\.14\); \}/)
+})

@@ -62,7 +62,7 @@ export default function DevPanel({ showToast }) {
             <button type="button" className="btn btn-dark" style={small} disabled={busy}
               onClick={() => (members.length === 0 || window.confirm(`이미 ${members.length}명이 있어요. 더 만들까요?`))
                 && run(async () => { const r = await devCreateTestMembers(rows); showToast(`${r.data.length}명을 만들었어요`) })}>만들기</button>
-            <button type="button" className="btn btn-outline-dark" style={{ ...small, color: 'var(--c-danger)' }} disabled={busy || members.length === 0}
+            <button type="button" className="ui-btn danger-soft sm" style={small} disabled={busy || members.length === 0}
               onClick={() => window.confirm(`테스트 계정 ${members.length}명과 그 신청·매칭을 모두 지울까요?`) && run(async () => { const r = await devDeleteTestMembers(); showToast(`${r.data.deleted}명을 지웠어요`) })}>모두 지우기</button>
           </div>
           {members.length > 0 && (

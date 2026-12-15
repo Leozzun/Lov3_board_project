@@ -82,8 +82,8 @@ export default function PhotoChangeReview({ showToast, onCount }) {
               <option value="">해제 사유 선택</option>
               {REJECT_REASONS.map(r => <option key={r.code} value={r.code}>{r.label}</option>)}
             </select>
-            <button type="button" className="btn btn-outline-dark" disabled={busy} onClick={() => reject(item)}
-              style={{ fontSize: '12px', color: 'var(--c-danger)', borderColor: 'var(--c-danger)' }}>배지 해제</button>
+            <button type="button" className="ui-btn danger-soft sm" disabled={busy} onClick={() => reject(item)}
+              style={{ fontSize: '12px', height: '32px' }}>배지 해제</button>
           </div>
         </div>
       ))}

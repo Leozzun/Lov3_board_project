@@ -18,11 +18,8 @@ const code = (f) => readFileSync(join(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\
 
 const PALETTE_FILE = 'utils/timetable.js'
 const RED_ALLOWED = new Set([
-  'styles/tokens.css', 'index.css',                                                     // --c-danger 정의, ui-error·ui-warn·ui-btn.danger·경고 선
-  'components/admin/DevPanel.jsx', 'components/admin/MeetingManager.jsx', 'components/admin/MemberManager.jsx',
-  'components/admin/PlaceManager.jsx', 'components/admin/SchoolPlacePicker.jsx', 'components/admin/PhotoChangeReview.jsx',
-  'components/admin/VerificationReview.jsx', 'components/timetable/CourseSheet.jsx',  // 마지막 파괴 버튼 (삭제·취소·강제탈퇴·거절·배지 해제)
-  'components/admin/MeetingStatsPanel.jsx', 'components/admin/PlaceExtractor.jsx', 'components/profile/VerificationCard.jsx',
+  'styles/tokens.css', 'index.css',                                                     // --c-danger 정의, ui-error·ui-warn·경고 선, 파괴 버튼 ui-btn.danger·danger-soft (2026-12-16 버튼은 클래스로만)
+  'components/admin/DevPanel.jsx', 'components/admin/MeetingStatsPanel.jsx', 'components/admin/PlaceExtractor.jsx', 'components/profile/VerificationCard.jsx',
   'components/school/SchoolVerificationForm.jsx', 'components/timetable/PasteSheet.jsx', 'components/timetable/PhotoSheet.jsx',
   'pages/Onboarding.jsx', 'pages/Register.jsx',                                       // 오류 문구
 ])

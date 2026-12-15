@@ -325,7 +325,7 @@ function ProfileTab({ showToast, onLogout }) {
       <section className="ui-card mp-card" aria-labelledby="withdraw-title">
         <h3 id="withdraw-title" className="mp-h3" style={{ marginBottom: '4px' }}>회원 탈퇴</h3>
         <p className="ui-meta" style={{ margin: '0 0 12px' }}>탈퇴하면 되돌릴 수 없어요.</p>
-        <button type="button" onClick={() => { setWithdrawOpen(o => !o); setWithdrawPwd('') }} className="ui-btn soft sm" aria-expanded={withdrawOpen}>
+        <button type="button" onClick={() => { setWithdrawOpen(o => !o); setWithdrawPwd('') }} className="ui-btn danger-soft sm" aria-expanded={withdrawOpen}>
           회원 탈퇴
         </button>
         {withdrawOpen && (

@@ -112,3 +112,14 @@ test('차단 3명: 2명만, "외 1명 · 전체 보기"로 펼침, 해제는 그
   await waitFor(() => expect(within(card).queryByText('회원3')).toBeNull())
   expect(await screen.findByText('차단을 풀었어요')).toBeTruthy()
 })
+
+test('회원 탈퇴: 카드 버튼은 danger-soft, 연 뒤 마지막 "탈퇴하기"는 danger(한 단계 강하게), 제목·설명은 흑백', async () => {
+  show()
+  const open = await screen.findByRole('button', { name: '회원 탈퇴' })
+  expect(open.className).toBe('ui-btn danger-soft sm')
+  const card = open.closest('section')
+  expect(card.querySelector('h3').getAttribute('style') || '').not.toMatch(/danger/)
+  expect(card.querySelector('.ui-meta').getAttribute('style') || '').not.toMatch(/danger/)
+  fireEvent.click(open)
+  expect(screen.getByRole('button', { name: '탈퇴하기' }).className).toBe('ui-btn danger')
+})

@@ -65,7 +65,7 @@ export default function CourseSheet({ year, term, course, courses, onClose, onSa
           {overlap && <p role="status" className="ui-warn" style={{ fontSize: 'var(--fs-14)', fontWeight: 'var(--fw-strong)', margin: 0 }}>⚠ 다른 과목과 시간이 겹쳐요 (저장은 돼요)</p>}
           {error && <p role="alert" className="ui-error" style={{ margin: 0 }}>{error}</p>}
           <div style={{ display: 'flex', gap: '8px' }}>
-            {course && <button type="button" onClick={handleDelete} className="ui-btn soft" style={{ color: 'var(--c-danger)' }}>삭제</button>}
+            {course && <button type="button" onClick={handleDelete} className="ui-btn danger-soft">삭제</button>}
             <span style={{ flex: 1 }} />
             <button type="button" onClick={onClose} className="ui-btn soft">취소</button>
             <button type="submit" disabled={saving || !form.name.trim()} className="ui-btn primary">{saving ? '저장 중...' : '저장'}</button>

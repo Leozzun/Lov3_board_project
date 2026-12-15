@@ -23,7 +23,7 @@ test('통계 유리 카드, 정지 글자 검정 굵게, 빨강은 강제탈퇴�
   expect(screen.getByText('번호').parentElement.style.letterSpacing).toBe('0')
   expect(screen.getAllByText('회원')).toHaveLength(2)                                   // 권한 USER → "회원" (표시만)
   expect(screen.queryByText('USER')).toBeNull()
-  const red = [...container.querySelectorAll('[style]')].filter(el => el.getAttribute('style').includes('--c-danger'))
+  const red = [...container.querySelectorAll('[style*="--c-danger"], .danger-soft, .danger')]   // 2026-12-16 빨강 버튼은 클래스(danger-soft)로
   expect(red.length).toBe(2)
   expect(red.every(el => el.tagName === 'BUTTON' && el.textContent === '강제탈퇴')).toBe(true)
 })
