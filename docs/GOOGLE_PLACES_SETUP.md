@@ -227,7 +227,7 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 
 ### ⑪-4 로컬에서 Google 연결 확인 (무료·유료 구분)
 - 관리자 → 학교 관리 → 학교의 **학교 위치 → 정하기 → Google에서 찾기** (Text Search Pro 1회) → 후보에서 **이곳으로** (place_id만 저장)
-- 미팅 모임 탭 → 그 학교 모임 **승인** 또는 **추천 카페 → 다시 찾기** (Details Essentials 1회 + Nearby Search Enterprise 1회) → "추천 카페 3곳" 지도 링크
+- 모임 관리 탭 → 그 학교 모임 **승인** 또는 **추천 카페 → 다시 찾기** (Details Essentials 1회 + Nearby Search Enterprise 1회) → "추천 카페 3곳" 지도 링크
 - 매칭 결과 화면 카페 카드: 카드마다 Details Pro 1회 + 사진 이름(Details IDs Only, 무료) + 사진 1회
 - 모두 한 달 무료 범위 안 (⑧). 한도를 넘거나 실패하면: 추천 없음 → 대표는 검색만, 카드 → 이름 없이 지도 링크, 사진 → 카페 기본 그림
 

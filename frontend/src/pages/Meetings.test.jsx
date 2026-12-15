@@ -98,7 +98,7 @@ describe('미팅 탭 카드', () => {
     expect(li.querySelector('[aria-label="진행 단계: 짝 찾는 중"]')).toBeTruthy()
     expect(li.querySelector('button').textContent).toBe('신청 취소')
     expect(container.querySelector('.ui-section-head h2').textContent).toBe('모집 중인 모임')
-    expect(screen.getByRole('tablist', { name: '미팅 종류' }).classList.contains('ui-seg')).toBe(true)
+    expect(screen.getByRole('tablist', { name: '모임 종류' }).classList.contains('ui-seg')).toBe(true)
   })
 
   test('신청하기를 누르면 신청 창', async () => {

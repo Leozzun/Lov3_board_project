@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { leaveMatch } from '../../api/axios'
 
 /**
- * 매칭 후 취소 (U5-4, SPEC 9-10). 미팅 전까지
+ * 매칭 후 참여 취소 (U5-4, SPEC 9-10). 모임 전까지
  * - 24시간 전까지: 경고 없음. 24시간 안: "경고가 1회 쌓여요" + 확인 체크 후에만 취소
  * - 취소하면 남은 사람은 풀로 돌아가거나(모집 마감 전) 신청이 취소되고, 나는 이번 주에 다시 신청할 수 없음
  */
@@ -17,7 +17,7 @@ export default function LeaveMeeting({ match, onDone, onError }) {
     setBusy(true)
     try {
       const { data } = await leaveMatch(match.matchId)
-      onDone(data.warned ? '미팅을 취소했어요. 경고 1회가 쌓였어요' : '미팅을 취소했어요')
+      onDone(data.warned ? '참여를 취소했어요. 경고 1회가 쌓였어요' : '참여를 취소했어요')
     } catch (err) {
       onError(err.response?.data?.message || '취소하지 못했어요')
       setBusy(false)
@@ -26,16 +26,16 @@ export default function LeaveMeeting({ match, onDone, onError }) {
 
   return (
     <section aria-labelledby="leave-title">
-      <h2 id="leave-title" className="sr-only">미팅 취소</h2>
+      <h2 id="leave-title" className="sr-only">참여 취소</h2>
       {!open ? (
-        <button type="button" className="ui-btn soft" onClick={() => setOpen(true)} style={{ width: '100%' }}>미팅 취소</button>
+        <button type="button" className="ui-btn soft" onClick={() => setOpen(true)} style={{ width: '100%' }}>참여 취소</button>
       ) : (
         <div role="dialog" aria-modal="false" aria-labelledby="leave-confirm-title" className={late ? 'ui-warn' : 'ui-card'} style={{ padding: '16px' }}>
-          <p id="leave-confirm-title" style={{ fontSize: 'var(--fs-15)', fontWeight: 'var(--fw-title)', margin: '0 0 8px' }}>이 미팅을 취소할까요?</p>
+          <p id="leave-confirm-title" style={{ fontSize: 'var(--fs-15)', fontWeight: 'var(--fw-title)', margin: '0 0 8px' }}>이 모임 참여를 취소할까요?</p>
           <ul style={{ fontSize: 'var(--fs-14)', color: 'var(--c-sub1)', paddingLeft: '18px', margin: '0 0 10px', lineHeight: 1.7 }}>
             {late
-              ? <li style={{ color: 'var(--c-text)', fontWeight: 'var(--fw-strong)' }}>미팅 24시간 안이라 경고가 1회 쌓여요. (90일 안에 경고 3회면 30일 동안 신청할 수 없어요)</li>
-              : <li>미팅 24시간 전이라 경고는 없어요.</li>}
+              ? <li style={{ color: 'var(--c-text)', fontWeight: 'var(--fw-strong)' }}>모임 24시간 안이라 경고가 1회 쌓여요. (90일 안에 경고 3회면 30일 동안 신청할 수 없어요)</li>
+              : <li>모임 24시간 전이라 경고는 없어요.</li>}
             <li>매칭이 취소되고, 다른 참가자에게는 "참가자 한 명이 취소했어요"라고만 알려요.</li>
             <li>이번 주에는 미팅을 다시 신청할 수 없어요.</li>
           </ul>
@@ -46,7 +46,7 @@ export default function LeaveMeeting({ match, onDone, onError }) {
           )}
           <div style={{ display: 'flex', gap: '8px' }}>
             <button type="button" className="ui-btn danger" disabled={busy || (late && !agree)} onClick={submit}>
-              {busy ? '취소하는 중' : '미팅 취소하기'}
+              {busy ? '취소하는 중' : '참여 취소하기'}
             </button>
             <button type="button" className="ui-btn soft" disabled={busy} onClick={() => { setOpen(false); setAgree(false) }}>그대로 두기</button>
           </div>

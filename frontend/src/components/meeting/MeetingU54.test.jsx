@@ -1,7 +1,7 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 
-// U5-4 화면: 미팅 취소 확인(24시간 안이면 체크 후에만), 노쇼 신고 확인 단계·허위 신고 문구, 경고 제한 안내
+// U5-4 화면: 참여 취소 확인(24시간 안이면 체크 후에만), 노쇼 신고 확인 단계·허위 신고 문구, 경고 제한 안내
 vi.mock('../../api/axios', () => ({
   leaveMatch: vi.fn(() => Promise.resolve({ data: { warned: true } })),
   reportNoShow: vi.fn(() => Promise.resolve({ data: null })),
@@ -24,24 +24,24 @@ describe('U5-4 화면', () => {
   test('24시간 안 취소는 경고 문구를 보여 주고 확인 체크 후에만 취소', async () => {
     const done = vi.fn()
     render(<LeaveMeeting match={match({ lateCancel: true })} onDone={done} onError={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: '미팅 취소' }))
+    fireEvent.click(screen.getByRole('button', { name: '참여 취소' }))
     expect(screen.getByText(/24시간 안이라 경고가 1회 쌓여요/)).toBeTruthy()
-    const go = screen.getByRole('button', { name: '미팅 취소하기' })
+    const go = screen.getByRole('button', { name: '참여 취소하기' })
     expect(go.disabled).toBe(true)
     fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(go)
-    await waitFor(() => expect(done).toHaveBeenCalledWith('미팅을 취소했어요. 경고 1회가 쌓였어요'))
+    await waitFor(() => expect(done).toHaveBeenCalledWith('참여를 취소했어요. 경고 1회가 쌓였어요'))
     expect(leaveMatch).toHaveBeenCalledWith(9)
   })
 
   test('24시간 전 취소는 체크 없이 바로, 미팅이 지나면 버튼 없음', () => {
     render(<LeaveMeeting match={match()} onDone={vi.fn()} onError={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: '미팅 취소' }))
-    expect(screen.getByText('미팅 24시간 전이라 경고는 없어요.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '미팅 취소하기' }).disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '참여 취소' }))
+    expect(screen.getByText('모임 24시간 전이라 경고는 없어요.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '참여 취소하기' }).disabled).toBe(false)
     cleanup()
     render(<LeaveMeeting match={match({ canLeave: false })} onDone={vi.fn()} onError={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: '미팅 취소' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '참여 취소' })).toBeNull()
   })
 
   test('노쇼 신고: 나를 뺀 사람만, 허위 신고 문구와 확인 체크, 이미 신고한 사람은 "신고함"', async () => {

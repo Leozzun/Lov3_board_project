@@ -139,5 +139,5 @@ export const durationText = (minutes) => {
   return h === 0 ? `${m}분` : m === 0 ? `${h}시간` : `${h}시간 ${m}분`
 }
 
-// 공강에 맞는 모집 미팅 수: /home으로 이미 받은 모집 미팅(과팅·학팅) 중 classAtMeeting === false
+// 공강에 맞는 모임 수: /home으로 이미 받은 모집 중 모임(과팅·학팅) 중 classAtMeeting === false
 export const freeMeetingCount = (openMeetings) => [...(openMeetings?.dept || []), ...(openMeetings?.school || [])].filter(m => m.classAtMeeting === false).length

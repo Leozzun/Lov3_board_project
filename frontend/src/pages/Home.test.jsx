@@ -225,7 +225,7 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
       popular: ok([]),
       boardPreview: ok(preview()),
     }))
-    expect(await screen.findByText('새 미팅은 매주 월요일에 열려요')).toBeTruthy()
+    expect(await screen.findByText('새 모임은 매주 월요일에 열려요')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: '인기글' })).toBeNull()
     expect(screen.getByText('첫 글을 남겨 보세요')).toBeTruthy()
     expect(screen.getByRole('link', { name: '글쓰기' }).getAttribute('href')).toBe('/boards?scope=SCHOOL')
@@ -233,7 +233,7 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     expect(screen.getByRole('link', { name: '내 프로필: 준민' }).textContent).toContain('학과 미입력 · 학교 인증됨')
     expect(screen.queryByRole('link', { name: /신청 중/ })).toBeNull()                    // 모바일 작은 카드는 그대로 빠짐
     const my = screen.getByRole('heading', { name: '내 미팅' }).closest('section')         // PC 내 미팅은 항상 (2026-12-15)
-    expect(within(my).getByText('이번 주 신청한 미팅이 없어요')).toBeTruthy()
+    expect(within(my).getByText('이번 주 신청한 모임이 없어요')).toBeTruthy()
     expect(within(my).getByRole('link', { name: '미팅 둘러보기' }).getAttribute('href')).toBe('/meetings')
     expect(within(my).queryByRole('link', { name: '미팅 탭' })).toBeNull()
     expect(screen.getByRole('list', { name: '오늘 카드' }).children).toHaveLength(2)
@@ -241,7 +241,7 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
 
   test('모집 중 미팅: 작은 카드(요일 · 시각, 큰 날짜, 종류 비율 + 마감 D-n), 카드 전체가 미팅 탭 링크, 신청한 모임은 "신청함", 더 보기', async () => {
     show(base())
-    const list = await screen.findByRole('list', { name: '모집 중인 미팅 목록' })
+    const list = await screen.findByRole('list', { name: '모집 중인 모임 목록' })
     const links = within(list).getAllByRole('link')
     expect(links.map(a => [a.textContent, a.getAttribute('href')])).toEqual([
       ['금 · 18:0012/25과팅 2:2마감 D-7신청함', '/meetings'],
@@ -258,7 +258,7 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
   test('모집 중 미팅 공강 표시(U6-a): false → 공강, true → 수업 있어요, 없으면 표시 없음 (읽기 이름에도)', async () => {
     show(base({ openMeetings: ok({ dept: [{ ...meeting(1), classAtMeeting: false }, { ...meeting(2), classAtMeeting: true }], deptTotal: 2,
       school: [{ ...meeting(3, 'SCHOOL'), classAtMeeting: null }], schoolTotal: 1, restriction: null }) }))
-    const list = await screen.findByRole('list', { name: '모집 중인 미팅 목록' })
+    const list = await screen.findByRole('list', { name: '모집 중인 모임 목록' })
     const links = within(list).getAllByRole('link')
     expect(links.map(a => a.querySelector('.class-badge')?.textContent ?? null)).toEqual(['공강', '수업 있어요', null])
     expect(links[0].getAttribute('aria-label')).toContain('공강')
@@ -266,7 +266,7 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     expect(links[2].getAttribute('aria-label')).not.toMatch(/공강|수업 있어요/)
   })
 
-  test('PC 오늘의 공강: 오늘 수업 사이 1시간 이상 빈 시간, 공강에 맞는 모집 미팅 수 → 미팅 탭 (0개면 줄 숨김), 모바일에는 없음', async () => {
+  test('PC 오늘의 공강: 오늘 수업 사이 1시간 이상 빈 시간, 공강에 맞는 모임 수 → 미팅 탭 (0개면 줄 숨김), 모바일에는 없음', async () => {
     const { container } = show(base({ openMeetings: ok({ dept: [{ ...meeting(1), classAtMeeting: false }, { ...meeting(2), classAtMeeting: true }], deptTotal: 2,
       school: [{ ...meeting(3, 'SCHOOL'), classAtMeeting: false }], schoolTotal: 1, restriction: null }) }))
     const card = (await screen.findByRole('heading', { name: '오늘의 공강' })).closest('section')
@@ -275,7 +275,7 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     const side = screen.getByRole('complementary', { name: '내 정보' })
     expect([...side.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['내 미팅', '오늘의 공강', '인기글'])
     expect(within(card).getAllByRole('listitem').map(li => li.textContent)).toEqual(['11:45–13:00 · 1시간 15분'])
-    expect(within(card).getByRole('link', { name: /공강에 맞는 모집 미팅 2개/ }).getAttribute('href')).toBe('/meetings')
+    expect(within(card).getByRole('link', { name: /공강에 맞는 모임 2개/ }).getAttribute('href')).toBe('/meetings')
     cleanup()
     show(base({ now: '2026-12-16T15:00:00' }))
     const done = (await screen.findByRole('heading', { name: '오늘의 공강' })).closest('section')
@@ -315,7 +315,7 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     expect(screen.getAllByRole('heading', { name: '전체 인기글' })).toHaveLength(2)
     expect(screen.getAllByText('전체 인기')).toHaveLength(2)
     expect(screen.getByRole('navigation', { name: '바로가기' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: '모집 중인 미팅' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: '모집 중인 모임' })).toBeNull()
     expect(screen.queryByRole('heading', { name: '우리 학교 게시판' })).toBeNull()
     expect(screen.queryByRole('heading', { name: '내 미팅' })).toBeNull()
     expect(screen.queryByText('불러오지 못했어요')).toBeNull()

@@ -1,7 +1,7 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 
-// 관리자 미팅 모임 탭이 실제로 목록을 불러와 그리는지 (빌드로는 안 잡히는 런타임 오류 확인용, 2026-12-10 setLoading 세미콜론 사고)
+// 관리자 모임 관리 탭이 실제로 목록을 불러와 그리는지 (빌드로는 안 잡히는 런타임 오류 확인용, 2026-12-10 setLoading 세미콜론 사고)
 vi.mock('../../api/axios', () => ({
   adminGetMeetings: vi.fn(),
   adminCreateMeeting: vi.fn(), adminUpdateMeeting: vi.fn(), adminOpenMeeting: vi.fn(), adminCancelMeeting: vi.fn(),

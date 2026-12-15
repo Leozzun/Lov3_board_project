@@ -107,7 +107,7 @@ export default function Home() {
 
           {/* null = 이 회원에게 없는 섹션(관리자) → 그리지 않음. 실패는 { error }라서 따로 "불러오지 못했어요" */}
           {home.openMeetings && (
-            <Section title="모집 중인 미팅" id="home-open-meetings" section={home.openMeetings} onRetry={load} more={{ to: '/meetings', label: '더 보기' }}>
+            <Section title="모집 중인 모임" id="home-open-meetings" section={home.openMeetings} onRetry={load} more={{ to: '/meetings', label: '더 보기' }}>
               {d => <OpenMeetings data={d} mine={mine} nowMs={nowMs + offset} />}
             </Section>
           )}
@@ -342,13 +342,13 @@ function MyMeetingList({ active }) {
 function NoMyMeeting() {
   return (
     <div>
-      <p style={{ ...muted, marginBottom: '12px' }}>이번 주 신청한 미팅이 없어요</p>
+      <p style={{ ...muted, marginBottom: '12px' }}>이번 주 신청한 모임이 없어요</p>
       <Link to="/meetings" className="ui-btn soft" style={{ width: '100%' }}>미팅 둘러보기</Link>
     </div>
   )
 }
 
-// PC 오늘의 공강 (2026-12-15): 오늘 수업 사이 1시간 이상 빈 시간(앞뒤 빼고, 지난 것 빼고) + 공강에 맞는 모집 미팅 수
+// PC 오늘의 공강 (2026-12-15): 오늘 수업 사이 1시간 이상 빈 시간(앞뒤 빼고, 지난 것 빼고) + 공강에 맞는 모임 수
 function FreeTimeCard({ today, nowMinutes, freeCount }) {
   let body
   if (!today.hasTimetable) body = <p style={muted}>시간표를 넣으면 오늘 공강을 알려 드려요</p>
@@ -366,7 +366,7 @@ function FreeTimeCard({ today, nowMinutes, freeCount }) {
   return (
     <div>
       {body}
-      {freeCount > 0 && <Link to="/meetings" className="home-row home-free-link"><span>공강에 맞는 모집 미팅 {freeCount}개</span><Icon name="chevron" size={16} /></Link>}
+      {freeCount > 0 && <Link to="/meetings" className="home-row home-free-link"><span>공강에 맞는 모임 {freeCount}개</span><Icon name="chevron" size={16} /></Link>}
     </div>
   )
 }
@@ -397,11 +397,11 @@ function Shortcuts() {
 // 모집 중 미팅: 과팅 2 + 학팅 2, 작은 카드(요일·큰 날짜·형태·마감). 카드 전체가 미팅 탭 링크
 function OpenMeetings({ data, mine, nowMs }) {
   if (data.deptTotal === 0 && data.schoolTotal === 0) {
-    return <p className="home-empty">새 미팅은 매주 월요일에 열려요</p>
+    return <p className="home-empty">새 모임은 매주 월요일에 열려요</p>
   }
   const list = [...data.dept.map(m => ({ m, to: '/meetings' })), ...data.school.map(m => ({ m, to: '/meetings?kind=SCHOOL' }))]
   return (
-    <ul className="home-meetings" aria-label="모집 중인 미팅 목록">
+    <ul className="home-meetings" aria-label="모집 중인 모임 목록">
       {list.map(({ m, to }) => {
         const b = dateBlock(m.meetAt)
         const kind = m.kind === 'DEPT' ? '과팅' : '학팅'

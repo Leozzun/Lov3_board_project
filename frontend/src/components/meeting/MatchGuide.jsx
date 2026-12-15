@@ -72,8 +72,8 @@ function LeaderGuide({ a, onDone }) {
   return (
     <div className="modal-overlay tt-sheet-overlay" style={{ zIndex: 1100 }}>
       <div className="modal tt-sheet" role="dialog" aria-modal="true" aria-labelledby="leader-guide-title" style={{ maxWidth: '520px' }}>
-        <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-title)', letterSpacing: '1px', marginBottom: '8px' }}>미팅 대표 안내</p>
-        <h2 id="leader-guide-title" style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', lineHeight: 1.35, marginBottom: '6px' }}>당신이 이번 미팅의 대표예요</h2>
+        <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-title)', letterSpacing: '1px', marginBottom: '8px' }}>모임 대표 안내</p>
+        <h2 id="leader-guide-title" style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', lineHeight: 1.35, marginBottom: '6px' }}>당신이 이번 모임의 대표예요</h2>
         <p className="ui-meta" style={{ marginBottom: '18px' }}>
           {a.meeting.teamSize}:{a.meeting.teamSize} {a.meeting.kind === 'DEPT' ? '과팅' : '학팅'} · {formatMeetingTime(a.meeting.meetAt)}에 만나요. 두 팀 중 가장 먼저 신청해서 대표가 됐어요.
         </p>

@@ -137,7 +137,7 @@ test('오늘의 공강: 수업 사이 1시간 이상만, 앞뒤 빼고, 겹친 �
   assert.deepEqual(freeGaps([c('09:00', '10:00'), c('10:59', '12:00')], 0).gaps, [])     // 59분은 뺌
 })
 
-test('공강 길이 글자, 공강에 맞는 모집 미팅 수(classAtMeeting === false만)', () => {
+test('공강 길이 글자, 공강에 맞는 모임 수(classAtMeeting === false만)', () => {
   assert.equal(durationText(120), '2시간')
   assert.equal(durationText(90), '1시간 30분')
   assert.equal(durationText(60), '1시간')

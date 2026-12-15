@@ -46,7 +46,7 @@ export default function Navbar() {
   const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
   const screen = screenOf(location.pathname)
 
-  // 다른 화면이 navigate(..., { state: { toast } })로 넘긴 안내 (예: 프로필 화면 로그아웃, 미팅 취소 뒤 미팅 탭) → 3초 토스트 한 번
+  // 다른 화면이 navigate(..., { state: { toast } })로 넘긴 안내 (예: 프로필 화면 로그아웃, 참여 취소 뒤 미팅 탭) → 3초 토스트 한 번
   usePassedToast(showToast)
 
   // 글 상세는 보던 목록(BoardDetail이 넣어 둔 state.from)으로, 그 밖에는 앱 안에서 넘어왔으면 진짜 뒤로, 아니면 정해진 화면으로

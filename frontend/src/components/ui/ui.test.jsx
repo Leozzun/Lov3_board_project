@@ -28,7 +28,7 @@ describe('공용 조각', () => {
 
   test('세그먼트: 선택된 칸은 aria-selected, 누르면 onChange', () => {
     const onChange = vi.fn()
-    render(<Segmented label="미팅 종류" items={[{ key: 'DEPT', label: '과팅' }, { key: 'SCHOOL', label: '학팅' }]} value="DEPT" onChange={onChange} />)
+    render(<Segmented label="모임 종류" items={[{ key: 'DEPT', label: '과팅' }, { key: 'SCHOOL', label: '학팅' }]} value="DEPT" onChange={onChange} />)
     expect(screen.getByRole('tab', { name: '과팅' }).getAttribute('aria-selected')).toBe('true')
     fireEvent.click(screen.getByRole('tab', { name: '학팅' }))
     expect(onChange).toHaveBeenCalledWith('SCHOOL')

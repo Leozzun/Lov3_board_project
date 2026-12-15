@@ -63,7 +63,7 @@ export default function Meetings() {
   return (
     <div className="page">
       <div className="container meetings-page">
-        <Segmented label="미팅 종류" items={KINDS} value={kind.key} onChange={k => setParams(k === 'DEPT' ? {} : { kind: k }, { replace: true })} />
+        <Segmented label="모임 종류" items={KINDS} value={kind.key} onChange={k => setParams(k === 'DEPT' ? {} : { kind: k }, { replace: true })} />
         <p className="meetings-desc">{kind.description} 매칭되면 대표가 올린 오픈채팅방에서 만나요.</p>
 
         <LeaderLinkBanner mine={mine} />
@@ -123,7 +123,7 @@ function EmptyState({ kindLabel }) {
         <path d="M115 72c0-4 4-4 4-8M123 72c0-4 4-4 4-8" fill="none" stroke="#8E8E93" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
       <p style={{ fontSize: 'var(--fs-16)', fontWeight: 'var(--fw-title)', margin: '0 0 6px' }}>지금 모집 중인 {kindLabel}이 없어요</p>
-      <p className="ui-meta" style={{ lineHeight: 1.6, margin: '0 0 20px' }}>새 미팅은 매주 월요일에 열려요.<br />시간표를 넣어 두면 모임 시각에 수업이 있는지 알려 드려요.</p>
+      <p className="ui-meta" style={{ lineHeight: 1.6, margin: '0 0 20px' }}>새 모임은 매주 월요일에 열려요.<br />시간표를 넣어 두면 모임 시각에 수업이 있는지 알려 드려요.</p>
       <Link to="/timetable" className="ui-btn soft">시간표 넣어 두기</Link>
     </div>
   )
@@ -169,7 +169,7 @@ function MyApplications({ mine }) {
 function CancelButton({ applicationId }) {
   const [busy, setBusy] = useState(false)
   const cancel = async () => {
-    if (!window.confirm('신청을 취소할까요? 같은 주 다른 미팅에 다시 신청할 수 있어요.')) return
+    if (!window.confirm('신청을 취소할까요? 같은 주 다른 모임에 다시 신청할 수 있어요.')) return
     setBusy(true)
     try {
       await cancelMeetingApplication(applicationId)

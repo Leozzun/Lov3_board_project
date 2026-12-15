@@ -8,7 +8,7 @@ import DevPanel, { DevMeetingDetail } from './DevPanel'
 import MeetingStatsPanel from './MeetingStatsPanel'
 import MeetingCafesPanel from './MeetingCafesPanel'
 
-// 관리자: 미팅 모임 (U5-1, SPEC 9-2)
+// 관리자: 모임 관리 (U5-1, SPEC 9-2)
 // - 과팅 초안은 매주 월요일 09:00에 "미팅 켜기"한 학교마다 자동 생성(2:2·3:3·4:4) → 여기서 고치고 승인하면 모집 시작
 // - 학팅은 여기서 학교 2곳 이상을 골라 등록 → 승인
 // - 승인 안 된 초안은 모집 마감 시각이 지나면 자동으로 취소

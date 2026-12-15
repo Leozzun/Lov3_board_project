@@ -101,7 +101,7 @@ export function DevMeetingDetail({ meetingId }) {
   const shift = async (s) => {
     try {
       const { data } = await devShiftMeetingTime(meetingId, s.mode)
-      setNote(`미팅 시각을 ${data.meetAt.replace('T', ' ').slice(0, 16)}로 바꿨어요 · ${s.help}`)
+      setNote(`모임 시각을 ${data.meetAt.replace('T', ' ').slice(0, 16)}로 바꿨어요 · ${s.help}`)
       load()
     } catch (err) {
       setNote(err.response?.data?.message || '실패했어요')
@@ -124,7 +124,7 @@ export function DevMeetingDetail({ meetingId }) {
     <div style={{ border: '1px dashed var(--c-text)', padding: '10px', marginBottom: '8px', fontSize: '12px', background: 'var(--c-shade)', borderRadius: '12px' }}>
       {note && <p role="status" style={{ color: 'var(--c-text)', marginBottom: '6px' }}>{note}</p>}
       <p style={{ margin: '0 0 8px', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-        <span style={{ fontWeight: 700 }}>미팅 시각 당기기 (U5-4)</span>
+        <span style={{ fontWeight: 700 }}>모임 시각 당기기 (U5-4)</span>
         {SHIFTS.map(s => (
           <button key={s.mode} type="button" className="board-small-btn" title={s.help} onClick={() => shift(s)}>{s.label}</button>
         ))}
