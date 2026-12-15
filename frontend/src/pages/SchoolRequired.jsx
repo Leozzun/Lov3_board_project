@@ -14,26 +14,28 @@ export default function SchoolRequired() {
   const { member, logout } = useAuth()
 
   return (
-    <div style={{ minHeight: '100vh', background: '#fff' }}>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(12px + env(safe-area-inset-top)) 20px 12px', minHeight: '56px', borderBottom: '1px solid #e8e8e8' }}>
-        <span style={{ fontSize: '15px', fontWeight: 800, letterSpacing: '4px' }}>UNIV3</span>
-        <button type="button" onClick={logout} className="board-small-btn">로그아웃</button>
+    <div style={{ minHeight: '100vh' }}>
+      <header className="ui-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(8px + env(safe-area-inset-top)) 16px 8px', minHeight: '56px', borderBottom: '1px solid var(--c-line)' }}>
+        <span className="nav-logo">UNIV3</span>
+        <button type="button" onClick={logout} className="ui-btn soft sm">로그아웃</button>
       </header>
-      <main className="container" style={{ maxWidth: '480px', padding: '40px 20px 64px' }}>
-        <p style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '4px', color: '#a0a0a0', marginBottom: '12px' }}>SCHOOL EMAIL</p>
-        <h1 style={{ fontSize: 'clamp(24px, 6vw, 32px)', fontWeight: 800, letterSpacing: '-0.8px', lineHeight: 1.3, marginBottom: '16px' }}>
+      <main className="container" style={{ maxWidth: '480px', padding: '20px 16px 64px' }}>
+        <div className="ui-card auth-card" style={{ maxWidth: 'none' }}>
+        <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-strong)', marginBottom: '8px' }}>학교 메일 인증</p>
+        <h1 style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', letterSpacing: '-0.4px', lineHeight: 1.3, marginBottom: '12px' }}>
           학교 메일로 인증해 주세요
         </h1>
-        <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.8, marginBottom: '28px' }}>
+        <p style={{ fontSize: 'var(--fs-15)', color: 'var(--c-sub1)', lineHeight: 1.7, marginBottom: '20px' }}>
           UNIV3는 학교 메일로 인증한 대학생만 쓸 수 있게 바뀌었어요.
           {member?.name ? ` ${member.name}님의 ` : ' 이 '}계정은 학교 인증을 마치면 시간표·게시판·과팅을 그대로 쓸 수 있어요.
         </p>
         <SchoolVerificationForm />
-        <p style={{ fontSize: '12px', color: '#a0a0a0', lineHeight: 1.7, marginTop: '32px' }}>
+        </div>
+        <p className="ui-meta" style={{ lineHeight: 1.7, margin: '20px 4px 0' }}>
           <Link to="/terms" style={{ textDecoration: 'underline' }}>이용약관</Link> · <Link to="/privacy" style={{ textDecoration: 'underline' }}>개인정보처리방침</Link>
         </p>
-        <div style={{ marginTop: '24px', borderTop: '1px solid #e8e8e8', paddingTop: '16px' }}>
-          <p style={{ fontSize: '12px', color: '#a0a0a0', lineHeight: 1.7, marginBottom: '8px' }}>학교 메일이 없어서 계속 쓸 수 없다면 탈퇴해서 개인정보를 지울 수 있어요.</p>
+        <div className="ui-card mp-card" style={{ marginTop: '14px' }}>
+          <p className="ui-meta" style={{ lineHeight: 1.7, margin: '0 0 4px' }}>학교 메일이 없어서 계속 쓸 수 없다면 탈퇴해서 개인정보를 지울 수 있어요.</p>
           <WithdrawForm label="탈퇴하기" />
         </div>
       </main>

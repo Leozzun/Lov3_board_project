@@ -9,8 +9,8 @@ import { useAuth } from '../../contexts/AuthContext'
  * - 지원 안 하는 학교(서버 422)면 "추가 요청하기" (메일의 @ 뒷부분만 기록)
  * - 성공하면 로그인 정보(schoolVerified·schoolName)를 갱신하고 onVerified(내 학교 응답) 호출
  */
-const errorText = { fontSize: '13px', color: '#c8102e', marginTop: '8px' }
-const noteText = { fontSize: '12px', color: '#5a5a5a', lineHeight: 1.7 }
+const errorText = { fontSize: '13px', color: 'var(--c-danger)', marginTop: '8px' }
+const noteText = { fontSize: '12px', color: 'var(--c-sub2)', lineHeight: 1.7 }
 
 export default function SchoolVerificationForm({ onVerified, school: initialSchool }) {
   const { updateMember } = useAuth()
@@ -72,11 +72,11 @@ export default function SchoolVerificationForm({ onVerified, school: initialScho
   return (
     <div>
       {school?.signupEmailSchoolName && !sentTo && (
-        <div style={{ padding: '16px', background: '#f5f5f5', marginBottom: '20px' }}>
+        <div className="mm-soft-box" style={{ marginBottom: '20px' }}>
           <p style={{ fontSize: '14px', marginBottom: '10px' }}>
             가입한 이메일이 <b>{school.signupEmailSchoolName}</b> 메일이에요.
           </p>
-          <button type="button" onClick={handleSignupEmail} disabled={busy} className="btn btn-dark" style={{ fontSize: '12px' }}>
+          <button type="button" onClick={handleSignupEmail} disabled={busy} className="ui-btn primary">
             이 메일로 학교 인증
           </button>
         </div>
@@ -94,15 +94,15 @@ export default function SchoolVerificationForm({ onVerified, school: initialScho
           </p>
           {error && <p role="alert" style={errorText}>{error}</p>}
           {unsupported && !requested && (
-            <div style={{ marginTop: '10px', padding: '12px 14px', background: '#f5f5f5' }}>
+            <div className="mm-soft-box" style={{ marginTop: '10px' }}>
               <p style={{ fontSize: '13px', marginBottom: '8px' }}>우리 학교가 없나요? 요청하면 학교 메일 주소를 확인한 뒤 추가해요. 메일 주소는 저장하지 않고 @ 뒷부분만 기록해요.</p>
-              <button type="button" onClick={handleRequest} disabled={busy} className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '8px 16px' }}>
+              <button type="button" onClick={handleRequest} disabled={busy} className="ui-btn soft sm">
                 추가 요청하기
               </button>
             </div>
           )}
-          {requested && <p role="status" style={{ ...noteText, marginTop: '10px', color: '#0a0a0a' }}>{requested}</p>}
-          <button type="submit" disabled={busy} className="btn btn-dark" style={{ fontSize: '12px', marginTop: '12px' }}>
+          {requested && <p role="status" style={{ ...noteText, marginTop: '10px', color: 'var(--c-text)' }}>{requested}</p>}
+          <button type="submit" disabled={busy} className="ui-btn primary" style={{ marginTop: '12px' }}>
             {busy ? '보내는 중...' : '인증 코드 받기'}
           </button>
         </form>
@@ -116,10 +116,10 @@ export default function SchoolVerificationForm({ onVerified, school: initialScho
           </div>
           {error && <p role="alert" style={errorText}>{error}</p>}
           <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
-            <button type="submit" disabled={busy || code.length !== 6} className="btn btn-dark" style={{ fontSize: '12px' }}>
+            <button type="submit" disabled={busy || code.length !== 6} className="ui-btn primary">
               {busy ? '확인 중...' : `${sentTo.schoolName} 인증하기`}
             </button>
-            <button type="button" disabled={busy} className="btn btn-outline-dark" style={{ fontSize: '12px' }}
+            <button type="button" disabled={busy} className="ui-btn soft"
               onClick={() => { setSentTo(null); setError(''); setMessage('') }}>
               메일 다시 입력
             </button>

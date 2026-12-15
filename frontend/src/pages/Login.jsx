@@ -38,8 +38,7 @@ export default function Login() {
   return (
     <div className="auth-layout" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: '100vh' }}>
       {/* Left panel — dark */}
-      <div className="auth-layout-left" style={{
-        background: '#0a0a0a',
+      <div className="auth-layout-left ui-card-dark" style={{
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -47,14 +46,14 @@ export default function Login() {
       }}>
         <span aria-hidden="true" />   {/* 로고는 위쪽 헤더에 있음 */}
         <div>
-          <p style={{ fontSize: '11px', letterSpacing: '3px', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', marginBottom: '24px' }}>
-            Welcome Back
+          <p style={{ fontSize: 'var(--fs-13)', fontWeight: 'var(--fw-strong)', letterSpacing: '3px', opacity: 0.6, marginBottom: '16px' }}>
+            UNIV3
           </p>
-          <h1 style={{ fontSize: 'clamp(36px, 4vw, 56px)', fontWeight: '800', color: '#fff', letterSpacing: '-1px', lineHeight: 1.1 }}>
+          <h1 style={{ fontSize: 'clamp(32px, 3.6vw, 44px)', fontWeight: 'var(--fw-title)', color: 'var(--c-white)', letterSpacing: '-1px', lineHeight: 1.15 }}>
             다시 만나서<br />반가워요
           </h1>
         </div>
-        <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.2)', letterSpacing: '0.5px' }}>
+        <p style={{ fontSize: 'var(--fs-12)', color: 'rgba(255,255,255,0.5)', letterSpacing: '0.5px' }}>
           © 2026 UNIV3
         </p>
       </div>
@@ -64,21 +63,22 @@ export default function Login() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '80px 80px',
-        background: '#fff',
+        padding: '0',
       }}>
-        <div style={{ width: '100%', maxWidth: '360px' }}>
-          <h2 style={{ fontSize: '26px', fontWeight: '700', letterSpacing: '-0.5px', marginBottom: '8px' }}>로그인</h2>
-          <p style={{ fontSize: '14px', color: '#a0a0a0', marginBottom: '48px' }}>
+        <div className="ui-card auth-card">
+          <h2 style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', letterSpacing: '-0.4px', marginBottom: '6px' }}>로그인</h2>
+          <p className="ui-meta" style={{ fontSize: 'var(--fs-14)', marginBottom: '28px' }}>
             계정이 없으신가요?{' '}
-            <Link to="/register" style={{ color: '#0a0a0a', fontWeight: '600' }}>회원가입</Link>
+            <Link to="/register" style={{ color: 'var(--c-text)', fontWeight: 'var(--fw-strong)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>회원가입</Link>
           </p>
 
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             <div className="form-group">
-              <label>아이디</label>
+              <label htmlFor="login-id">아이디</label>
               <input
+                id="login-id"
                 type="text"
+                autoComplete="username"
                 placeholder="아이디 입력"
                 value={form.username}
                 onChange={e => setForm(p => ({ ...p, username: e.target.value }))}
@@ -86,9 +86,11 @@ export default function Login() {
               />
             </div>
             <div className="form-group">
-              <label>비밀번호</label>
+              <label htmlFor="login-pwd">비밀번호</label>
               <input
+                id="login-pwd"
                 type="password"
+                autoComplete="current-password"
                 placeholder="비밀번호 입력"
                 value={form.password}
                 onChange={e => setForm(p => ({ ...p, password: e.target.value }))}
@@ -97,11 +99,10 @@ export default function Login() {
             </div>
 
             {error && (
-              <p style={{ fontSize: '13px', color: '#c8102e', letterSpacing: '0.2px' }}>{error}</p>
+              <p role="alert" className="ui-error">{error}</p>
             )}
 
-            <button type="submit" className="btn btn-dark" disabled={loading}
-              style={{ padding: '16px', fontSize: '13px', letterSpacing: '1.5px', marginTop: '8px' }}>
+            <button type="submit" className="ui-btn primary lg" disabled={loading} style={{ marginTop: '6px' }}>
               {loading ? '로그인 중...' : '로그인'}
             </button>
           </form>

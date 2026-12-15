@@ -18,13 +18,13 @@ const AGREEMENTS = [
 
 const STEP_TITLES = { 1: '약관 동의', 2: '아이디·비밀번호', 3: '학교 메일 인증' }
 
-const hintStyle = (ok) => ({ fontSize: '12px', color: ok ? '#155724' : '#a0a0a0' })
-const warnStyle = { fontSize: '12px', color: '#c8102e' }
+const hintStyle = (ok) => ({ fontSize: '12px', color: ok ? 'var(--c-text)' : 'var(--c-sub2)' })
+const warnStyle = { fontSize: '12px', color: 'var(--c-danger)' }
 
 const linkButtonStyle = {
   background: 'none', border: 'none', padding: '14px 0',
   fontSize: '12px', fontWeight: '700', letterSpacing: '0.5px',
-  color: '#0a0a0a', borderBottom: '1.5px solid #0a0a0a',
+  color: 'var(--c-text)', borderBottom: '1.5px solid var(--c-text)',
   cursor: 'pointer', flexShrink: 0,
 }
 
@@ -217,8 +217,7 @@ export default function Register() {
   return (
     <div className="auth-layout" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: '100vh' }}>
       {/* Left: 폼이 길어져도 늘어나지 않게 화면 높이로 고정하고 스크롤해도 제자리 (sticky) */}
-      <div className="auth-layout-left" style={{
-        background: '#0a0a0a',
+      <div className="auth-layout-left ui-card-dark" style={{
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -231,14 +230,14 @@ export default function Register() {
       }}>
         <span aria-hidden="true" />   {/* 로고는 위쪽 헤더에 있음 */}
         <div>
-          <p style={{ fontSize: '11px', letterSpacing: '3px', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', marginBottom: '24px' }}>
-            Get Started
+          <p style={{ fontSize: 'var(--fs-13)', fontWeight: 'var(--fw-strong)', letterSpacing: '3px', opacity: 0.6, marginBottom: '16px' }}>
+            UNIV3
           </p>
-          <h1 style={{ fontSize: 'clamp(36px, 4vw, 56px)', fontWeight: '800', color: '#fff', letterSpacing: '-1px', lineHeight: 1.1 }}>
+          <h1 style={{ fontSize: 'clamp(32px, 3.6vw, 44px)', fontWeight: 'var(--fw-title)', color: 'var(--c-white)', letterSpacing: '-1px', lineHeight: 1.15 }}>
             우리 학교 생활을<br />시작하세요
           </h1>
         </div>
-        <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.2)' }}>© 2026 UNIV3</p>
+        <p style={{ fontSize: 'var(--fs-12)', color: 'rgba(255,255,255,0.5)' }}>© 2026 UNIV3</p>
       </div>
 
       {/* Right */}
@@ -246,23 +245,22 @@ export default function Register() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '80px',
-        background: '#fff',
+        padding: '0',
         overflowY: 'auto',
       }}>
-        <div style={{ width: '100%', maxWidth: '360px' }}>
-          <h2 style={{ fontSize: '26px', fontWeight: '700', letterSpacing: '-0.5px', marginBottom: '8px' }}>회원가입</h2>
-          <p style={{ fontSize: '14px', color: '#a0a0a0', marginBottom: '32px' }}>
+        <div className="ui-card auth-card">
+          <h2 style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', letterSpacing: '-0.4px', marginBottom: '6px' }}>회원가입</h2>
+          <p className="ui-meta" style={{ fontSize: 'var(--fs-14)', marginBottom: '24px' }}>
             이미 계정이 있으신가요?{' '}
-            <Link to="/login" style={{ color: '#0a0a0a', fontWeight: '600' }}>로그인</Link>
+            <Link to="/login" style={{ color: 'var(--c-text)', fontWeight: 'var(--fw-strong)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>로그인</Link>
           </p>
 
           {/* 단계 표시 */}
           <div style={{ marginBottom: '28px' }}>
             <div aria-hidden="true" style={{ display: 'flex', gap: '4px', marginBottom: '10px' }}>
-              {[1, 2, 3].map(n => <span key={n} style={{ flex: 1, height: '3px', background: n <= step ? '#0a0a0a' : '#e8e8e8' }} />)}
+              {[1, 2, 3].map(n => <span key={n} style={{ flex: 1, height: '3px', background: n <= step ? 'var(--c-text)' : 'rgba(0,0,0,0.1)', borderRadius: '2px' }} />)}
             </div>
-            <p style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '2px', color: '#a0a0a0', marginBottom: '6px' }}>{step} / 3</p>
+            <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-strong)', marginBottom: '6px' }}>{step} / 3</p>
             <h3 ref={headingRef} tabIndex={-1} style={{ fontSize: '18px', fontWeight: '700', outline: 'none' }}>{STEP_TITLES[step]}</h3>
           </div>
 
@@ -270,7 +268,7 @@ export default function Register() {
           <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
             {step === 1 && (
               <div className="form-group">
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: '700', textTransform: 'none', letterSpacing: 0, cursor: 'pointer', paddingBottom: '12px', borderBottom: '1px solid #e8e8e8' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: '700', textTransform: 'none', letterSpacing: 0, cursor: 'pointer', paddingBottom: '12px', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>
                   <input type="checkbox" checked={allAgreed} onChange={toggleAll} />
                   전체 동의
                 </label>
@@ -279,9 +277,9 @@ export default function Register() {
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', textTransform: 'none', letterSpacing: 0, cursor: 'pointer' }}>
                       <input type="checkbox" checked={agreements[key]}
                         onChange={e => setAgreements(p => ({ ...p, [key]: e.target.checked }))} />
-                      <span><span style={{ color: required ? '#c8102e' : '#a0a0a0', fontWeight: 700 }}>{required ? '(필수)' : '(선택)'}</span> {title}</span>
+                      <span><span style={{ color: required ? 'var(--c-danger)' : 'var(--c-sub2)', fontWeight: 700 }}>{required ? '(필수)' : '(선택)'}</span> {title}</span>
                     </label>
-                    <p style={{ fontSize: '12px', color: '#a0a0a0', margin: '4px 0 0 24px', lineHeight: 1.5 }}>
+                    <p style={{ fontSize: '12px', color: 'var(--c-sub2)', margin: '4px 0 0 24px', lineHeight: 1.5 }}>
                       {summary}{link && <> <Link to={link} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>요약 보기</Link></>}
                     </p>
                   </div>
@@ -295,7 +293,7 @@ export default function Register() {
                 <input id="signup-id" type="text" placeholder="영문 소문자·숫자·밑줄 4~20자" value={form.id} onChange={set('id')}
                   onBlur={() => { if (idStatus === null) runCheckId(form.id) }}
                   autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} required aria-describedby="signup-id-msg"
-                  style={{ borderBottomColor: idStatus === 'ok' ? '#155724' : idMessage?.ok === false ? '#c8102e' : undefined }} />
+                  style={{ borderBottomColor: idStatus === 'ok' ? 'var(--c-text)' : idMessage?.ok === false ? 'var(--c-danger)' : undefined }} />
                 <span id="signup-id-msg" aria-live="polite" style={idMessage?.ok === false ? warnStyle : hintStyle(idMessage?.ok)}>{idMessage?.text}</span>
               </div>
 
@@ -320,15 +318,15 @@ export default function Register() {
             {step === 3 && (
               <div className="form-group">
                 <label htmlFor="signup-email">학교 메일</label>
-                <span style={{ fontSize: '12px', color: '#5a5a5a' }}>학교 메일로 가입해요 (예: 학번@학교메일.ac.kr)</span>
+                <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>학교 메일로 가입해요 (예: 학번@학교메일.ac.kr)</span>
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px' }}>
                   <input id="signup-email" type="email" placeholder="학번@학교메일.ac.kr" value={form.email} onChange={set('email')} required
                     autoComplete="email" aria-describedby="signup-email-school"
-                    style={{ flex: 1, borderBottomColor: emailStep === 'verified' || emailSchool ? '#155724' : emailSchool === null ? '#c8102e' : undefined }} />
+                    style={{ flex: 1, borderBottomColor: emailStep === 'verified' || emailSchool ? 'var(--c-text)' : emailSchool === null ? 'var(--c-danger)' : undefined }} />
                   {emailStep !== 'verified' && (
                     <button type="button" onClick={handleSendCode} disabled={cooldown > 0} style={{
                       ...linkButtonStyle,
-                      color: cooldown > 0 ? '#a0a0a0' : '#0a0a0a',
+                      color: cooldown > 0 ? 'var(--c-sub2)' : 'var(--c-text)',
                       cursor: cooldown > 0 ? 'default' : 'pointer',
                     }}>
                       {cooldown > 0 ? `다시 받기 ${cooldown}초` : emailStep === 'sent' ? '다시 받기' : '인증 코드 받기'}
@@ -344,21 +342,21 @@ export default function Register() {
                   </div>
                 )}
                 {emailMessage && (
-                  <span role={emailFailed ? 'alert' : undefined} style={{ fontSize: '12px', color: emailStep === 'verified' ? '#155724' : emailFailed ? '#c8102e' : '#5a5a5a' }}>{emailMessage}</span>
+                  <span role={emailFailed ? 'alert' : undefined} style={{ fontSize: '12px', color: emailStep === 'verified' ? 'var(--c-text)' : emailFailed ? 'var(--c-danger)' : 'var(--c-sub2)' }}>{emailMessage}</span>
                 )}
-                <span id="signup-email-school" aria-live="polite" style={{ fontSize: '12px', fontWeight: 600, color: emailSchool ? '#155724' : '#c8102e' }}>
+                <span id="signup-email-school" aria-live="polite" style={{ fontSize: '12px', fontWeight: 600, color: emailSchool ? 'var(--c-text)' : 'var(--c-danger)' }}>
                   {emailSchool ? `${emailSchool} 메일이에요` : emailSchool === null ? '등록되지 않은 학교 메일이에요. 주소를 다시 확인해 주세요' : ''}
                 </span>
                 {unsupported && (
-                  <div style={{ marginTop: '4px', padding: '12px 14px', background: '#f5f5f5' }}>
+                  <div className="mm-soft-box" style={{ marginTop: '4px' }}>
                     {requestMessage ? (
                       <p role="status" style={{ fontSize: '13px' }}>{requestMessage}</p>
                     ) : (
                       <>
-                        <p style={{ fontSize: '12px', color: '#5a5a5a', lineHeight: 1.6, marginBottom: '8px' }}>
+                        <p style={{ fontSize: '12px', color: 'var(--c-sub2)', lineHeight: 1.6, marginBottom: '8px' }}>
                           주소가 맞는데 우리 학교가 없나요? 요청하면 학교 메일 주소를 확인한 뒤 추가해요. 메일 주소는 저장하지 않고 @ 뒷부분만 기록해요.
                         </p>
-                        <button type="button" onClick={handleRequestSchool} className="btn btn-outline-dark" style={{ fontSize: '12px', padding: '8px 16px' }}>
+                        <button type="button" onClick={handleRequestSchool} className="ui-btn soft sm">
                           우리 학교 추가 요청
                         </button>
                       </>
@@ -368,7 +366,7 @@ export default function Register() {
               </div>
             )}
 
-            {error && <p role="alert" style={{ fontSize: '13px', color: '#c8102e' }}>{error}</p>}
+            {error && <p role="alert" style={{ fontSize: '13px', color: 'var(--c-danger)' }}>{error}</p>}
 
             <div style={{ display: 'flex', gap: '8px' }}>
               {step > 1 && (

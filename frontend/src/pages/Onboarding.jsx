@@ -25,7 +25,7 @@ const OPTIONAL_STEPS = [
 
 const STEP_TITLES = { NAME: '닉네임을 정해 주세요', GENDER: '성별을 알려주세요' }
 
-const errorText = { fontSize: '13px', color: '#c8102e' }
+const errorText = { fontSize: '13px', color: 'var(--c-danger)' }
 
 // ---------- 필수 단계 ----------
 
@@ -53,16 +53,16 @@ function NameStep({ onDone }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7 }}>
+      <p style={{ fontSize: '14px', color: 'var(--c-sub2)', lineHeight: 1.7 }}>
         게시판 실명 글과 프로필에 보이는 이름이에요. 전화번호·메신저 ID는 넣을 수 없어요. 나중에 프로필에서 바꿀 수 있어요.
       </p>
       <div className="form-group">
         <label htmlFor="onboarding-name">닉네임</label>
         <input id="onboarding-name" value={name} onChange={e => setName(e.target.value)} maxLength={10} placeholder="2~10자" autoFocus />
-        <span style={{ fontSize: '12px', color: length >= 2 ? '#155724' : '#a0a0a0' }}>{length} / 10</span>
+        <span style={{ fontSize: '12px', color: length >= 2 ? 'var(--c-text)' : 'var(--c-sub2)' }}>{length} / 10</span>
       </div>
       {error && <p role="alert" style={errorText}>{error}</p>}
-      <button type="submit" className="btn btn-dark" disabled={saving || length < 2} style={{ fontSize: '12px', alignSelf: 'flex-start' }}>
+      <button type="submit" className="ui-btn primary" disabled={saving || length < 2} style={{ alignSelf: 'flex-start' }}>
         {saving ? '저장 중...' : '저장'}
       </button>
     </form>
@@ -93,7 +93,7 @@ function GenderStep({ onDone }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <p style={{ fontSize: '14px', color: '#5a5a5a', lineHeight: 1.7 }}>
+      <p style={{ fontSize: '14px', color: 'var(--c-sub2)', lineHeight: 1.7 }}>
         과팅·학팅 매칭은 남녀 기준으로 이뤄져요. <b>저장 후에는 바꿀 수 없어요.</b>
       </p>
       <div style={{ display: 'flex', gap: '24px' }}>
@@ -105,7 +105,7 @@ function GenderStep({ onDone }) {
         ))}
       </div>
       {error && <p role="alert" style={errorText}>{error}</p>}
-      <button type="submit" className="btn btn-dark" disabled={saving} style={{ fontSize: '12px', alignSelf: 'flex-start' }}>
+      <button type="submit" className="ui-btn primary" disabled={saving} style={{ alignSelf: 'flex-start' }}>
         {saving ? '저장 중...' : '저장'}
       </button>
     </form>
@@ -137,11 +137,11 @@ function HeadlineStep({ onDone }) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '12px' }}>프로필에서 모두에게 보여요. 연락처는 적을 수 없어요.</p>
+      <p style={{ fontSize: '13px', color: 'var(--c-sub2)', marginBottom: '12px' }}>프로필에서 모두에게 보여요. 연락처는 적을 수 없어요.</p>
       <input value={headline} onChange={e => setHeadline(e.target.value)} maxLength={40} required placeholder="예: 주말엔 전시 보러 가요" aria-label="한 줄 메시지" />
-      <p style={{ fontSize: '11px', color: '#a0a0a0', textAlign: 'right', marginTop: '4px' }}>{headline.length}/40</p>
+      <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{headline.length}/40</p>
       {error && <p role="alert" style={{ ...errorText, marginTop: '8px' }}>{error}</p>}
-      <button type="submit" className="btn btn-dark" disabled={saving} style={{ fontSize: '12px', marginTop: '16px' }}>
+      <button type="submit" className="ui-btn primary" disabled={saving} style={{ marginTop: '16px' }}>
         {saving ? '저장 중...' : '다음'}
       </button>
     </form>
@@ -170,10 +170,10 @@ function TagsStep({ onDone }) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '12px' }}>최대 5개. 로그인한 사람에게 보이고, 과팅·학팅 상대에게도 보여요.</p>
+      <p style={{ fontSize: '13px', color: 'var(--c-sub2)', marginBottom: '12px' }}>최대 5개. 로그인한 사람에게 보이고, 과팅·학팅 상대에게도 보여요.</p>
       <TagSelector value={tagIds} onChange={setTagIds} disabled={saving} />
       {error && <p role="alert" style={{ ...errorText, marginTop: '8px' }}>{error}</p>}
-      <button type="submit" className="btn btn-dark" disabled={saving} style={{ fontSize: '12px', marginTop: '16px' }}>
+      <button type="submit" className="ui-btn primary" disabled={saving} style={{ marginTop: '16px' }}>
         {saving ? '저장 중...' : '다음'}
       </button>
     </form>
@@ -194,14 +194,14 @@ function PhotosStep({ onDone }) {
     setPhotos(res.data.photos || [])
   }
 
-  if (!photos) return <p style={{ fontSize: '13px', color: '#a0a0a0' }}>{message || '불러오는 중'}</p>
+  if (!photos) return <p style={{ fontSize: '13px', color: 'var(--c-sub2)' }}>{message || '불러오는 중'}</p>
 
   return (
     <div>
-      <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '12px' }}>최대 6장, 첫 번째 사진이 대표 사진이에요. 로그인한 사람에게 보여요.</p>
+      <p style={{ fontSize: '13px', color: 'var(--c-sub2)', marginBottom: '12px' }}>최대 6장, 첫 번째 사진이 대표 사진이에요. 로그인한 사람에게 보여요.</p>
       <PhotoGrid photos={photos} onSave={handleSave} showToast={setMessage} />
-      {message && <p role="status" style={{ fontSize: '13px', color: '#5a5a5a', marginTop: '8px' }}>{message}</p>}
-      <button type="button" onClick={onDone} className="btn btn-dark" style={{ fontSize: '12px', marginTop: '16px' }}>
+      {message && <p role="status" style={{ fontSize: '13px', color: 'var(--c-sub2)', marginTop: '8px' }}>{message}</p>}
+      <button type="button" onClick={onDone} className="ui-btn primary" style={{ marginTop: '16px' }}>
         {photos.length > 0 ? '완료' : '다음'}
       </button>
     </div>
@@ -233,14 +233,16 @@ export default function Onboarding() {
     else setOptionalIndex(i => i + 1)
   }
 
-  const page = { maxWidth: '460px', margin: '0 auto', padding: 'calc(var(--nav-top-h) + env(safe-area-inset-top) + 48px) 24px calc(var(--nav-bottom-h) + env(safe-area-inset-bottom) + 48px)' }
+  const page = { maxWidth: '480px', margin: '0 auto', padding: 'calc(var(--nav-top-h) + env(safe-area-inset-top) + 20px) 16px calc(var(--nav-bottom-h) + env(safe-area-inset-bottom) + 32px)' }
 
   // 필수 단계도 선택 단계도 없음 (예: 이미 다 마친 회원이 주소로 직접 들어옴)
   if (!currentRequired && !currentOptional) {
     return (
       <div className="page" style={page}>
-        <h2 style={{ fontSize: '22px', fontWeight: '700', marginBottom: '16px' }}>준비가 끝났어요</h2>
-        <button onClick={() => navigate('/')} className="btn btn-dark" style={{ fontSize: '12px' }}>홈으로</button>
+        <div className="ui-card auth-card" style={{ maxWidth: 'none' }}>
+          <h2 style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', marginBottom: '16px' }}>준비가 끝났어요</h2>
+          <button type="button" onClick={() => navigate('/')} className="ui-btn primary">홈으로</button>
+        </div>
       </div>
     )
   }
@@ -250,33 +252,36 @@ export default function Onboarding() {
 
   return (
     <div className="page" style={page}>
+      <div className="ui-card auth-card" style={{ maxWidth: 'none' }}>
       {currentRequired ? (
         <>
-          <p style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '2px', color: '#a0a0a0', marginBottom: '12px' }}>
+          <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-strong)', marginBottom: '8px' }}>
             필수 {Math.max(stepNo, 1)} / {Math.max(totalRequired, remaining.length)}
           </p>
-          <h2 style={{ fontSize: '22px', fontWeight: '700', marginBottom: '24px' }}>
+          <h2 style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', marginBottom: '20px' }}>
             {currentRequired !== 'NAME' && member?.name ? `${member.name}님, ` : ''}{STEP_TITLES[currentRequired]}
           </h2>
           <RequiredStep key={currentRequired} onDone={handleRequiredDone} />
         </>
       ) : (
         <>
-          <p style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '2px', color: '#a0a0a0', marginBottom: '12px' }}>
+          <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', fontWeight: 'var(--fw-strong)', marginBottom: '8px' }}>
             선택 {optionalIndex + 1} / {optionalSteps.length}
           </p>
-          <h2 style={{ fontSize: '22px', fontWeight: '700', marginBottom: '24px' }}>{currentOptional.title}</h2>
+          <h2 style={{ fontSize: 'var(--fs-22)', fontWeight: 'var(--fw-title)', marginBottom: '20px' }}>{currentOptional.title}</h2>
           <currentOptional.Component onDone={nextOptional} />
           <button type="button" onClick={nextOptional}
-            style={{ background: 'none', border: 'none', padding: 0, marginTop: '16px', fontSize: '13px', color: '#a0a0a0', textDecoration: 'underline', cursor: 'pointer' }}>
+            className="ui-btn quiet sm" style={{ marginTop: '14px' }}>
             나중에 하기
           </button>
         </>
       )}
 
-      <div style={{ marginTop: '48px', borderTop: '1px solid #e8e8e8', paddingTop: '24px', display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
+      </div>
+
+      <div style={{ marginTop: '16px', padding: '0 4px', display: 'flex', gap: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
         <button type="button" onClick={() => { logout(); navigate('/') }}
-          style={{ background: 'none', border: 'none', padding: 0, fontSize: '12px', color: '#a0a0a0', textDecoration: 'underline', cursor: 'pointer' }}>
+          style={{ background: 'none', border: 'none', padding: '8px 0', fontSize: 'var(--fs-13)', color: 'var(--c-sub2)', textDecoration: 'underline', cursor: 'pointer' }}>
           로그아웃
         </button>
         <WithdrawForm />
