@@ -5,7 +5,7 @@ export default function ProfileSection({ title, note, editing, onEdit, view, edi
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', gap: '8px' }}>
         <div style={{ minWidth: 0 }}>
           <h3 className="mp-h3" style={{ margin: 0 }}>{title}</h3>
-          {note && <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', margin: '2px 0 0' }}>{note}</p>}
+          {note && <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', margin: '2px 0 0', wordBreak: 'keep-all' }}>{note}</p>}
         </div>
         {onEdit && !editing && (
           <button type="button" onClick={onEdit} aria-label={`${title} 수정`} title="수정"
