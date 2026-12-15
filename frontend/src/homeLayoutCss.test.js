@@ -4,15 +4,21 @@ import { readFileSync } from 'node:fs'
 
 // 홈 모바일·PC 두 벌(U6): jsdom은 미디어쿼리를 계산하지 않으므로, 하나만 보이게 하는 CSS 규칙이 있는지 글자로 확인
 const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+// 같은 조건의 @media 블록이 여러 개면 모두 이어 붙여 돌려줌 (2026-12-16: 첫 블록만 읽던 문제)
 const block = (query) => {
-  const start = css.indexOf(`@media ${query} {`)
-  assert.ok(start >= 0, `${query} 블록이 없음`)
-  let depth = 0
-  for (let i = css.indexOf('{', start); i < css.length; i++) {
-    if (css[i] === '{') depth++
-    if (css[i] === '}' && --depth === 0) return css.slice(start, i + 1)
+  const head = `@media ${query} {`
+  const parts = []
+  for (let start = css.indexOf(head); start >= 0; start = css.indexOf(head, start + 1)) {
+    let depth = 0, end = -1
+    for (let i = css.indexOf('{', start); i < css.length; i++) {
+      if (css[i] === '{') depth++
+      if (css[i] === '}' && --depth === 0) { end = i; break }
+    }
+    if (end < 0) throw new Error('닫히지 않은 블록')
+    parts.push(css.slice(start, end + 1))
   }
-  throw new Error('닫히지 않은 블록')
+  assert.ok(parts.length > 0, `${query} 블록이 없음`)
+  return parts.join('\n')
 }
 
 test('기본(1023px 이하)은 PC용을 숨김', () => {
