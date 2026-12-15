@@ -314,7 +314,7 @@ img { max-width: 100%; display: block; }
 
 /* 시작 페이지 (모바일 먼저: 1열 → 넓으면 2~3열) */
 .landing-hero { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: center; }
-.landing-features { display: grid; grid-template-columns: 1fr; gap: 2px; }
+.landing-features { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .landing-school { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
 @media (min-width: 900px) {
   .landing-hero { grid-template-columns: 1.2fr 1fr; gap: 48px; }
@@ -357,6 +357,12 @@ img { max-width: 100%; display: block; }
 .board-card-title { font-size: var(--fs-16); font-weight: var(--fw-strong); letter-spacing: -0.3px; margin: 0 0 4px; overflow-wrap: anywhere; }
 .board-meta { font-size: var(--fs-13); color: var(--c-sub2); margin: 0; }
 .board-hidden { font-size: var(--fs-12); font-weight: var(--fw-strong); color: var(--c-white); background: var(--c-text); padding: 1px 6px; border-radius: 6px; margin-right: 6px; vertical-align: 2px; }
+/* 시작 페이지 (2026-12-16 B안): 회색 바탕 위 검은 유리 블록(둥근 모서리)·기능 카드 */
+.landing { padding-left: 12px; padding-right: 12px; }
+.landing-block { margin: 12px auto; max-width: 1240px; color: var(--c-white); }
+.landing-plain { padding: 40px 8px; }
+@media (min-width: 768.02px) { .landing { padding-left: 24px; padding-right: 24px; } .landing-block { padding-left: 40px !important; padding-right: 40px !important; } }
+
 /* 관리자 (2026-12-16 B안): 작은 제목 + 칩 탭 + 유리 카드 하나 */
 .adm-page { display: flex; flex-direction: column; gap: 14px; padding: 20px 16px 64px; }
 .adm-tabs { padding: 2px 0; }

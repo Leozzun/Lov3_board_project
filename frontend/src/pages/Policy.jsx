@@ -4,19 +4,19 @@ import { Link } from 'react-router-dom'
 function PolicyLayout({ title, children }) {
   return (
     <div className="page">
-      <div className="container" style={{ padding: '56px 20px 80px', maxWidth: '720px' }}>
-        <Link to="/" style={{ fontSize: '12px', color: '#a0a0a0' }}>← 처음으로</Link>
-        <h1 style={{ fontSize: 'clamp(26px, 5vw, 36px)', fontWeight: 800, letterSpacing: '-0.5px', margin: '16px 0 8px' }}>{title}</h1>
-        <p style={{ fontSize: '13px', color: '#9a6700', background: '#fff8c5', padding: '10px 12px', marginBottom: '28px' }}>
+      <div className="container" style={{ padding: '20px 16px 64px', maxWidth: '720px' }}>
+        <Link to="/" className="ui-meta" style={{ fontWeight: 'var(--fw-strong)' }}>← 처음으로</Link>
+        <h1 className="ui-page-title" style={{ margin: '12px 0 12px' }}>{title}</h1>
+        <p className="ui-warn" style={{ fontSize: 'var(--fs-14)', marginBottom: '14px' }}>
           전문은 준비 중이에요. 아래는 지금 서비스가 지키는 내용의 요약이고, 법률 검토를 거친 문서가 아니에요.
         </p>
-        <div style={{ fontSize: '15px', color: '#1a1a1a', lineHeight: 1.85 }}>{children}</div>
+        <div className="ui-card" style={{ fontSize: 'var(--fs-15)', color: 'var(--c-text)', lineHeight: 1.85, padding: '4px 20px 20px' }}>{children}</div>
       </div>
     </div>
   )
 }
 
-const h2 = { fontSize: '17px', fontWeight: 800, margin: '24px 0 8px' }
+const h2 = { fontSize: 'var(--fs-18)', fontWeight: 'var(--fw-title)', margin: '20px 0 8px' }
 const ul = { paddingLeft: '20px' }
 
 export function Terms() {
