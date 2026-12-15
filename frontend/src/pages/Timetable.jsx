@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getTimetables, getTimetable, deleteTimetableSemester } from '../api/axios'
-import { TERMS, semesterLabel, shadeBg, nowNextSlot } from '../utils/timetable'
+import { TERMS, semesterLabel, colorOf, nowNextSlot } from '../utils/timetable'
 import WeekGrid from '../components/timetable/WeekGrid'
 import CourseSheet from '../components/timetable/CourseSheet'
 import GradesView from '../components/timetable/GradesView'
@@ -17,7 +17,7 @@ import Toast from '../components/ui/Toast'
  * - 주간 표 + 시간 없는 과목 목록 + 학점 합계, 과목을 누르면 수정 창
  * - 빈 학기: 직접 추가 / 글 붙여넣기(U4-4) / 시간표 사진(U4-5) — AI 초안 → 미리보기 → 한 번에 저장
  * - 위쪽 "시간표 | 학점" 세그먼트 (?view=grades): 학점 계산기(U4-3)
- * - 2026-12-15 B안: 주간 표는 유리 카드 하나, 과목 칸은 흑백 명암, 이번 학기면 오늘 지금(없으면 다음) 수업 칸만 검정
+ * - 2026-12-15 B안: 주간 표는 유리 카드 하나, 과목 칸은 파스텔(흑백의 예외) + 테두리, 이번 학기면 오늘 지금(없으면 다음) 수업 칸만 검정
  */
 // 시간표 위 버튼(붙여넣기·사진·+ 과목 + 휴지통): 모바일에서도 한 줄에 들어가게 작게 (높이 36px)
 const TOOL_BTN = { padding: '0 10px', whiteSpace: 'nowrap', gap: '4px' }
@@ -179,7 +179,7 @@ export default function Timetable() {
                   {untimed.map(c => (
                     <li key={c.courseId}>
                       <button type="button" onClick={() => setSheet({ course: c })}
-                        className="tt-untimed" style={{ background: shadeBg(c.colorIndex) }}>
+                        className="tt-untimed" style={{ background: colorOf(c.colorIndex).bg, color: colorOf(c.colorIndex).fg }}>
                         {c.name} <span style={{ fontWeight: 400 }}>· {Number(c.credit)}학점{c.major ? ' · 전공' : ''}</span>
                       </button>
                     </li>

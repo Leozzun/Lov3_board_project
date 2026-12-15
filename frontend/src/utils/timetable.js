@@ -13,10 +13,16 @@ export const semesterLabel = (year, term) => `${year} ${termLabel(term)}`
 export const DAYS = ['월', '화', '수', '목', '금', '토', '일']
 export const dayLabel = (day) => DAYS[day - 1]
 
-// 과목 흑백 명암 (2026-12-15 B안): colorIndex 0~9 → 검정 6%~20% 5단계 (DB colorIndex는 그대로), 칸마다 1px 옅은 테두리. 지금 수업만 검정
-export const SHADES = [0.06, 0.095, 0.13, 0.165, 0.2]
-export const shadeOf = (index) => SHADES[((Number(index) || 0) % SHADES.length + SHADES.length) % SHADES.length]
-export const shadeBg = (index) => `rgba(0, 0, 0, ${shadeOf(index)})`
+// 과목 색 10가지 (서버 colorIndex 0~9). 글자는 진한 색이라 배경과 대비가 충분함
+// 2026-12-15 B안 흑백의 예외: 시간표 과목 칸만 파스텔 (사용자 확인, docs/DESIGN_SPEC.md [변경]). 칸마다 1px 테두리, 지금·다음 수업만 검은 칸
+export const PALETTE = [
+  { bg: '#ffe3e3', fg: '#8a1c1c' }, { bg: '#ffedd5', fg: '#8a3b0a' }, { bg: '#fef3c7', fg: '#7a5200' },
+  { bg: '#dcfce7', fg: '#14532d' }, { bg: '#d1fae5', fg: '#064e3b' }, { bg: '#cffafe', fg: '#155e75' },
+  { bg: '#dbeafe', fg: '#1e3a8a' }, { bg: '#e0e7ff', fg: '#312e81' }, { bg: '#f3e8ff', fg: '#581c87' },
+  { bg: '#fce7f3', fg: '#831843' },
+]
+export const colorOf = (index) => PALETTE[((index % PALETTE.length) + PALETTE.length) % PALETTE.length]
+
 // 시간표 탭 검은 칸: 오늘 지금 수업, 없으면 오늘 다음 수업 하나 (PC 홈 압축표와 같은 규칙). 없으면 null
 // courses: [{ courseId, times: [{ dayOfWeek, startTime, endTime }] }], dow 1=월~7=일, nowMinutes: 0~1439
 export function nowNextSlot(courses, dow, nowMinutes) {

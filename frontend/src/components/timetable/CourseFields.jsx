@@ -1,4 +1,4 @@
-import { DAYS } from '../../utils/timetable'
+import { DAYS, PALETTE } from '../../utils/timetable'
 import TimeSelect from './TimeSelect'
 
 /**
@@ -38,7 +38,16 @@ export default function CourseFields({ value, onChange, idPrefix = 'course' }) {
         </label>
       </div>
 
-      {/* 색 고르기는 숨김 (2026-12-15 B안 흑백): 칸 명암은 colorIndex로 자동. 수정할 때 원래 colorIndex는 그대로 보냄 */}
+      <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
+        <legend style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>색상</legend>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+          {PALETTE.map((c, i) => (
+            <button key={i} type="button" onClick={() => set('colorIndex', i)} aria-label={`색상 ${i + 1}`} aria-pressed={value.colorIndex === i}
+              style={{ width: '32px', height: '32px', borderRadius: '50%', background: c.bg, cursor: 'pointer',
+                border: value.colorIndex === i ? `3px solid ${c.fg}` : '1px solid rgba(0,0,0,0.12)' }} />
+          ))}
+        </div>
+      </fieldset>
 
       <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
         <legend style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>시간 (온라인 강의처럼 시간이 없으면 비워 둬도 돼요)</legend>

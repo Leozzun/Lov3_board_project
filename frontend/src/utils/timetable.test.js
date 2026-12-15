@@ -87,15 +87,13 @@ test('minuteOptions: 5분 단위 밖 값(AI가 읽은 52분)도 선택지에 넣
   assert.ok(odd.indexOf('52') === odd.indexOf('50') + 1)
 })
 
-// 과목 흑백 명암 (2026-12-15): colorIndex 0~9 → 검정 6%~20% 5단계
-import { SHADES, shadeOf, shadeBg } from './timetable.js'
-test('과목 명암: 6%~20% 사이 5단계, colorIndex를 돌려 씀', () => {
-  assert.equal(SHADES[0], 0.06)
-  assert.equal(SHADES[SHADES.length - 1], 0.2)
-  assert.ok(SHADES.every((v, i) => i === 0 || v > SHADES[i - 1]))
-  assert.equal(shadeOf(0), shadeOf(5))
-  assert.notEqual(shadeOf(0), shadeOf(1))
-  assert.equal(shadeBg(4), 'rgba(0, 0, 0, 0.2)')
+// 과목 색 (2026-12-15 사용자 확인: 흑백의 예외로 파스텔 유지)
+import { PALETTE, colorOf } from './timetable.js'
+test('과목 색: 파스텔 10가지, colorIndex를 돌려 씀', () => {
+  assert.equal(PALETTE.length, 10)
+  assert.deepEqual(colorOf(0), { bg: '#ffe3e3', fg: '#8a1c1c' })
+  assert.deepEqual(colorOf(10), colorOf(0))
+  assert.deepEqual(colorOf(-1), colorOf(9))
 })
 
 import { nowNextSlot } from './timetable.js'
