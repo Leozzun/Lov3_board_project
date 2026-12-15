@@ -13,9 +13,9 @@ import MeetingCafesPanel from './MeetingCafesPanel'
 // - 학팅은 여기서 학교 2곳 이상을 골라 등록 → 승인
 // - 승인 안 된 초안은 모집 마감 시각이 지나면 자동으로 취소
 const STATUS_LABEL = { DRAFT: '초안', OPEN: '모집 중', CLOSED: '마감', DONE: '끝', CANCELED: '취소' }
-const STATUS_COLOR = { DRAFT: '#8a3b0a', OPEN: '#1a6b3c', CLOSED: '#5a5a5a', DONE: '#a0a0a0', CANCELED: '#c8102e' }
+const STATUS_COLOR = { DRAFT: 'var(--c-text)', OPEN: 'var(--c-text)', CLOSED: 'var(--c-sub2)', DONE: 'var(--c-sub2)', CANCELED: 'var(--c-danger)' }
 const FILTERS = [{ key: '', label: '지난주부터' }, { key: 'DRAFT', label: '초안' }, { key: 'OPEN', label: '모집 중' }, { key: 'CLOSED', label: '마감' }, { key: 'HIDDEN', label: '숨긴 모임 보기' }]
-const small = { fontSize: '11px', padding: '6px 10px' }
+const small = { fontSize: 'var(--fs-12)', padding: '6px 10px' }
 
 // "2026-12-25T18:00:00" → datetime-local 값 "2026-12-25T18:00"
 const toInput = (v) => (v ? v.slice(0, 16) : '')
@@ -78,7 +78,7 @@ export default function MeetingManager({ showToast }) {
 
   return (
     <div>
-      <p style={{ fontSize: '13px', color: '#5a5a5a', lineHeight: 1.7, marginBottom: '16px' }}>
+      <p style={{ fontSize: '13px', color: 'var(--c-sub2)', lineHeight: 1.7, marginBottom: '16px' }}>
         과팅 초안은 매주 월요일 09:00에 학교 관리 탭에서 <b>미팅 켜기</b>한 학교마다 만들어져요(다음 주 금요일 18:00, 마감 이틀 전).
         승인하면 모집이 시작되고, 승인하지 않은 초안은 마감 시각이 지나면 자동으로 취소돼요.
       </p>
@@ -102,21 +102,21 @@ export default function MeetingManager({ showToast }) {
       </div>
 
       {loading ? <div className="loading">불러오는 중</div> : meetings.length === 0 ? (
-        <p style={{ fontSize: '13px', color: '#a0a0a0', padding: '24px 0' }}>모임이 없어요.</p>
+        <p style={{ fontSize: '13px', color: 'var(--c-sub2)', padding: '24px 0' }}>모임이 없어요.</p>
       ) : (
-        <div style={{ borderTop: '2px solid #0a0a0a' }}>
+        <div style={{ borderTop: '2px solid var(--c-text)' }}>
           {meetings.map(m => (
-            <div key={m.meetingId} style={{ padding: '16px 0', borderBottom: '1px solid #e8e8e8', opacity: ['DONE', 'CANCELED'].includes(m.status) ? 0.6 : 1 }}>
+            <div key={m.meetingId} style={{ padding: '16px 0', borderBottom: '1px solid rgba(0,0,0,0.08)', opacity: ['DONE', 'CANCELED'].includes(m.status) ? 0.6 : 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: STATUS_COLOR[m.status] }}>{STATUS_LABEL[m.status]}</span>
+                <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: STATUS_COLOR[m.status] }}>{STATUS_LABEL[m.status]}</span>
                 <span style={{ fontSize: '15px', fontWeight: 700 }}>{m.kind === 'DEPT' ? '과팅' : '학팅'} {m.teamSize}:{m.teamSize}</span>
                 <span style={{ fontSize: '13px' }}>{m.schools.map(s => s.schoolName).join(' × ')}</span>
-                {!m.auto && <span style={{ fontSize: '11px', color: '#a0a0a0' }}>직접 등록</span>}
+                {!m.auto && <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)' }}>직접 등록</span>}
               </div>
-              <p style={{ fontSize: '12px', color: '#5a5a5a', marginBottom: '6px' }}>
+              <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginBottom: '6px' }}>
                 만남 {formatMeetingTime(m.meetAt)} · 마감 {formatMeetingTime(m.applyEnd)} · 성별 정원 {m.genderCap}명
               </p>
-              {m.intro && <p style={{ fontSize: '13px', color: '#333', marginBottom: '8px', whiteSpace: 'pre-wrap' }}>{m.intro}</p>}
+              {m.intro && <p style={{ fontSize: '13px', color: 'var(--c-sub1)', marginBottom: '8px', whiteSpace: 'pre-wrap' }}>{m.intro}</p>}
               {m.status !== 'DRAFT' && (
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
                   <button type="button" className="btn btn-outline-dark" style={small} aria-expanded={statsOpen === m.meetingId}
@@ -136,19 +136,19 @@ export default function MeetingManager({ showToast }) {
               {(canDeleteMeeting(m) || canHideMeeting(m) || m.hiddenDate) && (
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
                   {canDeleteMeeting(m) && (
-                    <button type="button" className="btn btn-outline-dark" disabled={busy} style={{ ...small, color: '#c8102e' }}
+                    <button type="button" className="btn btn-outline-dark" disabled={busy} style={{ ...small, color: 'var(--c-danger)' }}
                       onClick={() => window.confirm('이 취소된 모임을 지울까요? 신청 기록·추천 카페·학교 연결도 같이 지워지고 되돌릴 수 없어요.') && run(() => adminDeleteMeeting(m.meetingId), '모임을 지웠어요')}>삭제</button>
                   )}
                   {canHideMeeting(m) && (
                     <>
                       <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
                         onClick={() => window.confirm('목록에서 숨길까요? 매칭·경고 기록은 그대로 남고 "숨긴 모임 보기"에서 다시 볼 수 있어요.') && run(() => adminHideMeeting(m.meetingId), '목록에서 숨겼어요')}>목록에서 숨기기</button>
-                      <span style={{ fontSize: '11px', color: '#a0a0a0' }}>매칭 {m.matchCount}개가 있었던 모임이라 지우지 않아요 (경고 기록 근거)</span>
+                      <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)' }}>매칭 {m.matchCount}개가 있었던 모임이라 지우지 않아요 (경고 기록 근거)</span>
                     </>
                   )}
                   {m.hiddenDate && (
                     <>
-                      <span style={{ fontSize: '11px', color: '#5a5a5a' }}>{formatMeetingTime(m.hiddenDate)}에 숨김</span>
+                      <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)' }}>{formatMeetingTime(m.hiddenDate)}에 숨김</span>
                       <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
                         onClick={() => run(() => adminUnhideMeeting(m.meetingId), '목록에 다시 보여요')}>다시 보이기</button>
                     </>
@@ -157,7 +157,7 @@ export default function MeetingManager({ showToast }) {
               )}
 
               {editing?.meetingId === m.meetingId ? (
-                <form onSubmit={save} style={{ display: 'grid', gap: '8px', padding: '12px', background: '#f5f5f5' }}>
+                <form onSubmit={save} style={{ display: 'grid', gap: '8px', padding: '12px', background: 'var(--c-shade)' }}>
                   {m.status === 'DRAFT' && (
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <label style={{ fontSize: '12px' }}>만나는 시각<br />
@@ -186,7 +186,7 @@ export default function MeetingManager({ showToast }) {
                   {m.status === 'DRAFT' && (
                     <button type="button" className="btn btn-dark" disabled={busy} style={small} onClick={() => run(() => adminOpenMeeting(m.meetingId), '승인했습니다. 모집이 시작됐어요')}>승인</button>
                   )}
-                  <button type="button" className="btn btn-outline-dark" disabled={busy} style={{ ...small, color: '#c8102e' }}
+                  <button type="button" className="btn btn-outline-dark" disabled={busy} style={{ ...small, color: 'var(--c-danger)' }}
                     onClick={() => window.confirm('이 모임을 취소할까요? 되돌릴 수 없어요.') && run(() => adminCancelMeeting(m.meetingId), '취소했습니다')}>취소</button>
                 </div>
               )}
@@ -223,7 +223,7 @@ function CreateForm({ busy, onSubmit, onCancel }) {
   }
 
   return (
-    <form onSubmit={submit} style={{ display: 'grid', gap: '10px', padding: '16px', background: '#f5f5f5', marginBottom: '20px' }}>
+    <form onSubmit={submit} style={{ display: 'grid', gap: '10px', padding: '16px', background: 'var(--c-shade)', marginBottom: '20px' }}>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <select value={form.kind} onChange={e => setForm(f => ({ ...f, kind: e.target.value, schoolIds: [] }))} aria-label="종류">
           <option value="SCHOOL">학팅 (학교 2곳 이상)</option>
@@ -237,7 +237,7 @@ function CreateForm({ busy, onSubmit, onCancel }) {
         <input value={query} onChange={e => setQuery(e.target.value)} placeholder="학교 이름으로 찾기" aria-label="학교 찾기" style={{ marginBottom: '6px' }} />
         <div style={{ maxHeight: '160px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           {shown.map(s => (
-            <label key={s.schoolId} style={{ fontSize: '12px', padding: '4px 8px', border: '1px solid #ddd', background: form.schoolIds.includes(s.schoolId) ? '#0a0a0a' : '#fff', color: form.schoolIds.includes(s.schoolId) ? '#fff' : '#0a0a0a', cursor: 'pointer' }}>
+            <label key={s.schoolId} style={{ fontSize: '12px', padding: '4px 8px', border: '1px solid rgba(0,0,0,0.12)', background: form.schoolIds.includes(s.schoolId) ? 'var(--c-text)' : 'var(--c-white)', color: form.schoolIds.includes(s.schoolId) ? 'var(--c-white)' : 'var(--c-text)', cursor: 'pointer' }}>
               <input type={form.kind === 'DEPT' ? 'radio' : 'checkbox'} name="meeting-school" checked={form.schoolIds.includes(s.schoolId)} onChange={() => toggle(s.schoolId)} className="sr-only" />
               {s.schoolName}
             </label>

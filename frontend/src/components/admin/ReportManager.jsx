@@ -86,20 +86,20 @@ export default function ReportManager({ showToast, onCount }) {
       {loading ? (
         <div className="loading">불러오는 중</div>
       ) : view === 'LOGS' ? (
-        logs.length === 0 ? <p style={{ fontSize: '14px', color: '#a0a0a0' }}>확인 기록이 없어요.</p> : (
+        logs.length === 0 ? <p style={{ fontSize: '14px', color: 'var(--c-sub2)' }}>확인 기록이 없어요.</p> : (
           <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            <li style={{ fontSize: '12px', color: '#5a5a5a', marginBottom: '8px' }}>기록은 지울 수 없어요 (최근 100건).</li>
+            <li style={{ fontSize: '12px', color: 'var(--c-sub2)', marginBottom: '8px' }}>기록은 지울 수 없어요 (최근 100건).</li>
             {logs.map(l => (
-              <li key={l.logId} style={{ borderTop: '1px solid #e8e8e8', padding: '12px 0', fontSize: '13px', lineHeight: 1.7 }}>
+              <li key={l.logId} style={{ borderTop: '1px solid rgba(0,0,0,0.08)', padding: '12px 0', fontSize: '13px', lineHeight: 1.7 }}>
                 <div><strong>{l.regDate?.slice(0, 16).replace('T', ' ')}</strong> · 관리자 {l.adminName || `#${l.adminNo}`}</div>
                 <div>{TARGET_LABEL[l.targetType]} #{l.targetId} → 작성자 회원 #{l.writerNo}</div>
-                <div style={{ color: '#5a5a5a' }}>사유: {l.reason}</div>
+                <div style={{ color: 'var(--c-sub2)' }}>사유: {l.reason}</div>
               </li>
             ))}
           </ul>
         )
       ) : items.length === 0 ? (
-        <p style={{ fontSize: '14px', color: '#a0a0a0' }}>{view === 'PENDING' ? '처리할 신고가 없어요.' : '처리한 신고가 없어요.'}</p>
+        <p style={{ fontSize: '14px', color: 'var(--c-sub2)' }}>{view === 'PENDING' ? '처리할 신고가 없어요.' : '처리한 신고가 없어요.'}</p>
       ) : (
         <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '12px' }}>
           {items.map(r => {
@@ -107,12 +107,12 @@ export default function ReportManager({ showToast, onCount }) {
             const writer = revealed[k]
             const isPost = r.targetType !== 'MEMBER'
             return (
-              <li key={k} style={{ border: '1px solid #e8e8e8', padding: '16px' }}>
+              <li key={k} style={{ border: '1px solid rgba(0,0,0,0.08)', padding: '16px' }}>
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px', fontSize: '12px' }}>
-                  <span style={{ fontWeight: 800, background: '#0a0a0a', color: '#fff', padding: '2px 8px' }}>{TARGET_LABEL[r.targetType]}</span>
-                  <span style={{ fontWeight: 700, color: r.targetStatus === 'HIDDEN' ? '#c8102e' : '#5a5a5a' }}>{STATUS_LABEL[r.targetStatus] || r.targetStatus}</span>
-                  {r.schoolName && <span style={{ color: '#5a5a5a' }}>{r.schoolName}</span>}
-                  <span style={{ color: '#a0a0a0' }}>신고 {r.reportCount} (인증 {r.countedCount}) · 최근 {r.lastReportDate?.slice(5, 16).replace('T', ' ')}</span>
+                  <span style={{ fontWeight: 800, background: 'var(--c-text)', color: 'var(--c-white)', padding: '2px 8px' }}>{TARGET_LABEL[r.targetType]}</span>
+                  <span style={{ fontWeight: 700, color: r.targetStatus === 'HIDDEN' ? 'var(--c-danger)' : 'var(--c-sub2)' }}>{STATUS_LABEL[r.targetStatus] || r.targetStatus}</span>
+                  {r.schoolName && <span style={{ color: 'var(--c-sub2)' }}>{r.schoolName}</span>}
+                  <span style={{ color: 'var(--c-sub2)' }}>신고 {r.reportCount} (인증 {r.countedCount}) · 최근 {r.lastReportDate?.slice(5, 16).replace('T', ' ')}</span>
                 </div>
 
                 {isPost && (
@@ -122,7 +122,7 @@ export default function ReportManager({ showToast, onCount }) {
                         {r.targetType === 'COMMENT' ? `글: ${r.title}` : r.title}
                       </Link>
                     )}
-                    <p style={{ fontSize: '14px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', background: '#f5f5f5', padding: '10px 12px', marginBottom: '8px', maxHeight: '160px', overflow: 'auto' }}>
+                    <p style={{ fontSize: '14px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', background: 'var(--c-shade)', padding: '10px 12px', marginBottom: '8px', maxHeight: '160px', overflow: 'auto' }}>
                       {r.content || '(내용 없음)'}
                     </p>
                   </>
@@ -137,17 +137,17 @@ export default function ReportManager({ showToast, onCount }) {
                   )}
                 </p>
 
-                <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 12px', fontSize: '12px', color: '#5a5a5a', lineHeight: 1.7 }}>
+                <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 12px', fontSize: '12px', color: 'var(--c-sub2)', lineHeight: 1.7 }}>
                   {r.reports.map((it, i) => (
                     <li key={i}>
                       · {reportReasonLabel(it.reason)}{!it.counted && ' (인증 전 회원)'} — {it.regDate?.slice(5, 16).replace('T', ' ')}
-                      {it.detail && <span style={{ display: 'block', paddingLeft: '10px', color: '#0a0a0a' }}>“{it.detail}”</span>}
+                      {it.detail && <span style={{ display: 'block', paddingLeft: '10px', color: 'var(--c-text)' }}>“{it.detail}”</span>}
                     </li>
                   ))}
                 </ul>
 
                 {view === 'HANDLED' && (
-                  <p style={{ fontSize: '12px', color: '#5a5a5a' }}>처리: {ACTION_LABEL[r.handledAction] || r.handledAction} · {r.handledDate?.slice(0, 16).replace('T', ' ')}</p>
+                  <p style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>처리: {ACTION_LABEL[r.handledAction] || r.handledAction} · {r.handledDate?.slice(0, 16).replace('T', ' ')}</p>
                 )}
 
                 {revealing?.key === k ? (
@@ -155,7 +155,7 @@ export default function ReportManager({ showToast, onCount }) {
                     <label htmlFor={`reveal-${k}`} className="sr-only">확인 사유</label>
                     <input id={`reveal-${k}`} value={revealing.reason} maxLength={500} autoFocus required placeholder="확인 사유 (기록에 남아요)"
                       onChange={e => setRevealing(v => ({ ...v, reason: e.target.value }))}
-                      style={{ flex: 1, minWidth: '180px', padding: '8px 10px', border: '1.5px solid #e8e8e8', fontSize: '13px' }} />
+                      style={{ flex: 1, minWidth: '180px', padding: '8px 10px', border: '1.5px solid rgba(0,0,0,0.08)', fontSize: '13px' }} />
                     <button type="submit" disabled={busy || !revealing.reason.trim()} className="board-small-btn">확인</button>
                     <button type="button" className="board-small-btn" onClick={() => setRevealing(null)}>취소</button>
                   </form>

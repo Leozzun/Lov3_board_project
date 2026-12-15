@@ -82,7 +82,7 @@ export default function PlaceManager({ showToast }) {
     }
   }
 
-  const small = { fontSize: '11px', padding: '6px 12px' }
+  const small = { fontSize: 'var(--fs-12)', padding: '6px 12px' }
   const sidoList = [...new Set(regions.map(r => r.sido))]
 
   // 지역·카테고리 선택 (등록·수정 폼 공용). 지역이 없으면 장소 탭의 지역 필터에서 안 보임
@@ -112,14 +112,14 @@ export default function PlaceManager({ showToast }) {
   return (
     <section>
       <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>장소 관리</h2>
-      <p style={{ fontSize: '13px', color: '#a0a0a0', marginBottom: '24px' }}>
+      <p style={{ fontSize: '13px', color: 'var(--c-sub2)', marginBottom: '24px' }}>
         장소를 직접 등록하거나 이름·사진·설명을 고쳐요. AI로 찾은 장소는 "AI 장소 추출" 탭에서 등록해요.
       </p>
 
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '24px', alignItems: 'center' }}>
         <form onSubmit={handleSearch} style={{ display: 'flex', gap: '6px', flex: 1, minWidth: '220px', maxWidth: '420px' }}>
           <input value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="장소 이름 검색" aria-label="장소 이름 검색"
-            style={{ flex: 1, padding: '8px', border: '1px solid #d0d7de' }} />
+            style={{ flex: 1, padding: '8px', border: '1px solid rgba(0,0,0,0.12)' }} />
           <button type="submit" className="btn btn-outline-dark" style={small}>검색</button>
         </form>
         <button onClick={() => { setShowAddForm(!showAddForm); setAddForm(EMPTY_FORM) }} className="btn btn-dark" style={{ fontSize: '12px' }}>
@@ -129,7 +129,7 @@ export default function PlaceManager({ showToast }) {
 
       {/* 추가 폼 */}
       {showAddForm && (
-        <div style={{ borderTop: '2px solid #0a0a0a', borderBottom: '1px solid #e8e8e8', padding: '32px 0', marginBottom: '32px' }}>
+        <div style={{ borderTop: '2px solid var(--c-text)', borderBottom: '1px solid rgba(0,0,0,0.08)', padding: '32px 0', marginBottom: '32px' }}>
           <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '24px' }}>새 장소 등록</h3>
           <form onSubmit={handleAdd} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '24px 48px' }}>
             <div className="form-group">
@@ -158,9 +158,9 @@ export default function PlaceManager({ showToast }) {
       ) : places.length === 0 ? (
         <div className="empty"><div className="empty-icon">📍</div><p>장소가 없어요</p></div>
       ) : (
-        <div style={{ borderTop: '2px solid #0a0a0a' }}>
+        <div style={{ borderTop: '2px solid var(--c-text)' }}>
           {places.map(place => (
-            <div key={place.placeId} style={{ borderBottom: '1px solid #f0f0f0', padding: '16px 0' }}>
+            <div key={place.placeId} style={{ borderBottom: '1px solid var(--c-shade)', padding: '16px 0' }}>
               {editTarget === place.placeId ? (
                 <form onSubmit={(e) => handleUpdate(e, place.placeId)} style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxWidth: '520px' }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
@@ -183,21 +183,21 @@ export default function PlaceManager({ showToast }) {
                 </form>
               ) : (
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div style={{ width: '64px', height: '64px', flexShrink: 0, background: place.placeImg ? `url(${place.placeImg}) center/cover` : '#f0f0f0' }} />
+                  <div style={{ width: '64px', height: '64px', flexShrink: 0, background: place.placeImg ? `url(${place.placeImg}) center/cover` : 'var(--c-shade)' }} />
                   <div style={{ flex: 1, minWidth: '160px' }}>
                     <p style={{ fontSize: '15px', fontWeight: 600 }}>
                       {place.placeName}
-                      {place.google && <span style={{ marginLeft: '6px', fontSize: '10px', fontWeight: 700, padding: '1px 6px', border: '1px solid #d0d7de', color: '#57606a' }}>Google 장소</span>}
+                      {place.google && <span style={{ marginLeft: '6px', fontSize: 'var(--fs-12)', fontWeight: 700, padding: '1px 6px', border: '1px solid rgba(0,0,0,0.12)', color: 'var(--c-sub2)' }}>Google 장소</span>}
                     </p>
-                    <p style={{ fontSize: '12px', color: place.regionName ? '#57606a' : '#c8102e', marginTop: '2px' }}>
+                    <p style={{ fontSize: '12px', color: place.regionName ? 'var(--c-sub2)' : 'var(--c-danger)', marginTop: '2px' }}>
                       {[place.regionName || '지역 없음', placeCategoryLabel(place.placeCategory)].filter(Boolean).join(' · ')}
                     </p>
-                    {place.placeInfo && <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '2px' }}>{place.placeInfo.slice(0, 60)}{place.placeInfo.length > 60 ? '...' : ''}</p>}
+                    {place.placeInfo && <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginTop: '2px' }}>{place.placeInfo.slice(0, 60)}{place.placeInfo.length > 60 ? '...' : ''}</p>}
                   </div>
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <button onClick={() => startEdit(place)} className="btn btn-outline-dark" style={small}>수정</button>
                     <button onClick={() => handleDelete(place.placeId, place.placeName)} className="btn btn-outline-dark"
-                      style={{ ...small, color: '#c8102e', borderColor: '#c8102e' }}>삭제</button>
+                      style={{ ...small, color: 'var(--c-danger)', borderColor: 'var(--c-danger)' }}>삭제</button>
                   </div>
                 </div>
               )}

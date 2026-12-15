@@ -70,11 +70,11 @@ export default function MemberManager({ showToast }) {
           { label: '일반 회원', value: allMembers.filter(m => m.role !== 'ROLE_ADMIN').length },
           { label: '관리자', value: allMembers.filter(m => m.role === 'ROLE_ADMIN').length },
         ].map(({ label, value }) => (
-          <div key={label} style={{ background: '#f5f5f5', padding: '28px 36px', flex: 1 }}>
-            <p style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '2px', color: '#a0a0a0', textTransform: 'uppercase', marginBottom: '12px' }}>
+          <div key={label} style={{ background: 'var(--c-shade)', padding: '28px 36px', flex: 1 }}>
+            <p style={{ fontSize: 'var(--fs-12)', fontWeight: '700', letterSpacing: '2px', color: 'var(--c-sub2)', textTransform: 'uppercase', marginBottom: '12px' }}>
               {label}
             </p>
-            <p style={{ fontSize: '36px', fontWeight: '800', letterSpacing: '-1px', color: '#0a0a0a' }}>
+            <p style={{ fontSize: '36px', fontWeight: '800', letterSpacing: '-1px', color: 'var(--c-text)' }}>
               {loading ? '—' : value}
             </p>
           </div>
@@ -93,9 +93,9 @@ export default function MemberManager({ showToast }) {
             display: 'grid',
             gridTemplateColumns: '50px 1fr 1fr 130px 120px 70px 210px',
             padding: '12px 0',
-            borderBottom: '2px solid #0a0a0a',
-            fontSize: '11px', fontWeight: '700', letterSpacing: '1.5px',
-            textTransform: 'uppercase', color: '#a0a0a0',
+            borderBottom: '2px solid var(--c-text)',
+            fontSize: 'var(--fs-12)', fontWeight: '700', letterSpacing: '1.5px',
+            textTransform: 'uppercase', color: 'var(--c-sub2)',
           }}>
             <span>No</span>
             <span>이름 / 아이디</span>
@@ -115,57 +115,57 @@ export default function MemberManager({ showToast }) {
                 padding: '24px 0',
                 gap: '16px',
               }}>
-                <span style={{ fontSize: '13px', color: '#c0c0c0', fontWeight: '600' }}>
+                <span style={{ fontSize: '13px', color: 'var(--c-sub3)', fontWeight: '600' }}>
                   {String(i + 1).padStart(2, '0')}
                 </span>
                 <div>
-                  <p style={{ fontSize: '15px', fontWeight: '600', color: '#0a0a0a', marginBottom: '3px' }}>
+                  <p style={{ fontSize: '15px', fontWeight: '600', color: 'var(--c-text)', marginBottom: '3px' }}>
                     {m.name}
                   </p>
-                  <p style={{ fontSize: '12px', color: '#a0a0a0' }}>@{m.id}</p>
+                  <p style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>@{m.id}</p>
                 </div>
                 <div>
-                  <p style={{ fontSize: '13px', color: '#5a5a5a', marginBottom: '3px' }}>{m.email || '—'}</p>
-                  <p style={{ fontSize: '12px', color: '#a0a0a0' }}>{m.regDate?.slice(0, 10) || '—'}</p>
+                  <p style={{ fontSize: '13px', color: 'var(--c-sub2)', marginBottom: '3px' }}>{m.email || '—'}</p>
+                  <p style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>{m.regDate?.slice(0, 10) || '—'}</p>
                 </div>
-                <span style={{ fontSize: '12px', color: '#5a5a5a' }}>
+                <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>
                   {m.birthDate || '미입력'} · {genderLabel(m.gender)}
                 </span>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: m.status === 'SUSPENDED' ? '#c8102e' : '#155724' }}>
+                <span style={{ fontSize: '12px', fontWeight: '700', color: m.status === 'SUSPENDED' ? 'var(--c-danger)' : 'var(--c-text)' }}>
                   {m.status === 'SUSPENDED' ? `정지 (${reasonLabel(m.statusReason)})` : m.status === 'WITHDRAWN' ? '탈퇴' : '정상'}
                 </span>
                 <span>
                   <span style={{
-                    fontSize: '10px', fontWeight: '700', letterSpacing: '1.5px',
+                    fontSize: 'var(--fs-12)', fontWeight: '700', letterSpacing: '1.5px',
                     padding: '3px 8px',
-                    background: m.role === 'ROLE_ADMIN' ? '#0a0a0a' : '#f0f0f0',
-                    color: m.role === 'ROLE_ADMIN' ? '#fff' : '#5a5a5a',
+                    background: m.role === 'ROLE_ADMIN' ? 'var(--c-text)' : 'var(--c-shade)',
+                    color: m.role === 'ROLE_ADMIN' ? 'var(--c-white)' : 'var(--c-sub2)',
                   }}>
                     {roleLabel(m.role)}
                   </span>
                 </span>
                 <div style={{ textAlign: 'right', display: 'flex', gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                   {m.status === 'WITHDRAWN' ? (
-                    <span style={{ fontSize: '12px', color: '#a0a0a0' }}>{m.withdrawDate?.slice(0, 10)} 탈퇴</span>
+                    <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>{m.withdrawDate?.slice(0, 10)} 탈퇴</span>
                   ) : (<>
                   {m.role !== 'ROLE_ADMIN' && (m.status === 'SUSPENDED' ? (
-                    <button onClick={() => handleActivate(m)} className="btn btn-outline-dark" style={{ fontSize: '11px', padding: '6px 10px' }}>
+                    <button onClick={() => handleActivate(m)} className="btn btn-outline-dark" style={{ fontSize: 'var(--fs-12)', padding: '6px 10px' }}>
                       해제
                     </button>
                   ) : (
-                    <button onClick={() => handleSuspend(m)} className="btn btn-outline-dark" style={{ fontSize: '11px', padding: '6px 10px' }}>
+                    <button onClick={() => handleSuspend(m)} className="btn btn-outline-dark" style={{ fontSize: 'var(--fs-12)', padding: '6px 10px' }}>
                       정지
                     </button>
                   ))}
                   <button onClick={() => setEditing({ memberNo: m.memberNo, birthDate: m.birthDate || '', gender: m.gender || '' })}
-                    className="btn btn-outline-dark" style={{ fontSize: '11px', padding: '6px 10px' }}>
+                    className="btn btn-outline-dark" style={{ fontSize: 'var(--fs-12)', padding: '6px 10px' }}>
                     수정
                   </button>
                   {m.role !== 'ROLE_ADMIN' && (
                     <button
                       onClick={() => handleDelete(m.memberNo, m.name)}
                       className="btn btn-outline-dark"
-                      style={{ fontSize: '11px', padding: '6px 14px', color: '#c8102e', borderColor: '#c8102e' }}
+                      style={{ fontSize: 'var(--fs-12)', padding: '6px 14px', color: 'var(--c-danger)', borderColor: 'var(--c-danger)' }}
                     >
                       강제탈퇴
                     </button>
@@ -189,17 +189,17 @@ export default function MemberManager({ showToast }) {
                       <option value="OTHER">기타</option>
                     </select>
                   </div>
-                  <button className="btn btn-dark" style={{ fontSize: '11px', padding: '8px 16px' }}
+                  <button className="btn btn-dark" style={{ fontSize: 'var(--fs-12)', padding: '8px 16px' }}
                     onClick={() => update(m, {
                       ...(editing.birthDate ? { birthDate: editing.birthDate } : {}),
                       ...(editing.gender ? { gender: editing.gender } : {}),
                     }, `${m.name}님의 정보를 수정했습니다`)}>
                     저장
                   </button>
-                  <button className="btn btn-outline-dark" style={{ fontSize: '11px', padding: '8px 16px' }} onClick={() => setEditing(null)}>
+                  <button className="btn btn-outline-dark" style={{ fontSize: 'var(--fs-12)', padding: '8px 16px' }} onClick={() => setEditing(null)}>
                     취소
                   </button>
-                  <p style={{ fontSize: '12px', color: '#a0a0a0', width: '100%', margin: 0 }}>
+                  <p style={{ fontSize: '12px', color: 'var(--c-sub2)', width: '100%', margin: 0 }}>
                     만 19세 미만 생년월일로 저장하면 자동으로 이용 정지돼요.
                   </p>
                 </div>

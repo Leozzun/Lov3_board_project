@@ -352,6 +352,15 @@ img { max-width: 100%; display: block; }
 .board-card-title { font-size: var(--fs-16); font-weight: var(--fw-strong); letter-spacing: -0.3px; margin: 0 0 4px; overflow-wrap: anywhere; }
 .board-meta { font-size: var(--fs-13); color: var(--c-sub2); margin: 0; }
 .board-hidden { font-size: var(--fs-12); font-weight: var(--fw-strong); color: var(--c-white); background: var(--c-text); padding: 1px 6px; border-radius: 6px; margin-right: 6px; vertical-align: 2px; }
+/* 관리자 (2026-12-16 B안): 작은 제목 + 칩 탭 + 유리 카드 하나 */
+.adm-page { display: flex; flex-direction: column; gap: 14px; padding: 20px 16px 64px; }
+.adm-tabs { padding: 2px 0; }
+.adm-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px;
+  font-size: var(--fs-12); font-weight: var(--fw-strong); background: var(--c-text); color: var(--c-white); }
+.ui-chip[aria-pressed="true"] .adm-count { background: var(--c-white); color: var(--c-text); }
+.adm-body { padding: 20px; min-width: 0; overflow-x: auto; }
+@media (max-width: 768px) { .adm-body { padding: 16px; } }
+
 /* 프로필 (2026-12-16 B안): 헤더 없이 세그먼트부터, 부분마다 유리 카드 */
 .mp-page { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 48px; max-width: 960px; }
 .mp-stack { display: flex; flex-direction: column; gap: 14px; }

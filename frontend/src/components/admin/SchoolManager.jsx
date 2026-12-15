@@ -124,30 +124,30 @@ export default function SchoolManager({ showToast }) {
     run(async () => { await adminIgnoreSchoolRequest(domain); doneRequest(domain) }, '요청을 무시했습니다')
   }
 
-  const small = { fontSize: '11px', padding: '6px 10px' }
+  const small = { fontSize: 'var(--fs-12)', padding: '6px 10px' }
 
   return (
     <section>
       <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>학교 관리</h2>
-      <p style={{ fontSize: '13px', color: '#a0a0a0', lineHeight: 1.7, marginBottom: '24px' }}>
+      <p style={{ fontSize: '13px', color: 'var(--c-sub2)', lineHeight: 1.7, marginBottom: '24px' }}>
         회원은 여기 등록된 도메인의 학교 메일로만 인증할 수 있어요. 도메인은 정확히 같아야 하고,
         "하위 도메인 포함"을 켜면 <code>mail.학교.ac.kr</code> 같은 하위 도메인도 인정해요.
         학교 메일 도메인은 학교 공식 안내로 확인한 뒤 넣어 주세요.
       </p>
 
       {/* 우리 학교 추가 요청 */}
-      <div style={{ marginBottom: '40px', padding: '20px', background: '#f5f5f5' }}>
-        <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '4px' }}>추가 요청 {requests.length > 0 && <span style={{ color: '#c8102e' }}>{requests.length}</span>}</h3>
-        <p style={{ fontSize: '12px', color: '#5a5a5a', marginBottom: '12px' }}>
+      <div style={{ marginBottom: '40px', padding: '20px', background: 'var(--c-shade)' }}>
+        <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '4px' }}>추가 요청 {requests.length > 0 && <span style={{ color: 'var(--c-danger)' }}>{requests.length}</span>}</h3>
+        <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginBottom: '12px' }}>
           지원 안 하는 학교 메일로 인증하려던 회원이 보낸 요청이에요(도메인만, 같은 회원은 1번). 학교 공식 안내로 학생 메일 도메인인지 확인한 뒤 처리해 주세요.
         </p>
-        {requests.length === 0 && <p style={{ fontSize: '13px', color: '#a0a0a0' }}>처리할 요청이 없어요.</p>}
+        {requests.length === 0 && <p style={{ fontSize: '13px', color: 'var(--c-sub2)' }}>처리할 요청이 없어요.</p>}
         {requests.map(r => (
-          <div key={r.domain} style={{ padding: '10px 0', borderTop: '1px solid #e0e0e0' }}>
+          <div key={r.domain} style={{ padding: '10px 0', borderTop: '1px solid rgba(0,0,0,0.08)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '14px', fontWeight: 700 }}>@{r.domain}</span>
-              <span style={{ fontSize: '12px', color: '#5a5a5a' }}>요청 {r.requestCount}명</span>
-              <span style={{ fontSize: '12px', color: '#a0a0a0' }}>최근 {r.lastRequestDate?.slice(0, 16).replace('T', ' ')}</span>
+              <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>요청 {r.requestCount}명</span>
+              <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>최근 {r.lastRequestDate?.slice(0, 16).replace('T', ' ')}</span>
               <span style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
                 <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
                   onClick={() => setHandling({ domain: r.domain, mode: 'link', schoolId: '', includeSubdomains: false })}>기존 학교에 연결</button>
@@ -198,15 +198,15 @@ export default function SchoolManager({ showToast }) {
         <label style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
           <input type="checkbox" checked={onlyActive} onChange={e => setOnlyActive(e.target.checked)} /> 사용 중만
         </label>
-        <span role="status" style={{ fontSize: '12px', color: '#5a5a5a' }}>{shownSchools.length} / {schools.length}곳</span>
+        <span role="status" style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>{shownSchools.length} / {schools.length}곳</span>
       </div>
 
-      <div style={{ borderTop: '2px solid #0a0a0a' }}>
+      <div style={{ borderTop: '2px solid var(--c-text)' }}>
         {shownSchools.length === 0 && schools.length > 0 && (
-          <p style={{ fontSize: '13px', color: '#a0a0a0', padding: '20px 0' }}>찾는 학교가 없어요.</p>
+          <p style={{ fontSize: '13px', color: 'var(--c-sub2)', padding: '20px 0' }}>찾는 학교가 없어요.</p>
         )}
         {shownSchools.map(school => (
-          <div key={school.schoolId} style={{ padding: '20px 0', borderBottom: '1px solid #e8e8e8', opacity: school.active ? 1 : 0.6 }}>
+          <div key={school.schoolId} style={{ padding: '20px 0', borderBottom: '1px solid rgba(0,0,0,0.08)', opacity: school.active ? 1 : 0.6 }}>
             {editing?.schoolId === school.schoolId ? (
               <form onSubmit={handleSaveEdit} style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '12px' }}>
                 <input value={editing.schoolName} onChange={e => setEditing(p => ({ ...p, schoolName: e.target.value }))}
@@ -218,10 +218,10 @@ export default function SchoolManager({ showToast }) {
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '12px' }}>
                 <span style={{ fontSize: '16px', fontWeight: 700 }}>{school.schoolName}</span>
-                <span style={{ fontSize: '12px', color: '#5a5a5a' }}>{school.regionName}</span>
-                <span style={{ fontSize: '12px', color: '#a0a0a0' }}>인증 회원 {school.memberCount}명</span>
-                {!school.active && <span style={{ fontSize: '11px', fontWeight: 700, color: '#c8102e' }}>사용 안 함</span>}
-                {school.meetingEnabled && <span style={{ fontSize: '11px', fontWeight: 700, color: '#1a6b3c' }}>미팅 켬</span>}
+                <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>{school.regionName}</span>
+                <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>인증 회원 {school.memberCount}명</span>
+                {!school.active && <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--c-danger)' }}>사용 안 함</span>}
+                {school.meetingEnabled && <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--c-text)' }}>미팅 켬</span>}
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
                   <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
                     onClick={() => setEditing({ schoolId: school.schoolId, schoolName: school.schoolName, regionId: String(school.regionId) })}>수정</button>
@@ -239,12 +239,12 @@ export default function SchoolManager({ showToast }) {
             <SchoolPlacePicker school={school} onSaved={replace} showToast={showToast} />
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
-              {school.domains.length === 0 && <span style={{ fontSize: '12px', color: '#c8102e' }}>도메인 없음 (이 학교로 인증할 수 없어요)</span>}
+              {school.domains.length === 0 && <span style={{ fontSize: '12px', color: 'var(--c-danger)' }}>도메인 없음 (이 학교로 인증할 수 없어요)</span>}
               {school.domains.map(d => (
-                <span key={d.domainId} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', padding: '4px 4px 4px 10px', border: '1px solid #e0e0e0' }}>
-                  @{d.domain}{d.includeSubdomains && <span style={{ fontSize: '11px', color: '#a0a0a0' }}>(하위 포함)</span>}
+                <span key={d.domainId} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', padding: '4px 4px 4px 10px', border: '1px solid rgba(0,0,0,0.08)' }}>
+                  @{d.domain}{d.includeSubdomains && <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)' }}>(하위 포함)</span>}
                   <button type="button" onClick={() => handleDeleteDomain(school, d)} disabled={busy} aria-label={`${d.domain} 삭제`}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#a0a0a0', fontSize: '14px', padding: '0 4px' }}>×</button>
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--c-sub2)', fontSize: '14px', padding: '0 4px' }}>×</button>
                 </span>
               ))}
             </div>

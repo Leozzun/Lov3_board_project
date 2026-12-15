@@ -38,39 +38,39 @@ export default function PhotoChangeReview({ showToast, onCount }) {
     run(() => adminRejectPhotoReview(item.reviewId, reason), '배지를 해제했습니다')
   }
 
-  const img = { width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block', background: '#f5f5f5' }
+  const img = { width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block', background: 'var(--c-shade)' }
 
   return (
     <section>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', marginBottom: '8px' }}>
         <h2 style={{ fontSize: '20px', fontWeight: '800' }}>사진 변경 확인</h2>
-        <button type="button" onClick={load} className="btn btn-outline-dark" style={{ fontSize: '11px', padding: '6px 10px' }}>새로고침</button>
+        <button type="button" onClick={load} className="btn btn-outline-dark" style={{ fontSize: 'var(--fs-12)', padding: '6px 10px' }}>새로고침</button>
       </div>
-      <p style={{ fontSize: '13px', color: '#a0a0a0', marginBottom: '24px' }}>
+      <p style={{ fontSize: '13px', color: 'var(--c-sub2)', marginBottom: '24px' }}>
         본인확인 회원이 새 사진을 대표로 바꿨어요. 승인 때 사진과 같은 사람이면 유지, 다른 사람이면 배지를 해제해요.
       </p>
-      {items.length === 0 && <p style={{ fontSize: '14px', color: '#a0a0a0' }}>확인할 사진 변경이 없어요.</p>}
+      {items.length === 0 && <p style={{ fontSize: '14px', color: 'var(--c-sub2)' }}>확인할 사진 변경이 없어요.</p>}
       {items.map(item => (
-        <div key={item.reviewId} style={{ border: '1px solid #e8e8e8', padding: '20px', marginBottom: '16px' }}>
+        <div key={item.reviewId} style={{ border: '1px solid rgba(0,0,0,0.08)', padding: '20px', marginBottom: '16px' }}>
           <p style={{ fontSize: '15px', fontWeight: '700' }}>
-            {item.name} <span style={{ fontWeight: 400, color: '#5a5a5a', fontSize: '13px' }}>
+            {item.name} <span style={{ fontWeight: 400, color: 'var(--c-sub2)', fontSize: '13px' }}>
               배지 {item.verifiedDate?.slice(0, 10)} · 변경 {item.requestDate?.slice(0, 16).replace('T', ' ')}
             </span>
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '8px', marginTop: '16px' }}>
             <figure style={{ margin: 0 }}>
-              <img src={item.newPhotoUrl} alt="새 대표 사진" style={{ ...img, outline: '3px solid #c8102e' }} />
-              <figcaption style={{ fontSize: '11px', color: '#c8102e', marginTop: '4px' }}>새 대표 사진</figcaption>
+              <img src={item.newPhotoUrl} alt="새 대표 사진" style={{ ...img, outline: '3px solid var(--c-danger)' }} />
+              <figcaption style={{ fontSize: 'var(--fs-12)', color: 'var(--c-danger)', marginTop: '4px' }}>새 대표 사진</figcaption>
             </figure>
             {item.verifiedPhotoUrls.map((url, i) => (
               <figure key={i} style={{ margin: 0 }}>
                 <img src={url} alt={`승인 때 사진 ${i + 1}`} style={img} />
-                <figcaption style={{ fontSize: '11px', color: '#a0a0a0', marginTop: '4px' }}>승인 때 사진 {i + 1}</figcaption>
+                <figcaption style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', marginTop: '4px' }}>승인 때 사진 {i + 1}</figcaption>
               </figure>
             ))}
           </div>
           {item.verifiedPhotoUrls.length === 0 && (
-            <p style={{ fontSize: '13px', color: '#c8102e', marginTop: '8px' }}>비교할 승인 때 사진이 없어요 (회원이 모두 삭제함).</p>
+            <p style={{ fontSize: '13px', color: 'var(--c-danger)', marginTop: '8px' }}>비교할 승인 때 사진이 없어요 (회원이 모두 삭제함).</p>
           )}
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '16px', alignItems: 'center' }}>
             <button type="button" className="btn btn-dark" disabled={busy}
@@ -83,7 +83,7 @@ export default function PhotoChangeReview({ showToast, onCount }) {
               {REJECT_REASONS.map(r => <option key={r.code} value={r.code}>{r.label}</option>)}
             </select>
             <button type="button" className="btn btn-outline-dark" disabled={busy} onClick={() => reject(item)}
-              style={{ fontSize: '12px', color: '#c8102e', borderColor: '#c8102e' }}>배지 해제</button>
+              style={{ fontSize: '12px', color: 'var(--c-danger)', borderColor: 'var(--c-danger)' }}>배지 해제</button>
           </div>
         </div>
       ))}

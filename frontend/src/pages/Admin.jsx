@@ -13,11 +13,13 @@ import ReportManager from '../components/admin/ReportManager'
 import MeetingManager from '../components/admin/MeetingManager'
 import MeetingWarningManager from '../components/admin/MeetingWarningManager'
 import { loadFeatures } from '../utils/features'
+import Toast from '../components/ui/Toast'
 
 /**
  * 관리자 탭. 기능을 추가하려면 여기에 한 줄: { key(URL ?tab=), label, Component, countKey(대기 건수 배지, 선택), feature(켜졌을 때만, 선택) }
  * - 첫 번째 탭이 기본 (?tab 없거나 모르는 값)
  * - 대기 건수는 페이지에 들어올 때 한 번 세고, 그 탭에서 처리하면 컴포넌트가 onCount로 다시 알려줌
+ * - 2026-12-16 B안: 검은 헤더 대신 작은 제목 + 칩 탭(가로 스크롤), 내용은 큰 유리 카드. 대기 건수는 검정(선택된 칩은 흰) 알약
  */
 const TABS = [
   { key: 'members', label: '회원 관리', Component: MemberManager },
@@ -65,52 +67,33 @@ export default function Admin() {
 
   return (
     <div className="page">
-      {/* Header */}
-      <div style={{ background: '#0a0a0a', padding: '100px 0 0' }}>
-        <div className="container">
-          <p style={{
-            fontSize: '11px', fontWeight: '700', letterSpacing: '4px',
-            color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', marginBottom: '20px',
-          }}>
-            Admin
-          </p>
-          <h1 style={{
-            fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: '800',
-            color: '#fff', letterSpacing: '-1.5px', lineHeight: 1.05, marginBottom: '40px',
-          }}>
-            {current.label}
-          </h1>
+      <div className="container adm-page">
+        <div>
+          <p className="ui-meta" style={{ fontWeight: 'var(--fw-strong)', margin: '0 0 2px' }}>관리자</p>
+          <h1 className="ui-page-title">{current.label}</h1>
+        </div>
 
-          {/* 탭 메뉴 (좁은 화면은 가로 스크롤) */}
-          <nav role="tablist" aria-label="관리자 메뉴" style={{ display: 'flex', gap: '4px', overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'thin' }}>
-            {tabs.map(tab => {
-              const active = tab.key === current.key
-              const count = tab.countKey ? counts[tab.countKey] : 0
-              return (
-                <button key={tab.key} type="button" role="tab" aria-selected={active} onClick={() => selectTab(tab.key)}
-                  style={{
-                    flexShrink: 0, whiteSpace: 'nowrap', padding: '12px 16px', fontSize: '13px', fontWeight: active ? 700 : 500,
-                    border: 'none', cursor: 'pointer', background: active ? '#fff' : 'transparent', color: active ? '#0a0a0a' : 'rgba(255,255,255,0.6)',
-                  }}>
-                  {tab.label}
-                  {count > 0 && (
-                    <span aria-label={`대기 ${count}건`} style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 700, padding: '1px 6px', borderRadius: '999px', background: '#c8102e', color: '#fff' }}>
-                      {count}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </nav>
+        {/* 탭 메뉴 (좁은 화면은 가로 스크롤) */}
+        <nav role="tablist" aria-label="관리자 메뉴" className="ui-chips adm-tabs">
+          {tabs.map(tab => {
+            const active = tab.key === current.key
+            const count = tab.countKey ? counts[tab.countKey] : 0
+            return (
+              <button key={tab.key} type="button" role="tab" aria-selected={active} aria-pressed={active} className="ui-chip" onClick={() => selectTab(tab.key)}>
+                {tab.label}
+                {count > 0 && <span aria-label={`대기 ${count}건`} className="adm-count">{count}</span>}
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className="ui-card adm-body">
+          <Component key={current.key} showToast={showToast}
+            onCount={current.countKey ? (n) => setCounts(c => ({ ...c, [current.countKey]: n })) : undefined} />
         </div>
       </div>
 
-      <div className="container" style={{ padding: '48px 40px 80px' }}>
-        <Component key={current.key} showToast={showToast}
-          onCount={current.countKey ? (n) => setCounts(c => ({ ...c, [current.countKey]: n })) : undefined} />
-      </div>
-
-      {toast && <div className="toast">{toast}</div>}
+      <Toast message={toast} />
     </div>
   )
 }

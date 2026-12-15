@@ -38,11 +38,11 @@ export default function DevPanel({ showToast }) {
 
   const small = { fontSize: '12px', padding: '0 10px', height: '32px' }
   return (
-    <div style={{ border: '1px dashed #8a3b0a', padding: '12px', marginBottom: '16px', background: '#fffaf2' }}>
+    <div style={{ border: '1px dashed var(--c-text)', padding: '12px', marginBottom: '16px', background: 'var(--c-shade)' }}>
       <button type="button" className="btn btn-outline-dark" style={small} onClick={() => setOpen(o => !o)} aria-expanded={open}>
         {open ? 'dev 도구 닫기' : 'dev 도구: 테스트 계정'}
       </button>
-      <span style={{ fontSize: '11px', color: '#8a3b0a', marginLeft: '8px' }}>로컬(dev)에서만 보여요</span>
+      <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-text)', marginLeft: '8px' }}>로컬(dev)에서만 보여요</span>
       {open && (
         <div style={{ marginTop: '12px', display: 'grid', gap: '8px' }}>
           <datalist id="dev-schools">{schools.map(s => <option key={s.schoolId} value={s.schoolName} />)}</datalist>
@@ -62,14 +62,14 @@ export default function DevPanel({ showToast }) {
             <button type="button" className="btn btn-dark" style={small} disabled={busy}
               onClick={() => (members.length === 0 || window.confirm(`이미 ${members.length}명이 있어요. 더 만들까요?`))
                 && run(async () => { const r = await devCreateTestMembers(rows); showToast(`${r.data.length}명을 만들었어요`) })}>만들기</button>
-            <button type="button" className="btn btn-outline-dark" style={{ ...small, color: '#c8102e' }} disabled={busy || members.length === 0}
+            <button type="button" className="btn btn-outline-dark" style={{ ...small, color: 'var(--c-danger)' }} disabled={busy || members.length === 0}
               onClick={() => window.confirm(`테스트 계정 ${members.length}명과 그 신청·매칭을 모두 지울까요?`) && run(async () => { const r = await devDeleteTestMembers(); showToast(`${r.data.deleted}명을 지웠어요`) })}>모두 지우기</button>
           </div>
           {members.length > 0 && (
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, maxHeight: '240px', overflowY: 'auto', borderTop: '1px solid #eee' }}>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, maxHeight: '240px', overflowY: 'auto', borderTop: '1px solid rgba(0,0,0,0.08)' }}>
               {members.map(m => (
-                <li key={m.memberNo} style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px', padding: '4px 0', borderBottom: '1px solid #eee' }}>
-                  <span style={{ flex: 1 }}>{testAccountLabel(m)} <span style={{ color: '#a0a0a0' }}>· {m.schoolName}</span></span>
+                <li key={m.memberNo} style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px', padding: '4px 0', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>
+                  <span style={{ flex: 1 }}>{testAccountLabel(m)} <span style={{ color: 'var(--c-sub2)' }}>· {m.schoolName}</span></span>
                   <button type="button" className="board-small-btn" onClick={() => switchTo(m)}>이 계정으로 보기</button>
                 </li>
               ))}
@@ -118,11 +118,11 @@ export function DevMeetingDetail({ meetingId }) {
       setNote(err.response?.data?.message || '실패했어요')
     }
   }
-  if (error) return <p role="alert" style={{ fontSize: '12px', color: '#c8102e' }}>{error}</p>
+  if (error) return <p role="alert" style={{ fontSize: '12px', color: 'var(--c-danger)' }}>{error}</p>
   if (!d) return <div className="loading">불러오는 중</div>
   return (
-    <div style={{ border: '1px dashed #8a3b0a', padding: '10px', marginBottom: '8px', fontSize: '12px', background: '#fffaf2' }}>
-      {note && <p role="status" style={{ color: '#8a3b0a', marginBottom: '6px' }}>{note}</p>}
+    <div style={{ border: '1px dashed var(--c-text)', padding: '10px', marginBottom: '8px', fontSize: '12px', background: 'var(--c-shade)' }}>
+      {note && <p role="status" style={{ color: 'var(--c-text)', marginBottom: '6px' }}>{note}</p>}
       <p style={{ margin: '0 0 8px', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
         <span style={{ fontWeight: 700 }}>미팅 시각 당기기 (U5-4)</span>
         {SHIFTS.map(s => (
@@ -140,10 +140,10 @@ export function DevMeetingDetail({ meetingId }) {
       ))}
       <p style={{ fontWeight: 700, margin: '10px 0 6px' }}>신청 {d.applications.length}건</p>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead><tr style={{ textAlign: 'left', color: '#5a5a5a' }}><th>#</th><th>이름</th><th>성별</th><th>과·학교</th><th>상태</th><th>신청</th><th>매칭</th></tr></thead>
+        <thead><tr style={{ textAlign: 'left', color: 'var(--c-sub2)' }}><th>#</th><th>이름</th><th>성별</th><th>과·학교</th><th>상태</th><th>신청</th><th>매칭</th></tr></thead>
         <tbody>
           {d.applications.map(a => (
-            <tr key={a.applicationId} style={{ borderTop: '1px solid #eee' }}>
+            <tr key={a.applicationId} style={{ borderTop: '1px solid rgba(0,0,0,0.08)' }}>
               <td>{a.applicationId}</td><td>{a.name}</td><td>{a.gender === 'MALE' ? '남' : '여'}</td><td>{a.department || a.schoolId}</td>
               <td>{APP_LABEL[a.status]}{a.cancelReason ? ` (${a.cancelReason})` : ''}</td><td>{formatMeetingTime(a.applyDate)}</td><td>{a.matchId || ''}</td>
             </tr>

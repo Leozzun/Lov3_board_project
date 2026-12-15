@@ -54,12 +54,12 @@ export default function TagManager({ showToast }) {
     run(async () => setTags((await adminReorderTags(next.map(t => t.tagId))).data))
   }
 
-  const small = { fontSize: '11px', padding: '6px 10px' }
+  const small = { fontSize: 'var(--fs-12)', padding: '6px 10px' }
 
   return (
     <section>
       <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>취향 태그</h2>
-      <p style={{ fontSize: '13px', color: '#a0a0a0', marginBottom: '24px' }}>
+      <p style={{ fontSize: '13px', color: 'var(--c-sub2)', marginBottom: '24px' }}>
         회원은 이 목록에서 최대 5개를 골라요. 삭제 대신 숨기면 목록·프로필에서 빠지고, 다시 보이게 하면 돌아와요.
       </p>
 
@@ -68,10 +68,10 @@ export default function TagManager({ showToast }) {
         <button type="submit" className="btn btn-dark" disabled={busy} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>추가</button>
       </form>
 
-      <div style={{ borderTop: '2px solid #0a0a0a' }}>
+      <div style={{ borderTop: '2px solid var(--c-text)' }}>
         {tags.map((tag, i) => (
-          <div key={tag.tagId} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '1px solid #f0f0f0', flexWrap: 'wrap' }}>
-            <span style={{ width: '28px', fontSize: '12px', color: '#a0a0a0' }}>{i + 1}</span>
+          <div key={tag.tagId} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '1px solid var(--c-shade)', flexWrap: 'wrap' }}>
+            <span style={{ width: '28px', fontSize: '12px', color: 'var(--c-sub2)' }}>{i + 1}</span>
             {renaming?.tagId === tag.tagId ? (
               <form onSubmit={handleRename} style={{ display: 'flex', gap: '6px', flex: 1, minWidth: '200px' }}>
                 <input value={renaming.name} onChange={e => setRenaming(r => ({ ...r, name: e.target.value }))} maxLength={10} required autoFocus aria-label="태그 이름" />
@@ -79,7 +79,7 @@ export default function TagManager({ showToast }) {
                 <button type="button" className="btn btn-outline-dark" onClick={() => setRenaming(null)} style={small}>취소</button>
               </form>
             ) : (
-              <span style={{ flex: 1, minWidth: '120px', fontSize: '14px', color: tag.active ? '#0a0a0a' : '#c0c0c0' }}>
+              <span style={{ flex: 1, minWidth: '120px', fontSize: '14px', color: tag.active ? 'var(--c-text)' : 'var(--c-sub3)' }}>
                 {tag.name}{!tag.active && ' (숨김)'}
               </span>
             )}

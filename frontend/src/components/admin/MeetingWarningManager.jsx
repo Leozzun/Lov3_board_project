@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { adminGetMeetingWarnings, adminCancelMeetingWarning, adminGetNoShowMatches, adminOpenNoShowMatch, adminGetMatchAccessLogs } from '../../api/axios'
 import { formatMeetingTime, warningLabel } from '../../utils/meeting'
 
-const small = { fontSize: '11px', padding: '6px 10px' }
+const small = { fontSize: 'var(--fs-12)', padding: '6px 10px' }
 
 /**
  * 관리자: 미팅 경고·노쇼 신고 (U5-4, SPEC 9-10·9-5-2)
@@ -53,7 +53,7 @@ export default function MeetingWarningManager({ showToast }) {
   return (
     <div>
       <h2 style={{ fontSize: '16px', fontWeight: 800, marginBottom: '8px' }}>미팅 경고</h2>
-      <p style={{ fontSize: '12px', color: '#5a5a5a', marginBottom: '10px', lineHeight: 1.6 }}>
+      <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginBottom: '10px', lineHeight: 1.6 }}>
         링크 미등록 1회 · 24시간 안 취소 1회 · 노쇼 확정 2회. 최근 90일 합이 3회가 된 때부터 30일 동안 미팅을 신청할 수 없어요.
       </p>
       <form onSubmit={e => { e.preventDefault(); loadWarnings() }} style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
@@ -61,24 +61,24 @@ export default function MeetingWarningManager({ showToast }) {
         <button type="submit" className="btn btn-outline-dark" style={small}>찾기</button>
       </form>
       {warnings === null ? <div className="loading">불러오는 중</div> : warnings.length === 0 ? (
-        <p style={{ fontSize: '13px', color: '#a0a0a0', padding: '12px 0' }}>경고가 없어요.</p>
+        <p style={{ fontSize: '13px', color: 'var(--c-sub2)', padding: '12px 0' }}>경고가 없어요.</p>
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '2px solid #0a0a0a' }}>
+              <tr style={{ textAlign: 'left', borderBottom: '2px solid var(--c-text)' }}>
                 <th scope="col">회원</th><th scope="col">이유</th><th scope="col">횟수</th><th scope="col">매칭</th><th scope="col">받은 시각</th><th scope="col">90일 누적·제한</th><th scope="col">상태</th>
               </tr>
             </thead>
             <tbody>
               {warnings.map(w => (
-                <tr key={w.warningId} style={{ borderBottom: '1px solid #e8e8e8', opacity: w.canceledDate ? 0.5 : 1 }}>
-                  <td>{w.memberName || '-'} <span style={{ color: '#a0a0a0' }}>#{w.memberNo} {w.memberId}</span></td>
+                <tr key={w.warningId} style={{ borderBottom: '1px solid rgba(0,0,0,0.08)', opacity: w.canceledDate ? 0.5 : 1 }}>
+                  <td>{w.memberName || '-'} <span style={{ color: 'var(--c-sub2)' }}>#{w.memberNo} {w.memberId}</span></td>
                   <td>{warningLabel(w.reason)}</td>
                   <td>{w.count}</td>
                   <td>{w.matchId ? `#${w.matchId}` : '-'}</td>
                   <td>{formatMeetingTime(w.regDate)}</td>
-                  <td>{w.memberTotal}회{w.restrictedUntil && <span style={{ color: '#c8102e' }}> · {formatMeetingTime(w.restrictedUntil)}까지 제한</span>}</td>
+                  <td>{w.memberTotal}회{w.restrictedUntil && <span style={{ color: 'var(--c-danger)' }}> · {formatMeetingTime(w.restrictedUntil)}까지 제한</span>}</td>
                   <td>{w.canceledDate
                     ? <span>취소됨 ({formatMeetingTime(w.canceledDate)})</span>
                     : <button type="button" className="btn btn-outline-dark" disabled={busy} style={small} onClick={() => cancel(w)}>경고 취소</button>}</td>
@@ -90,24 +90,24 @@ export default function MeetingWarningManager({ showToast }) {
       )}
 
       <h2 style={{ fontSize: '16px', fontWeight: 800, margin: '28px 0 8px' }}>노쇼 신고가 들어온 매칭</h2>
-      <p style={{ fontSize: '12px', color: '#5a5a5a', marginBottom: '10px' }}>평소에는 숫자만 보여요. 열어 볼 때마다 열람 기록이 남아요.</p>
+      <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginBottom: '10px' }}>평소에는 숫자만 보여요. 열어 볼 때마다 열람 기록이 남아요.</p>
       {matches === null ? <div className="loading">불러오는 중</div> : matches.length === 0 ? (
-        <p style={{ fontSize: '13px', color: '#a0a0a0', padding: '12px 0' }}>신고가 없어요.</p>
+        <p style={{ fontSize: '13px', color: 'var(--c-sub2)', padding: '12px 0' }}>신고가 없어요.</p>
       ) : (
         <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {matches.map(m => (
-            <li key={m.matchId} style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', padding: '10px 0', borderBottom: '1px solid #e8e8e8', fontSize: '13px' }}>
+            <li key={m.matchId} style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', padding: '10px 0', borderBottom: '1px solid rgba(0,0,0,0.08)', fontSize: '13px' }}>
               <b>#{m.matchId}</b>
               <span>{m.kind === 'DEPT' ? '과팅' : '학팅'} {m.teamSize}:{m.teamSize} · {formatMeetingTime(m.meetAt)}</span>
-              <span style={{ color: '#5a5a5a' }}>신고 {m.reports}건 · 신고자 {m.reporters}명 · 대상 {m.targets}명</span>
-              {m.confirmed ? <span style={{ fontSize: '11px', fontWeight: 700, color: '#c8102e' }}>노쇼 확정</span> : <span style={{ fontSize: '11px', color: '#a0a0a0' }}>확정 안 됨</span>}
+              <span style={{ color: 'var(--c-sub2)' }}>신고 {m.reports}건 · 신고자 {m.reporters}명 · 대상 {m.targets}명</span>
+              {m.confirmed ? <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--c-danger)' }}>노쇼 확정</span> : <span style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)' }}>확정 안 됨</span>}
               <button type="button" className="btn btn-outline-dark" style={{ ...small, marginLeft: 'auto' }} onClick={() => openMatch(m.matchId)}>열어 보기</button>
             </li>
           ))}
         </ul>
       )}
       {detail && (
-        <div role="region" aria-label={`매칭 ${detail.matchId} 상세`} style={{ marginTop: '12px', padding: '12px', background: '#f5f5f5', fontSize: '12px' }}>
+        <div role="region" aria-label={`매칭 ${detail.matchId} 상세`} style={{ marginTop: '12px', padding: '12px', background: 'var(--c-shade)', fontSize: '12px' }}>
           <p style={{ fontWeight: 800, margin: '0 0 6px' }}>매칭 #{detail.matchId} · {detail.status} · {formatMeetingTime(detail.meetAt)}
             <button type="button" className="board-small-btn" onClick={() => setDetail(null)} style={{ marginLeft: '8px' }}>닫기</button></p>
           <p style={{ margin: '0 0 4px' }}>참가자: {detail.members.map(m => `${m.team}팀 ${m.name || '-'}(#${m.memberNo}${m.leader ? ', 대표' : ''})`).join(' / ')}</p>
@@ -118,7 +118,7 @@ export default function MeetingWarningManager({ showToast }) {
 
       <details style={{ marginTop: '24px' }} onToggle={e => { if (e.currentTarget.open && logs === null) adminGetMatchAccessLogs().then(r => setLogs(r.data)).catch(() => setLogs([])) }}>
         <summary style={{ fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>매칭 열람 기록</summary>
-        {logs === null ? <div className="loading">불러오는 중</div> : logs.length === 0 ? <p style={{ fontSize: '12px', color: '#a0a0a0' }}>기록이 없어요.</p> : (
+        {logs === null ? <div className="loading">불러오는 중</div> : logs.length === 0 ? <p style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>기록이 없어요.</p> : (
           <ul style={{ fontSize: '12px', lineHeight: 1.8, paddingLeft: '18px' }}>
             {logs.map(l => <li key={l.logId}>{formatMeetingTime(l.regDate)} · 관리자 #{l.adminMemberNo} · 매칭 #{l.matchId}</li>)}
           </ul>

@@ -11,11 +11,11 @@ export default function MeetingStatsPanel({ meetingId, dept }) {
   useEffect(() => {
     adminGetMeetingStats(meetingId).then(r => setS(r.data)).catch(err => setError(err.response?.data?.message || '숫자를 불러오지 못했어요.'))
   }, [meetingId])
-  if (error) return <p role="alert" style={{ fontSize: '12px', color: '#c8102e' }}>{error}</p>
+  if (error) return <p role="alert" style={{ fontSize: '12px', color: 'var(--c-danger)' }}>{error}</p>
   if (!s) return <div className="loading">불러오는 중</div>
-  const cell = { fontSize: '12px', padding: '4px 8px', background: '#fff', border: '1px solid #e0e0e0' }
+  const cell = { fontSize: '12px', padding: '4px 8px', background: 'var(--c-white)', border: '1px solid rgba(0,0,0,0.08)' }
   return (
-    <div style={{ padding: '12px', background: '#f5f5f5', marginBottom: '8px', display: 'grid', gap: '8px' }}>
+    <div style={{ padding: '12px', background: 'var(--c-shade)', marginBottom: '8px', display: 'grid', gap: '8px' }}>
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
         <span style={cell}>대기 남 <b>{s.waitingMale}</b></span>
         <span style={cell}>대기 여 <b>{s.waitingFemale}</b></span>
@@ -28,10 +28,10 @@ export default function MeetingStatsPanel({ meetingId, dept }) {
       </div>
       {s.waitingGroups.length > 0 && (
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          {s.waitingGroups.map(g => <span key={g.label} style={{ ...cell, color: '#5a5a5a' }}>{dept ? '' : '학교 '}{g.label} {g.count}</span>)}
+          {s.waitingGroups.map(g => <span key={g.label} style={{ ...cell, color: 'var(--c-sub2)' }}>{dept ? '' : '학교 '}{g.label} {g.count}</span>)}
         </div>
       )}
-      <p style={{ fontSize: '11px', color: '#a0a0a0', margin: 0 }}>숫자만 보여요. 신청한 사람·매칭된 사람 목록은 볼 수 없어요(신고 처리 때만, U5-4).</p>
+      <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', margin: 0 }}>숫자만 보여요. 신청한 사람·매칭된 사람 목록은 볼 수 없어요(신고 처리 때만, U5-4).</p>
     </div>
   )
 }

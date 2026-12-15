@@ -37,15 +37,15 @@ export default function DevSwitchBanner() {
   const me = members.find(m => m.memberNo === current.memberNo)
 
   return (
-    <div role="status" style={{ position: 'sticky', top: 0, zIndex: 1000, background: '#8a3b0a', color: '#fff', fontSize: '12px', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+    <div role="status" style={{ position: 'sticky', top: 0, zIndex: 1000, background: 'var(--c-text)', color: 'var(--c-white)', fontSize: '12px', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
       <span>dev: 테스트 계정으로 보는 중</span>
       <label className="sr-only" htmlFor="dev-switch">테스트 계정 바꾸기</label>
       <select id="dev-switch" value={current.memberNo || ''} disabled={busy} onChange={e => change(e.target.value)}
-        style={{ flex: '1 1 220px', minWidth: 0, fontSize: '12px', padding: '3px 4px', color: '#0a0a0a' }}>
+        style={{ flex: '1 1 220px', minWidth: 0, fontSize: '12px', padding: '3px 4px', color: 'var(--c-text)' }}>
         {!me && <option value={current.memberNo || ''}>{current.name}</option>}
         {members.map(m => <option key={m.memberNo} value={m.memberNo}>{testAccountLabel(m)}</option>)}
       </select>
-      <button type="button" onClick={back} style={{ background: '#fff', color: '#8a3b0a', border: 0, fontSize: '12px', fontWeight: 700, padding: '4px 10px', cursor: 'pointer' }}>관리자로 돌아가기</button>
+      <button type="button" onClick={back} style={{ background: 'var(--c-white)', color: 'var(--c-text)', border: 0, fontSize: '12px', fontWeight: 700, padding: '4px 10px', cursor: 'pointer' }}>관리자로 돌아가기</button>
     </div>
   )
 }
