@@ -26,7 +26,7 @@ public class MeetingSettings {
     private final int linkQuietEnd;
     private final int linkDeferTo;
     private final int lateCancelHours;        // 매칭 후 취소가 이 시간 안이면 경고 1회 (U5-4)
-    private final int noShowReportHours;      // 노쇼 신고는 미팅 시각부터 이 시간 안 (U5-4)
+    private final int noShowReportHours;      // 노쇼 신고는 모임 시각부터 이 시간 안 (U5-4)
 
     public MeetingSettings(@Value("${meeting.draft.meet-day:FRIDAY}") DayOfWeek meetDay,
                            @Value("${meeting.draft.meet-time:18:00}") LocalTime meetTime,

@@ -199,7 +199,7 @@ public class MeetingMatchServiceImpl implements MeetingMatchService {
         LocalDateTime now = LocalDateTime.now(clock);
         MeetingMatch match = participant(memberNo, matchId);
         Meeting meeting = meetingRepository.findById(meetingId).orElseThrow();
-        if (!now.isBefore(meeting.getMeetAt())) throw new MeetingException("미팅 시각이 지나서 취소할 수 없어요.", HttpStatus.CONFLICT);
+        if (!now.isBefore(meeting.getMeetAt())) throw new MeetingException("모임 시각이 지나서 취소할 수 없어요.", HttpStatus.CONFLICT);
         boolean late = settings.isLateCancel(meeting.getMeetAt(), now);
         if (matchRepository.cancelActive(matchId, MeetingMatch.CANCEL_MEMBER_LEFT, now) != 1) {
             throw new MeetingException("이미 취소된 매칭이에요.", HttpStatus.CONFLICT);
@@ -229,7 +229,7 @@ public class MeetingMatchServiceImpl implements MeetingMatchService {
         }
         if (!MeetingMatch.STATUS_CONFIRMED.equals(match.getStatus())) throw new MeetingException("만남이 확정된 매칭만 신고할 수 있어요.", HttpStatus.CONFLICT);
         if (!settings.isNoShowReportOpen(match.getMeeting().getMeetAt(), now)) {
-            throw new MeetingException("노쇼 신고는 미팅 시각부터 " + settings.getNoShowReportHours() + "시간 안에만 할 수 있어요.", HttpStatus.CONFLICT);
+            throw new MeetingException("노쇼 신고는 모임 시각부터 " + settings.getNoShowReportHours() + "시간 안에만 할 수 있어요.", HttpStatus.CONFLICT);
         }
         if (noShowRepository.insertIgnore(matchId, reporterNo, targetNo, now) == 0) return;    // 같은 대상 두 번째 신고 = 1명으로 셈
         if (noShowRepository.countReporters(matchId, targetNo) >= NO_SHOW_REPORTERS) {

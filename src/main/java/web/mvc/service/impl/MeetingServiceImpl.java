@@ -105,10 +105,10 @@ public class MeetingServiceImpl implements MeetingService {
             throw new MeetingException("이 모임은 " + ("MALE".equals(gender) ? "남성" : "여성") + " 신청이 마감됐어요. 다른 형태를 골라 보세요.", HttpStatus.CONFLICT);
         }
         if (applicationRepository.existsLeftInWeek(memberNo, meeting.getWeekStart())) {
-            throw new MeetingException("이번 주에 매칭된 미팅을 취소해서 이번 주에는 다시 신청할 수 없어요. 다음 주 모임에 신청해 주세요.", HttpStatus.CONFLICT);
+            throw new MeetingException("이번 주에 매칭된 모임 참여를 취소해서 이번 주에는 다시 신청할 수 없어요. 다음 주 모임에 신청해 주세요.", HttpStatus.CONFLICT);
         }
         if (applicationRepository.existsActiveInWeek(memberNo, meeting.getWeekStart())) {
-            throw new MeetingException("이번 주에 이미 신청한 미팅이 있어요. 한 주에 하나만 신청할 수 있어요.", HttpStatus.CONFLICT);
+            throw new MeetingException("이번 주에 이미 신청한 모임이 있어요. 한 주에 하나만 신청할 수 있어요.", HttpStatus.CONFLICT);
         }
 
         MeetingApplication a = new MeetingApplication();
@@ -124,7 +124,7 @@ public class MeetingServiceImpl implements MeetingService {
             applicationRepository.saveAndFlush(a);
         } catch (DataIntegrityViolationException e) {
             // 다른 모임에 동시에 신청한 경우: DB UNIQUE(한 주에 하나)가 막음
-            throw new MeetingException("이번 주에 이미 신청한 미팅이 있어요. 한 주에 하나만 신청할 수 있어요.", HttpStatus.CONFLICT);
+            throw new MeetingException("이번 주에 이미 신청한 모임이 있어요. 한 주에 하나만 신청할 수 있어요.", HttpStatus.CONFLICT);
         }
         Long applicationId = a.getMeetingApplicationId();
 

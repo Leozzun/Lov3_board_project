@@ -98,8 +98,8 @@ public class MeetingNotifier {
     public void warned(String email, String reason, int count, long total, int limit, LocalDateTime restrictedUntil) {
         String why = switch (reason) {
             case "LINK_MISSED" -> "대표로서 정해진 시간까지 오픈채팅 링크를 올리지 않았어요";
-            case "LATE_CANCEL" -> "미팅 24시간 안에 매칭을 취소했어요";
-            case "NO_SHOW" -> "미팅에 나오지 않았다는 신고가 확정됐어요";
+            case "LATE_CANCEL" -> "모임 24시간 안에 참여를 취소했어요";
+            case "NO_SHOW" -> "모임에 나오지 않았다는 신고가 확정됐어요";
             default -> "미팅 규칙을 지키지 않았어요";
         };
         String text = "미팅 경고 " + count + "회가 쌓였어요.\n이유: " + why + "\n최근 90일 경고: " + total + "회 (" + limit + "회가 되면 30일 동안 미팅을 신청할 수 없어요)\n"

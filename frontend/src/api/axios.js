@@ -140,7 +140,7 @@ export const unblockMember        = (memberNo) => api.delete(`/blocks/${memberNo
 export const ackMatchLeader       = (matchId) => api.post(`/meetings/matches/${matchId}/leader-ack`)
 export const postOpenChat         = (matchId, openChatUrl) => api.put(`/meetings/matches/${matchId}/open-chat`, { openChatUrl })
 export const chooseMatchCafe      = (matchId, placeId) => api.put(`/meetings/matches/${matchId}/cafe`, { placeId })
-// U5-4: 매칭 후 취소(24시간 안이면 경고 1회 → { warned }), 노쇼 신고(같은 매칭 사람, 미팅 시각부터 24시간)
+// U5-4: 매칭 후 취소(24시간 안이면 경고 1회 → { warned }), 노쇼 신고(같은 매칭 사람, 모임 시각부터 24시간)
 export const leaveMatch           = (matchId) => api.post(`/meetings/matches/${matchId}/leave`)
 export const reportNoShow         = (matchId, targetMemberNo) => api.post(`/meetings/matches/${matchId}/noshow`, { targetMemberNo })
 // U5-4 관리자: 미팅 경고 목록·취소, 노쇼 신고 들어온 매칭(숫자) → 하나 열어 보기(열람 기록), 열람 기록
