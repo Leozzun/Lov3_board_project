@@ -29,7 +29,7 @@ services:
       start_period: 30s
 
   backend:
-    image: ${DOCKER_USERNAME}/jwt-app:latest
+    image: ${DOCKER_USERNAME}/univ3-backend:latest
     container_name: backend
     ports:
       - "8087:8087"
@@ -55,7 +55,7 @@ services:
     logging: *default-logging
 
   frontend:
-    image: ${DOCKER_USERNAME}/lov3-frontend:latest
+    image: ${DOCKER_USERNAME}/univ3-frontend:latest
     container_name: frontend
     ports:
       - "8080:80"                          # 외부에서 80포트로 접근 → Nginx가 처리

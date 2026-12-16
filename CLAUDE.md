@@ -33,7 +33,7 @@ claude.ai 대화에서 정한 내용을 Claude Code로 넘기는 문서야.
 - 구현돼 있는 것(LOV3 0~7단계): 가입·이메일 인증·온보딩·회원 상태·탈퇴, 프로필(사진 6장 S3·자기소개·취향 태그), 연락처 암호화, 본인확인 배지·사진 변경 확인, AI 기반(Lambda·하루 한도), 관리자 탭(회원·AI 장소 추출·장소 관리·본인확인·사진 변경·태그), 장소별 게시판(댓글 없음)
 - U1에서 지울 것: 개인 데이트 신청, 회원 활동 지역, 사용자 장소 탭 (`docs/UNIV3_U1_CLEANUP.md`)
 - `docs/CURRENT_STRUCTURE.md`는 0단계(LOV3 시작 전) 조사 기록. 이후 결정은 `docs/UNIV3_SPEC.md` 0장
-- **이름 (2026-12-16 바꾸기)**: 화면·빌드 이름(`univ3`)·메인 클래스 `Univ3Application`·문서 파일(`UNIV3_SPEC.md`·`UNIV3_ROADMAP.md`, 옛 이름은 안내 파일)은 UNIV3. 그대로 두는 것: 패키지 `web.mvc`, AWS 리소스(`lov3-*`), S3 메타데이터 키 `lov3-processed`, `lambda/lov3_ai/` 폴더, 로컬 폴더 이름, 옛 도메인 301, 태그 `lov3-final-before-univ3`
+- **이름 (2026-12-16 바꾸기)**: 화면·빌드 이름(`univ3`)·메인 클래스 `Univ3Application`·Docker 이미지 `univ3-backend`·`univ3-frontend`·문서 파일(`UNIV3_SPEC.md`·`UNIV3_ROADMAP.md`, 옛 이름은 안내 파일)은 UNIV3. 그대로 두는 것: 패키지 `web.mvc`, AWS 리소스(`lov3-*`), S3 메타데이터 키 `lov3-processed`, `lambda/lov3_ai/` 폴더, 로컬 폴더 이름, 옛 도메인 301, 태그 `lov3-final-before-univ3`
 
 ## 확정된 서비스 방향 (UNIV3, 2026-12-08)
 - 한 줄: **"우리 학교 사람들과 시간표·학점·게시판을 쓰고, 빈 시간이 맞는 사람들과 과팅·학팅을 한다. 연락처는 매칭이 확정될 때까지 서비스가 지킨다."**

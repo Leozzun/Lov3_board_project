@@ -32,13 +32,13 @@ jobs:
 
       - name: 백엔드 이미지 빌드 & 푸시
         run: |
-          docker build -t ${{ secrets.DOCKER_USERNAME }}/jwt-app:latest .
-          docker push ${{ secrets.DOCKER_USERNAME }}/jwt-app:latest
+          docker build -t ${{ secrets.DOCKER_USERNAME }}/univ3-backend:latest .
+          docker push ${{ secrets.DOCKER_USERNAME }}/univ3-backend:latest
 
       - name: 프론트엔드 이미지 빌드 & 푸시
         run: |
-          docker build --build-arg VITE_GOOGLE_MAPS_EMBED_KEY=${{ secrets.GOOGLE_MAPS_EMBED_KEY }} -t ${{ secrets.DOCKER_USERNAME }}/lov3-frontend:latest ./frontend
-          docker push ${{ secrets.DOCKER_USERNAME }}/lov3-frontend:latest
+          docker build --build-arg VITE_GOOGLE_MAPS_EMBED_KEY=${{ secrets.GOOGLE_MAPS_EMBED_KEY }} -t ${{ secrets.DOCKER_USERNAME }}/univ3-frontend:latest ./frontend
+          docker push ${{ secrets.DOCKER_USERNAME }}/univ3-frontend:latest
 
       - name: .env 파일 생성
         run: |
@@ -72,8 +72,8 @@ jobs:
             # 명령 하나라도 실패하면 즉시 중단 (pull 실패 시 예전 이미지로 재시작되는 것 방지)
             set -e
             cd ~/cicd-docker
-            docker pull ${{ secrets.DOCKER_USERNAME }}/jwt-app:latest
-            docker pull ${{ secrets.DOCKER_USERNAME }}/lov3-frontend:latest
+            docker pull ${{ secrets.DOCKER_USERNAME }}/univ3-backend:latest
+            docker pull ${{ secrets.DOCKER_USERNAME }}/univ3-frontend:latest
             docker compose down
             docker compose up -d
             # 새 이미지로 교체되어 태그가 없어진 예전 이미지 정리 (디스크 부족 방지)

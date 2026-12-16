@@ -136,9 +136,10 @@ docker run --rm -v $BK:/backup:ro amazon/aws-cli:2.40.4 s3 cp /backup s3://lov3-
 
 ### 6-2. 롤백용 이미지 태그 (지금 돌고 있는 버전을 보관)
 ```
-docker tag $U/jwt-app:latest $U/jwt-app:rollback && docker tag $U/lov3-frontend:latest $U/lov3-frontend:rollback && docker images | grep rollback
+docker tag $U/univ3-backend:latest $U/univ3-backend:rollback && docker tag $U/univ3-frontend:latest $U/univ3-frontend:rollback && docker images | grep rollback
 ```
 - 배포 스크립트의 `docker image prune -f`는 태그 없는 이미지만 지우므로 `rollback` 태그는 남는다.
+- 이미지 이름은 2026-12-16부터 `univ3-backend`·`univ3-frontend` (예전 `jwt-app`·`lov3-frontend`). 이름을 바꾼 첫 배포 전에는 29장 방식으로 예전 이미지에 새 이름의 `rollback` 태그를 붙인다.
 
 ### 6-3. 기존 사진을 S3 `prod/legacy/`에 업로드
 ```
@@ -266,7 +267,7 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 
 ② 이전 이미지로 재시작:
 ```
-docker tag $U/jwt-app:rollback $U/jwt-app:latest && docker tag $U/lov3-frontend:rollback $U/lov3-frontend:latest && cd $D && docker compose up -d
+docker tag $U/univ3-backend:rollback $U/univ3-backend:latest && docker tag $U/univ3-frontend:rollback $U/univ3-frontend:latest && cd $D && docker compose up -d
 ```
 주의:
 - 배포 후 새로 올린 사진(`place/…`, `profile/…` 키)은 예전 코드가 보여주지 못함. 롤백 전에 확인:
@@ -301,7 +302,7 @@ curl -s -o /dev/null -w "%{http_code}\n" localhost:8087/images/test.jpg
 docker images | grep rollback
 ```
 ```
-docker image rm $U/jwt-app:rollback $U/lov3-frontend:rollback && docker image prune -f && df -h /
+docker image rm $U/univ3-backend:rollback $U/univ3-frontend:rollback && docker image prune -f && df -h /
 ```
 - `rm`은 태그만 떼고, 다른 태그가 없는 이미지 데이터는 `prune`이 지움.
 
@@ -1547,3 +1548,24 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER
 - 되돌리기: 삭제 전 덤프로 표 복원 (키는 GitHub Secret에 그대로 있어야 함 — 키를 지우는 건 복원 기간이 지난 뒤)
 - **`CONTACT_ENCRYPTION_KEY` 정리 (2026-12-10 결정)**: U5 코드에서는 키 설정(properties·`docker-compose.yml`·`deploy.yml`)을 지우지만, **GitHub Secret의 키 값은 바로 지우지 않음**. 연락처 백업(`member-contact-pre-u5.sql.gz`)을 복원할 일이 없다고 판단되는 기간(**U5 운영 적용 후 30일로 확정**, 2026-12-10)이 지나면 그때 GitHub → Settings → Secrets에서 `CONTACT_ENCRYPTION_KEY` 삭제 + 백업 파일도 함께 삭제. 키 값은 화면·파일·로그에 꺼내지 않음
 
+## 29. 이미지 이름 변경 배포 (jwt-app → univ3-backend, lov3-frontend → univ3-frontend) — Secret 추가 없음
+
+- 바뀌는 것: `deploy.yml`이 새 이름으로 빌드·푸시·pull, `docker-compose.yml`이 새 이름을 씀. 코드·DB·Secret은 그대로.
+- Docker Hub: 처음 push할 때 `univ3-backend`·`univ3-frontend` 저장소가 자동으로 생긴다. 공개·비공개는 계정 기본 설정을 따르므로 머지 전에 확인(무료 계정은 비공개 저장소 수 제한).
+- **옛 저장소(`jwt-app`, `lov3-frontend`)는 과제 채점 끝날 때까지 유지** (과제 보고서에 `jwt-app:assignment`, `lov3-frontend:assignment`가 들어 있음). 지우지 않는다.
+
+① 머지 전, EC2에서 지금 돌고 있는 예전 이미지에 새 이름의 롤백 태그 (6-7 롤백 명령을 그대로 쓰려고):
+```
+docker tag $U/jwt-app:latest $U/univ3-backend:rollback && docker tag $U/lov3-frontend:latest $U/univ3-frontend:rollback && docker images | grep rollback
+```
+② 머지 → Actions 배포. 확인:
+```
+docker ps --format '{{.Names}} {{.Image}}'
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
+```
+→ backend `…/univ3-backend:latest`, frontend `…/univ3-frontend:latest`, `Started Univ3Application`. 사이트·`/api/features` 200
+③ 문제 없으면 EC2에 남은 예전 이름 이미지 정리 (Docker Hub 저장소는 그대로):
+```
+docker image rm $U/jwt-app:latest $U/lov3-frontend:latest; docker image prune -f && df -h /
+```
+- 롤백이 필요하면 6-7 ②만 실행(이번 배포는 DB 변경이 없어서 ①은 필요 없음, ①에서 붙인 `univ3-*:rollback`이 예전 버전).
