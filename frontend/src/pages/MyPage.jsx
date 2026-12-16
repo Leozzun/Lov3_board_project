@@ -158,13 +158,13 @@ function ProfileTab({ showToast, onLogout }) {
     return confirm({ title: '대표 사진을 바꿀까요?', message: '대표 사진을 바꾸면 검수 중인 본인확인 신청이 취소돼요.', confirmLabel: '바꾸기' })
   }
 
-  // 탈퇴: 비밀번호 재확인 → 익명화 (개인정보 삭제, 작성한 글·댓글도 모두 삭제)
+  // 탈퇴: 비밀번호 재확인 → 익명화 (개인정보·글·댓글 삭제, 남는 기록과 기간은 개인정보처리방침 5항)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [withdrawPwd, setWithdrawPwd] = useState('')
 
   const handleWithdraw = async () => {
     if (!withdrawPwd) { showToast('비밀번호를 입력해 주세요'); return }
-    if (!(await confirm({ title: '정말 탈퇴할까요?', message: '개인정보와 작성한 글·댓글이 모두 삭제되고 되돌릴 수 없어요.', confirmLabel: '탈퇴하기', danger: true }))) return
+    if (!(await confirm({ title: '정말 탈퇴할까요?', message: '개인정보와 작성한 글·댓글이 삭제되고 되돌릴 수 없어요. 일부 기록은 개인정보처리방침에 적힌 기간 동안 남아요.', confirmLabel: '탈퇴하기', danger: true }))) return
     try {
       await withdrawMyAccount(withdrawPwd)
       onLogout()
@@ -334,8 +334,8 @@ function ProfileTab({ showToast, onLogout }) {
         {withdrawOpen && (
           <div className="ui-warn" style={{ marginTop: '14px' }}>
             <p style={{ fontSize: 'var(--fs-14)', color: 'var(--c-sub1)', lineHeight: 1.7, margin: '0 0 12px' }}>
-              탈퇴하면 프로필·사진·이메일·생년월일 등 개인정보는 바로 삭제되고,
-              <strong> 작성한 글과 댓글이 모두 삭제돼요.</strong> 되돌릴 수 없어요.
+              탈퇴하면 프로필·사진·이메일·생년월일 등 개인정보와 <strong>작성한 글·댓글이 바로 삭제돼요.</strong> 답글이 달린 댓글은 내용 없이 자리만 남아요.
+              미팅 기록 등 일부 기록은 정해진 기간 보관한 뒤 지워요(<Link to="/privacy">개인정보처리방침</Link> 5항). 되돌릴 수 없어요.
             </p>
             <div className="form-group">
               <label htmlFor="withdraw-pwd">비밀번호 확인</label>

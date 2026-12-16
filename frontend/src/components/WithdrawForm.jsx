@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { withdrawMyAccount } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
 import { useConfirm } from './ui/ConfirmDialog'
@@ -20,7 +20,7 @@ export default function WithdrawForm({ label = '회원 탈퇴' }) {
 
   const handleWithdraw = async () => {
     if (!pwd) { setError('비밀번호를 입력해 주세요.'); return }
-    if (!(await confirm({ title: '정말 탈퇴할까요?', message: '개인정보와 작성한 글·댓글이 모두 삭제되고 되돌릴 수 없어요.', confirmLabel: '탈퇴하기', danger: true }))) return
+    if (!(await confirm({ title: '정말 탈퇴할까요?', message: '개인정보와 작성한 글·댓글이 삭제되고 되돌릴 수 없어요. 일부 기록은 개인정보처리방침에 적힌 기간 동안 남아요.', confirmLabel: '탈퇴하기', danger: true }))) return
     try {
       await withdrawMyAccount(pwd)
       logout()
@@ -39,7 +39,8 @@ export default function WithdrawForm({ label = '회원 탈퇴' }) {
       {open && (
         <div className="ui-warn" style={{ marginTop: '12px', flexBasis: '100%' }}>
           <p style={{ fontSize: 'var(--fs-14)', color: 'var(--c-sub1)', lineHeight: 1.7, marginBottom: '12px' }}>
-            탈퇴하면 개인정보와 작성한 글·댓글이 모두 삭제돼요. 되돌릴 수 없어요.
+            탈퇴하면 개인정보와 작성한 글·댓글이 바로 삭제돼요. 답글이 달린 댓글은 내용 없이 자리만 남고,
+            미팅 기록 등 일부 기록은 정해진 기간 보관한 뒤 지워요(<Link to="/privacy">개인정보처리방침</Link> 5항). 되돌릴 수 없어요.
           </p>
           <div className="form-group">
             <label htmlFor="withdraw-pwd">비밀번호 확인</label>
