@@ -54,9 +54,18 @@ public class AiUsageLimiter {
         return usageRepository.incrementIfBelow(today, feature.name(), limits.get(feature));
     }
 
+    // 실패·거절 1건 기록 (지표용, U8). 호출한 쪽이 롤백돼도 남음
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void record(AiFeature feature, AiOutcome outcome) {
+        usageRepository.increment(LocalDate.now(clock), outcome.key(feature));
+    }
+
+    // 오늘 호출 횟수 (실패·거절 키는 뺌: 관리자 지표에서 따로 보여줌)
     @Transactional(readOnly = true)
     public Map<String, Integer> todayCounts() {
-        return usageRepository.countsForDate(LocalDate.now(clock));
+        Map<String, Integer> counts = usageRepository.countsForDate(LocalDate.now(clock));
+        counts.keySet().removeIf(AiOutcome::isOutcomeKey);
+        return counts;
     }
 
     public Map<AiFeature, Integer> limits() {

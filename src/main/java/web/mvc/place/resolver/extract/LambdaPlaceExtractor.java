@@ -40,7 +40,12 @@ public class LambdaPlaceExtractor implements PlaceExtractor {
     public ExtractionResult extract(String text) {
         String input = text.length() > MAX_INPUT_CHARS ? text.substring(0, MAX_INPUT_CHARS) : text;
         JsonNode body = aiClient.invoke(AiFeature.PLACE_EXTRACT, Map.of("text", input));
-        return parse(body.path("text").asText(""));
+        try {
+            return parse(body.path("text").asText(""));
+        } catch (ExtractionException e) {
+            aiClient.recordFormatError(AiFeature.PLACE_EXTRACT);
+            throw e;
+        }
     }
 
     /** 코드블록 표시를 벗기고, 모델이 앞뒤에 말을 덧붙여도 JSON 부분만 떼어 파싱해요. */

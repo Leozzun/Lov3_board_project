@@ -45,6 +45,11 @@ public class AiDailyUsageRepository {
                 date, feature, limit) == 1;
     }
 
+    // 한도 없이 1 더하기 (실패·거절 건수, U8)
+    public void increment(LocalDate date, String key) {
+        jdbcTemplate.update("INSERT INTO ai_daily_usage (usage_date, feature, call_count) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE call_count = call_count + 1", date, key);
+    }
+
     public Map<String, Integer> countsForDate(LocalDate date) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         jdbcTemplate.query("SELECT feature, call_count FROM ai_daily_usage WHERE usage_date = ? ORDER BY feature",

@@ -39,6 +39,7 @@ class AiClientTest {
     @Autowired private AiClient aiClient;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private AiUsageLimiter usageLimiter;
     @MockBean private LambdaClient lambdaClient;
 
     @BeforeEach
@@ -88,6 +89,46 @@ class AiClientTest {
         reasonIs(() -> aiClient.invoke(AiFeature.SAFETY_CHECK, Map.of()), AiUnavailableException.Reason.FAILED);
     }
 
+    private int count(String key) {
+        return jdbcTemplate.queryForObject("SELECT COALESCE(SUM(call_count), 0) FROM ai_daily_usage WHERE usage_date = ? AND feature = ?",
+                Integer.class, LocalDate.now(), key);
+    }
+
+    // U8 관리자 지표: 종류별 키로 세고, 호출 수·하루 한도·관리자 오늘 횟수에는 안 섞임
+    @Test
+    void 실패는_종류별로_세고_한도_계산에는_섞이지_않는다() {
+        given(lambdaClient.invoke(any(InvokeRequest.class)))
+                .willReturn(lambdaReturns("{\"statusCode\":502,\"body\":\"{}\"}"))
+                .willThrow(ApiCallTimeoutException.create(35000))
+                .willReturn(lambdaReturns("not json"))
+                .willReturn(lambdaReturns("{}"))
+                .willReturn(lambdaReturns("{\"statusCode\":200,\"body\":\"{}\"}"));
+        for (int i = 0; i < 4; i++) {
+            assertThatThrownBy(() -> aiClient.invoke(AiFeature.SAFETY_CHECK, Map.of())).isInstanceOf(AiUnavailableException.class);
+        }
+        aiClient.invoke(AiFeature.SAFETY_CHECK, Map.of());
+
+        assertThat(count("SAFETY_CHECK")).isEqualTo(5);
+        assertThat(count("SAFETY_CHECK_FAILED")).isEqualTo(1);
+        assertThat(count("SAFETY_CHECK_TIMEOUT")).isEqualTo(1);
+        assertThat(count("SAFETY_CHECK_FORMAT")).isEqualTo(2);       // 깨진 JSON, statusCode 없음
+        assertThat(count("SAFETY_CHECK_REJECTED")).isZero();
+        assertThat(usageLimiter.todayCounts()).containsOnlyKeys("SAFETY_CHECK");
+
+        // 실패 키가 아무리 커도 전체 한도(호출 수 합)에 안 걸림
+        jdbcTemplate.update("UPDATE ai_daily_usage SET call_count = 100000 WHERE usage_date = ? AND feature = 'SAFETY_CHECK_FAILED'", LocalDate.now());
+        assertThat(aiClient.invoke(AiFeature.SAFETY_CHECK, Map.of())).isNotNull();
+    }
+
+    @Test
+    void 실패_키는_모두_feature_칸_30자_안이고_기능_이름과_겹치지_않는다() {
+        for (AiFeature f : AiFeature.values()) {
+            assertThat(AiOutcome.isOutcomeKey(f.name())).isFalse();
+            for (AiOutcome o : AiOutcome.values()) assertThat(o.key(f)).hasSizeLessThanOrEqualTo(30);
+        }
+        assertThat(AiOutcome.isOutcomeKey("GOOGLE_TEXT_SEARCH")).isFalse();
+    }
+
     @Test
     void 기능별_하루_한도를_넘으면_Lambda를_부르지_않는다_실패해도_횟수는_차감() {
         given(lambdaClient.invoke(any(InvokeRequest.class)))
@@ -101,6 +142,7 @@ class AiClientTest {
         verify(lambdaClient, times(2)).invoke(any(InvokeRequest.class));
         assertThat(jdbcTemplate.queryForObject("SELECT call_count FROM ai_daily_usage WHERE usage_date = ? AND feature = 'PLACE_EXTRACT'",
                 Integer.class, LocalDate.now())).isEqualTo(2);
+        assertThat(count("PLACE_EXTRACT_REJECTED")).isEqualTo(1);    // 거절은 호출 수에 안 섞임
     }
 
     @Test
@@ -142,6 +184,7 @@ class AiClientTest {
         long started = System.currentTimeMillis();
         reasonIs(() -> client.invoke(AiFeature.PLACE_EXTRACT, Map.of()), AiUnavailableException.Reason.BUSY);
         assertThat(System.currentTimeMillis() - started).isLessThan(1000);
+        verify(limiter).record(AiFeature.PLACE_EXTRACT, AiOutcome.REJECTED);
         release.countDown();
         first.join();
         client.invoke(AiFeature.PLACE_EXTRACT, Map.of());   // 끝나면 다시 가능

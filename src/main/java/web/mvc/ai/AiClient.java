@@ -1,5 +1,6 @@
 package web.mvc.ai;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -66,12 +67,14 @@ public class AiClient {
         }
         if (!slots.tryAcquire()) {
             log.warn("AI 호출 거절 (동시 호출 한도): task={}", task);
+            record(feature, AiOutcome.REJECTED);
             throw new AiUnavailableException(AiUnavailableException.Reason.BUSY);
         }
         long started = System.currentTimeMillis();
         try {
             if (feature != null && !usageLimiter.tryAcquire(feature)) {
                 log.warn("AI 호출 거절 (하루 한도): task={}", task);
+                record(feature, AiOutcome.REJECTED);
                 throw new AiUnavailableException(AiUnavailableException.Reason.DAILY_LIMIT);
             }
             Map<String, Object> request = new HashMap<>(payload);
@@ -80,24 +83,46 @@ public class AiClient {
                     .functionName(functionName)
                     .payload(SdkBytes.fromByteArray(objectMapper.writeValueAsBytes(request)))
                     .build());
-            return readBody(task, response, started);
+            return readBody(task, response, started, feature);
         } catch (AiUnavailableException e) {
             throw e;
         } catch (ApiCallTimeoutException | ApiCallAttemptTimeoutException e) {
             log.warn("AI 호출 시간 초과: task={}, {}ms", task, System.currentTimeMillis() - started);
+            record(feature, AiOutcome.TIMEOUT);
             throw new AiUnavailableException(AiUnavailableException.Reason.TIMEOUT);
+        } catch (JsonProcessingException e) {
+            log.warn("AI 응답 형식 오류: task={}, {}", task, e.getClass().getSimpleName());
+            record(feature, AiOutcome.FORMAT);
+            throw new AiUnavailableException(AiUnavailableException.Reason.FAILED);
         } catch (SdkException | IOException e) {
             log.warn("AI 호출 실패: task={}, {}", task, e.getClass().getSimpleName());
+            record(feature, AiOutcome.FAILED);
             throw new AiUnavailableException(AiUnavailableException.Reason.FAILED);
         } finally {
             slots.release();
         }
     }
 
-    private JsonNode readBody(String task, InvokeResponse response, long started) throws IOException {
+    // 응답은 정상이지만 기능 쪽에서 모델 출력을 못 읽었을 때 (시간표·장소 파서가 부름)
+    public void recordFormatError(AiFeature feature) {
+        record(feature, AiOutcome.FORMAT);
+    }
+
+    // 건수 기록이 실패해도 AI 기능의 대체 동작은 그대로 (ping은 feature가 없어서 안 셈)
+    private void record(AiFeature feature, AiOutcome outcome) {
+        if (feature == null) return;
+        try {
+            usageLimiter.record(feature, outcome);
+        } catch (RuntimeException e) {
+            log.warn("AI 실패 건수 기록 실패: {} ({})", outcome.key(feature), e.getClass().getSimpleName());
+        }
+    }
+
+    private JsonNode readBody(String task, InvokeResponse response, long started, AiFeature feature) throws IOException {
         long elapsed = System.currentTimeMillis() - started;
         if (response.functionError() != null) {
             log.warn("AI Lambda 오류: task={}, functionError={}, {}ms", task, response.functionError(), elapsed);
+            record(feature, AiOutcome.FAILED);
             throw new AiUnavailableException(AiUnavailableException.Reason.FAILED);
         }
         JsonNode envelope = objectMapper.readTree(response.payload().asByteArray());
@@ -106,6 +131,7 @@ public class AiClient {
         if (status != 200) {
             log.warn("AI 응답 오류: task={}, status={}, error={}, awsCode={}, {}ms",
                     task, status, body.path("error").asText(), body.path("awsCode").asText(""), elapsed);
+            record(feature, status == -1 ? AiOutcome.FORMAT : AiOutcome.FAILED);   // -1: statusCode가 없는 응답
             throw new AiUnavailableException(AiUnavailableException.Reason.FAILED);
         }
         log.info("AI 호출: task={}, {}ms, tokens={}/{}", task, elapsed,

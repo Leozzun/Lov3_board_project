@@ -83,6 +83,13 @@ class LambdaPlaceExtractorTest {
     }
 
     @Test
+    void 모델_출력을_못_읽으면_형식_오류로_센다() {
+        given(aiClient.invoke(eq(AiFeature.PLACE_EXTRACT), any())).willReturn(mapper.valueToTree(Map.of("text", "장소가 없어요")));
+        assertThatThrownBy(() -> extractor.extract("글")).isInstanceOf(ExtractionException.class);
+        verify(aiClient).recordFormatError(AiFeature.PLACE_EXTRACT);
+    }
+
+    @Test
     void AI를_못_쓰면_AiUnavailableException이_그대로_올라간다() {
         given(aiClient.invoke(eq(AiFeature.PLACE_EXTRACT), any()))
                 .willThrow(new AiUnavailableException(AiUnavailableException.Reason.DAILY_LIMIT));

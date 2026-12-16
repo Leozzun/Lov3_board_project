@@ -101,7 +101,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
 
         JsonNode body = invoke(memberNo, AiFeature.TIMETABLE_TEXT, textPerMember, "글 정리",
                 Map.of("mode", "text", "text", PersonalInfoMasker.mask(t)));
-        TimetableDraftParser.Result result = parse(body, "입력 " + t.length() + "자", "글을 정리하지 못했어요. 글을 줄이거나 직접 입력해 주세요.");
+        TimetableDraftParser.Result result = parse(AiFeature.TIMETABLE_TEXT, body, "입력 " + t.length() + "자", "글을 정리하지 못했어요. 글을 줄이거나 직접 입력해 주세요.");
         return new ParseTextResDto(result.courses(), result.notices(), remaining(memberNo, AiFeature.TIMETABLE_TEXT, textPerMember), result.checkDays());
     }
 
@@ -125,7 +125,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
 
         JsonNode body = invoke(memberNo, AiFeature.TIMETABLE_IMAGE, imagePerMember, "사진 인식",
                 Map.of("mode", "image", "format", "jpeg", "image", Base64.getEncoder().encodeToString(jpeg)));
-        TimetableDraftParser.Result result = parse(body, "사진 " + image.length + "B → " + sentBytes + "B", "사진을 읽지 못했어요. 더 선명한 사진이나 글 붙여넣기, 직접 입력을 써 주세요.");
+        TimetableDraftParser.Result result = parse(AiFeature.TIMETABLE_IMAGE, body, "사진 " + image.length + "B → " + sentBytes + "B", "사진을 읽지 못했어요. 더 선명한 사진이나 글 붙여넣기, 직접 입력을 써 주세요.");
         return new ParseTextResDto(result.courses(), result.notices(), remaining(memberNo, AiFeature.TIMETABLE_IMAGE, imagePerMember), result.checkDays());
     }
 
@@ -171,7 +171,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
         return environment.acceptsProfiles(Profiles.of("prod"));
     }
 
-    private TimetableDraftParser.Result parse(JsonNode body, String logLabel, String failMessage) {
+    private TimetableDraftParser.Result parse(AiFeature feature, JsonNode body, String logLabel, String failMessage) {
         try {
             String raw = body.path("text").asText("");
             if (logRawOutput) log.info("시간표 AI 출력 원문 ({}):\n{}", logLabel, raw);
@@ -180,6 +180,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
             return result;
         } catch (TimetableDraftParser.FormatException e) {
             log.warn("시간표 AI 정리 형식 오류: {}", logLabel);
+            aiClient.recordFormatError(feature);
             throw new TimetableException(failMessage, HttpStatus.SERVICE_UNAVAILABLE);
         }
     }

@@ -56,7 +56,7 @@ class TimetableParseApiTest {
             jdbcTemplate.update("DELETE FROM timetable_semester WHERE member_no = ?", no);
             jdbcTemplate.update("DELETE FROM member_daily_usage WHERE member_no = ?", no);
         }
-        jdbcTemplate.update("DELETE FROM ai_daily_usage WHERE feature = 'TIMETABLE_TEXT'");
+        jdbcTemplate.update("DELETE FROM ai_daily_usage WHERE feature LIKE 'TIMETABLE_TEXT%'");
         members.clear();
         testMembers.cleanUp();
     }
@@ -127,6 +127,10 @@ class TimetableParseApiTest {
         lambdaReturns("과목은 자료구조입니다");
         json(post("/timetables/parse-text"), me, Map.of("text", TEXT)).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.message").value("글을 정리하지 못했어요. 글을 줄이거나 직접 입력해 주세요."));
+        // 지표용 실패 건수 (U8): 시간 초과·형식 오류를 따로
+        for (String key : new String[]{"TIMETABLE_TEXT_TIMEOUT", "TIMETABLE_TEXT_FORMAT"}) {
+            assertThat(jdbcTemplate.queryForObject("SELECT SUM(call_count) FROM ai_daily_usage WHERE feature = ?", Integer.class, key)).isEqualTo(1);
+        }
 
         mockMvc.perform(get("/timetables/parse-text/usage").header("Authorization", testMembers.bearer(me)))
                 .andExpect(jsonPath("$.remainingToday").value(1));
