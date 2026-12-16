@@ -47,4 +47,9 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
     @Modifying
     @Query("DELETE FROM EmailVerification v WHERE v.email = :email")
     void deleteByEmail(@Param("email") String email);
+
+    // 보관 기간 (U8): 만든 지 24시간 지난 인증 기록 (코드 10분·가입 토큰 30분이라 이미 못 씀, 발송 제한은 최근 24시간만 셈)
+    @Modifying
+    @Query("DELETE FROM EmailVerification v WHERE v.regDate < :cutoff")
+    int deleteCreatedBefore(@Param("cutoff") LocalDateTime cutoff);
 }

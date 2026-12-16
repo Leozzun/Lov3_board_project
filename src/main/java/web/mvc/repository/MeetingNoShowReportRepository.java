@@ -33,4 +33,9 @@ public interface MeetingNoShowReportRepository extends JpaRepository<MeetingNoSh
     @Query("SELECT r.meetingMatchId, COUNT(r), COUNT(DISTINCT r.reporterMemberNo), COUNT(DISTINCT r.targetMemberNo), MAX(r.regDate) "
             + "FROM MeetingNoShowReport r GROUP BY r.meetingMatchId ORDER BY MAX(r.regDate) DESC")
     List<Object[]> summarizeByMatch();
+
+    // 보관 기간 (U8): 모임 시각이 cutoff보다 이전인 매칭의 노쇼 신고
+    @Modifying
+    @Query("DELETE FROM MeetingNoShowReport r WHERE r.meetingMatchId IN (SELECT mm.meetingMatchId FROM MeetingMatch mm WHERE mm.meeting.meetAt < :cutoff)")
+    int deleteOfOldMatches(@Param("cutoff") LocalDateTime cutoff);
 }

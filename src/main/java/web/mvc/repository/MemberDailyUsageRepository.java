@@ -41,4 +41,14 @@ public class MemberDailyUsageRepository {
                 Integer.class, date, memberNo, feature);
         return c.isEmpty() ? 0 : c.get(0);
     }
+
+    // 탈퇴할 때 그 회원의 사용 횟수 전부 (U8)
+    public int deleteOfMember(Long memberNo) {
+        return jdbcTemplate.update("DELETE FROM member_daily_usage WHERE member_no = ?", memberNo);
+    }
+
+    // 보관 기간 (U8): before보다 이전 날짜의 사용 횟수
+    public int deleteBefore(LocalDate before) {
+        return jdbcTemplate.update("DELETE FROM member_daily_usage WHERE usage_date < ?", before);
+    }
 }

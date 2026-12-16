@@ -43,4 +43,10 @@ public interface MeetingWarningRepository extends JpaRepository<MeetingWarning, 
     @Modifying(clearAutomatically = true)
     @Query("UPDATE MeetingWarning w SET w.canceledDate = :now WHERE w.meetingWarningId = :id AND w.canceledDate IS NULL")
     int cancel(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    // 보관 기간 (U8): 모임 시각이 cutoff보다 이전인 매칭의 경고 + 매칭이 없는 경고는 받은 시각 기준
+    @Modifying
+    @Query("DELETE FROM MeetingWarning w WHERE w.meetingMatchId IN (SELECT mm.meetingMatchId FROM MeetingMatch mm WHERE mm.meeting.meetAt < :cutoff) "
+            + "OR (w.meetingMatchId IS NULL AND w.regDate < :cutoff)")
+    int deleteOld(@Param("cutoff") LocalDateTime cutoff);
 }

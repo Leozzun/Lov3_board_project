@@ -34,4 +34,9 @@ public interface SchoolDomainRequestRepository extends JpaRepository<SchoolDomai
     @Modifying
     @Query("DELETE FROM SchoolDomainRequest r WHERE r.memberNo = :memberNo")
     void deleteByMemberNo(@Param("memberNo") Long memberNo);
+
+    // 보관 기간 (U8): 처리(연결·추가·무시) 후 cutoff보다 오래된 요청 (대기 중인 요청은 남김)
+    @Modifying
+    @Query("DELETE FROM SchoolDomainRequest r WHERE r.status <> 'PENDING' AND r.handledDate < :cutoff")
+    int deleteHandledBefore(@Param("cutoff") LocalDateTime cutoff);
 }

@@ -43,4 +43,9 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     @Query(value = "DELETE r FROM report r LEFT JOIN board_comment c ON c.board_comment_id = r.target_id " +
                    "WHERE r.target_type = 'COMMENT' AND c.board_comment_id IS NULL", nativeQuery = true)
     int deleteOrphanCommentReports();
+
+    // 보관 기간 (U8): 처리 완료 후 cutoff보다 오래된 신고 (대기 중인 신고는 남김)
+    @Modifying
+    @Query("DELETE FROM Report r WHERE r.status = 'HANDLED' AND r.handledDate < :cutoff")
+    int deleteHandledBefore(@Param("cutoff") LocalDateTime cutoff);
 }

@@ -84,4 +84,9 @@ public interface MeetingApplicationRepository extends JpaRepository<MeetingAppli
             + "WHERE a.meetingMatchId = :matchId AND a.status = 'MATCHED' AND a.member.memberNo IN (:memberNos)")
     int cancelMatched(@Param("matchId") Long matchId, @Param("memberNos") Collection<Long> memberNos, @Param("reason") String reason,
                       @Param("now") LocalDateTime now);
+
+    // 보관 기간 (U8): 모임 시각이 cutoff보다 이전인 모임의 신청 (모임 행은 남김)
+    @Modifying
+    @Query("DELETE FROM MeetingApplication a WHERE a.meeting.meetingId IN (SELECT mt.meetingId FROM Meeting mt WHERE mt.meetAt < :cutoff)")
+    int deleteOfOldMeetings(@Param("cutoff") LocalDateTime cutoff);
 }

@@ -3,8 +3,10 @@ package web.mvc.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Modifying;
 import web.mvc.domain.Member;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 /**
@@ -42,4 +44,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // 홈(U6): 역할만 (엔티티를 꺼내지 않음)
     @Query("SELECT m.role FROM Member m WHERE m.memberNo = :memberNo")
     Optional<String> findRoleByMemberNo(@Param("memberNo") Long memberNo);
+
+    // 보관 기간 (U8): cutoff보다 이전에 탈퇴한 회원의 정지 이유 비우기 (회원 번호·탈퇴 시각은 남김)
+    @Modifying
+    @Query("UPDATE Member m SET m.statusReason = NULL WHERE m.status = 'WITHDRAWN' AND m.withdrawDate < :cutoff AND m.statusReason IS NOT NULL")
+    int clearStatusReasonOfWithdrawnBefore(@Param("cutoff") LocalDateTime cutoff);
 }

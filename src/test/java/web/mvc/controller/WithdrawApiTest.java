@@ -9,6 +9,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -71,6 +72,7 @@ class WithdrawApiTest {
     @Autowired private MemberPhotoRepository memberPhotoRepository;
 
     @Autowired private EmailHasher emailHasher;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     @MockBean private EmailSender emailSender;
     @MockBean private S3FileService s3FileService;
@@ -222,6 +224,35 @@ class WithdrawApiTest {
         assertThat(memberPhotoRepository.findAll()).noneMatch(p -> p.getMember().getMemberNo().equals(me.getMemberNo()));
         // 일반 탈퇴는 가입 차단 대상 아님
         assertThat(blockedEmailRepository.existsByEmailHash(blockedHash(me.getEmail()))).isFalse();
+    }
+
+    // U8: 차단(한 것·당한 것)·하루 사용 횟수·남의 글에서 받은 익명 번호는 탈퇴할 때 바로 삭제, 다른 회원 것은 그대로
+    @Test
+    void 탈퇴하면_차단_사용횟수_남의_글_익명번호를_바로_지운다() throws Exception {
+        Member me = member("ROLE_USER");
+        Member other = member("ROLE_USER");
+        Member third = member("ROLE_USER");
+        Board otherBoard = board(other);
+        jdbcTemplate.update("INSERT INTO board_anonymous (board_id, member_no, anonymous_no) VALUES (?, ?, 1), (?, ?, 2)",
+                otherBoard.getBoardId(), me.getMemberNo(), otherBoard.getBoardId(), third.getMemberNo());
+        jdbcTemplate.update("INSERT INTO member_block (member_no, blocked_member_no, reg_date) VALUES (?, ?, NOW(6)), (?, ?, NOW(6)), (?, ?, NOW(6))",
+                me.getMemberNo(), other.getMemberNo(), other.getMemberNo(), me.getMemberNo(), other.getMemberNo(), third.getMemberNo());
+        jdbcTemplate.update("INSERT INTO member_daily_usage (usage_date, member_no, feature, call_count) VALUES (CURDATE(), ?, 'TEST', 1), (CURDATE(), ?, 'TEST', 1)",
+                me.getMemberNo(), other.getMemberNo());
+
+        withdraw(me, "abcd1234").andExpect(status().isNoContent());
+
+        assertThat(count("SELECT COUNT(*) FROM board_anonymous WHERE member_no = ?", me.getMemberNo())).isZero();
+        assertThat(count("SELECT COUNT(*) FROM board_anonymous WHERE member_no = ?", third.getMemberNo())).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM member_block WHERE member_no = ? OR blocked_member_no = ?", me.getMemberNo(), me.getMemberNo())).isZero();
+        assertThat(count("SELECT COUNT(*) FROM member_block WHERE member_no = ? AND blocked_member_no = ?", other.getMemberNo(), third.getMemberNo())).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM member_daily_usage WHERE member_no = ?", me.getMemberNo())).isZero();
+        assertThat(count("SELECT COUNT(*) FROM member_daily_usage WHERE member_no = ?", other.getMemberNo())).isEqualTo(1);
+        assertThat(boardRepository.findById(otherBoard.getBoardId())).isPresent();
+    }
+
+    private long count(String sql, Object... args) {
+        return jdbcTemplate.queryForObject(sql, Long.class, args);
     }
 
     @Test

@@ -1,3 +1,10 @@
+# 컨테이너 로그 크기 제한 (U8): 서비스마다 10MB × 3개까지, 넘으면 오래된 것부터 지움
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: mysql:8.0
@@ -12,6 +19,7 @@ services:
     networks:
       - mynet
     restart: unless-stopped
+    logging: *default-logging
     # MySQL이 TCP로 응답할 때 healthy (첫 초기화 중 임시 서버는 TCP를 안 열어서 걸러짐). 비밀번호는 컨테이너 안 환경변수에서 읽음
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
@@ -44,6 +52,7 @@ services:
     networks:
       - mynet
     restart: unless-stopped
+    logging: *default-logging
 
   frontend:
     image: ${DOCKER_USERNAME}/lov3-frontend:latest
@@ -55,6 +64,7 @@ services:
     networks:
       - mynet
     restart: unless-stopped
+    logging: *default-logging
 
 volumes:
   mysql-data:                            # DB 데이터 영구 보존

@@ -20,7 +20,10 @@ import web.mvc.dto.home.HomeProfileResDto;
 import web.mvc.dto.member.MemberResDto;
 import web.mvc.dto.member.MemberSignUpReqDto;
 import web.mvc.exception.MemberException;
+import web.mvc.repository.BoardAnonymousRepository;
 import web.mvc.repository.BoardRepository;
+import web.mvc.repository.MemberBlockRepository;
+import web.mvc.repository.MemberDailyUsageRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.SchoolDomainRequestRepository;
 import web.mvc.repository.MemberAgreementRepository;
@@ -107,6 +110,9 @@ public class MemberServiceImpl implements MemberService {
     private final ContactPatternChecker contactPatternChecker;
     private final ImageReferenceChecker imageReferenceChecker;
     private final Clock clock;
+    private final BoardAnonymousRepository boardAnonymousRepository;
+    private final MemberBlockRepository memberBlockRepository;
+    private final MemberDailyUsageRepository memberDailyUsageRepository;
 
     @Value("${agreement.version.terms-of-service}")
     private String termsOfServiceVersion;
@@ -437,7 +443,8 @@ public class MemberServiceImpl implements MemberService {
      * - 회원 행은 남기고 개인정보를 지움: 아이디·닉네임은 withdrawn_<회원번호>, 이메일 NULL(재가입 가능),
      *   비밀번호는 아무도 모르는 값, 자기소개·성별·나이·생년월일·사진 NULL
      * - 게시글 삭제 (UNIV3 결정: 내 글·댓글 모두 삭제. 댓글 처리는 U3에서 댓글을 만들 때), 시간표 삭제 (U4-1)
-     * - 약관 동의 기록은 남김(개인정보 없음, 동의 증거)
+     * - 약관 동의 기록은 남김(동의 증거), 탈퇴 1년 뒤 매일 정리 작업이 삭제 (U8 RetentionService)
+     * - 차단(한 것·당한 것), 하루 사용 횟수, 남의 글에서 받은 익명 번호 삭제 (U8)
      * - 그 이메일의 인증 기록 삭제
      * - 정지 상태에서 탈퇴하면 이메일 해시를 가입 차단 목록에 보관 (생년월일만 바꿔 재가입 방지)
      * - 사진(최대 6장)은 DB 커밋이 성공한 뒤 S3에서 삭제 (삭제 실패는 로그만 남기고 탈퇴는 완료)
@@ -454,6 +461,9 @@ public class MemberServiceImpl implements MemberService {
         boardLikeService.onWithdraw(memberNo);             // 내 공감·조회 기록 (공감 수 다시 계산, U3-3)
         boardCommentService.onWithdraw(memberNo);          // 내 댓글 (답글 달린 건 "삭제된 댓글" 자리만, U3-2)
         boardRepository.deleteByMemberMemberNo(memberNo);  // 내 글 (그 글의 댓글은 DB에서 같이 삭제)
+        boardAnonymousRepository.deleteByMemberNo(memberNo);   // 남의 글에서 받은 익명 번호 (U8)
+        memberBlockRepository.deleteInvolving(memberNo);         // 내가 한 차단·나를 차단한 기록 (U8)
+        memberDailyUsageRepository.deleteOfMember(memberNo);     // 하루 사용 횟수 (U8)
         reportService.onWithdraw(memberNo);                // 내가 한 신고, 나에 대한 신고, 지워진 내 글·댓글의 신고 (U3-4)
         timetableService.onWithdraw(memberNo);             // 내 시간표 전부 (U4-1)
         gradeService.onWithdraw(memberNo);                 // 학점 계산기 설정 (U4-3, 성적은 시간표와 같이 삭제)

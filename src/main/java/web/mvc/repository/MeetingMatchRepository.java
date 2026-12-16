@@ -54,4 +54,13 @@ public interface MeetingMatchRepository extends JpaRepository<MeetingMatch, Long
     @Query("UPDATE MeetingMatch mt SET mt.status = 'CANCELED', mt.cancelReason = :reason, mt.cancelDate = :now, mt.modDate = :now "
             + "WHERE mt.meetingMatchId = :id AND mt.status IN ('PENDING_LINK', 'CONFIRMED')")
     int cancelActive(@Param("id") Long id, @Param("reason") String reason, @Param("now") LocalDateTime now);
+
+    // 보관 기간 (U8): 모임 시각이 cutoff보다 이전인 매칭의 멤버 → 매칭 순서로 (신청·경고·노쇼·열람 기록을 먼저 지운 뒤)
+    @Modifying
+    @Query("DELETE FROM MeetingMatchMember x WHERE x.match.meetingMatchId IN (SELECT mm.meetingMatchId FROM MeetingMatch mm WHERE mm.meeting.meetAt < :cutoff)")
+    int deleteMembersOfOldMatches(@Param("cutoff") LocalDateTime cutoff);
+
+    @Modifying
+    @Query("DELETE FROM MeetingMatch mt WHERE mt.meeting.meetingId IN (SELECT m.meetingId FROM Meeting m WHERE m.meetAt < :cutoff)")
+    int deleteOld(@Param("cutoff") LocalDateTime cutoff);
 }
