@@ -12,6 +12,7 @@ import SchoolManager from '../components/admin/SchoolManager'
 import ReportManager from '../components/admin/ReportManager'
 import MeetingManager from '../components/admin/MeetingManager'
 import MeetingWarningManager from '../components/admin/MeetingWarningManager'
+import StatsPanel from '../components/admin/StatsPanel'
 import { loadFeatures } from '../utils/features'
 import Toast, { useToast } from '../components/ui/Toast'
 
@@ -27,6 +28,7 @@ const TABS = [
   { key: 'reports', label: '게시판 신고', Component: ReportManager, countKey: 'reports' },
   { key: 'meetings', label: '모임 관리', Component: MeetingManager },
   { key: 'meeting-warnings', label: '미팅 경고', Component: MeetingWarningManager },
+  { key: 'stats', label: '지표', Component: StatsPanel },
   { key: 'place-ai', label: 'AI 장소 추출', Component: PlaceExtractor },
   { key: 'places', label: '장소 관리', Component: PlaceManager },
   { key: 'verifications', label: '본인확인 검수', Component: VerificationReview, countKey: 'verifications', feature: 'identityVerification' },

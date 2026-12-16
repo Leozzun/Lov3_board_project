@@ -313,6 +313,52 @@ img { max-width: 100%; display: block; }
 @media (max-width: 768px) { .adm-body { padding: 16px; } }
 @media (min-width: 769px) { .adm-page { padding: 12px 40px 64px !important; } }
 
+/* 관리자 지표 (U8): 숫자 카드 + 막대 차트 + 표. 흑백 2단계(진한 = 글자색, 연한 = 회색), 막대 사이 2px */
+.st-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+.st-filters .ui-seg { width: 220px; }
+.st-filters .ui-seg button[aria-pressed="true"] { background: var(--glass-card-bg); box-shadow: 0 1px 3px rgba(0,0,0,0.08); font-weight: var(--fw-strong); color: var(--c-text); }
+.st-select { width: auto; min-width: 180px; height: 46px; padding: 0 12px; border: 0; border-radius: var(--r-input); background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); font-size: var(--fs-15); font-weight: var(--fw-strong); color: var(--c-text); }
+.st-body[aria-busy="true"] { opacity: 0.5; }
+.st-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 12px; }
+.st-tile { padding: 14px 16px; }
+.st-tile dt { font-size: var(--fs-13); color: var(--c-sub2); }
+.st-tile dd { margin: 4px 0 0; font-size: var(--fs-22); font-weight: var(--fw-title); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.st-tile dd .ui-meta { font-weight: var(--fw-body); }
+.st-note { margin: 0 0 12px; line-height: 1.6; }
+.st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; align-items: start; }
+.st-chart { padding: 16px; min-width: 0; }
+.st-chart-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.st-chart-head h3 { font-size: var(--fs-15); font-weight: var(--fw-strong); margin: 0; }
+.st-legend { display: flex; gap: 12px; list-style: none; padding: 0; margin: 0; font-size: var(--fs-12); color: var(--c-sub2); }
+.st-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.st-key { width: 10px; height: 10px; border-radius: 3px; }
+.st-key.dark, .st-bar.dark { background: var(--c-text); }
+.st-key.light, .st-bar.light { background: var(--c-sub3); }
+.st-plot { position: relative; display: flex; height: 168px; padding: 8px 0 0 34px; }
+.st-plot::before, .st-plot::after { content: ''; position: absolute; left: 34px; right: 0; height: 1px; background: rgba(0,0,0,0.12); }
+.st-plot::before { top: 8px; }
+.st-plot::after { bottom: 20px; }
+.st-tick { position: absolute; left: 0; width: 28px; text-align: right; font-size: var(--fs-12); line-height: 1; color: var(--c-sub2); font-variant-numeric: tabular-nums; }
+.st-tick.top { top: 2px; }
+.st-tick.zero { bottom: 15px; }
+.st-empty { position: absolute; inset: 0 0 20px 34px; display: flex; align-items: center; justify-content: center; margin: 0; }
+.st-col { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 4px; }
+.st-col.on .st-bars { background: rgba(0,0,0,0.05); }
+.st-bars { flex: 1; min-height: 0; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0 1px; }
+.st-bar { flex: 1; max-width: 16px; border-radius: 4px 4px 0 0; }
+.st-label { height: 20px; line-height: 20px; font-size: var(--fs-12); color: var(--c-sub2); text-align: center; white-space: nowrap; display: flex; justify-content: center; }
+.st-tip { position: absolute; z-index: 2; top: 0; left: calc(100% + 4px); padding: 8px 10px; border-radius: 10px; background: var(--c-text); color: var(--c-white); font-size: var(--fs-12); line-height: 1.6; white-space: nowrap; pointer-events: none; }
+.st-tip.left { left: auto; right: calc(100% + 4px); }
+.st-tip p { margin: 0; }
+.st-table summary { cursor: pointer; font-size: var(--fs-13); color: var(--c-sub2); margin-top: 8px; width: fit-content; }
+.st-scroll { overflow-x: auto; }
+.st-table table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); font-variant-numeric: tabular-nums; }
+.st-table th, .st-table td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid rgba(0,0,0,0.06); }
+.st-table th:first-child { text-align: left; }
+.st-table thead th { font-weight: var(--fw-strong); color: var(--c-sub2); }
+.st-table tbody th { font-weight: var(--fw-body); }
+@media (max-width: 900px) { .st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-grid { grid-template-columns: minmax(0, 1fr); } }
+
 /* 프로필 (2026-12-16 B안): 헤더 없이 세그먼트부터, 부분마다 유리 카드 */
 .mp-page { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 48px; max-width: 960px; }
 .mp-stack { display: flex; flex-direction: column; gap: 14px; }

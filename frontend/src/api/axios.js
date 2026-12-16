@@ -218,6 +218,8 @@ export const likeComment   = (boardId, commentId) => api.post(`/boards/${boardId
 export const unlikeComment = (boardId, commentId) => api.delete(`/boards/${boardId}/comments/${commentId}/likes`)
 export const reportTarget  = (data) => api.post('/reports', data)       // { targetType: BOARD|COMMENT|MEMBER, targetId, reason, detail }
 
+// 관리자 지표 (U8). schoolId가 없으면 전체
+export const adminGetStats = (schoolId) => api.get('/admin/stats', { params: schoolId ? { schoolId } : {} })
 // 관리자 게시판 신고 (U3-4)
 export const adminGetReports    = (status = 'PENDING') => api.get('/admin/reports', { params: { status } })
 export const adminHandleReport  = (data) => api.post('/admin/reports/handle', data)   // { targetType, targetId, action: HIDE|RESTORE|DELETE|DISMISS }

@@ -20,6 +20,7 @@ vi.mock('../components/admin/PlaceExtractor', () => stub('추출'))
 vi.mock('../components/admin/PlaceManager', () => stub('장소'))
 vi.mock('../components/admin/VerificationReview', () => stub('본인확인'))
 vi.mock('../components/admin/PhotoChangeReview', () => stub('사진'))
+vi.mock('../components/admin/StatsPanel', () => stub('지표'))
 vi.mock('../components/admin/TagManager', () => stub('태그'))
 
 import Admin from './Admin'
