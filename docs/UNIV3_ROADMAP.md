@@ -207,7 +207,7 @@ LOV3 때 세운 8~18단계는 UNIV3 단계로 옮기거나 삭제함. 원래 내
   - 학교 이메일 해시, 시간표·학점 나만 보기, **시간표 사진 AI 인식(동의·즉시 폐기)**, 익명 글 작성자 확인(신고 시만·열람 기록·법적 요청 시만 외부 제공)
 - [ ] 관리자 지표 (가입·학교 인증·과팅 매칭률·AI 호출 수)
 - [ ] 측정 (SPEC 18): 시간표 AI 인식 정확도, 연락처 검사 모드별 차단률·오탐률, 매칭 규칙, 장소 확정
-- [ ] 저장소·패키지·도메인·AWS 리소스 이름 변경 (`lov3-*` → 별도 계획)
+- [x] 저장소·패키지·도메인·AWS 리소스 이름 변경 (`lov3-*` → 별도 계획) — 2026-12-16 빌드 이름·메인 클래스·문서·Docker 이미지·GitHub 저장소(`univ3_project`) UNIV3. 패키지 `web.mvc`는 원래 lov3 없음, AWS `lov3-*`·`lov3-processed`·`lambda/lov3_ai/`는 이득이 없어 그대로(SPEC 0-1)
 - [ ] (LOV3 18단계에서 옮김) 휴대폰 본인인증, Gmail SMTP → SES
 - [x] 디자인 교체: B안 흑백·투명 유리 (`docs/DESIGN_SPEC.md`) — 1 토큰·공용 부품, 2 홈·게시판·미팅, 3 시간표·글 상세·미팅 상세·프로필·관리자·로그인·시작 페이지, 4 정리·검사·문서
 
@@ -362,3 +362,4 @@ LOV3 때 세운 8~18단계는 UNIV3 단계로 옮기거나 삭제함. 원래 내
 - 2026-12-16 U8 머지 전 수정: 익명 번호(`board_anonymous`)는 지우지 않음(4d6d76c) — 지우면 "가장 큰 번호 + 1"로 번호가 재사용돼 같은 번호가 두 명이 될 수 있음, 탈퇴 회원 행은 이미 익명화. 탈퇴한 익명3 다음 사람은 익명4 테스트, 방침 "탈퇴 회원 번호로만 남아요". 학교 인증 문구 사실대로(55fa749): 가입 메일은 계정 확인·안내 메일용으로 저장·다른 회원에게 안 보임, 인증에 쓴 메일은 해시로만. 시행일 2026-12-17 그대로. 테스트 백엔드 589(실패 0, 건너뜀 2), 프런트 node 63·vitest 106
 - 2026-12-16 U8 이름 바꾸기 1·2단계: 빌드 이름표(e19e754, pom artifactId·name `univ3`, `spring.application.name=univ3`, `Univ3Application`·`Univ3ApplicationTests`, 프런트 package `univ3-frontend`), 문서 `UNIV3_SPEC.md`·`UNIV3_ROADMAP.md`(옛 `LOV3_*.md`는 안내 파일, V24 주석 링크 유지), 루트 LOV3 API 명세 xlsx → `docs/archive/`(README), CLAUDE.md·SPEC 0-1 이름 규칙, DEPLOY_ENV 로그 확인 명령 `Started Univ3`. 패키지 `web.mvc`·AWS `lov3-*`·`lov3-processed`·`lambda/lov3_ai/`는 그대로
 - 2026-12-16 U8 이름 바꾸기 3단계(머지 전, 운영 배포 필요): Docker 이미지 `jwt-app` → `univ3-backend`, `lov3-frontend` → `univ3-frontend` (`deploy.yml` 빌드·푸시·pull, compose, DEPLOY_ENV 6-2·6-7 롤백 명령, 29장 첫 배포 절차: 머지 전 예전 이미지에 `univ3-*:rollback` 태그 → 배포 확인 → EC2 예전 이미지 정리). 옛 Docker Hub 저장소는 과제 채점 끝날 때까지 유지
+- 2026-12-16 U8 이름 바꾸기 4단계: GitHub 저장소 `Lov3_board_project` → `univ3_project`(사용자), 로컬 remote 주소 변경. 새 주소로 fetch·push 확인, Actions 기록·Secrets 이름 그대로 유지 확인. 3단계는 머지·배포(7cf2b42) 완료. 로컬 폴더 이름은 그대로
