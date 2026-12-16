@@ -1569,3 +1569,15 @@ docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 docker image rm $U/jwt-app:latest $U/lov3-frontend:latest; docker image prune -f && df -h /
 ```
 - 롤백이 필요하면 6-7 ②만 실행(이번 배포는 DB 변경이 없어서 ①은 필요 없음, ①에서 붙인 `univ3-*:rollback`이 예전 버전).
+
+## 30. 관리자 지표 배포 (V43) — Secret 추가 없음
+
+- 바뀌는 것: V43 `stat_daily` 표 추가 + 인덱스 5개(`member` 2, `board`, `board_comment`, `report`). 표·인덱스 추가만이라 기존 데이터는 그대로.
+① 머지 전 EC2에서 전체 백업 (25-1과 같은 방식, 폴더 이름 `pre-v43`), 롤백 태그(29장 ①처럼 지금 도는 `univ3-*:latest`에 `:rollback`)
+② 머지 → Actions 배포. 확인:
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|now at version|Started Univ3|지표 집계"
+```
+→ `"43 - stat daily"`, `now at version v43`, `Started Univ3Application`, `지표 집계(시작할 때): N칸` (처음 켜질 때 남아 있는 과거를 채움)
+③ 관리자 → 지표 탭이 열리는지, 다음 날 로그에 `지표 집계(매일)`이 있는지
+- 롤백: 이전 이미지로만 되돌리면 됨(6-7 ②). 이전 코드는 `stat_daily`를 쓰지 않으므로 표는 그대로 둬도 됨.
