@@ -3,7 +3,7 @@ import { checkImageFile, uploadErrorMessage, IMAGE_ACCEPT } from '../utils/image
 
 // currentImg: 처음 미리보기에 쓸 이미지 URL (서명 URL)
 // onUploaded: 업로드 성공 시 S3 키(imageKey)를 넘겨줌 → 폼에 저장해서 등록/수정 요청에 그대로 보냄
-export default function ImageUploader({ currentImg, onUploaded, uploadFn }) {
+export default function ImageUploader({ currentImg, onUploaded, uploadFn, inputId }) {
   const [error, setError] = useState('')
   const [preview, setPreview] = useState(currentImg || '')
   const [uploading, setUploading] = useState(false)
@@ -42,7 +42,7 @@ export default function ImageUploader({ currentImg, onUploaded, uploadFn }) {
       )}
       <label className="ui-btn soft sm" style={{ cursor: uploading ? 'default' : 'pointer', opacity: uploading ? 0.45 : 1 }}>
         {uploading ? '업로드 중...' : preview ? '사진 변경' : '사진 선택'}
-        <input type="file" accept={IMAGE_ACCEPT} onChange={handleFile} style={{ display: 'none' }} disabled={uploading} />
+        <input id={inputId} type="file" accept={IMAGE_ACCEPT} onChange={handleFile} style={{ display: 'none' }} disabled={uploading} />
       </label>
       {preview && !uploading && !error && (
         <span className="ui-meta" style={{ marginLeft: '12px' }}>업로드 완료</span>

@@ -178,13 +178,13 @@ export default function MemberManager({ showToast }) {
               {editing?.memberNo === m.memberNo && (
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-end', padding: '0 0 24px 50px', flexWrap: 'wrap' }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label>생년월일</label>
-                    <input type="date" value={editing.birthDate} min="1900-01-01"
+                    <label htmlFor="member-edit-birth">생년월일</label>
+                    <input id="member-edit-birth" type="date" value={editing.birthDate} min="1900-01-01"
                       onChange={e => setEditing(p => ({ ...p, birthDate: e.target.value }))} />
                   </div>
                   <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label>성별</label>
-                    <select value={editing.gender} onChange={e => setEditing(p => ({ ...p, gender: e.target.value }))}>
+                    <label htmlFor="member-edit-gender">성별</label>
+                    <select id="member-edit-gender" value={editing.gender} onChange={e => setEditing(p => ({ ...p, gender: e.target.value }))}>
                       <option value="">선택 안 함</option>
                       <option value="MALE">남</option>
                       <option value="FEMALE">여</option>

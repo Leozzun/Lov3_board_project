@@ -88,11 +88,11 @@ export default function PlaceManager({ showToast }) {
   const sidoList = [...new Set(regions.map(r => r.sido))]
 
   // 지역·카테고리 선택 (등록·수정 폼 공용). 지역이 없으면 장소 탭의 지역 필터에서 안 보임
-  const regionCategoryFields = (form, setForm) => (
+  const regionCategoryFields = (form, setForm, prefix) => (
     <>
       <div className="form-group" style={{ marginBottom: 0 }}>
-        <label>지역</label>
-        <select value={form.regionId} onChange={e => setForm(p => ({ ...p, regionId: e.target.value }))}>
+        <label htmlFor={`${prefix}-region`}>지역</label>
+        <select id={`${prefix}-region`} value={form.regionId} onChange={e => setForm(p => ({ ...p, regionId: e.target.value }))}>
           <option value="">지정 안 함 (지역 필터에서 안 보임)</option>
           {sidoList.map(sido => (
             <optgroup key={sido} label={sidoShortName(regions, sido)}>
@@ -102,8 +102,8 @@ export default function PlaceManager({ showToast }) {
         </select>
       </div>
       <div className="form-group" style={{ marginBottom: 0 }}>
-        <label>카테고리</label>
-        <select value={form.placeCategory} onChange={e => setForm(p => ({ ...p, placeCategory: e.target.value }))}>
+        <label htmlFor={`${prefix}-category`}>카테고리</label>
+        <select id={`${prefix}-category`} value={form.placeCategory} onChange={e => setForm(p => ({ ...p, placeCategory: e.target.value }))}>
           <option value="">지정 안 함</option>
           {PLACE_CATEGORIES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
         </select>
@@ -136,17 +136,17 @@ export default function PlaceManager({ showToast }) {
           <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '24px' }}>새 장소 등록</h3>
           <form onSubmit={handleAdd} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '24px 48px' }}>
             <div className="form-group">
-              <label>장소명</label>
-              <input value={addForm.placeName} onChange={e => setAddForm(p => ({ ...p, placeName: e.target.value }))} required />
+              <label htmlFor="place-add-name">장소명</label>
+              <input id="place-add-name" value={addForm.placeName} onChange={e => setAddForm(p => ({ ...p, placeName: e.target.value }))} required />
             </div>
             <div className="form-group">
-              <label>장소 사진</label>
-              <ImageUploader onUploaded={(key) => setAddForm(p => ({ ...p, placeImg: key }))} uploadFn={uploadImage} />
+              <label htmlFor="place-add-img">장소 사진</label>
+              <ImageUploader inputId="place-add-img" onUploaded={(key) => setAddForm(p => ({ ...p, placeImg: key }))} uploadFn={uploadImage} />
             </div>
-            {regionCategoryFields(addForm, setAddForm)}
+            {regionCategoryFields(addForm, setAddForm, 'place-add')}
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-              <label>장소 설명</label>
-              <textarea value={addForm.placeInfo} onChange={e => setAddForm(p => ({ ...p, placeInfo: e.target.value }))} />
+              <label htmlFor="place-add-info">장소 설명</label>
+              <textarea id="place-add-info" value={addForm.placeInfo} onChange={e => setAddForm(p => ({ ...p, placeInfo: e.target.value }))} />
             </div>
             <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '12px' }}>
               <button type="submit" className="btn btn-dark" style={{ fontSize: '12px' }}>등록</button>
@@ -167,17 +167,17 @@ export default function PlaceManager({ showToast }) {
               {editTarget === place.placeId ? (
                 <form onSubmit={(e) => handleUpdate(e, place.placeId)} style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxWidth: '520px' }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label>장소명</label>
-                    <input value={editForm.placeName} onChange={e => setEditForm(p => ({ ...p, placeName: e.target.value }))} required />
+                    <label htmlFor="place-edit-name">장소명</label>
+                    <input id="place-edit-name" value={editForm.placeName} onChange={e => setEditForm(p => ({ ...p, placeName: e.target.value }))} required />
                   </div>
                   <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label>장소 사진</label>
-                    <ImageUploader currentImg={editImgUrl} onUploaded={(key) => setEditForm(p => ({ ...p, placeImg: key }))} uploadFn={uploadImage} />
+                    <label htmlFor="place-edit-img">장소 사진</label>
+                    <ImageUploader inputId="place-edit-img" currentImg={editImgUrl} onUploaded={(key) => setEditForm(p => ({ ...p, placeImg: key }))} uploadFn={uploadImage} />
                   </div>
-                  {regionCategoryFields(editForm, setEditForm)}
+                  {regionCategoryFields(editForm, setEditForm, 'place-edit')}
                   <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label>설명</label>
-                    <textarea value={editForm.placeInfo} onChange={e => setEditForm(p => ({ ...p, placeInfo: e.target.value }))} style={{ minHeight: '80px' }} />
+                    <label htmlFor="place-edit-info">설명</label>
+                    <textarea id="place-edit-info" value={editForm.placeInfo} onChange={e => setEditForm(p => ({ ...p, placeInfo: e.target.value }))} style={{ minHeight: '80px' }} />
                   </div>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <button type="submit" className="btn btn-dark" style={small}>저장</button>

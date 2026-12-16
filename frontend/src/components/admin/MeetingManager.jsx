@@ -34,7 +34,7 @@ export default function MeetingManager({ showToast }) {
   const [devOpen, setDevOpen] = useState(null)          // dev: 신청·매칭 목록을 펼친 모임
   const [cafesOpen, setCafesOpen] = useState(null)      // 추천 카페를 펼친 모임 (U5-3)
 
-  useEffect(() => { loadFeatures().then(f => setDevTools(!!f.devTools)) }, [])
+  useEffect(() => { loadFeatures().then(f => setDevTools(!!f.devTools)).catch(() => {}) }, [])
 
   const load = (f = filter) => {
     setLoading(true);

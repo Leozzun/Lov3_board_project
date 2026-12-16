@@ -85,8 +85,8 @@ export default function SchoolVerificationForm({ onVerified, school: initialScho
       {!sentTo ? (
         <form onSubmit={handleSend}>
           <div className="form-group">
-            <label>학교 메일</label>
-            <input type="email" value={email} onChange={e => { setEmail(e.target.value); setRequested(''); setUnsupported(false) }} required maxLength={50}
+            <label htmlFor="school-email">학교 메일</label>
+            <input id="school-email" type="email" value={email} onChange={e => { setEmail(e.target.value); setRequested(''); setUnsupported(false) }} required maxLength={50}
               placeholder="학번@학교메일.ac.kr" autoComplete="email" style={{ marginTop: '6px' }} />
           </div>
           <p style={{ ...noteText, marginTop: '8px' }}>
@@ -110,8 +110,8 @@ export default function SchoolVerificationForm({ onVerified, school: initialScho
         <form onSubmit={handleVerify}>
           <p style={{ ...noteText, marginBottom: '12px' }}>{message}</p>
           <div className="form-group">
-            <label>인증 코드 ({sentTo.email})</label>
-            <input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} required inputMode="numeric"
+            <label htmlFor="school-code">인증 코드 ({sentTo.email})</label>
+            <input id="school-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} required inputMode="numeric"
               maxLength={6} placeholder="6자리 숫자" autoComplete="one-time-code" style={{ marginTop: '6px' }} />
           </div>
           {error && <p role="alert" style={errorText}>{error}</p>}

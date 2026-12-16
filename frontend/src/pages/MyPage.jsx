@@ -237,13 +237,13 @@ function ProfileTab({ showToast, onLogout }) {
           edit={
             <form onSubmit={e => saveCard(e, { currentPwd: form.currentPwd, pwd: form.pwd }, '비밀번호를 바꿨습니다')}>
               <div className="form-group">
-                <label>현재 비밀번호</label>
-                <input type="password" value={form.currentPwd || ''} required style={inputStyle}
+                <label htmlFor="my-current-pwd">현재 비밀번호</label>
+                <input id="my-current-pwd" type="password" value={form.currentPwd || ''} required style={inputStyle}
                   onChange={e => setForm(p => ({ ...p, currentPwd: e.target.value }))} />
               </div>
               <div className="form-group" style={{ marginTop: '12px' }}>
-                <label>새 비밀번호</label>
-                <input type="password" value={form.pwd || ''} required placeholder="8~64자, 영문과 숫자 포함" style={inputStyle}
+                <label htmlFor="my-new-pwd">새 비밀번호</label>
+                <input id="my-new-pwd" type="password" value={form.pwd || ''} required placeholder="8~64자, 영문과 숫자 포함" style={inputStyle}
                   onChange={e => setForm(p => ({ ...p, pwd: e.target.value }))} />
               </div>
               <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginTop: '10px' }}>이메일·생년월일은 바꿀 수 없어요.</p>
@@ -262,8 +262,8 @@ function ProfileTab({ showToast, onLogout }) {
           edit={
             <form onSubmit={e => saveCard(e, { name: form.name }, '공개 프로필을 수정했습니다')}>
               <div className="form-group">
-                <label>닉네임</label>
-                <input value={form.name || ''} required maxLength={10} placeholder="2~10자" style={inputStyle}
+                <label htmlFor="my-name">닉네임</label>
+                <input id="my-name" value={form.name || ''} required maxLength={10} placeholder="2~10자" style={inputStyle}
                   onChange={e => setForm(p => ({ ...p, name: e.target.value }))} />
               </div>
               <p style={{ fontSize: '12px', color: 'var(--c-sub2)', marginTop: '10px' }}>성별·나이는 바꿀 수 없어요.</p>
@@ -281,14 +281,14 @@ function ProfileTab({ showToast, onLogout }) {
           edit={
             <form onSubmit={e => saveCard(e, { headline: form.headline, introduce: form.introduce }, '소개를 수정했습니다')}>
               <div className="form-group">
-                <label>한 줄 메시지 <span style={{ fontWeight: 400, color: 'var(--c-sub2)' }}>(로그인하지 않은 사람에게도 보여요)</span></label>
-                <input value={form.headline || ''} maxLength={40} placeholder="예: 주말엔 전시 보러 가요" style={inputStyle}
+                <label htmlFor="my-headline">한 줄 메시지 <span style={{ fontWeight: 400, color: 'var(--c-sub2)' }}>(로그인하지 않은 사람에게도 보여요)</span></label>
+                <input id="my-headline" value={form.headline || ''} maxLength={40} placeholder="예: 주말엔 전시 보러 가요" style={inputStyle}
                   onChange={e => setForm(p => ({ ...p, headline: e.target.value }))} />
                 <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{(form.headline || '').length}/40</p>
               </div>
               <div className="form-group" style={{ marginTop: '8px' }}>
-                <label>자기소개</label>
-                <textarea value={form.introduce || ''} maxLength={500} placeholder="간단한 자기소개를 입력하세요"
+                <label htmlFor="my-introduce">자기소개</label>
+                <textarea id="my-introduce" value={form.introduce || ''} maxLength={500} placeholder="간단한 자기소개를 입력하세요"
                   style={{ minHeight: '120px', marginTop: '6px' }}
                   onChange={e => setForm(p => ({ ...p, introduce: e.target.value }))} />
                 <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{(form.introduce || '').length}/500</p>

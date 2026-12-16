@@ -75,3 +75,17 @@ test('window.confirm·alert() 없음 — 확인은 공용 ConfirmDialog, 오류�
     assert.ok(!/window\.confirm\(|\balert\(/.test(s), `${f}: window.confirm 또는 alert() 사용`)
   }
 })
+
+test('<label>은 칸에 이어짐 — htmlFor 또는 칸을 감쌈 (2026-12-16, 화면 읽기·라벨 눌러 칸으로)', () => {
+  const bad = []
+  for (const f of files) {
+    if (!/\.jsx$/.test(f)) continue
+    const s = code(f)
+    for (const m of s.matchAll(/<label\b([^>]*)>/g)) {
+      if (m[1].includes('htmlFor')) continue
+      const inner = s.slice(m.index + m[0].length, s.indexOf('</label>', m.index))
+      if (!/<(input|select|textarea)\b/.test(inner)) bad.push(`${f}: ${inner.trim().slice(0, 20)}`)
+    }
+  }
+  assert.deepEqual(bad, [])
+})

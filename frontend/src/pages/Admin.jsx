@@ -58,7 +58,7 @@ export default function Admin() {
       setFeatures(f)
       Object.entries(COUNT_LOADERS).filter(([, c]) => !c.feature || f[c.feature]).forEach(([key, { load }]) =>
         load().then(r => setCounts(c => ({ ...c, [key]: r.data.length }))).catch(() => {}))
-    })
+    }).catch(() => {})
   }, [isAdmin])
 
   const selectTab = (key) => setSearchParams(key === tabs[0].key ? {} : { tab: key })

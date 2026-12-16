@@ -20,7 +20,7 @@ export default function DevPanel({ showToast }) {
 
   const refresh = () => devListTestMembers().then(r => { setMembers(r.data); return r.data }).catch(() => [])
   // 테스트 계정이 이미 있으면 펼친 상태로
-  useEffect(() => { refresh().then(list => { if (list.length > 0) setOpen(true) }) }, [])
+  useEffect(() => { refresh().then(list => { if (list.length > 0) setOpen(true) }).catch(() => {}) }, [])
   useEffect(() => {
     if (!open) return
     adminGetSchools().then(r => setSchools(r.data.filter(s => s.active))).catch(() => {})
@@ -142,7 +142,9 @@ export function DevMeetingDetail({ meetingId }) {
         </p>
       ))}
       <p style={{ fontWeight: 700, margin: '10px 0 6px' }}>신청 {d.applications.length}건</p>
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      {/* 좁은 화면에서는 표만 가로로 밀어서 봄 (2026-12-16) */}
+      <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }} tabIndex={0} role="region" aria-label="신청 목록 표">
+      <table style={{ width: '100%', minWidth: '520px', borderCollapse: 'collapse', whiteSpace: 'nowrap' }}>
         <thead><tr style={{ textAlign: 'left', color: 'var(--c-sub2)' }}><th>#</th><th>이름</th><th>성별</th><th>과·학교</th><th>상태</th><th>신청</th><th>매칭</th></tr></thead>
         <tbody>
           {d.applications.map(a => (
@@ -153,6 +155,7 @@ export function DevMeetingDetail({ meetingId }) {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   )
 }
