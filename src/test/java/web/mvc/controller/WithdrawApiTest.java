@@ -226,9 +226,9 @@ class WithdrawApiTest {
         assertThat(blockedEmailRepository.existsByEmailHash(blockedHash(me.getEmail()))).isFalse();
     }
 
-    // U8: 차단(한 것·당한 것)·하루 사용 횟수·남의 글에서 받은 익명 번호는 탈퇴할 때 바로 삭제, 다른 회원 것은 그대로
+    // U8: 차단(한 것·당한 것)·하루 사용 횟수는 탈퇴할 때 바로 삭제, 다른 회원 것은 그대로. 남의 글에서 받은 익명 번호는 남김(번호 재사용 방지)
     @Test
-    void 탈퇴하면_차단_사용횟수_남의_글_익명번호를_바로_지운다() throws Exception {
+    void 탈퇴하면_차단_사용횟수를_바로_지우고_익명번호는_남긴다() throws Exception {
         Member me = member("ROLE_USER");
         Member other = member("ROLE_USER");
         Member third = member("ROLE_USER");
@@ -242,7 +242,7 @@ class WithdrawApiTest {
 
         withdraw(me, "abcd1234").andExpect(status().isNoContent());
 
-        assertThat(count("SELECT COUNT(*) FROM board_anonymous WHERE member_no = ?", me.getMemberNo())).isZero();
+        assertThat(count("SELECT COUNT(*) FROM board_anonymous WHERE member_no = ?", me.getMemberNo())).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM board_anonymous WHERE member_no = ?", third.getMemberNo())).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM member_block WHERE member_no = ? OR blocked_member_no = ?", me.getMemberNo(), me.getMemberNo())).isZero();
         assertThat(count("SELECT COUNT(*) FROM member_block WHERE member_no = ? AND blocked_member_no = ?", other.getMemberNo(), third.getMemberNo())).isEqualTo(1);

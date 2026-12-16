@@ -249,10 +249,10 @@ class RetentionServiceTest {
         assertThat(retentionService.purgeOldDailyUsage()).isZero();
     }
 
-    // ── 1·8. 예전에 탈퇴한 회원의 차단·익명 번호 ──
+    // ── 1·8. 예전에 탈퇴한 회원의 차단 (익명 번호는 남김: 번호 재사용 방지) ──
 
     @Test
-    void 이미_탈퇴한_회원의_차단과_익명_번호를_지운다() {
+    void 이미_탈퇴한_회원의_차단을_지우고_익명_번호는_남긴다() {
         Member gone = withdrawn(NOW.minusDays(3));
         Member a = member(), b = member();
         jdbcTemplate.update("INSERT INTO member_block (member_no, blocked_member_no, reg_date) VALUES (?, ?, NOW(6)), (?, ?, NOW(6)), (?, ?, NOW(6))",
@@ -266,13 +266,11 @@ class RetentionServiceTest {
         jdbcTemplate.update("INSERT INTO board_anonymous (board_id, member_no, anonymous_no) VALUES (?, ?, 1), (?, ?, 2)", boardId, gone.getMemberNo(), boardId, b.getMemberNo());
 
         assertThat(retentionService.purgeWithdrawnBlocks()).isGreaterThanOrEqualTo(2);
-        assertThat(retentionService.purgeWithdrawnAnonymousNos()).isGreaterThanOrEqualTo(1);
 
         assertThat(count("SELECT COUNT(*) FROM member_block WHERE member_no = ? OR blocked_member_no = ?", gone.getMemberNo(), gone.getMemberNo())).isZero();
         assertThat(count("SELECT COUNT(*) FROM member_block WHERE member_no = ? AND blocked_member_no = ?", a.getMemberNo(), b.getMemberNo())).isEqualTo(1);
-        assertThat(jdbcTemplate.queryForList("SELECT member_no FROM board_anonymous WHERE board_id = ?", Long.class, boardId)).containsExactly(b.getMemberNo());
+        assertThat(jdbcTemplate.queryForList("SELECT member_no FROM board_anonymous WHERE board_id = ?", Long.class, boardId)).containsExactlyInAnyOrder(gone.getMemberNo(), b.getMemberNo());
         assertThat(retentionService.purgeWithdrawnBlocks()).isZero();
-        assertThat(retentionService.purgeWithdrawnAnonymousNos()).isZero();
     }
 
     // ── 9. 처리한 신고 (1년), 처리한 학교 추가 요청 (90일) ──

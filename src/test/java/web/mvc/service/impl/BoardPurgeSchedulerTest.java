@@ -30,7 +30,6 @@ class BoardPurgeSchedulerTest {
         verify(retention).purgeWithdrawnAgreements();
         verify(retention).clearWithdrawnStatusReasons();
         verify(retention).purgeOldDailyUsage();
-        verify(retention).purgeWithdrawnAnonymousNos();
         verify(retention).purgeHandledReports();
         verify(retention).purgeHandledDomainRequests();
     }

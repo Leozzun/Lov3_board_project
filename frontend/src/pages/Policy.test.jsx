@@ -45,12 +45,14 @@ describe('개인정보처리방침·약관', () => {
       '최대 14일 보관한 뒤 삭제',
       '서버 백업을 30일 보관한 뒤 삭제',
       '30일 보관한 뒤 완전히 지워요',
+      '탈퇴하면 남의 글에 단 익명 댓글의 번호는 누군지 알 수 없는 탈퇴 회원 번호로만 남아요',
     ]) expect(text()).toContain(line)
   })
 
   test('사실과 다른 옛 문장이 없음', () => {
     show(Privacy)
     expect(text()).not.toContain('탈퇴하면 개인정보는 바로 삭제')
+    expect(text()).not.toContain('남의 글에서 받은 익명 번호')
     cleanup()
     show(Terms)
     expect(text()).not.toContain('탈퇴하면 개인정보와 작성한 글·댓글이 모두 삭제')

@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.repository.AnonymousRevealLogRepository;
 import web.mvc.repository.BlockedEmailRepository;
-import web.mvc.repository.BoardAnonymousRepository;
 import web.mvc.repository.EmailVerificationRepository;
 import web.mvc.repository.MeetingApplicationRepository;
 import web.mvc.repository.MeetingMatchAccessLogRepository;
@@ -24,6 +23,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+// 익명 번호(board_anonymous)는 지우지 않음: 지우면 그 글의 다음 번호(가장 큰 번호 + 1)가 재사용될 수 있음. 탈퇴 회원 행은 익명화돼 누군지 알 수 없음
 // 기준 시각보다 "이전"인 행만 지움 (딱 기준 시각인 행은 다음 날 지움). 기간은 개인정보처리방침(/privacy)과 같아야 함
 @Service
 @RequiredArgsConstructor
@@ -46,7 +46,6 @@ public class RetentionServiceImpl implements RetentionService {
     private final MemberAgreementRepository memberAgreementRepository;
     private final MemberRepository memberRepository;
     private final MemberDailyUsageRepository memberDailyUsageRepository;
-    private final BoardAnonymousRepository boardAnonymousRepository;
     private final ReportRepository reportRepository;
     private final SchoolDomainRequestRepository schoolDomainRequestRepository;
     private final Clock clock;
@@ -108,12 +107,6 @@ public class RetentionServiceImpl implements RetentionService {
     @Transactional
     public int purgeOldDailyUsage() {
         return memberDailyUsageRepository.deleteBefore(LocalDate.now(clock).minusDays(DAILY_USAGE_KEEP_DAYS));
-    }
-
-    @Override
-    @Transactional
-    public int purgeWithdrawnAnonymousNos() {
-        return boardAnonymousRepository.deleteOfWithdrawn();
     }
 
     @Override

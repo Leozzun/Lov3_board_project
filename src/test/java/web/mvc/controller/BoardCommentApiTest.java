@@ -35,6 +35,7 @@ class BoardCommentApiTest {
     @Autowired private TestMembers testMembers;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private BoardCommentService boardCommentService;
+    @Autowired private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     @AfterEach
     void cleanUp() {
@@ -173,5 +174,26 @@ class BoardCommentApiTest {
         assertThat(comments.size()).isEqualTo(1);
         assertThat(comments.get(0).get("deleted").asBoolean()).isTrue();
         mockMvc.perform(get("/boards/" + boardId).header("Authorization", testMembers.bearer(writer))).andExpect(jsonPath("$.commentCount").value(1));
+    }
+
+    // U8: 탈퇴해도 남의 글의 익명 번호 행은 남겨서, 그 글의 다음 사람이 같은 번호를 받지 않음
+    @Test
+    void 익명3이_탈퇴해도_다음_사람은_익명4를_받는다() throws Exception {
+        Member writer = student("신구대학교");
+        Member a = student("신구대학교");
+        Member b = student("신구대학교");
+        Member leaver = testMembers.create("ROLE_USER", java.time.LocalDate.of(2000, 1, 1), passwordEncoder.encode("abcd1234"));
+        Member next = student("신구대학교");
+        long boardId = board(writer, "ALL", "FREE");
+        comment(a, boardId, "하나", true, null).andExpect(jsonPath("$.writerLabel").value("익명1"));
+        comment(b, boardId, "둘", true, null).andExpect(jsonPath("$.writerLabel").value("익명2"));
+        comment(leaver, boardId, "셋", true, null).andExpect(jsonPath("$.writerLabel").value("익명3"));
+
+        mockMvc.perform(post("/members/my/withdraw").header("Authorization", testMembers.bearer(leaver))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"pwd\":\"abcd1234\"}")).andExpect(status().isNoContent());
+
+        comment(next, boardId, "넷", true, null).andExpect(jsonPath("$.writerLabel").value("익명4"));
+        comment(a, boardId, "하나 다시", true, null).andExpect(jsonPath("$.writerLabel").value("익명1"));
+        assertThat(list(next, boardId).findValuesAsText("writerLabel")).containsExactly("익명1", "익명2", "익명4", "익명1");
     }
 }

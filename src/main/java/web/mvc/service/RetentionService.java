@@ -30,9 +30,6 @@ public interface RetentionService {
     // 30일 지난 회원별 하루 사용 횟수
     int purgeOldDailyUsage();
 
-    // 이미 탈퇴한 회원의 익명 번호 (탈퇴할 때도 바로 지움, 여기서는 예전 탈퇴분)
-    int purgeWithdrawnAnonymousNos();
-
     // 처리 완료 1년 지난 신고
     int purgeHandledReports();
 

@@ -43,7 +43,6 @@ public class BoardPurgeScheduler {
         rules.put("탈퇴 회원 동의 기록", retentionService::purgeWithdrawnAgreements);
         rules.put("탈퇴 회원 정지 이유", retentionService::clearWithdrawnStatusReasons);
         rules.put("하루 사용 횟수", retentionService::purgeOldDailyUsage);
-        rules.put("탈퇴 회원 익명 번호", retentionService::purgeWithdrawnAnonymousNos);
         rules.put("처리한 신고", retentionService::purgeHandledReports);
         rules.put("처리한 학교 요청", retentionService::purgeHandledDomainRequests);
 
