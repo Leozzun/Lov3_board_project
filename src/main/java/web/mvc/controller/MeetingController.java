@@ -36,8 +36,9 @@ public class MeetingController {
 
     @GetMapping("/meetings")
     public ResponseEntity<MeetingListResDto> getMeetings(@RequestParam(required = false) String kind,
+                                                         @RequestParam(required = false) Long schoolId,
                                                          @AuthenticationPrincipal CustomMemberDetails memberDetails) {
-        return ResponseEntity.ok(meetingService.getOpenMeetings(no(memberDetails), kind));
+        return ResponseEntity.ok(meetingService.getOpenMeetings(no(memberDetails), kind, schoolId));   // schoolId는 관리자 "볼 학교"만
     }
 
     // 신청 (생년월일은 PUT /members/my/birth-date, 학과는 PUT /members/my로 먼저). 응답에 매칭 여부와 시간표 안내

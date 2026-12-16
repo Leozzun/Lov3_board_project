@@ -30,6 +30,7 @@ import web.mvc.repository.MeetingMatchRepository;
 import web.mvc.repository.MeetingRepository;
 import web.mvc.repository.MemberBlockRepository;
 import web.mvc.repository.MemberRepository;
+import web.mvc.repository.SchoolRepository;
 import web.mvc.service.FreeTimeService;
 import web.mvc.service.MeetingService;
 import web.mvc.service.S3FileService;
@@ -65,6 +66,7 @@ public class MeetingServiceImpl implements MeetingService {
     private final MeetingMatchRepository matchRepository;
     private final MemberBlockRepository blockRepository;
     private final MemberRepository memberRepository;
+    private final SchoolRepository schoolRepository;
     private final SchoolVerificationService schoolVerificationService;
     private final FreeTimeService freeTimeService;
     private final MeetingMatchingService matchingService;
@@ -90,6 +92,16 @@ public class MeetingServiceImpl implements MeetingService {
         Map<LocalDateTime, Boolean> classAt = "ROLE_ADMIN".equals(member.getRole()) || meetings.isEmpty() ? Map.of()
                 : freeTimeService.classAtMeetings(memberNo, meetings.stream().map(Meeting::getMeetAt).toList());
         return new MeetingListResDto(now, meetings.stream().map(m -> new OpenMeetingResDto(m, classAt.get(m.getMeetAt()))).toList(), restriction);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MeetingListResDto getOpenMeetings(Long memberNo, String kind, Long schoolId) {
+        if (schoolId != null && "ROLE_ADMIN".equals(member(memberNo).getRole())) {
+            School view = schoolRepository.findById(schoolId).filter(School::isActive).orElse(null);
+            if (view != null) return getOpenMeetingsBySchool(view.getSchoolId(), kind);
+        }
+        return getOpenMeetings(memberNo, kind);
     }
 
     @Override
@@ -196,7 +208,9 @@ public class MeetingServiceImpl implements MeetingService {
         Member member = member(memberNo);
         schoolVerificationService.requireSchoolVerified(member);
         Meeting meeting = meetingRepository.findById(meetingId).orElseThrow(() -> new MeetingException("없는 모임이에요.", HttpStatus.NOT_FOUND));
-        if (member.getSchool() == null || meeting.getSchools().stream().noneMatch(s -> s.getSchoolId().equals(member.getSchool().getSchoolId()))) {
+        // 관리자(학교 없음)는 볼 학교의 모임 인원을 보기만 (2026-12-16): 내 그룹·내 성별 없이, 작은 그룹 숨김 규칙은 그대로
+        boolean adminView = "ROLE_ADMIN".equals(member.getRole()) && member.getSchool() == null;
+        if (!adminView && (member.getSchool() == null || meeting.getSchools().stream().noneMatch(s -> s.getSchoolId().equals(member.getSchool().getSchoolId())))) {
             throw new MeetingException("우리 학교 모임이 아니에요.", HttpStatus.FORBIDDEN);
         }
         boolean dept = Meeting.KIND_DEPT.equals(meeting.getKind());
@@ -211,7 +225,7 @@ public class MeetingServiceImpl implements MeetingService {
             String label = dept ? (String) r[1] : schoolNames.get(((Number) r[2]).longValue());
             if (label != null) byGroup.merge(label, n, Long::sum);
         }
-        String myGroup = dept ? (member.getDepartment() == null || member.getDepartment().isBlank() ? null : member.getDepartment().strip())
+        String myGroup = adminView ? null : dept ? (member.getDepartment() == null || member.getDepartment().isBlank() ? null : member.getDepartment().strip())
                 : member.getSchool().getSchoolName();
         long mine = myGroup == null ? 0 : byGroup.getOrDefault(myGroup, 0L);
         boolean myUnder3 = mine < GROUP_SHOW_MIN;
@@ -224,7 +238,7 @@ public class MeetingServiceImpl implements MeetingService {
         }
         groups.sort(Comparator.comparingLong(MeetingStatsResDto.Group::count).reversed().thenComparing(MeetingStatsResDto.Group::label));
         return new MeetingStatsResDto(total, myGroup, myGroup == null || myUnder3 ? null : mine, myGroup != null && myUnder3, groups, other,
-                myGender >= meeting.getGenderCap());
+                !adminView && myGender >= meeting.getGenderCap());
     }
 
     @Override

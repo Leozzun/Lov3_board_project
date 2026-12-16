@@ -113,7 +113,7 @@ export const adminCreateSchoolFromRequest = (data) => api.post('/admin/schools/r
 export const adminIgnoreSchoolRequest = (domain) => api.post('/admin/schools/requests/ignore', { domain })
 
 // 미팅 (U5-1, SPEC 9-2)
-export const getMeetings          = (kind) => api.get('/meetings', { params: { kind } })        // 우리 학교 모집 중 (학교 인증 회원)
+export const getMeetings          = (kind, schoolId) => api.get('/meetings', { params: { kind, ...(schoolId ? { schoolId } : {}) } })   // 우리 학교 모집 중 (학교 인증 회원). schoolId는 관리자 "볼 학교"만
 export const adminGetMeetings     = (status, hidden = false) => api.get('/admin/meetings', { params: hidden ? { hidden: true } : status ? { status } : {} })   // status 없으면 지난주부터 전부, hidden이면 숨긴 모임만 (V40)
 export const adminCreateMeeting   = (data) => api.post('/admin/meetings', data)                 // { kind, teamSize, schoolIds, meetAt, applyEnd?, genderCap?, intro? }
 export const adminUpdateMeeting   = (id, data) => api.put(`/admin/meetings/${id}`, data)        // 초안: 시각·정원·소개글, 모집 중: 정원·소개글

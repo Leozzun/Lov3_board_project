@@ -12,6 +12,8 @@ import LeaderLinkBanner from '../components/meeting/LeaderLinkBanner'
 import RestrictionNotice from '../components/meeting/RestrictionNotice'
 import { useAuth } from '../contexts/AuthContext'
 import { useConfirm } from '../components/ui/ConfirmDialog'
+import AdminSchoolSelect from '../components/AdminSchoolSelect'
+import { useAdminSchools, useAdminViewSchool } from '../utils/adminView'
 
 const KINDS = [
   { key: 'DEPT', label: '과팅', description: '우리 학교 다른 학과 사람들과 2:2·3:3·4:4로 만나요. 혼자 신청하면 같은 과 사람들끼리 한 팀이 되고, 다른 과 팀과 바로 이어져요.' },
@@ -22,6 +24,7 @@ const KINDS = [
  * 미팅 탭 (SPEC 9). 안에서 과팅 / 학팅, 고른 종류는 주소(?kind=SCHOOL)에 남김
  * U5-1: 우리 학교 모집 중 모임 목록. 신청·매칭은 U5-2
  * 마감 카운트다운은 목록 응답의 서버 시각(now) 기준: 휴대폰 시계가 틀려도 맞게 (받을 때 차이를 기억해 두고 30초마다 다시 계산)
+ * 관리자(2026-12-16): 위에서 "볼 학교"를 고르면 그 학교 모집 중 모임을 보기만(신청 버튼·내 신청 없음). 홈·게시판과 같은 저장값
  * 2026-12-15 B안 흑백 시안: 과팅/학팅 세그먼트 → 설명 한 줄 → 내 신청 카드(단계 막대·신청 취소) → "모집 중인 모임" 머리 + 공강 안내 점 → 모임 카드
  */
 export default function Meetings() {
@@ -38,23 +41,29 @@ export default function Meetings() {
   const [restriction, setRestriction] = useState(null)  // 내 경고·신청 제한 (U5-4)
 
   // 매칭 결과 화면에서 미팅을 취소하고 돌아올 때의 안내(state.toast)는 Navbar가 한 번 보여줌 (2026-12-16, 두 곳에서 겹쳐 뜨던 것 정리)
-  const { member } = useAuth()
+  const { member, isAdmin } = useAuth()
+  const [viewSchoolId] = useAdminViewSchool(isAdmin)
+  const schools = useAdminSchools(isAdmin)
+  const schoolId = isAdmin && schools.some(s => s.schoolId === viewSchoolId) ? viewSchoolId : null   // 목록에 있는(사용 중인) 학교만
+  const needsSchoolPick = isAdmin && !schoolId
 
   useEffect(() => {
+    if (isAdmin) return                                // 관리자는 신청이 없음
     getMyMeetings().then(r => setMine(r.data)).catch(() => setMine([]))
-  }, [reload])
+  }, [reload, isAdmin])
 
   useEffect(() => {
     setMeetings(null)
     setError('')
-    getMeetings(kind.key).then(r => {
+    if (needsSchoolPick) return
+    getMeetings(kind.key, schoolId).then(r => {
       const diff = parseServerTime(r.data.now).getTime() - Date.now()
       setOffset(diff)
       setNowMs(Date.now() + diff)
       setMeetings(r.data.meetings)
       setRestriction(r.data.restriction || null)
     }).catch(err => { setMeetings([]); setError(err.response?.data?.message || '모임을 불러오지 못했어요.') })
-  }, [kind.key, reload])
+  }, [kind.key, reload, schoolId, needsSchoolPick])
 
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now() + offset), 30000)
@@ -67,6 +76,13 @@ export default function Meetings() {
         <Segmented label="모임 종류" items={KINDS} value={kind.key} onChange={k => setParams(k === 'DEPT' ? {} : { kind: k }, { replace: true })} />
         <p className="meetings-desc">{kind.description} 매칭되면 대표가 올린 오픈채팅방에서 만나요.</p>
 
+        {isAdmin && (
+          <div className="form-group meetings-admin-school" style={{ margin: 0 }}>
+            <AdminSchoolSelect id="meetings-admin-school" />
+            <p className="ui-meta" style={{ margin: '6px 0 0' }}>관리자 보기 · 신청은 할 수 없어요</p>
+          </div>
+        )}
+
         <LeaderLinkBanner mine={mine} />
         <RestrictionNotice restriction={restriction} />
         <MyApplications mine={mine} />
@@ -76,7 +92,9 @@ export default function Meetings() {
           <span className="ui-meta">만 19세 이상 · 한 주에 하나</span>
         </div>
 
-        {meetings === null ? (
+        {needsSchoolPick ? (
+          <p className="ui-meta" style={{ padding: '24px 4px' }}>볼 학교를 골라 주세요.</p>
+        ) : meetings === null ? (
           <div className="loading">불러오는 중</div>
         ) : error ? (
           <p role="alert" className="ui-error">{error}</p>
@@ -91,7 +109,7 @@ export default function Meetings() {
             {meetings.map(m => (
               <MeetingCard key={m.meetingId} meeting={m} nowMs={nowMs} mine={mine.find(a => a.meeting.meetingId === m.meetingId)}
                 weekTaken={mine.some(a => a.meeting.meetingId !== m.meetingId && ['WAITING', 'MATCHED'].includes(a.status) && sameWeek(a.meeting.meetAt, m.meetAt))}
-                canApply={member?.schoolVerified} onApply={() => setApplying(m)} />
+                canApply={member?.schoolVerified} onApply={() => setApplying(m)} viewOnly={isAdmin} />
             ))}
           </ul>
           </>

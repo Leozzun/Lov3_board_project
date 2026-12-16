@@ -7,11 +7,12 @@ import ClassBadge from './ClassBadge'
 // - 학교 앞 글자 배지 없음(2026-12-15 삭제). 소개글 두 줄
 // - 신청한 모임은 버튼 자리에 "신청함" 배지(+매칭 결과 링크). 진행 막대는 위 "내 신청" 카드에만 (2026-12-15)
 // - 긴 안내(이번 주 이미 신청·학교 인증)는 버튼 자리에 안 들어가서 카드 아래 한 줄
-export default function MeetingCard({ meeting: m, nowMs, mine, weekTaken, canApply, onApply }) {
+// - viewOnly(관리자 볼 학교, 2026-12-16): 신청 버튼·안내 없이 보기만
+export default function MeetingCard({ meeting: m, nowMs, mine, weekTaken, canApply, onApply, viewOnly = false }) {
   const block = dateBlock(m.meetAt)
   const deadline = deadlineLabel(m.applyEnd, nowMs)
   const applied = mine && mine.step > 0
-  const short = !applied && canApply && !weekTaken
+  const short = !viewOnly && !applied && canApply && !weekTaken
   return (
     <li className="ui-card meeting-card">
       <div className="meeting-card-row">
@@ -43,7 +44,7 @@ export default function MeetingCard({ meeting: m, nowMs, mine, weekTaken, canApp
         )}
       </div>
       {m.intro && <Intro text={m.intro} />}
-      {applied ? (
+      {viewOnly ? null : applied ? (
         mine.matchId ? <Link to={`/meetings/matches/${mine.matchId}`} className="ui-btn primary">매칭 결과 보기</Link> : null
       ) : !canApply ? (
         <Link to="/mypage" className="ui-btn soft">학교 인증하고 신청하기</Link>

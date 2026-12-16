@@ -310,4 +310,48 @@ class MeetingApplyApiTest {
                 .content("{\"birthDate\":\"2014-01-01\"}")).andExpect(status().isForbidden());
         assertThat(jdbcTemplate.queryForObject("SELECT status FROM member WHERE member_no = ?", String.class, kid.getMemberNo())).isEqualTo("SUSPENDED");
     }
+
+    // ── 관리자 볼 학교 (2026-12-16) ──
+    private long schoolIdOf(String name) {
+        return jdbcTemplate.queryForObject("SELECT school_id FROM school WHERE school_name = ?", Long.class, name);
+    }
+
+    @Test
+    void 관리자는_schoolId로_그_학교_모집_중_모임을_보기만_신청은_403_회원은_schoolId를_보내도_본인_학교() throws Exception {
+        Long mine = dept2();                                                                     // 신구대학교
+        Long other = fx.openMeeting("DEPT", 3, List.of("서울대학교"), FRI, null);
+        Member admin = testMembers.create("ROLE_ADMIN");
+        String adminBearer = testMembers.bearer(admin);
+        mockMvc.perform(get("/meetings").param("kind", "DEPT").param("schoolId", String.valueOf(schoolIdOf("서울대학교"))).header("Authorization", adminBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meetings.length()").value(1))
+                .andExpect(jsonPath("$.meetings[0].meetingId").value(other))
+                .andExpect(jsonPath("$.meetings[0].classAtMeeting").doesNotExist())
+                .andExpect(jsonPath("$.restriction").doesNotExist());
+        mockMvc.perform(get("/meetings").param("kind", "DEPT").header("Authorization", adminBearer))     // 안 고르면 빈 목록 (전과 같음)
+                .andExpect(jsonPath("$.meetings.length()").value(0));
+        mockMvc.perform(get("/meetings").param("kind", "DEPT").param("schoolId", "99999999").header("Authorization", adminBearer))   // 없는 학교 = 안 고름
+                .andExpect(status().isOk()).andExpect(jsonPath("$.meetings.length()").value(0));
+        mockMvc.perform(post("/meetings/" + other + "/applications").header("Authorization", adminBearer)).andExpect(status().isForbidden());
+
+        Member student = fx.applicant("신구대학교", "MALE", "컴소과");
+        mockMvc.perform(get("/meetings").param("kind", "DEPT").param("schoolId", String.valueOf(schoolIdOf("서울대학교"))).header("Authorization", testMembers.bearer(student)))
+                .andExpect(jsonPath("$.meetings.length()").value(1))
+                .andExpect(jsonPath("$.meetings[0].meetingId").value(mine));
+    }
+
+    @Test
+    void 관리자_모임_인원은_내_그룹_없이_작은_그룹은_합친_숫자만() throws Exception {
+        Long id = dept2();
+        for (int i = 0; i < 3; i++) apply(fx.applicant("신구대학교", "MALE", "컴소과"), id);
+        apply(fx.applicant("신구대학교", "FEMALE", "간호과"), id);
+        String body = mockMvc.perform(get("/meetings/" + id + "/stats").header("Authorization", testMembers.bearer("ROLE_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myGroup").doesNotExist())
+                .andExpect(jsonPath("$.myGenderClosed").value(false))
+                .andExpect(jsonPath("$.groups[0].label").value("컴소과"))
+                .andExpect(jsonPath("$.otherCount").value(1))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(body).doesNotContain("간호과").doesNotContain("MALE");
+    }
 }

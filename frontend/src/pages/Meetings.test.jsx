@@ -12,6 +12,7 @@ vi.mock('../api/axios', () => ({
   enterBirthDate: vi.fn(),
   updateMyInfo: vi.fn(),
   applyMeeting: vi.fn(),
+  adminGetSchools: vi.fn(() => Promise.resolve({ data: [{ schoolId: 1, schoolName: '신구대학교', active: true }, { schoolId: 3, schoolName: '한빛대학교', active: true }] })),
 }))
 const auth = { member: { memberNo: 1, role: 'ROLE_USER', schoolVerified: true } }
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
@@ -139,5 +140,33 @@ describe('미팅 탭 카드', () => {
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '신청 취소' }))
     expect((await screen.findByRole('alert')).textContent).toBe('이미 매칭됐어요')
     expect(cancelMeetingApplication).toHaveBeenCalledWith(7)
+  })
+
+  test('관리자 볼 학교 (2026-12-16): 고르기 전엔 안내만, 고르면 그 학교 모임을 보기만(신청 버튼·인증 안내 없음), 내 신청은 안 부름', async () => {
+    const saved = auth.member
+    auth.member = { memberNo: 9, role: 'ROLE_ADMIN', schoolVerified: false }
+    auth.isAdmin = true
+    try {
+      localStorage.removeItem('adminViewSchoolId')
+      getMeetings.mockImplementation(() => Promise.resolve({ data: { now: NOW, meetings: [meeting(1)], restriction: null } }))
+      render(<MemoryRouter><Meetings /></MemoryRouter>)
+      expect(await screen.findByText('볼 학교를 골라 주세요.')).toBeTruthy()
+      expect(getMeetings).not.toHaveBeenCalled()
+      const pick = screen.getByRole('combobox', { name: '볼 학교' })
+      await vi.waitFor(() => expect(pick.options).toHaveLength(3))
+      fireEvent.change(pick, { target: { value: '3' } })
+      const card = await screen.findByText('금요일 저녁에 만나요')
+      expect(getMeetings).toHaveBeenLastCalledWith('DEPT', 3)
+      const li = card.closest('li.meeting-card')
+      expect(li.querySelector('button')).toBeNull()
+      expect(within(li).queryByRole('link')).toBeNull()
+      expect(screen.queryByText('학교 인증하고 신청하기')).toBeNull()
+      expect(getMyMeetings).not.toHaveBeenCalled()
+      expect(localStorage.getItem('adminViewSchoolId')).toBe('3')
+    } finally {
+      localStorage.removeItem('adminViewSchoolId')
+      auth.member = saved
+      auth.isAdmin = false
+    }
   })
 })
