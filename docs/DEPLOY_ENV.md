@@ -228,7 +228,7 @@ sudo nginx -t && sudo systemctl reload nginx && sudo nginx -T 2>/dev/null | grep
 ### 6-6. 배포 후 확인
 Flyway V2 적용:
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Successfully applied|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Successfully applied|Started Univ3"
 ```
 → `Migrating schema `jpa` to version "2 - image path to s3 key"`, `Successfully applied 1 migration`, `Started ...`
 ```
@@ -334,7 +334,7 @@ sudo nginx -T 2>/dev/null | grep -nE "^# configuration file|listen|proxy_pass|X-
 ### 8-2. 배포 후
 백엔드가 메일 설정을 받고 떴는지 (`MAIL_USERNAME`이 없으면 `Could not resolve placeholder 'MAIL_USERNAME'`로 시작 실패):
 ```
-docker logs backend 2>&1 | grep -E "Started Lov3|MAIL_|Migrating schema|Successfully applied"
+docker logs backend 2>&1 | grep -E "Started Univ3|MAIL_|Migrating schema|Successfully applied"
 ```
 → `Migrating schema ... "3 - email verification"`, `Started ...`
 실제 발송 확인 (본인 메일 주소로, 1분에 1번·하루 5번 제한 있음):
@@ -371,14 +371,14 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 
 ### 9-2. 배포 후
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Successfully applied|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Successfully applied|Started Univ3"
 ```
 → `"4 - member signup fields"` 적용, `Started ...`
 ```
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SHOW INDEX FROM member WHERE Key_name = \"uk_member_name\"; SHOW TABLES LIKE \"member_agreement\";"'
 ```
 → `uk_member_name` 인덱스와 `member_agreement` 테이블이 보이면 정상
-사이트에서: 회원가입(이메일 인증 → 가입) → 로그인. 받은 메일의 보내는 사람이 **LOV3**로 보이는지, 본문이 정상인지.
+사이트에서: 회원가입(이메일 인증 → 가입) → 로그인. 받은 메일의 보내는 사람이 **UNIV3**로 보이는지, 본문이 정상인지.
 가입 기록 확인 (방금 가입한 아이디로):
 ```
 docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT a.agreement_type, a.agreement_version, a.agree_date FROM member_agreement a JOIN member m ON a.member_no = m.member_no ORDER BY a.agreement_id DESC LIMIT 3;"'
@@ -395,7 +395,7 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 ## 10. 3-3 배포 후 확인 (회원 상태·생년월일 입력, V5)
 
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"5 - member status"` 적용, `Started ...`
 ```
@@ -417,7 +417,7 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 ## 11. 3-4 배포 후 확인 (탈퇴 익명화, V6)
 
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"6 - member withdraw"` 적용, `Started ...`
 ```
@@ -443,7 +443,7 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" j
 ## 12. 4-1 배포 후 확인 (활동 지역·온보딩, V7·V8)
 
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"7 - region"`, `"8 - region incheon seohae"` 적용, `Started ...`
 ```
@@ -515,7 +515,7 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USE
 
 4) 배포 확인:
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"9 - member photo"` 적용, `Started ...`
 ```
@@ -640,7 +640,7 @@ while IFS= read -r k; do aws s3 rm "s3://lov3-uploads-47/prod/$k"; done < orphan
 ## 15. 4-2 배포 후 확인 (프로필 항목·취향 태그, V10)
 
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"10 - profile fields taste tag"` 적용, `Started ...`
 ```
@@ -681,7 +681,7 @@ openssl rand -base64 32
 
 ### 16-1. 배포 후 확인
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3|encryption-key"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3|encryption-key"
 ```
 → `"11 - member contact"` 적용, `Started ...`, `encryption-key` 오류 없음
 ```
@@ -709,7 +709,7 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER
 
 사진은 V9부터 `member_photo`에 있고, 14-0에서 `profile_img` 수 = `member_photo` 수를 확인했다.
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"12 - drop member profile img"` 적용, `Started ...`
 ```
@@ -729,7 +729,7 @@ docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER
 
 ### 18-1. 배포 후 확인
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"13 - identity verification"`, `"14 - photo change review"` 적용, `Started ...` (V14는 5단계 정책 변경 배포 때)
 ```
@@ -762,7 +762,7 @@ docker logs backend 2>&1 | grep "본인확인 만료 처리" | tail -3
 
 ### 19-1. 배포 후 확인
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"15 - ai daily usage"` 적용, `Started ...`
 
@@ -795,7 +795,7 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" localhost:8087/admin/ai/ping; 
 
 ### 20-1. 배포 후 확인
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"16 - place google"` 적용, `Started ...`
 ```
@@ -823,7 +823,7 @@ curl -s -H "Authorization: Bearer $TOKEN" localhost:8087/admin/places/google-sta
 
 ### 21-1. 배포 후 확인
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"17 - member daily usage"` 적용, `Started ...`
 - 장소 탭: 로그인하면 기본이 내 활동 지역, 지역·카테고리 필터, 카드 → `/places/{id}` 상세
@@ -846,7 +846,7 @@ docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
 
 ### 22-1. 배포 후 확인
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"18 - region nationwide"` 적용, `Started ...`
 - 장소 상세: 위치(로그인 회원은 Google 장소 주소 + "Google Maps"), "Google 지도에서 보기"·"네이버 지도에서 보기"·"카카오맵에서 보기" 큰 버튼 (Embed 지도는 지금 숨김 `SHOW_EMBED_MAP = false`, Secret은 넣어 두면 나중에 켤 때 바로 사용)
@@ -898,7 +898,7 @@ scp -i <키> -r ubuntu@<EC2>:~/backup/<위에서 나온 폴더 이름> ~/lov3-ba
 
 ### 23-2. 배포 후 확인
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"18 - region nationwide"`, `"19 - drop date request"`, `"20 - drop member region"`, `"21 - board reset place optional"`, `"22 - drop member unused columns"` 다섯 줄 + `Started ...`
 ```
@@ -1015,7 +1015,7 @@ docker exec backend sh -c 'printf "%s" "$EMAIL_HASH_KEY" | wc -c'
 ```
 → `44` (base64 32바이트). `0`이면 Secret 이름을 확인하고 다시 배포
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3|email.hash-key"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3|email.hash-key"
 ```
 → `"23 - school"`, `"24 - school seed"`, `"25 - blocked email hmac"`, `"26 - school domain request"`, `"27 - school capital area"` 다섯 줄 + `Started ...`. `email.hash-key` 오류가 보이면 키가 없거나 dev 고정 키 → 24-1 다시
 ```
@@ -1118,7 +1118,7 @@ gunzip -t $BK/jpa-full-pre-u3.sql.gz && ls -lh $BK
 
 ### 25-2. 배포 후 확인
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"28 - board type school"`, `"29 - board comment"`, `"30 - board comment parent cascade"`, `"31 - board like view"`, `"32 - report"`, `"33 - school request without member"`, `"34 - member name nullable"` 일곱 줄 + `Started ...`
 ```
@@ -1402,7 +1402,7 @@ gunzip -t $BK/jpa-full-pre-u4.sql.gz && ls -lh $BK
 
 ### 27-4. 배포 후 확인 (EC2)
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|Started Univ3"
 ```
 → `"35 - timetable"`, `"36 - grade"` 두 줄 + `Started ...`
 ```
@@ -1480,7 +1480,7 @@ V35·V36은 **새 표만 만들고 기존 표는 바꾸지 않으므로** 보통
 
 **A. 앱만 되돌리기 (먼저 시도)**
 1. 작업 브랜치에서 U4 커밋들을 `git revert`한 커밋을 main에 올림 (강제 푸시 안 함) → GitHub Actions 배포
-2. `docker logs backend 2>&1 | grep -E "Flyway|Started Lov3|ERROR" | tail -20`
+2. `docker logs backend 2>&1 | grep -E "Flyway|Started Univ3|ERROR" | tail -20`
    - `Started ...`면 끝. 새 표 4개와 `flyway_schema_history`의 35·36 줄은 남아 있지만 옛 코드는 쓰지 않음 (Flyway 기본값이 로컬에 없는 "앞선(future)" 마이그레이션을 무시하기 때문 — 실제 운영에서 시험한 적은 없으므로 로그로 확인)
    - Flyway 검증 오류(`Validate failed`, `applied migration not resolved locally` 등)로 안 뜨면 B
    - 회원 탈퇴는 새 표가 `ON DELETE CASCADE`라 옛 코드에서도 됨
@@ -1534,7 +1534,7 @@ U5 구현 완료(2026-12-10, U5-1~U5-5). **연락처(`member_contact`) 삭제 �
    - 배포 뒤: 관리자 → 학교 관리 → 미팅 켠 학교마다 **학교 위치 → 정하기**(학교 이름으로 Google 검색 → 고르기). 위치가 없는 학교의 모임은 추천 카페 없이 대표 검색만
 6. **V42 적용 확인** (배포 직후, 값은 출력하지 않음):
 ```
-docker logs backend 2>&1 | grep -E "Migrating schema|now at version|Started Lov3"
+docker logs backend 2>&1 | grep -E "Migrating schema|now at version|Started Univ3"
 ```
 → `"42 - drop member contact"` 적용, `now at version v42`, `Started ...`
 ```

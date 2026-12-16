@@ -12,7 +12,8 @@
 
 ### 0-1. 이름
 - **화면에 보이는 이름만 UNIV3**: 브라우저 타이틀, 로고 텍스트, 메일 제목·본문, 약관·안내 문구
-- 그대로 두는 것(나중에 따로): 저장소·패키지(`web.mvc`, `Lov3BoardProjectApplication`), AWS 리소스(`lov3-*` Lambda·IAM·S3 버킷), Docker 이미지 이름, 문서 파일 이름(`LOV3_SPEC.md` 등)
+- 2026-12-16 UNIV3로 바꾼 것: 빌드 이름(`univ3`), 메인 클래스 `Univ3Application`, 문서 파일(`UNIV3_SPEC.md`·`UNIV3_ROADMAP.md`, 옛 `LOV3_*.md`는 안내 파일)
+- 그대로 두는 것: 패키지 `web.mvc`, AWS 리소스(`lov3-*` Lambda·IAM·S3 버킷), S3 메타데이터 키 `lov3-processed`(이미 올라간 사진에 붙어 있음), `lambda/lov3_ai/` 폴더(AWS 함수 이름과 맞춤), 태그 `lov3-final-before-univ3`
 - 도메인: `univ3.n-e.kr` (2026-12-09 `lov3.n-e.kr`에서 이전, 옛 주소는 새 주소로 301, DEPLOY_ENV 26장)
 
 ### 0-2. 한 줄 소개

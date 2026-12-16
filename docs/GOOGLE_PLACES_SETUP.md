@@ -141,7 +141,7 @@ Secret이 없으면 빈 값으로 들어가고 앱은 정상 기동, 관리자 �
 
 developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구간 1,000건당 가격 / 매달 무료 사용량 (SKU별)
 
-| SKU | 무료(월) | 1,000건당 | LOV3에서 |
+| SKU | 무료(월) | 1,000건당 | UNIV3에서 |
 |---|---|---|---|
 | Text Search Essentials (IDs Only) | 무제한 | 무료 | ⑦ 확인용 |
 | Nearby Search Pro | 5,000 | $32 | 지금은 쓰지 않음 (`id`·`displayName`·`photos`만이면 이 등급). Nearby Search에는 IDs Only 무료 등급 없음 |
@@ -155,7 +155,7 @@ developers.google.com/maps/billing-and-pricing/pricing → Places API, 첫 구�
 
 - **요청한 필드 중 가장 높은 등급으로 청구**된다. 그래서 필드 마스크를 꼭 필요한 것만 (`GooglePlaceSearchClient.FIELD_MASK`, `GooglePlaceDetailsClient.FIELD_MASK`).
 
-**LOV3가 요청하는 필드와 등급** (공식 문서 Text Search / Place Details의 필드별 SKU, 2026-12-07 확인)
+**UNIV3가 요청하는 필드와 등급** (공식 문서 Text Search / Place Details의 필드별 SKU, 2026-12-07 확인)
 
 | 호출 | 필드 | 필드 등급 | 청구 SKU |
 |---|---|---|---|
