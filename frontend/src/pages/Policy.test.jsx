@@ -1,6 +1,7 @@
 import { describe, test, expect, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
 import { Terms, Privacy, EFFECTIVE_DATE, CONTACT_EMAIL } from './Policy'
 
 // U8: 개인정보처리방침·약관 — 보호책임자·문의·시행일, 보관 기간 값(RetentionServiceImpl과 같음), 법률 검토 아님, 사실과 다른 옛 문장 없음
@@ -24,6 +25,7 @@ describe('개인정보처리방침·약관', () => {
   test('방침: 보호책임자, 실명 글에 보이는 항목(사진 최대 6장·다른 학교 회원), 국외 이전 보유 기간', () => {
     show(Privacy)
     expect(text()).toContain('보호책임자: 홍준화(운영자)')
+    expect(text()).toContain('가입 메일과 다른 메일로 인증하면 그 메일은 원문을 저장하지 않고 해시만 남겨요')
     expect(text()).toContain('프로필 사진(최대 6장 전부)')
     expect(text()).toContain('전체 게시판 글은 다른 학교 회원을 포함한 모든 회원에게 보여요')
     expect(text()).toContain('서비스와 AWS 모두 입력과 결과를 저장하지 않고, 모델 학습에 쓰지 않아요(AWS Bedrock 정책)')
@@ -63,5 +65,14 @@ describe('개인정보처리방침·약관', () => {
     expect(text()).toContain('만남은 회원끼리 하는 일이고 서비스는 매칭과 안내만 해요')
     expect(text()).toContain('처음 만날 때는 공개된 장소(카페)에서 만나요')
     expect(text()).toContain('1년 동안 같은 메일로 다시 가입할 수 없어요')
+  })
+
+  test('학교 인증 화면: "학교 메일 주소는 저장하지 않아요"(가입 메일은 저장됨) 대신 실제 동작 문구', () => {
+    for (const file of ['../components/profile/SchoolCard.jsx', '../components/school/SchoolVerificationForm.jsx']) {
+      const src = readFileSync(new URL(file, import.meta.url), 'utf8')
+      expect(src).not.toContain('학교 메일 주소는 저장하지 않')
+      expect(src).toContain('해시로만 남겨')
+      expect(src).toContain('다른 회원에게 보이지 않아요')
+    }
   })
 })

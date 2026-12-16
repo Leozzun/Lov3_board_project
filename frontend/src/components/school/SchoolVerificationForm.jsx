@@ -90,7 +90,7 @@ export default function SchoolVerificationForm({ onVerified, school: initialScho
               placeholder="학번@학교메일.ac.kr" autoComplete="email" style={{ marginTop: '6px' }} />
           </div>
           <p style={{ ...noteText, marginTop: '8px' }}>
-            학교 메일로 받은 6자리 코드를 넣으면 인증돼요. 학교 메일 주소는 저장하지 않고, 같은 메일로 다른 계정을 인증하지 못하게만 확인해요.
+            학교 메일로 받은 6자리 코드를 넣으면 인증돼요. 인증에 쓴 메일은 원문 대신 해시로만 남겨서, 같은 메일로 다른 계정을 인증하지 못하게 확인해요. 가입 메일은 계정 확인·안내 메일용으로 따로 저장돼 있고 다른 회원에게 보이지 않아요.
           </p>
           {error && <p role="alert" style={errorText}>{error}</p>}
           {unsupported && !requested && (

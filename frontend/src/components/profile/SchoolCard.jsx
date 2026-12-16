@@ -56,7 +56,7 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
 
   const verifiedDate = school.verifiedDate?.slice(0, 10)
   return (
-    <ProfileSection title="학교 인증" note="학교 메일 주소는 저장하지 않아요"
+    <ProfileSection title="학교 인증" note="가입 메일은 로그인 계정 확인·안내 메일에만 쓰고 다른 회원에게 보이지 않아요. 인증에 쓴 메일은 해시로만 남겨요"
       editing={editing} onEdit={changing ? undefined : () => { setDepartment(info.department || ''); setError(''); setEditing(true) }}
       view={<>
         <Field label="학교" value={`${school.schoolName} ✓`} />
