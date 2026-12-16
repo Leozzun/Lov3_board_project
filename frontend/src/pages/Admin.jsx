@@ -23,12 +23,12 @@ import Toast, { useToast } from '../components/ui/Toast'
  * - 2026-12-16 B안: 검은 헤더 대신 작은 제목 + 칩 탭(가로 스크롤), 내용은 큰 유리 카드. 대기 건수는 검정(선택된 칩은 흰) 알약
  */
 const TABS = [
+  { key: 'stats', label: '지표', Component: StatsPanel },
   { key: 'members', label: '회원 관리', Component: MemberManager },
   { key: 'schools', label: '학교 관리', Component: SchoolManager },
   { key: 'reports', label: '게시판 신고', Component: ReportManager, countKey: 'reports' },
   { key: 'meetings', label: '모임 관리', Component: MeetingManager },
   { key: 'meeting-warnings', label: '미팅 경고', Component: MeetingWarningManager },
-  { key: 'stats', label: '지표', Component: StatsPanel },
   { key: 'place-ai', label: 'AI 장소 추출', Component: PlaceExtractor },
   { key: 'places', label: '장소 관리', Component: PlaceManager },
   { key: 'verifications', label: '본인확인 검수', Component: VerificationReview, countKey: 'verifications', feature: 'identityVerification' },

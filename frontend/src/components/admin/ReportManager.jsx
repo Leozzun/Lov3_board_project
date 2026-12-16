@@ -173,7 +173,7 @@ export default function ReportManager({ showToast, onCount }) {
                     </>
                   )}
                   {view === 'PENDING' && <button type="button" disabled={busy} className="board-small-btn" onClick={() => handle(r, 'DISMISS')}>문제 없음</button>}
-                  {view === 'PENDING' && r.targetType === 'MEMBER' && <Link to="/admin" className="board-small-btn">회원 관리에서 정지</Link>}
+                  {view === 'PENDING' && r.targetType === 'MEMBER' && <Link to="/admin?tab=members" className="board-small-btn">회원 관리에서 정지</Link>}
                   {r.anonymous && !writer && revealing?.key !== k && (
                     <button type="button" className="board-small-btn" onClick={() => setRevealing({ key: k, reason: '' })}>작성자 확인</button>
                   )}

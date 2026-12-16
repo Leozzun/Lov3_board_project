@@ -37,3 +37,11 @@ test('작은 제목 + 칩 탭(선택 = 눌림), 내용은 유리 카드, 신고 
   expect(screen.getByText('신고 내용').closest('.ui-card')).toBeTruthy()
   expect(within(tabs).queryByRole('tab', { name: '본인확인 검수' })).toBeNull()
 })
+
+// 2026-12-17: 지표가 첫 탭이자 기본 탭 (?tab이 없거나 모르는 값)
+test.each(['/admin', '/admin?tab=unknown'])('%s는 첫 탭인 지표를 연다', (url) => {
+  const { container } = render(<MemoryRouter initialEntries={[url]}><Admin /></MemoryRouter>)
+  expect(within(container).getByRole('heading', { level: 1, name: '지표' })).toBeTruthy()
+  expect(within(container).getAllByRole('tab')[0].textContent).toBe('지표')
+  expect(within(container).getByText('지표 내용')).toBeTruthy()
+})
