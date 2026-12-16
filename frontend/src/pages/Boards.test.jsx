@@ -7,7 +7,7 @@ vi.mock('../api/axios', () => ({
   getBoards: vi.fn(),
   searchBoards: vi.fn(),
   addBoard: vi.fn(),
-  adminGetSchools: vi.fn(() => Promise.resolve({ data: [] })),
+  adminGetSchools: vi.fn(() => Promise.resolve({ data: [{ schoolId: 1, schoolName: '신구대학교', active: true }, { schoolId: 3, schoolName: '한빛대학교', active: true }, { schoolId: 4, schoolName: '꺼진대학교', active: false }] })),
   getPopularBoards: vi.fn(),
 }))
 const auth = { member: { memberNo: 1, role: 'ROLE_USER', schoolVerified: true, schoolName: '신구대학교' }, isAdmin: false }
@@ -94,5 +94,34 @@ describe('게시판 목록 (시안)', () => {
     expect(screen.queryByRole('button', { name: '글쓰기' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '취소' }))
     expect(screen.getByRole('button', { name: '글쓰기' })).toBeTruthy()
+  })
+
+  test('관리자 볼 학교 (2026-12-16): 홈에서 고른 학교(저장값)로 바로 열리고, 여기서 바꾸면 저장값도 바뀜, 꺼진 학교면 고르기 상태', async () => {
+    auth.member = { memberNo: 9, role: 'ROLE_ADMIN', schoolVerified: false, schoolName: null }
+    auth.isAdmin = true
+    getBoards.mockResolvedValue({ data: { content: [row(1, '한빛 글')], totalPages: 1 } })
+    getPopularBoards.mockResolvedValue({ data: [] })
+    try {
+      localStorage.setItem('adminViewSchoolId', '3')
+      show('/boards?scope=SCHOOL')
+      expect(await screen.findByText('한빛 글')).toBeTruthy()
+      expect(getBoards).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'SCHOOL', schoolId: 3 }))
+      expect(screen.getByRole('heading', { level: 1, name: '한빛대학교' })).toBeTruthy()
+      const pick = screen.getByLabelText('학교 (관리자)')
+      expect([...pick.options].map(o => o.textContent)).toEqual(['학교 고르기', '신구대학교', '한빛대학교'])
+      fireEvent.change(pick, { target: { value: '1' } })
+      expect(localStorage.getItem('adminViewSchoolId')).toBe('1')
+      await vi.waitFor(() => expect(getBoards).toHaveBeenLastCalledWith(expect.objectContaining({ schoolId: 1 })))
+      cleanup()
+      vi.clearAllMocks()
+      localStorage.setItem('adminViewSchoolId', '4')                                    // 꺼진 학교 → 400 대신 고르기 상태
+      show('/boards?scope=SCHOOL')
+      expect(await screen.findByText('볼 학교를 골라 주세요.')).toBeTruthy()
+      expect(getBoards).not.toHaveBeenCalled()
+    } finally {
+      localStorage.removeItem('adminViewSchoolId')
+      auth.member = { memberNo: 1, role: 'ROLE_USER', schoolVerified: true, schoolName: '신구대학교' }
+      auth.isAdmin = false
+    }
   })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { getBoards, searchBoards, addBoard, adminGetSchools } from '../api/axios'
+import { getBoards, searchBoards, addBoard } from '../api/axios'
+import { saveAdminViewSchoolId, useAdminSchools, useAdminViewSchool } from '../utils/adminView'
 import { useAuth } from '../contexts/AuthContext'
 import { SCOPES, boardTypesOf, boardLabel, boardTypeLabel, writerName, shortDate, errorMessage } from '../utils/board'
 import PopularBoards from '../components/board/PopularBoards'
@@ -14,6 +15,7 @@ const PAGE_SIZE = 20
  * 게시판 목록 (U3-5, 모바일 먼저)
  * - 우리 학교(자유·비밀·정보·과팅 후기, 같은 학교 인증 회원만) / 전체(자유) 탭. 탭·종류·쪽은 주소(?scope&type&page)에 남겨서 뒤로 가기에도 그대로
  * - 관리자는 우리 학교 탭에서 학교를 골라서 봄 (?schoolId), 학교 인증 없이 쓰기·숨긴 글 보기
+ *   2026-12-16: 고른 학교는 홈·미팅과 같은 "볼 학교"(adminViewSchoolId). 주소의 ?schoolId가 먼저
  * - 학교 메일로만 가입해서 회원은 모두 학교 인증 (인증 전 계정은 App.jsx의 SchoolGate)
  * - 위쪽에 인기글(최근 7일 3개), 글쓰기는 익명 체크(비밀 게시판은 항상 익명)
  * - 2026-12-15 B안 흑백 시안: 검은 머리 띠 없음(제목은 769px 이상만, 모바일은 위쪽 바) → 범위 세그먼트 → 종류 칩 → 인기글 카드 → 검색 칸 → 글 목록 카드,
@@ -27,7 +29,10 @@ export default function Boards() {
   const types = boardTypesOf(scope)
   const type = types.find(t => t.key === searchParams.get('type'))?.key || 'FREE'
   const page = Math.max(0, Number(searchParams.get('page')) || 0)
-  const schoolId = isAdmin && scope === 'SCHOOL' ? (Number(searchParams.get('schoolId')) || null) : undefined
+  const [viewSchoolId] = useAdminViewSchool(isAdmin)
+  const schools = useAdminSchools(isAdmin)
+  // 목록에 있는(사용 중인) 학교만: 목록을 받기 전이나 없는·꺼진 학교면 "학교 고르기" 상태 (400 대신)
+  const schoolId = isAdmin && scope === 'SCHOOL' ? (schools.some(s => s.schoolId === viewSchoolId) ? viewSchoolId : null) : undefined
 
   const [boards, setBoards] = useState([])
   const [totalPages, setTotalPages] = useState(0)
@@ -38,7 +43,6 @@ export default function Boards() {
   const location = useLocation()
   const [showForm, setShowForm] = useState(!!location.state?.write)   // 홈 "첫 글을 남겨 보세요"에서 오면 글쓰기 열린 채로 (U6)
   const [toast, showToast] = useToast()
-  const [schools, setSchools] = useState([])
 
   const needsSchoolPick = scope === 'SCHOOL' && isAdmin && schoolId === null
   // 글쓰기: 학교 인증 회원 (우리 학교 게시판은 내 학교), 관리자는 고른 학교 게시판에도
@@ -76,9 +80,6 @@ export default function Boards() {
   }
 
   useEffect(() => { load() }, [scope, type, page, schoolId, searched])
-  useEffect(() => {
-    if (isAdmin) adminGetSchools().then(r => setSchools(r.data.filter(s => s.active))).catch(() => {})
-  }, [isAdmin])
 
   const handleSearch = (e) => {
     e.preventDefault()
@@ -98,7 +99,7 @@ export default function Boards() {
         {isAdmin && scope === 'SCHOOL' && (
           <div className="form-group" style={{ margin: 0 }}>
             <label htmlFor="admin-school">학교 (관리자)</label>
-            <select id="admin-school" value={schoolId || ''} onChange={e => update({ schoolId: e.target.value ? Number(e.target.value) : null })}>
+            <select id="admin-school" value={schools.some(s => s.schoolId === schoolId) ? schoolId : ''} onChange={e => { const id = e.target.value ? Number(e.target.value) : null; saveAdminViewSchoolId(id); update({ schoolId: id }) }}>
               <option value="">학교 고르기</option>
               {schools.map(s => <option key={s.schoolId} value={s.schoolId}>{s.schoolName}</option>)}
             </select>
