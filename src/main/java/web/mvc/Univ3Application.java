@@ -4,10 +4,10 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class Lov3BoardProjectApplication {
+public class Univ3Application {
 
     public static void main(String[] args) {
-        SpringApplication.run(Lov3BoardProjectApplication.class, args);
+        SpringApplication.run(Univ3Application.class, args);
     }
 
 }

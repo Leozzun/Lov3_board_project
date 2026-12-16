@@ -9,10 +9,10 @@
         <relativePath/>
     </parent>
     <groupId>web.mvc</groupId>
-    <artifactId>lov3_board_project</artifactId>
+    <artifactId>univ3</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>lov3_board_project</name>
-    <description>LOV3 게시판 프로젝트 - Spring Boot + JWT + JPA</description>
+    <name>univ3</name>
+    <description>UNIV3 대학생 커뮤니티 - Spring Boot + JWT + JPA</description>
 
     <properties>
         <java.version>21</java.version>
