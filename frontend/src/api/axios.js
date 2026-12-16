@@ -191,7 +191,7 @@ const placeParams = ({ regionIds, category } = {}) => ({
 export const getPlaces     = (filters) => api.get('/places', { params: placeParams(filters) })
 export const searchPlaces  = (keyword, filters) => api.get('/places/search', { params: { keyword, ...placeParams(filters) } })
 export const getPlace      = (id) => api.get(`/places/${id}`)
-export const getPlaceGoogle = (id) => api.get(`/places/${id}/google`)   // 로그인 회원만. { available, reason, address, mapsUrl } — U5 과팅 모임 장소 표시에서 사용 예정
+export const getPlaceGoogle = (id) => api.get(`/places/${id}/google`)   // 로그인 회원만. { available, reason, address, mapsUrl } — 지금 쓰는 화면 없음
 export const addPlace      = (data) => api.post('/places', data)
 export const updatePlace   = (id, data) => api.put(`/places/${id}`, data)
 export const deletePlace   = (id) => api.delete(`/places/${id}`)
