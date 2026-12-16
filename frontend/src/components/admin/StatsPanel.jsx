@@ -120,17 +120,22 @@ export default function StatsPanel() {
           성사율 = 매칭된 신청 ÷ (신청 − 짝을 찾기 전 본인 취소). 매칭 후 취소율 = 매칭된 신청 중 본인이 취소한 비율이고, 상대 취소나 대표의 링크 미등록으로 같이 취소된 건 "함께 취소"로 따로 세요.
         </p>
 
-        <div className="st-grid">
-          <Table title="경고·노쇼·신고" note="최근 12주" head={['주', '링크 미등록', '늦은 취소', '노쇼 확정', '경고 취소', '노쇼 신고', '게시판 신고']}
-            rows={[...weeks].reverse().map(w => [weekName(w.weekStart, thisWeek), num(w.warningLinkMissed), num(w.warningLateCancel), num(w.warningNoShow), num(w.warningCanceled), num(w.noShowReport), num(w.report)])} />
-          <Table title="회원이 많은 학교" note="상위 10곳. 고른 학교와 상관없이 보여요" head={['학교', '회원']} empty="학교를 인증한 회원이 아직 없어요"
-            rows={topSchools.map(s => [s.schoolName, num(s.members)])} />
-          <StatBars title="날짜별 AI 호출" note="최근 30일. 학교 구분 없이 전체" series={[{ name: '호출', tone: 'dark' }]} labelEvery={7}
-            rows={ai.days.map(d => ({ key: d.date, label: md(d.date), name: md(d.date), values: [d.count.calls],
-              extra: [['실패', num(d.count.failed + d.count.timeout + d.count.format)], ['거절', num(d.count.rejected)]] }))} />
-          <Table title="AI 기능별" empty="최근 30일 호출이 없어요" head={['기능', '호출', '실패', '시간 초과', '형식 오류', '실패율', '거절']}
-            note={`최근 30일 합계. 거절(한도 초과)은 실패율에 안 들어가요${ai.failTrackedFrom ? `. 실패는 ${md(ai.failTrackedFrom)}부터 세요` : ''}`}
-            rows={ai.features.length ? [...ai.features.map(f => [AI_LABEL[f.feature] || f.feature, ...failCells(f.count)]), ['합계', ...failCells(ai.last30Days)]] : []} />
+        {/* 좌우 세로 열로 따로 쌓아 빈칸이 안 생기게. 1열일 때 순서(경고 → 학교 → AI 호출 → AI 기능별)는 CSS order */}
+        <div className="st-cols">
+          <div className="st-stack">
+            <Table title="경고·노쇼·신고" note="최근 12주" head={['주', '링크 미등록', '늦은 취소', '노쇼 확정', '경고 취소', '노쇼 신고', '게시판 신고']}
+              rows={[...weeks].reverse().map(w => [weekName(w.weekStart, thisWeek), num(w.warningLinkMissed), num(w.warningLateCancel), num(w.warningNoShow), num(w.warningCanceled), num(w.noShowReport), num(w.report)])} />
+            <StatBars title="날짜별 AI 호출" note="최근 30일. 학교 구분 없이 전체" series={[{ name: '호출', tone: 'dark' }]} labelEvery={7}
+              rows={ai.days.map(d => ({ key: d.date, label: md(d.date), name: md(d.date), values: [d.count.calls],
+                extra: [['실패', num(d.count.failed + d.count.timeout + d.count.format)], ['거절', num(d.count.rejected)]] }))} />
+          </div>
+          <div className="st-stack">
+            <Table title="회원이 많은 학교" note="상위 10곳. 고른 학교와 상관없이 보여요" head={['학교', '회원']} empty="학교를 인증한 회원이 아직 없어요"
+              rows={topSchools.map(s => [s.schoolName, num(s.members)])} />
+            <Table title="AI 기능별" empty="최근 30일 호출이 없어요" head={['기능', '호출', '실패', '시간 초과', '형식 오류', '실패율', '거절']}
+              note={`최근 30일 합계. 거절(한도 초과)은 실패율에 안 들어가요${ai.failTrackedFrom ? `. 실패는 ${md(ai.failTrackedFrom)}부터 세요` : ''}`}
+              rows={ai.features.length ? [...ai.features.map(f => [AI_LABEL[f.feature] || f.feature, ...failCells(f.count)]), ['합계', ...failCells(ai.last30Days)]] : []} />
+          </div>
         </div>
       </div>
     </div>

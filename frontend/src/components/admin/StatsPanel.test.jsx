@@ -82,6 +82,13 @@ describe('StatsPanel', () => {
     expect(within(screen.getByRole('region', { name: '학팅 신청·매칭' })).getByText('아직 기록이 없어요')).toBeTruthy()
   })
 
+  test('아래쪽은 왼쪽(경고·AI 호출)·오른쪽(학교·AI 기능별) 두 열로 쌓는다', async () => {
+    const { container } = show()
+    await screen.findByText('전체 회원')
+    const columns = [...container.querySelectorAll('.st-stack')].map(col => [...col.querySelectorAll('h3')].map(h => h.textContent))
+    expect(columns).toEqual([['경고·노쇼·신고', '날짜별 AI 호출'], ['회원이 많은 학교', 'AI 기능별']])
+  })
+
   test('불러오지 못하면 안내한다', async () => {
     adminGetStats.mockImplementation(() => Promise.reject(new Error('x')))
     show()

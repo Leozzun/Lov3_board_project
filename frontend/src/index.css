@@ -326,6 +326,8 @@ img { max-width: 100%; display: block; }
 .st-tile dd .ui-meta { font-weight: var(--fw-body); }
 .st-note { margin: 0 0 12px; line-height: 1.6; }
 .st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; align-items: start; }
+.st-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; align-items: start; }
+.st-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .st-chart { padding: 16px; min-width: 0; }
 .st-chart-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 .st-chart-head h3 { font-size: var(--fs-15); font-weight: var(--fw-strong); margin: 0; }
@@ -357,7 +359,7 @@ img { max-width: 100%; display: block; }
 .st-table th:first-child { text-align: left; }
 .st-table thead th { font-weight: var(--fw-strong); color: var(--c-sub2); }
 .st-table tbody th { font-weight: var(--fw-body); }
-@media (max-width: 900px) { .st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-grid, .st-cols { grid-template-columns: minmax(0, 1fr); } .st-stack { display: contents; } .st-stack:first-child > :last-child { order: 1; } .st-stack:last-child > :last-child { order: 2; } }
 
 /* 프로필 (2026-12-16 B안): 헤더 없이 세그먼트부터, 부분마다 유리 카드 */
 .mp-page { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 48px; max-width: 960px; }
