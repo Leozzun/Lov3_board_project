@@ -50,6 +50,15 @@ public class AiDailyUsageRepository {
         jdbcTemplate.update("INSERT INTO ai_daily_usage (usage_date, feature, call_count) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE call_count = call_count + 1", date, key);
     }
 
+    public record DayCount(LocalDate date, String feature, int count) {
+    }
+
+    // 관리자 지표용 [from, to) (U8)
+    public List<DayCount> countsBetween(LocalDate from, LocalDate to) {
+        return jdbcTemplate.query("SELECT usage_date, feature, call_count FROM ai_daily_usage WHERE usage_date >= ? AND usage_date < ?",
+                (rs, i) -> new DayCount(rs.getObject("usage_date", LocalDate.class), rs.getString("feature"), rs.getInt("call_count")), from, to);
+    }
+
     public Map<String, Integer> countsForDate(LocalDate date) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         jdbcTemplate.query("SELECT feature, call_count FROM ai_daily_usage WHERE usage_date = ? ORDER BY feature",

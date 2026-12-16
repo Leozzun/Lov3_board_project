@@ -42,6 +42,17 @@ public class StatDailyRepository {
                 + (to == null ? "" : " AND stat_date < ?"), args.toArray());
     }
 
+    // 한 학교(0 = 전체)의 집계, from 이상 to 미만
+    public List<StatRow> find(Collection<StatMetric> metrics, long schoolId, LocalDate from, LocalDate to) {
+        List<Object> args = new ArrayList<>(metrics.stream().map(Enum::name).toList());
+        args.add(schoolId);
+        args.add(from);
+        args.add(to);
+        return jdbcTemplate.query("SELECT stat_date, metric, value FROM stat_daily WHERE metric IN (" + String.join(",", Collections.nCopies(metrics.size(), "?"))
+                        + ") AND school_id = ? AND stat_date >= ? AND stat_date < ?",
+                (rs, i) -> new StatRow(rs.getObject("stat_date", LocalDate.class), StatMetric.valueOf(rs.getString("metric")), schoolId, rs.getInt("value")), args.toArray());
+    }
+
     // 집계가 찍힌 마지막 날 / 첫날 (MEMBER_TOTAL 전체 칸은 찍은 날마다 꼭 있음)
     public Optional<LocalDate> lastSnapshotDate() {
         return snapshotDate("MAX");
