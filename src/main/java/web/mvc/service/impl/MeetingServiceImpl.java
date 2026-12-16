@@ -93,6 +93,15 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public MeetingListResDto getOpenMeetingsBySchool(Long schoolId, String kind) {
+        String k = kind == null || kind.isBlank() ? Meeting.KIND_DEPT : kind;
+        if (!Meeting.KINDS.contains(k)) throw new MeetingException("종류는 과팅(DEPT) 또는 학팅(SCHOOL)이에요.");
+        List<Meeting> meetings = meetingRepository.findOpenBySchool(schoolId, k);
+        return new MeetingListResDto(LocalDateTime.now(clock), meetings.stream().map(m -> new OpenMeetingResDto(m, null)).toList(), null);
+    }
+
+    @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ApplyResDto apply(Long memberNo, Long meetingId) {
         // 모임(풀) 행 잠금을 가장 먼저: 같은 모임의 신청·취소·매칭은 여기서 차례로

@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react'
 import { login as loginApi, getMyInfo } from '../api/axios'
+import { clearAdminView } from '../utils/adminView'
 
 const AuthContext = createContext(null)
 
@@ -22,6 +23,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('member')
     localStorage.removeItem('devAdminToken')     // dev "이 계정으로 보기" 정리 (U5-2)
     localStorage.removeItem('devAdminMember')
+    clearAdminView()                             // 관리자 "볼 학교" (2026-12-16)
     setMember(null)
   }, [])
 

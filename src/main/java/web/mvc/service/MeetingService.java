@@ -14,6 +14,9 @@ public interface MeetingService {
 
     MeetingListResDto getOpenMeetings(Long memberNo, String kind);
 
+    // 관리자가 고른 학교의 모집 중 모임 (2026-12-16): 보기만, 공강 표시·신청 제한 없음. 학교 확인은 부르는 쪽에서
+    MeetingListResDto getOpenMeetingsBySchool(Long schoolId, String kind);
+
     ApplyResDto apply(Long memberNo, Long meetingId);
 
     void cancel(Long memberNo, Long applicationId);

@@ -7,6 +7,7 @@ vi.mock('../api/axios', () => ({
   getHome: vi.fn(),
   getMyMeetings: vi.fn(() => Promise.resolve({ data: [] })),
   ackMatchLeader: vi.fn(),
+  adminGetSchools: vi.fn(() => Promise.resolve({ data: [{ schoolId: 1, schoolName: '신구대학교', active: true }, { schoolId: 2, schoolName: '꺼진대학교', active: false }, { schoolId: 3, schoolName: '한빛대학교', active: true }] })),
 }))
 const auth = { member: { memberNo: 1, role: 'ROLE_USER', schoolVerified: true, schoolName: '신구대학교' } }
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
@@ -313,6 +314,44 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
     expect(within(none).queryByRole('link')).toBeNull()                                    // 시간표 넣기는 수업 카드에만 (중복 없음)
   })
 
+  test('관리자 볼 학교 (2026-12-16): 고르면 저장하고 그 학교로 다시 불러옴, 보기만(글쓰기·공강에 맞는 모임 없음), 서버가 모르는 학교면 저장값 지움', async () => {
+    auth.member.role = 'ROLE_ADMIN'
+    localStorage.removeItem('adminViewSchoolId')
+    const adminHome = (over = {}) => base({ admin: true, myMeetings: null, ...over })
+    getHome.mockImplementation((id) => Promise.resolve({ data: id === 3
+      ? adminHome({ viewSchool: { schoolId: 3, schoolName: '한빛대학교' },
+          openMeetings: ok({ dept: [{ ...meeting(1), classAtMeeting: false }], deptTotal: 1, school: [], schoolTotal: 0, restriction: null }),
+          boardPreview: ok(['FREE', 'SECRET', 'INFO', 'MEETING_REVIEW'].map(t => ({ boardType: t, latest: null, newCount: 0 }))) })
+      : adminHome({ openMeetings: null, boardPreview: null, viewSchool: null }) }))
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    const pick = await screen.findByRole('combobox', { name: '볼 학교' })
+    await waitFor(() => expect(pick.options).toHaveLength(3))
+    fireEvent.change(pick, { target: { value: '3' } })
+    expect(localStorage.getItem('adminViewSchoolId')).toBe('3')
+    expect(await screen.findByRole('heading', { level: 1, name: 'UNIV3 관리자 · 한빛대학교' })).toBeTruthy()
+    expect(getHome).toHaveBeenLastCalledWith(3)
+    expect(screen.getByRole('heading', { name: '한빛대학교 게시판' })).toBeTruthy()
+    expect(screen.getByText('아직 글이 없어요', { selector: 'p' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: '글쓰기' })).toBeNull()                       // 보기만
+    expect(screen.queryByRole('link', { name: /공강에 맞는 모임|맞는 모임/ })).toBeNull()       // 관리자 시간표와 상관없음
+    expect(screen.getAllByRole('heading', { name: '인기글' })).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: '더 보기' }).map(a => a.getAttribute('href'))).toContain('/boards?scope=SCHOOL&schoolId=3')
+    cleanup()
+    // 저장된 학교가 꺼졌거나 없어지면 서버가 viewSchool null → 저장값 지움
+    localStorage.setItem('adminViewSchoolId', '99')
+    render(<MemoryRouter><Home /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { level: 1, name: 'UNIV3 관리자' })).toBeTruthy()
+    expect(getHome).toHaveBeenCalledWith(99)
+    await waitFor(() => expect(localStorage.getItem('adminViewSchoolId')).toBeNull())
+    cleanup()
+    // 주소의 ?schoolId가 저장값보다 먼저
+    localStorage.setItem('adminViewSchoolId', '1')
+    render(<MemoryRouter initialEntries={['/?schoolId=3']}><Home /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { level: 1, name: 'UNIV3 관리자 · 한빛대학교' })).toBeTruthy()
+    expect(localStorage.getItem('adminViewSchoolId')).toBe('3')
+    localStorage.removeItem('adminViewSchoolId')
+  })
+
   test('제한 중이면 제한 띠, 아니면 없음', async () => {
     show(base({ openMeetings: ok({ dept: [], deptTotal: 0, school: [], schoolTotal: 0,
       restriction: { restrictedUntil: '2027-01-15T09:00:00', total: 3, limit: 3, warnings: [] } }) }))
@@ -335,6 +374,10 @@ describe('U6 홈 개편 (시안 맞춤)', () => {
       popular: ok([board(20, '전체 인기', { scope: 'ALL' })]),
     })
     expect(await screen.findByRole('heading', { level: 1, name: 'UNIV3 관리자' })).toBeTruthy()
+    const pick = screen.getByRole('combobox', { name: '볼 학교' })                         // 제목 자리 = 볼 학교 드롭다운 (2026-12-16)
+    await waitFor(() => expect([...pick.options].map(o => o.textContent)).toEqual(['학교 고르기', '신구대학교', '한빛대학교']))
+    expect(pick.value).toBe('')
+    expect(getHome).toHaveBeenCalledWith(null)
     expect(screen.getByRole('link', { name: '내 프로필: 운영자' }).textContent).toBe('운영자님학과 미입력 · 관리자')
     expect(screen.getByRole('region', { name: '내 프로필' }).querySelector('.home-profile-sub').textContent).toBe('학과 미입력 · 관리자')
     expect(screen.getByTestId('class-card').textContent).toContain('29분 후 시작')

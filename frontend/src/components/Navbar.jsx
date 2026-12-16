@@ -2,6 +2,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import Icon from './Icon'
 import Toast, { useToast, usePassedToast } from './ui/Toast'
+import AdminSchoolSelect from './AdminSchoolSelect'
 
 // 사용자 메뉴 (UNIV3). 탭을 추가하려면 여기에 한 줄. label: 하단 탭·위쪽 메뉴, topLabel: 넓은 화면 위쪽 메뉴만 다르게 쓸 때
 const TABS = [
@@ -74,7 +75,9 @@ export default function Navbar() {
                 </button>
               )}
               {/* 탭 첫 화면: 학교 이름만(앞 글자 배지 없음). 학교가 없는 관리자는 UNIV3 */}
-              <h1>{screen.root ? (member.schoolName || 'UNIV3') : screen.title}</h1>
+              {isAdmin && location.pathname === '/'
+                ? <><h1 className="sr-only">UNIV3</h1><AdminSchoolSelect id="nav-admin-school" className="nav-title-select" /></>   // 관리자 홈: 볼 학교 드롭다운 (2026-12-16)
+                : <h1>{screen.root ? (member.schoolName || 'UNIV3') : screen.title}</h1>}
             </div>
           )}
           {member && screen.root && (

@@ -5,6 +5,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 // U6 위쪽 바(769px 이상) 한 줄: 학교 배지 + UNIV3 / 메뉴 / 검색칸 / 프로필 원형 아이콘, 로그아웃 버튼 없음
 const auth = { member: null, isAdmin: false }
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
+vi.mock('../api/axios', () => ({ adminGetSchools: vi.fn(() => Promise.resolve({ data: [{ schoolId: 3, schoolName: '한빛대학교', active: true }] })) }))
 
 import Navbar from './Navbar'
 
@@ -59,6 +60,7 @@ describe('U6 위쪽 바', () => {
     auth.isAdmin = true
     at('/')
     expect(within(top().querySelector('.nav-appbar-title')).getByRole('heading').textContent).toBe('UNIV3')
+    expect(within(top().querySelector('.nav-appbar-title')).getByRole('combobox', { name: '볼 학교' })).toBeTruthy()   // 관리자 홈: 볼 학교 드롭다운 (2026-12-16)
     expect(within(top().querySelector('.nav-appbar-actions')).getByRole('link', { name: '검색' }).getAttribute('href')).toBe('/boards?scope=ALL')
   })
 

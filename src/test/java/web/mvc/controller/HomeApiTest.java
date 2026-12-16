@@ -448,4 +448,83 @@ class HomeApiTest {
         assertThat(ids(popular.get("data"))).contains(allId).doesNotContain(school1, school2);
         popular.get("data").forEach(b -> assertThat(b.get("scope").asText()).isEqualTo("ALL"));
     }
+
+    // ── 관리자 학교 선택 (2026-12-16) ──
+    private long schoolIdOf(String name) {
+        return jdbcTemplate.queryForObject("SELECT school_id FROM school WHERE school_name = ?", Long.class, name);
+    }
+
+    private JsonNode homeWithSchool(Member m, Object schoolId) throws Exception {
+        return objectMapper.readTree(mockMvc.perform(get("/home").param("schoolId", String.valueOf(schoolId)).header("Authorization", testMembers.bearer(m)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void 관리자가_학교를_고르면_그_학교_모임_게시판_미리보기_인기글을_보기만_내_미팅은_없음() throws Exception {
+        String pick = emptySchool(0);
+        String other = emptySchool(1);
+        fx.openMeeting("DEPT", 2, List.of(pick), FRI_NEXT, null);
+        fx.openMeeting("DEPT", 3, List.of(other), FRI_NEXT, null);
+        Member writer = student(pick);
+        long free = board(writer, "u6h-pick-free", "FREE");
+        Member secretWriter = student(pick);
+        board(secretWriter, "u6h-pick-secret", "SECRET");
+        board(student(other), "u6h-other-free", "FREE");
+        jdbcTemplate.update("UPDATE board SET reg_date = ? WHERE title LIKE 'u6h-%'", WED.minusHours(1));
+        Member admin = testMembers.create("ROLE_ADMIN");
+
+        JsonNode h = homeWithSchool(admin, schoolIdOf(pick));
+        assertThat(h.get("admin").asBoolean()).isTrue();
+        assertThat(h.get("viewSchool").get("schoolId").asLong()).isEqualTo(schoolIdOf(pick));
+        assertThat(h.get("viewSchool").get("schoolName").asText()).isEqualTo(pick);
+        assertThat(h.get("myMeetings").isNull()).isTrue();
+        JsonNode om = h.get("openMeetings").get("data");
+        assertThat(om.get("deptTotal").asInt()).isEqualTo(1);
+        assertThat(om.get("dept").get(0).get("teamSize").asInt()).isEqualTo(2);
+        assertThat(om.get("dept").get(0).get("classAtMeeting").isNull()).isTrue();          // 관리자 시간표와 상관없음
+        assertThat(om.get("restriction").isNull()).isTrue();
+        assertThat(previewOf(h, "FREE").get("latest").get("boardId").asLong()).isEqualTo(free);
+        JsonNode secret = previewOf(h, "SECRET").get("latest");
+        assertThat(secret.get("anonymous").asBoolean()).isTrue();
+        assertThat(secret.get("writer").isNull()).isTrue();                                  // 관리자 보기에서도 익명 작성자는 안 보임
+        assertThat(h.toString()).doesNotContain(secretWriter.getName()).doesNotContain(secretWriter.getId()).doesNotContain("u6h-other-free");   // 인기글에서도
+        h.get("popular").get("data").forEach(b -> assertThat(b.get("title").asText()).isNotEqualTo("u6h-other-free"));
+    }
+
+    @Test
+    void 관리자가_없는_학교나_사용_안_하는_학교를_보내면_안_고른_것과_같음() throws Exception {
+        Member admin = testMembers.create("ROLE_ADMIN");
+        JsonNode unknown = homeWithSchool(admin, 99_999_999L);
+        assertThat(unknown.get("viewSchool").isNull()).isTrue();
+        for (String s : List.of("myMeetings", "openMeetings", "boardPreview")) assertThat(unknown.get(s).isNull()).as(s).isTrue();
+
+        String off = emptySchool(0);
+        long offId = schoolIdOf(off);
+        jdbcTemplate.update("UPDATE school SET active = FALSE WHERE school_id = ?", offId);
+        try {
+            JsonNode h = homeWithSchool(admin, offId);
+            assertThat(h.get("viewSchool").isNull()).isTrue();
+            assertThat(h.get("openMeetings").isNull()).isTrue();
+        } finally {
+            jdbcTemplate.update("UPDATE school SET active = TRUE WHERE school_id = ?", offId);
+        }
+    }
+
+    @Test
+    void 회원이_schoolId를_보내도_본인_학교_데이터만() throws Exception {
+        String mine = emptySchool(0);
+        String other = emptySchool(1);
+        fx.openMeeting("DEPT", 2, List.of(mine), FRI_NEXT, null);
+        fx.openMeeting("DEPT", 4, List.of(other), FRI_NEXT, null);
+        board(student(other), "u6h-other-only", "FREE");
+        jdbcTemplate.update("UPDATE board SET reg_date = ? WHERE title LIKE 'u6h-%'", WED.minusHours(1));
+
+        JsonNode h = homeWithSchool(student(mine), schoolIdOf(other));
+        assertThat(h.get("viewSchool").isNull()).isTrue();
+        JsonNode om = h.get("openMeetings").get("data");
+        assertThat(om.get("deptTotal").asInt()).isEqualTo(1);
+        assertThat(om.get("dept").get(0).get("teamSize").asInt()).isEqualTo(2);
+        assertThat(previewOf(h, "FREE").get("latest").isNull()).isTrue();
+        assertThat(h.toString()).doesNotContain("u6h-other-only");
+    }
 }

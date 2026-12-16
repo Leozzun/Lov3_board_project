@@ -31,6 +31,9 @@ public interface BoardService {
     // 홈 우리 학교 게시판 미리보기 (U6): 종류(자유·비밀·정보·과팅 후기) 순서대로 최신 글 1개 + since 이후 새 글 수. 학교 없는 회원(관리자)은 빈 목록
     List<BoardPreviewResDto> getSchoolPreview(Long viewerNo, LocalDateTime since);
 
+    // 관리자 홈에서 고른 학교의 미리보기 (2026-12-16). 학교 확인(있음·사용 중)은 부르는 쪽(HomeService)에서
+    List<BoardPreviewResDto> getSchoolPreviewBySchool(Long schoolId, LocalDateTime since);
+
     // 삭제한 지 30일 지난 글 완전 삭제 → 지운 수
     int purgeDeleted();
 

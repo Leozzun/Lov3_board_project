@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getHome } from '../api/axios'
+import { saveAdminViewSchoolId, useAdminViewSchool } from '../utils/adminView'
+import AdminSchoolSelect from '../components/AdminSchoolSelect'
 import { useAuth } from '../contexts/AuthContext'
 import Icon from '../components/Icon'
 import LeaderLinkBanner from '../components/meeting/LeaderLinkBanner'
@@ -32,18 +34,21 @@ export default function Home() {
   const [failed, setFailed] = useState(false)
   const [offset, setOffset] = useState(0)          // 서버 시각 - 브라우저 시각 (ms)
   const [nowMs, setNowMs] = useState(Date.now())
+  const { member } = useAuth()
+  const [viewSchoolId] = useAdminViewSchool(member?.role === 'ROLE_ADMIN')   // 관리자 "볼 학교" (2026-12-16)
 
   const load = useCallback(() => {
     setFailed(false)
-    getHome()
+    getHome(viewSchoolId)
       .then(r => {
         const now = Date.now()
+        if (r.data.admin && viewSchoolId && !r.data.viewSchool) saveAdminViewSchoolId(null)   // 없는·사용 안 하는 학교 → 안 고름
         setHome(r.data)
         setOffset(parseServerTime(r.data.now).getTime() - now)
         setNowMs(now)                                   // 받은 순간 기준으로 다시 (마운트 시각으로 계산하면 1분 밀릴 수 있음)
       })
       .catch(() => setFailed(true))
-  }, [])
+  }, [viewSchoolId])
 
   useEffect(() => { load() }, [load])
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 30000); return () => clearInterval(t) }, [])
@@ -68,7 +73,10 @@ export default function Home() {
   const restriction = home.openMeetings?.data?.restriction
   const showMyMeetings = !!home.myMeetings?.error || active.length > 0
   const admin = !!home.admin
-  const popularTitle = admin ? '전체 인기글' : '인기글'
+  const view = admin ? home.viewSchool : null                 // 관리자가 고른 학교 (보기만: 신청·글쓰기 버튼 없음)
+  const popularTitle = admin && !view ? '전체 인기글' : '인기글'
+  const freeCount = admin ? 0 : freeMeetingCount(home.openMeetings?.data)   // 관리자 보기에는 "공강에 맞는 모임" 없음
+  const boardsTo = view ? `/boards?scope=SCHOOL&schoolId=${view.schoolId}` : '/boards?scope=SCHOOL'
 
   return (
     <Page>
@@ -79,7 +87,7 @@ export default function Home() {
           {formatMeetingTime(restriction.restrictedUntil)}까지 미팅 신청 제한 · 경고 {restriction.total}회 →
         </Link>
       )}
-      <HomeHeader profile={home.profile} admin={admin} />
+      <HomeHeader profile={home.profile} admin={admin} view={view} />
 
       <div className="home-layout">
         <div className="home-stack">
@@ -105,7 +113,7 @@ export default function Home() {
 
           <div className="home-mobile-only"><Shortcuts /></div>
           <div className="home-mobile-only">
-            <FreeTimeLine section={home.timetable} nowMinutes={nowMinutes} freeCount={freeMeetingCount(home.openMeetings?.data)} />
+            <FreeTimeLine section={home.timetable} nowMinutes={nowMinutes} freeCount={freeCount} />
           </div>
 
           {/* null = 이 회원에게 없는 섹션(관리자) → 그리지 않음. 실패는 { error }라서 따로 "불러오지 못했어요" */}
@@ -116,8 +124,8 @@ export default function Home() {
           )}
 
           {home.boardPreview && (
-            <Section title="우리 학교 게시판" id="home-board-preview" section={home.boardPreview} onRetry={load} more={{ to: '/boards?scope=SCHOOL', label: '더 보기' }}>
-              {d => <BoardPreview rows={d} />}
+            <Section title={view ? `${view.schoolName} 게시판` : '우리 학교 게시판'} id="home-board-preview" section={home.boardPreview} onRetry={load} more={{ to: boardsTo, label: '더 보기' }}>
+              {d => <BoardPreview rows={d} boardsTo={boardsTo} canWrite={!admin} />}
             </Section>
           )}
 
@@ -136,7 +144,7 @@ export default function Home() {
               </Section>
             )}
             <Section title="오늘의 공강" id="home-free-pc" section={home.timetable} onRetry={load}>
-              {d => <FreeTimeCard today={d} nowMinutes={nowMinutes} freeCount={freeMeetingCount(home.openMeetings?.data)} />}
+              {d => <FreeTimeCard today={d} nowMinutes={nowMinutes} freeCount={freeCount} />}
             </Section>
             <PopularSection section={home.popular} onRetry={load} title={popularTitle} id="home-popular-pc" />
           </div>
@@ -186,10 +194,19 @@ const dateLabel = (today) => {
 }
 
 // 홈 제목: 학교 풀네임만 (앞 글자 배지 없음, 2026-12-15). 769px 이상에서만 보임 — 모바일은 위쪽 바가 학교 이름·검색·프로필
-// 학교 이름: /home profile.schoolName → 없으면 로그인 응답 schoolName (API 추가 호출 없음). 관리자는 "UNIV3 관리자"
-function HomeHeader({ profile, admin }) {
+// 학교 이름: /home profile.schoolName → 없으면 로그인 응답 schoolName (API 추가 호출 없음)
+// 관리자는 제목 자리가 "볼 학교" 드롭다운 (2026-12-16). 제목(h1)은 화면 읽기용으로 남김
+function HomeHeader({ profile, admin, view }) {
   const { member } = useAuth()
-  const schoolName = admin ? 'UNIV3 관리자' : (profile?.data?.schoolName || member?.schoolName || 'UNIV3')
+  if (admin) {
+    return (
+      <header className="home-header">
+        <h1 className="sr-only">{view ? `UNIV3 관리자 · ${view.schoolName}` : 'UNIV3 관리자'}</h1>
+        <AdminSchoolSelect id="home-admin-school" className="home-title-select" />
+      </header>
+    )
+  }
+  const schoolName = profile?.data?.schoolName || member?.schoolName || 'UNIV3'
   return (
     <header className="home-header">
       <h1>{schoolName}</h1>
@@ -454,14 +471,14 @@ function OpenMeetings({ data, mine, nowMs }) {
 }
 
 // 우리 학교 게시판 미리보기: 종류마다 이름 + 최신 글 제목(익명이면 "익명 · "), 24시간 새 글이 있으면 N
-function BoardPreview({ rows }) {
+function BoardPreview({ rows, boardsTo, canWrite }) {
   if (previewEmpty(rows)) {
-    return (
+    return canWrite ? (
       <div className="home-empty">
         <p style={{ ...muted, marginBottom: '10px' }}>첫 글을 남겨 보세요</p>
-        <Link to="/boards?scope=SCHOOL" state={{ write: true }} className="ui-btn primary sm">글쓰기</Link>
+        <Link to={boardsTo} state={{ write: true }} className="ui-btn primary sm">글쓰기</Link>
       </div>
-    )
+    ) : <p className="home-empty">아직 글이 없어요</p>
   }
   const order = BOARD_TYPES.map(t => t.key)
   const sorted = [...rows].sort((a, b) => order.indexOf(a.boardType) - order.indexOf(b.boardType))
@@ -470,7 +487,7 @@ function BoardPreview({ rows }) {
       <ul className="home-preview">
         {sorted.map(r => (
           <li key={r.boardType}>
-            <Link to={r.latest ? `/boards/${r.latest.boardId}` : `/boards?scope=SCHOOL&type=${r.boardType}`} className="home-row">
+            <Link to={r.latest ? `/boards/${r.latest.boardId}` : `${boardsTo}&type=${r.boardType}`} className="home-row">
               <span className="home-row-type">{boardTypeLabel(r.boardType)}</span>
               <span className={r.latest ? 'home-row-title' : 'home-row-title none'}>
                 {r.latest ? `${r.latest.anonymous ? '익명 · ' : ''}${r.latest.title}` : '아직 글이 없어요'}

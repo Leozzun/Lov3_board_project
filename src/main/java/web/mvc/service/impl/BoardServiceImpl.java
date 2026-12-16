@@ -224,9 +224,19 @@ public class BoardServiceImpl implements BoardService {
     public List<BoardPreviewResDto> getSchoolPreview(Long viewerNo, LocalDateTime since) {
         Member viewer = member(viewerNo);
         if (viewer.getSchool() == null) return List.of();
+        return schoolPreview(viewer.getSchool().getSchoolId(), since);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BoardPreviewResDto> getSchoolPreviewBySchool(Long schoolId, LocalDateTime since) {
+        return schoolPreview(schoolId, since);
+    }
+
+    private List<BoardPreviewResDto> schoolPreview(Long schoolId, LocalDateTime since) {
         // 쿼리 2번: ① 종류별 최신 글 번호·새 글 수 ② 그 글들 (종류마다 따로 조회하지 않음)
         Map<String, Object[]> byType = new HashMap<>();
-        for (Object[] row : boardRepository.summarizeSchool(viewer.getSchool().getSchoolId(), since)) byType.put((String) row[0], row);
+        for (Object[] row : boardRepository.summarizeSchool(schoolId, since)) byType.put((String) row[0], row);
         List<Long> ids = byType.values().stream().map(r -> (Long) r[1]).toList();
         Map<Long, Board> boards = new HashMap<>();
         if (!ids.isEmpty()) boardRepository.findWithMemberByIdIn(ids).forEach(b -> boards.put(b.getBoardId(), b));

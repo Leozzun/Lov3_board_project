@@ -4,13 +4,16 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import web.mvc.domain.Meeting;
+import web.mvc.domain.School;
 import web.mvc.dto.home.HomeMeetingsResDto;
 import web.mvc.dto.home.HomeResDto;
 import web.mvc.dto.home.HomeSection;
+import web.mvc.dto.home.HomeViewSchoolResDto;
 import web.mvc.dto.meeting.MeetingListResDto;
 import web.mvc.dto.meeting.MeetingRestrictionResDto;
 import web.mvc.exception.MemberException;
 import web.mvc.repository.MemberRepository;
+import web.mvc.repository.SchoolRepository;
 import web.mvc.service.BoardService;
 import web.mvc.service.HomeService;
 import web.mvc.service.MeetingService;
@@ -21,6 +24,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -43,6 +47,7 @@ public class HomeServiceImpl implements HomeService {
     private static final String SCOPE_SCHOOL = "SCHOOL";
 
     private final MemberRepository memberRepository;
+    private final SchoolRepository schoolRepository;
     private final MemberService memberService;
     private final TimetableService timetableService;
     private final MeetingService meetingService;
@@ -50,33 +55,47 @@ public class HomeServiceImpl implements HomeService {
     private final Clock clock;
 
     @Override
-    public HomeResDto getHome(Long memberNo) {
+    public HomeResDto getHome(Long memberNo, Long schoolId) {
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), SEOUL);
         boolean admin = ROLE_ADMIN.equals(memberRepository.findRoleByMemberNo(memberNo).orElseThrow(() -> new MemberException("회원을 찾을 수 없습니다.")));
 
         // 관리자(학교 없음): 본인 프로필·본인 시간표 + 전체 게시판 인기글 (U6 관리자 홈)
         // 학교에 묶인 섹션(내 미팅·모집 중 미팅·우리 학교 게시판 미리보기)은 부르지 않고 null → 화면에서 숨김. 다른 학교 데이터는 가져오지 않음
         if (admin) {
+            // 관리자가 학교를 고르면(2026-12-16) 그 학교 섹션을 보기만: 모집 중 모임(공강 표시 없음)·학교 인기글·게시판 미리보기. 내 미팅은 계속 없음
+            // 없는 학교·사용 안 하는 학교는 "안 고름"과 같음(400 아님)
+            School view = schoolId == null ? null : schoolRepository.findById(schoolId).filter(School::isActive).orElse(null);
+            if (view == null) {
+                return new HomeResDto(now, true,
+                        section("profile", () -> memberService.getHomeProfile(memberNo)),
+                        section("timetable", () -> timetableService.getToday(memberNo, now.toLocalDate())),
+                        null, null,
+                        section("popular", () -> boardService.getPopular(SCOPE_ALL, null, memberNo)), null, null);
+            }
+            Long id = view.getSchoolId();
             return new HomeResDto(now, true,
                     section("profile", () -> memberService.getHomeProfile(memberNo)),
                     section("timetable", () -> timetableService.getToday(memberNo, now.toLocalDate())),
-                    null, null,
-                    section("popular", () -> boardService.getPopular(SCOPE_ALL, null, memberNo)), null);
+                    null,
+                    section("openMeetings", () -> openMeetings(kind -> meetingService.getOpenMeetingsBySchool(id, kind))),
+                    section("popular", () -> boardService.getPopular(SCOPE_SCHOOL, id, memberNo)),
+                    section("boardPreview", () -> boardService.getSchoolPreviewBySchool(id, now.minusHours(NEW_POST_HOURS))),
+                    new HomeViewSchoolResDto(id, view.getSchoolName()));
         }
 
         return new HomeResDto(now, false,
                 section("profile", () -> memberService.getHomeProfile(memberNo)),
                 section("timetable", () -> timetableService.getToday(memberNo, now.toLocalDate())),
                 section("myMeetings", () -> meetingService.getMine(memberNo)),
-                section("openMeetings", () -> openMeetings(memberNo)),
+                section("openMeetings", () -> openMeetings(kind -> meetingService.getOpenMeetings(memberNo, kind))),
                 section("popular", () -> boardService.getPopular(SCOPE_SCHOOL, null, memberNo)),
-                section("boardPreview", () -> boardService.getSchoolPreview(memberNo, now.minusHours(NEW_POST_HOURS))));
+                section("boardPreview", () -> boardService.getSchoolPreview(memberNo, now.minusHours(NEW_POST_HOURS))), null);
     }
 
     // 과팅·학팅 모집 중 각각 최대 2개 + 전체 개수, 신청 제한 중일 때만 제한 정보
-    private HomeMeetingsResDto openMeetings(Long memberNo) {
-        MeetingListResDto dept = meetingService.getOpenMeetings(memberNo, Meeting.KIND_DEPT);
-        MeetingListResDto school = meetingService.getOpenMeetings(memberNo, Meeting.KIND_SCHOOL);
+    private HomeMeetingsResDto openMeetings(Function<String, MeetingListResDto> byKind) {
+        MeetingListResDto dept = byKind.apply(Meeting.KIND_DEPT);
+        MeetingListResDto school = byKind.apply(Meeting.KIND_SCHOOL);
         MeetingRestrictionResDto restriction = dept.restriction() != null && dept.restriction().restrictedUntil() != null ? dept.restriction() : null;
         return new HomeMeetingsResDto(dept.meetings().stream().limit(MEETINGS_PER_KIND).toList(), dept.meetings().size(),
                 school.meetings().stream().limit(MEETINGS_PER_KIND).toList(), school.meetings().size(), restriction);
