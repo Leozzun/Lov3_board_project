@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getComments, addComment, deleteComment, likeComment, unlikeComment } from '../../api/axios'
 import { useAuth } from '../../contexts/AuthContext'
-import { writerName, shortDate, errorMessage } from '../../utils/board'
+import { writerName, shortDate, errorMessage, ANONYMOUS_HINT } from '../../utils/board'
 import LikeButton from './LikeButton'
 import ReportModal from './ReportModal'
 import VerifiedBadge from '../profile/VerifiedBadge'
@@ -146,6 +146,7 @@ function CommentItem({ comment: c, isAdmin, canWrite, onReply, onDelete, onRepor
 function CommentForm({ secret, parentId, onSubmit, onCancel, placeholder, autoFocus }) {
   const [content, setContent] = useState('')
   const [anonymous, setAnonymous] = useState(false)
+  const hintId = `comment-anon-hint-${parentId ?? 'new'}`
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -173,7 +174,8 @@ function CommentForm({ secret, parentId, onSubmit, onCancel, placeholder, autoFo
       {error && <p role="alert" className="ui-error" style={{ margin: '4px 0' }}>{error}</p>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
         <label className="board-check" style={{ fontSize: '13px' }}>
-          <input type="checkbox" checked={secret || anonymous} disabled={secret} onChange={e => setAnonymous(e.target.checked)} />
+          <input type="checkbox" checked={secret || anonymous} disabled={secret} aria-describedby={secret ? undefined : hintId}
+            onChange={e => setAnonymous(e.target.checked)} />
           익명{secret && ' (비밀 게시판은 항상 익명)'}
         </label>
         <div style={{ display: 'flex', gap: '6px' }}>
@@ -183,6 +185,7 @@ function CommentForm({ secret, parentId, onSubmit, onCancel, placeholder, autoFo
           </button>
         </div>
       </div>
+      {!secret && <p id={hintId} className="ui-meta" style={{ margin: '4px 0 0', fontSize: '12px' }}>{ANONYMOUS_HINT}</p>}
     </form>
   )
 }

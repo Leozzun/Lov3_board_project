@@ -76,4 +76,21 @@ describe('글 상세 (B안)', () => {
     fireEvent.click(ok)
     await vi.waitFor(() => expect(deleteBoard).toHaveBeenCalled())
   })
+
+  test('실명/익명 안내 (U8): 댓글 칸과 글 수정 창의 익명 칸 아래 한 줄, 비밀 게시판 댓글에는 없음', async () => {
+    show(board({ mine: true }), [])
+    const hints = await screen.findAllByText('실명으로 쓰면 사진·자기소개 등 프로필이 보여요. 익명은 안 보여요')
+    expect(hints).toHaveLength(1)   // 새 댓글 칸
+    expect(screen.getByRole('checkbox', { name: '익명' }).getAttribute('aria-describedby')).toBe(hints[0].id)
+
+    fireEvent.click(screen.getByRole('button', { name: '수정' }))
+    const editHint = document.getElementById('edit-board-anon-hint')
+    expect(editHint.textContent).toBe('실명으로 쓰면 사진·자기소개 등 프로필이 보여요. 익명은 안 보여요')
+    expect(screen.getByRole('checkbox', { name: '익명으로 쓰기' }).getAttribute('aria-describedby')).toBe('edit-board-anon-hint')
+    cleanup()
+
+    show(board({ boardType: 'SECRET' }), [])
+    await screen.findByRole('checkbox', { name: /익명/ })
+    expect(screen.queryByText('실명으로 쓰면 사진·자기소개 등 프로필이 보여요. 익명은 안 보여요')).toBeNull()
+  })
 })

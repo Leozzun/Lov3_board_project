@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { getBoards, searchBoards, addBoard } from '../api/axios'
 import { saveAdminViewSchoolId, useAdminSchools, useAdminViewSchool } from '../utils/adminView'
 import { useAuth } from '../contexts/AuthContext'
-import { SCOPES, boardTypesOf, boardLabel, boardTypeLabel, writerName, shortDate, errorMessage } from '../utils/board'
+import { SCOPES, boardTypesOf, boardLabel, boardTypeLabel, writerName, shortDate, errorMessage, ANONYMOUS_HINT } from '../utils/board'
 import PopularBoards from '../components/board/PopularBoards'
 import Icon from '../components/Icon'
 import Segmented from '../components/ui/Segmented'
@@ -225,9 +225,11 @@ function BoardForm({ scope, boardType, schoolId, onCancel, onSaved }) {
         <p className="ui-meta" style={{ marginTop: '6px' }}>전화번호·메신저 ID·오픈채팅 링크는 올릴 수 없어요. 일반 링크는 괜찮아요.</p>
       </div>
       <label className="board-check">
-        <input type="checkbox" checked={secret || form.anonymous} disabled={secret} onChange={e => setForm(p => ({ ...p, anonymous: e.target.checked }))} />
+        <input type="checkbox" checked={secret || form.anonymous} disabled={secret} aria-describedby={secret ? undefined : 'board-anon-hint'}
+          onChange={e => setForm(p => ({ ...p, anonymous: e.target.checked }))} />
         익명으로 쓰기{secret && ' (비밀 게시판은 항상 익명)'}
       </label>
+      {!secret && <p id="board-anon-hint" className="ui-meta" style={{ marginTop: '-4px' }}>{ANONYMOUS_HINT}</p>}
       {error && <p role="alert" className="ui-error">{error}</p>}
       <div style={{ display: 'flex', gap: '8px' }}>
         <button type="submit" disabled={saving} className="ui-btn primary" style={{ flex: 1 }}>{saving ? '등록 중...' : '등록'}</button>

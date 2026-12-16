@@ -49,3 +49,6 @@ export const shortDate = (value) => {
 }
 
 export const errorMessage = (err, fallback) => err.response?.data?.message || fallback
+
+// 실명/익명 안내 (U8): 실명 글은 로그인 회원에게 사진·자기소개 등 프로필이 보임 (개인정보처리방침 2장과 같은 내용)
+export const ANONYMOUS_HINT = '실명으로 쓰면 사진·자기소개 등 프로필이 보여요. 익명은 안 보여요'

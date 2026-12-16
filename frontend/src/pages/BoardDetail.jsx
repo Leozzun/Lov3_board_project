@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { getBoard, updateBoard, deleteBoard, likeBoard, unlikeBoard } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
-import { boardLabel, writerName, errorMessage } from '../utils/board'
+import { boardLabel, writerName, errorMessage, ANONYMOUS_HINT } from '../utils/board'
 import ProfileModal from '../components/profile/ProfileModal'
 import VerifiedBadge from '../components/profile/VerifiedBadge'
 import LikeButton from '../components/board/LikeButton'
@@ -203,10 +203,13 @@ function EditModal({ board, onClose, onSaved }) {
             <textarea id="edit-board-content" value={form.content} maxLength={2000} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} required style={{ minHeight: '160px' }} />
           </div>
           {!secret && (
-            <label className="board-check">
-              <input type="checkbox" checked={form.anonymous} onChange={e => setForm(p => ({ ...p, anonymous: e.target.checked }))} />
-              익명으로 쓰기
-            </label>
+            <>
+              <label className="board-check">
+                <input type="checkbox" checked={form.anonymous} aria-describedby="edit-board-anon-hint" onChange={e => setForm(p => ({ ...p, anonymous: e.target.checked }))} />
+                익명으로 쓰기
+              </label>
+              <p id="edit-board-anon-hint" className="ui-meta" style={{ marginTop: '-4px' }}>{ANONYMOUS_HINT}</p>
+            </>
           )}
           {error && <p role="alert" className="ui-error">{error}</p>}
           <div className="modal-actions">

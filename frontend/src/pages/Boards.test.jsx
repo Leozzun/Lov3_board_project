@@ -124,4 +124,20 @@ describe('게시판 목록 (시안)', () => {
       auth.isAdmin = false
     }
   })
+
+  test('실명/익명 안내 (U8): 글쓰기 익명 칸 아래 한 줄, 칸에 aria-describedby로 연결. 비밀 게시판은 항상 익명이라 안 보임', async () => {
+    getBoards.mockResolvedValue({ data: { content: [], totalPages: 0 } })
+    getPopularBoards.mockResolvedValue({ data: [] })
+    window.scrollTo = vi.fn()
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: '글쓰기' }))
+    const hint = screen.getByText('실명으로 쓰면 사진·자기소개 등 프로필이 보여요. 익명은 안 보여요')
+    expect(screen.getByRole('checkbox', { name: '익명으로 쓰기' }).getAttribute('aria-describedby')).toBe(hint.id)
+    cleanup()
+
+    show('/boards?type=SECRET')
+    fireEvent.click(await screen.findByRole('button', { name: '글쓰기' }))
+    expect(screen.getByRole('checkbox', { name: /익명으로 쓰기/ }).disabled).toBe(true)
+    expect(screen.queryByText('실명으로 쓰면 사진·자기소개 등 프로필이 보여요. 익명은 안 보여요')).toBeNull()
+  })
 })
