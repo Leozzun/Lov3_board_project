@@ -4,9 +4,10 @@ import TimeSelect from './TimeSelect'
 /**
  * 과목 입력 칸 (U4-1). 직접 추가·수정 창과 나중 AI 미리보기(U4-4·U4-5)의 각 줄에서 같이 씀
  * value: { name, professor, room, credit, major, colorIndex, times: [{ dayOfWeek, startTime, endTime }] }
+ * nameInput: 이름 칸을 바꿔 끼울 때 (id) => 요소 (과목 추가 창의 자동완성)
  * idPrefix: 한 화면에 여러 개를 놓을 때 label 연결용
  */
-export default function CourseFields({ value, onChange, idPrefix = 'course' }) {
+export default function CourseFields({ value, onChange, idPrefix = 'course', nameInput }) {
   const set = (key, v) => onChange({ ...value, [key]: v })
   const setTime = (i, key, v) => set('times', value.times.map((t, j) => (j === i ? { ...t, [key]: v } : t)))
   const id = (name) => `${idPrefix}-${name}`
@@ -15,9 +16,10 @@ export default function CourseFields({ value, onChange, idPrefix = 'course' }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div className="form-group">
         <label htmlFor={id('name')}>과목 이름</label>
-        <input id={id('name')} value={value.name} maxLength={50} onChange={e => set('name', e.target.value)} placeholder="예: 자료구조" />
+        {nameInput ? nameInput(id('name'))
+          : <input id={id('name')} value={value.name} maxLength={50} onChange={e => set('name', e.target.value)} placeholder="예: 자료구조" />}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
         <div className="form-group">
           <label htmlFor={id('professor')}>교수 (선택)</label>
           <input id={id('professor')} value={value.professor} maxLength={30} onChange={e => set('professor', e.target.value)} />

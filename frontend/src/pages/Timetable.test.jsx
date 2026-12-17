@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 // 시간표 탭 (2026-12-15): 시간표·학점 세그먼트, 과목 칸 파스텔(colorIndex) + 테두리, 검은 칸 없음(2026-12-16), 색 고르기 있음
@@ -10,17 +10,26 @@ vi.mock('../api/axios', () => ({
   addTimetableCourse: vi.fn(),
   updateTimetableCourse: vi.fn(),
   deleteTimetableCourse: vi.fn(),
+  getCatalogSetting: vi.fn(),
+  seeCatalogNotice: vi.fn(),
+  updateCatalogSetting: vi.fn(),
+  getCatalogTimetables: vi.fn(),
 }))
+const auth = vi.hoisted(() => ({ isAdmin: false }))
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
 
-import { getTimetables, getTimetable } from '../api/axios'
+import { getTimetables, getTimetable, getCatalogSetting, seeCatalogNotice, updateCatalogSetting, getCatalogTimetables } from '../api/axios'
 import Timetable from './Timetable'
 
 const course = (id, name, colorIndex, times, extra = {}) => ({ courseId: id, name, professor: null, room: 'A101', credit: 3, major: false, colorIndex, times, overlapWith: [], ...extra })
 const t = (dayOfWeek, startTime, endTime) => ({ dayOfWeek, startTime, endTime })
 
-const show = (year = 2026, term = 'FALL') => {
+const show = (year = 2026, term = 'FALL', { noticeSeen = true, excluded = false, empty = false } = {}) => {
+  getCatalogSetting.mockResolvedValue({ data: { noticeSeen, excluded } })
+  seeCatalogNotice.mockResolvedValue({ data: { noticeSeen: true, excluded: false } })
+  updateCatalogSetting.mockImplementation(on => Promise.resolve({ data: { noticeSeen: true, excluded: on } }))
   getTimetables.mockResolvedValue({ data: { currentYear: 2026, currentTerm: 'FALL', semesters: [{ year: 2026, term: 'FALL', courseCount: 3 }] } })
-  getTimetable.mockResolvedValue({ data: { year, term, courses: [
+  getTimetable.mockResolvedValue({ data: { year, term, courses: empty ? [] : [
     course(1, '자료구조', 0, [t(2, '10:30:00', '11:45:00')]),
     course(2, '운영체제', 4, [t(2, '13:00:00', '14:15:00')]),
     course(3, '온라인 교양', 1, []),
@@ -56,5 +65,69 @@ describe('시간표 탭 (흑백)', () => {
     const swatches = within(dialog).getAllByRole('button', { name: /^색상 / })
     expect(swatches).toHaveLength(10)
     expect(within(dialog).getByRole('button', { name: '색상 5' }).getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
+describe('우리 과 시간표·과목 (U4-6)', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks(); auth.isAdmin = false })
+  const entry = () => screen.queryByRole('button', { name: '우리 과 시간표·과목에서 넣기' })
+  const click = (el) => act(async () => { fireEvent.click(el) })
+  const ready = () => screen.findByRole('switch')
+
+  test('진입점: 과목이 있으면 한 줄, 빈 학기는 맨 위 버튼, 지난 학기는 없음', async () => {
+    show()
+    await ready()
+    expect(entry().className).toContain('ts-open')
+    getCatalogTimetables.mockResolvedValue({ data: { department: null, timetables: [] } })
+    await click(entry())
+    expect(screen.getByRole('dialog', { name: '우리 과 시간표·과목' })).toBeTruthy()
+    cleanup()
+    show(2026, 'FALL', { empty: true })
+    await ready()
+    expect(entry().parentElement.firstElementChild).toBe(entry())
+    cleanup()
+    show(2025, 'FALL', { empty: true })
+    await ready()
+    expect(entry()).toBeNull()
+    expect(screen.getByRole('button', { name: '직접 추가' }).className).toContain('primary')
+  })
+
+  test('안내 띠: 처음 보면 본 것을 한 번 기록, 확인하면 닫힘. 인원수 표현 없음', async () => {
+    show(2026, 'FALL', { noticeSeen: false })
+    const band = await screen.findByRole('region', { name: /과목 목록에 쓰여요/ })
+    await act(async () => {})
+    expect(seeCatalogNotice).toHaveBeenCalledTimes(1)
+    expect(document.body.textContent).not.toMatch(/\d+\s*명/)
+    await click(within(band).getByRole('button', { name: '확인' }))
+    expect(screen.queryByRole('region')).toBeNull()
+    expect(updateCatalogSetting).not.toHaveBeenCalled()
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false')
+  })
+
+  test('안내 띠에서 쓰지 않기 → 맨 아래 스위치도 켜짐, 다시 끌 수 있음', async () => {
+    show(2026, 'FALL', { noticeSeen: false })
+    await click(await screen.findByRole('button', { name: '쓰지 않기' }))
+    expect(updateCatalogSetting).toHaveBeenLastCalledWith(true)
+    expect(screen.queryByRole('region')).toBeNull()
+    const sw = screen.getByRole('switch', { name: '내 과목을 과목 목록에 쓰지 않기' })
+    expect(sw.getAttribute('aria-checked')).toBe('true')
+    await click(sw)
+    expect(updateCatalogSetting).toHaveBeenLastCalledWith(false)
+    expect(sw.getAttribute('aria-checked')).toBe('false')
+  })
+
+  test('이미 본 회원은 띠 없음, 관리자는 진입점·띠·스위치 없음', async () => {
+    show()
+    await ready()
+    expect(screen.queryByRole('region')).toBeNull()
+    expect(seeCatalogNotice).not.toHaveBeenCalled()
+    cleanup()
+    vi.clearAllMocks()
+    auth.isAdmin = true
+    show()
+    await screen.findByRole('button', { name: /^자료구조/ })
+    expect(getCatalogSetting).not.toHaveBeenCalled()
+    expect(entry()).toBeNull()
+    expect(screen.queryByRole('switch')).toBeNull()
   })
 })

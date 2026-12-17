@@ -11,6 +11,7 @@ import java.util.List;
 @Getter @Setter @NoArgsConstructor
 public class CourseReqDto {
 
+    private String source;               // 추가할 때만: MANUAL(없으면) / CATALOG(과목 목록·자동완성에서 고름). 통계용, 수정해도 처음 값 유지
     private String name;                 // 1~50자
     private String professor;            // 선택, 30자
     private String room;                 // 선택, 30자

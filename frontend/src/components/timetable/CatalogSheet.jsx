@@ -1,22 +1,26 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { getCatalogTimetables, getCatalogTimetable, importCatalogTimetable } from '../../api/axios'
-import { DAYS, hhmm, semesterLabel } from '../../utils/timetable'
-import { replaceLine } from '../../utils/timetableCatalog'
+import { semesterLabel } from '../../utils/timetable'
+import { CREDIT_UNKNOWN, courseInfo, replaceLine, timesText } from '../../utils/timetableCatalog'
 import ConfirmDialog from '../ui/ConfirmDialog'
+import Segmented from '../ui/Segmented'
+import CatalogCourses from './CatalogCourses'
+import CatalogEmpty from './CatalogEmpty'
 import WeekGrid from './WeekGrid'
 
-const timesText = (times) => (times.length ? times.map(t => `${DAYS[t.dayOfWeek - 1]} ${hhmm(t.startTime)}~${hhmm(t.endTime)}`).join(', ') : '시간 없음')
+const TABS = [{ key: 'timetables', label: '시간표' }, { key: 'courses', label: '과목' }]
 
 /**
- * 우리 과 시간표 창 (U4-6, SPEC 7-6): 목록 → 미리보기(주간 표 + 과목 목록) → 가져오기 확인 창 → 결과
+ * 우리 과 시간표·과목 창 (U4-6, SPEC 7-6). [시간표 | 과목] 전환, 과목 칸은 CatalogCourses
+ * 시간표: 목록 → 미리보기(주간 표 + 과목 목록) → 가져오기 확인 창 → 결과
  * - 누구 시간표인지, 몇 명이 쓰는지는 서버가 보내지 않음
- * - 합치기(기본): 건너뛴 과목·시간 겹침이 있으면 결과로 보여 줌. 없으면 토스트만 띄우고 닫음
+ * - 합치기(기본): 건너뛴 과목·시간 겹침·학점을 모르는 과목이 있으면 결과로 보여 줌. 없으면 토스트만 띄우고 닫음
  * - 덮어쓰기: 지워질 과목·성적 수를 보여 주고 그 숫자를 같이 보냄. 409면 미리보기를 다시 불러와 새 숫자로 다시 확인
  * - onImported: 가져온 직후(창은 열려 있을 수 있음)
- * - 시간표 화면의 진입 버튼은 4단계(화면)에서 붙임
  */
-export default function SharedSheet({ year, term, onClose, onImported, showToast }) {
+export default function CatalogSheet({ year, term, existingCourses, onClose, onImported, showToast }) {
+  const [tab, setTab] = useState('timetables')
+  const [coursesOpened, setCoursesOpened] = useState(false)   // 과목 칸은 처음 열 때 불러오고, 전환해도 고른 것을 유지
   const [list, setList] = useState(null)          // { department, timetables }
   const [preview, setPreview] = useState(null)
   const [choice, setChoice] = useState(null)      // 가져오기 확인 창: { mode, notice }
@@ -60,9 +64,7 @@ export default function SharedSheet({ year, term, onClose, onImported, showToast
         mode, ...(mode === 'REPLACE' ? { expectedCourses: preview.replace.courses, expectedGrades: preview.replace.grades } : {}),
       })
       setChoice(null)
-      onImported()
-      if (data.skipped.length || data.overlaps.length) setResult(data)
-      else { showToast(`${data.added}과목을 가져왔어요`); onClose() }
+      finish(data)
     } catch (err) {
       const status = err.response?.status
       if (status === 404) gone()
@@ -71,6 +73,13 @@ export default function SharedSheet({ year, term, onClose, onImported, showToast
     } finally {
       setBusy(false)
     }
+  }
+
+  // 알려 줄 것이 없으면 토스트만 띄우고 닫음
+  const finish = (data) => {
+    onImported()
+    if (data.skipped.length || data.overlaps.length || data.creditUnknown.length) setResult(data)
+    else { showToast(`${data.added}과목을 넣었어요`); onClose() }
   }
 
   // 409: 그 사이 내 시간표가 바뀜 → 새 숫자를 보여 주고 사용자가 다시 눌러야 함
@@ -85,11 +94,11 @@ export default function SharedSheet({ year, term, onClose, onImported, showToast
     }
   }
 
-  const title = result ? '가져왔어요' : preview ? '시간표 미리보기' : '우리 과 시간표'
+  const title = result ? '넣었어요' : preview ? '시간표 미리보기' : '우리 과 시간표·과목'
   return (
     <div className="modal-overlay tt-sheet-overlay" onClick={busy ? undefined : onClose}>
-      <div className="modal tt-sheet ts-sheet" role="dialog" aria-modal="true" aria-labelledby="shared-title" onClick={e => e.stopPropagation()}>
-        <h2 id="shared-title" className="modal-title">{title}</h2>
+      <div className="modal tt-sheet ts-sheet" role="dialog" aria-modal="true" aria-labelledby="catalog-title" onClick={e => e.stopPropagation()}>
+        <h2 id="catalog-title" className="modal-title">{title}</h2>
         <p className="ui-meta ts-sub">{semesterLabel(year, term)}{!preview && list?.department ? ` · ${list.department}` : ''}</p>
 
         {result ? <ImportResult result={result} onClose={onClose} />
@@ -103,7 +112,7 @@ export default function SharedSheet({ year, term, onClose, onImported, showToast
                   <li key={i}>
                     <strong>{c.name}</strong>
                     <span>{timesText(c.times)}</span>
-                    <span>{[c.professor, c.room, c.credit != null && `${Number(c.credit)}학점`].filter(Boolean).join(' · ')}</span>
+                    {courseInfo(c) && <span>{courseInfo(c)}</span>}
                   </li>
                 ))}
               </ul>
@@ -117,30 +126,32 @@ export default function SharedSheet({ year, term, onClose, onImported, showToast
             </>
           ) : (
             <>
-              {error ? <p role="alert" className="ui-error">{error}</p>
-                : !list ? <p className="ui-meta">불러오는 중</p>
-                  : !list.department ? (
-                    <div className="ts-empty">
-                      <p>학과를 입력하면 같은 과 시간표를 볼 수 있어요.</p>
-                      <Link to="/mypage" className="ui-btn primary">학과 입력하러 가기</Link>
-                    </div>
-                  ) : list.timetables.length === 0 ? (
-                    <div className="ts-empty">
-                      <p>아직 보여 줄 우리 과 시간표가 없어요. 같은 시간표를 여러 명이 넣으면 여기에 나와요.</p>
-                    </div>
-                  ) : (
-                    <ul className="ts-list">
-                      {list.timetables.map(t => (
-                        <li key={t.key}>
-                          <button type="button" className="ui-card sm ts-item" onClick={() => open(t.key)}>
-                            <PreviewHead item={t} />
-                            <span className="ts-names">{t.courseNames.join(', ')}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-              <div className="ts-actions"><span className="ts-gap" /><button type="button" className="ui-btn soft" onClick={onClose}>닫기</button></div>
+              <div className="ts-tabs"><Segmented label="시간표·과목" items={TABS} value={tab} onChange={k => { setTab(k); if (k === 'courses') setCoursesOpened(true) }} /></div>
+              <div hidden={tab !== 'timetables'}>
+                {list && (!list.department || list.timetables.length === 0) ? <CatalogEmpty department={list.department} onClose={onClose} /> : (
+                  <>
+                    {error ? <p role="alert" className="ui-error">{error}</p>
+                      : !list ? <p className="ui-meta">불러오는 중</p> : (
+                        <ul className="ts-list">
+                          {list.timetables.map(t => (
+                            <li key={t.key}>
+                              <button type="button" className="ui-card sm ts-item" onClick={() => open(t.key)}>
+                                <PreviewHead item={t} />
+                                <span className="ts-names">{t.courseNames.join(', ')}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    <div className="ts-actions"><span className="ts-gap" /><button type="button" className="ui-btn soft" onClick={onClose}>닫기</button></div>
+                  </>
+                )}
+              </div>
+              {coursesOpened && (
+                <div hidden={tab !== 'courses'}>
+                  <CatalogCourses year={year} term={term} existingCourses={existingCourses} onAdded={finish} onClose={onClose} />
+                </div>
+              )}
             </>
           )}
       </div>
@@ -194,6 +205,12 @@ function ImportResult({ result, onClose }) {
         <div className="tt-panel">
           <p><strong>이름이 같아서 건너뛴 과목 {result.skipped.length}개</strong></p>
           <ul>{result.skipped.map((n, i) => <li key={i}>{n}</li>)}</ul>
+        </div>
+      )}
+      {result.creditUnknown.length > 0 && (
+        <div className="tt-panel">
+          <p><strong>{CREDIT_UNKNOWN}</strong></p>
+          <ul>{result.creditUnknown.map((n, i) => <li key={i}>{n}</li>)}</ul>
         </div>
       )}
       {result.overlaps.length > 0 && (

@@ -51,7 +51,8 @@ public class TimetableServiceImpl implements TimetableService {
     static final BigDecimal DEFAULT_CREDIT = new BigDecimal("3.0");
     static final BigDecimal MAX_CREDIT = BigDecimal.TEN;
     static final BigDecimal HALF = new BigDecimal("0.5");
-    static final Set<String> SOURCES = Set.of(TimetableCourse.SOURCE_MANUAL, TimetableCourse.SOURCE_AI_TEXT, TimetableCourse.SOURCE_AI_IMAGE);
+    static final Set<String> SOURCES = Set.of(TimetableCourse.SOURCE_MANUAL, TimetableCourse.SOURCE_AI_TEXT, TimetableCourse.SOURCE_AI_IMAGE, TimetableCourse.SOURCE_CATALOG);
+    static final Set<String> SINGLE_SOURCES = Set.of(TimetableCourse.SOURCE_MANUAL, TimetableCourse.SOURCE_CATALOG);      // 하나씩 추가
 
     private final TimetableSemesterRepository semesterRepository;
     private final TimetableCourseRepository courseRepository;
@@ -109,6 +110,7 @@ public class TimetableServiceImpl implements TimetableService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public CourseResDto addCourse(Long memberNo, int year, String term, CourseReqDto dto) {
         String t = checkYearTerm(year, term);
+        String source = checkSource(dto.getSource(), SINGLE_SOURCES);
         timetableCatalogService.lock(memberNo);
         TimetableSemester semester = semesterOf(memberNo, year, t);
         List<TimetableCourse> existing = courseRepository.findAllOfSemester(semester.getTimetableSemesterId());
@@ -118,7 +120,7 @@ public class TimetableServiceImpl implements TimetableService {
 
         TimetableCourse course = new TimetableCourse();
         course.setSemester(semester);
-        course.setSource(TimetableCourse.SOURCE_MANUAL);
+        course.setSource(source);
         course.setColorIndex(dto.getColorIndex() != null ? checkColor(dto.getColorIndex()) : nextColor(existing));
         LocalDateTime now = LocalDateTime.now(clock);
         course.setRegDate(now);
@@ -133,8 +135,7 @@ public class TimetableServiceImpl implements TimetableService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public SemesterResDto addCourses(Long memberNo, int year, String term, String source, List<CourseReqDto> dtos) {
         String t = checkYearTerm(year, term);
-        String src = source == null ? TimetableCourse.SOURCE_MANUAL : source.strip().toUpperCase(Locale.ROOT);
-        if (!SOURCES.contains(src)) throw new TimetableException("저장 방식이 올바르지 않아요.");
+        String src = checkSource(source, SOURCES);
         if (dtos == null || dtos.isEmpty()) throw new TimetableException("저장할 과목이 없어요.");
 
         timetableCatalogService.lock(memberNo);
@@ -359,6 +360,13 @@ public class TimetableServiceImpl implements TimetableService {
         if (v.isEmpty()) return null;
         if (v.codePointCount(0, v.length()) > max) throw new TimetableException(label + "은(는) " + max + "자 이하로 입력해 주세요.");
         return v;
+    }
+
+    // 넣은 방법 (없으면 직접). 화면이 보내는 값이라 통계에만 씀
+    private String checkSource(String source, Set<String> allowed) {
+        String src = source == null ? TimetableCourse.SOURCE_MANUAL : source.strip().toUpperCase(Locale.ROOT);
+        if (!allowed.contains(src)) throw new TimetableException("저장 방식이 올바르지 않아요.");
+        return src;
     }
 
     private String checkYearTerm(int year, String term) {

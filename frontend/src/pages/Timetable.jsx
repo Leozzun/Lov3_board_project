@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { getTimetables, getTimetable, deleteTimetableSemester } from '../api/axios'
+import { getTimetables, getTimetable, deleteTimetableSemester, getCatalogSetting, seeCatalogNotice, updateCatalogSetting } from '../api/axios'
 import { TERMS, semesterLabel, colorOf } from '../utils/timetable'
+import { hasCatalog } from '../utils/timetableCatalog'
+import { useAuth } from '../contexts/AuthContext'
+import CatalogSheet from '../components/timetable/CatalogSheet'
+import { CatalogNotice, CatalogSwitch } from '../components/timetable/CatalogNotice'
 import WeekGrid from '../components/timetable/WeekGrid'
 import CourseSheet from '../components/timetable/CourseSheet'
 import GradesView from '../components/timetable/GradesView'
@@ -17,6 +21,7 @@ import { useConfirm } from '../components/ui/ConfirmDialog'
  * - 학기: 주소(?year&term)에 남김. 없으면 서버가 날짜로 정한 기본 학기
  * - 주간 표 + 시간 없는 과목 목록 + 학점 합계, 과목을 누르면 수정 창
  * - 빈 학기: 직접 추가 / 글 붙여넣기(U4-4) / 시간표 사진(U4-5) — AI 초안 → 미리보기 → 한 번에 저장
+ * - 우리 과 시간표·과목에서 넣기(U4-6): 이번 학기부터만. 안내 띠 한 번(안 본 회원), 쓰지 않기 스위치는 맨 아래. 관리자는 학교가 없어서 안 보임
  * - 위쪽 "시간표 | 학점" 세그먼트 (?view=grades): 학점 계산기(U4-3)
  * - 2026-12-15 B안: 주간 표는 유리 카드 하나, 과목 칸은 파스텔(흑백의 예외) + 테두리, 이번 학기면 오늘 지금(없으면 다음) 수업 칸만 검정
  */
@@ -34,6 +39,11 @@ export default function Timetable() {
   const [picking, setPicking] = useState(false)
   const [pasting, setPasting] = useState(false)
   const [photo, setPhoto] = useState(false)
+  const [catalogOpen, setCatalogOpen] = useState(false)   // 우리 과 시간표·과목 창
+  const [setting, setSetting] = useState(null)            // { noticeSeen, excluded } (못 불러오면 null → 안내·스위치만 안 보임)
+  const [notice, setNotice] = useState(false)             // 안내 띠: 본 기록이 남아도 누를 때까지는 보임
+  const [savingSetting, setSavingSetting] = useState(false)
+  const { isAdmin } = useAuth()
   const [toast, showToast] = useToast()
 
   const year = Number(params.get('year')) || list?.currentYear
@@ -51,6 +61,10 @@ export default function Timetable() {
   }
 
   useEffect(() => { loadList() }, [])
+  useEffect(() => {
+    if (isAdmin) return
+    getCatalogSetting().then(r => { setSetting(r.data); setNotice(!r.data.noticeSeen) }).catch(() => {})
+  }, [isAdmin])
   useEffect(() => { loadSemester() }, [year, term])
   // 학점 화면에서 과목을 넣고 시간표로 돌아오면 다시 불러옴
   const viewParam = params.get('view')
@@ -65,6 +79,19 @@ export default function Timetable() {
   const choose = (y, t) => { setParams({ year: String(y), term: t }); setPicking(false) }
 
   const afterSave = (msg) => { setSheet(null); showToast(msg); loadSemester(); loadList() }
+
+  const saveExcluded = async (excluded) => {
+    setSavingSetting(true)
+    try {
+      setSetting((await updateCatalogSetting(excluded)).data)
+      setNotice(false)
+      showToast(excluded ? '내 과목을 과목 목록에 쓰지 않아요' : '내 과목을 과목 목록에 써요')
+    } catch (err) {
+      showToast(err.response?.data?.message || '바꾸지 못했어요. 다시 시도해 주세요.')
+    } finally {
+      setSavingSetting(false)
+    }
+  }
 
   const handleDeleteSemester = async () => {
     if (!(await confirm({ title: `${semesterLabel(year, term)} 시간표를 지울까요?`, message: '이 학기 과목이 모두 지워지고 되돌릴 수 없어요.', confirmLabel: '삭제', danger: true }))) return
@@ -82,6 +109,7 @@ export default function Timetable() {
   const courses = semester?.courses || []
   const timed = courses.filter(c => c.times.length > 0)
   const untimed = courses.filter(c => c.times.length === 0)
+  const catalog = !isAdmin && hasCatalog(year, term, list.currentYear, list.currentTerm)
   const credits = courses.reduce((n, c) => n + Number(c.credit), 0)
   const years = Array.from(new Set([list.currentYear + 1, list.currentYear, list.currentYear - 1, list.currentYear - 2, list.currentYear - 3,
     ...list.semesters.map(s => s.year)])).sort((a, b) => b - a)
@@ -95,6 +123,10 @@ export default function Timetable() {
         {view === 'grades' ? (
           <GradesView currentYear={list.currentYear} currentTerm={list.currentTerm} showToast={showToast} />
         ) : (<>
+        {notice && (
+          <CatalogNotice busy={savingSetting} onConfirm={() => setNotice(false)} onExclude={() => saveExcluded(true)}
+            onShown={() => seeCatalogNotice().then(r => setSetting(r.data)).catch(() => {})} />
+        )}
         {/* 학기 + 버튼: 좁은 화면은 버튼 셋이 한 묶음으로 다음 줄로 (버튼끼리는 절대 안 나뉨, 2026-12-10) */}
         <div style={{ display: 'flex', alignItems: 'center', columnGap: '8px', rowGap: '6px', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
@@ -148,6 +180,10 @@ export default function Timetable() {
           </div>
         )}
 
+        {catalog && !loading && !error && courses.length > 0 && (
+          <button type="button" className="ui-card sm ts-open" onClick={() => setCatalogOpen(true)}>우리 과 시간표·과목에서 넣기<Icon name="chevron" size={18} /></button>
+        )}
+
         {loading ? (
           <div className="loading">불러오는 중</div>
         ) : error ? (
@@ -155,9 +191,10 @@ export default function Timetable() {
         ) : courses.length === 0 ? (
           <div className="ui-card" style={{ padding: '20px 16px' }}>
             <p style={{ fontSize: 'var(--fs-16)', fontWeight: 'var(--fw-title)', margin: '0 0 6px' }}>아직 과목이 없어요</p>
-            <p className="ui-meta" style={{ margin: '0 0 20px', lineHeight: 1.6 }}>시간표는 나만 볼 수 있어요. 미팅에서는 모임 시각에 내 수업이 있는지만 확인해요.</p>
+            <p className="ui-meta" style={{ margin: '0 0 20px', lineHeight: 1.6 }}>내 시간표는 다른 회원에게 보이지 않아요. 미팅에서는 모임 시각에 내 수업이 있는지만 확인해요.</p>
             <div style={{ display: 'grid', gap: '8px' }}>
-              <button type="button" className="ui-btn primary lg" onClick={() => setSheet({})}>직접 추가</button>
+              {catalog && <button type="button" className="ui-btn primary lg" onClick={() => setCatalogOpen(true)}>우리 과 시간표·과목에서 넣기</button>}
+              <button type="button" className={`ui-btn lg ${catalog ? 'soft' : 'primary'}`} onClick={() => setSheet({})}>직접 추가</button>
               <button type="button" className="ui-btn soft lg" onClick={() => setPasting(true)}>글 붙여넣기 (AI로 정리)</button>
               <button type="button" className="ui-btn soft lg" onClick={() => setPhoto(true)}>시간표 사진 (AI로 읽기)<span className="tt-beta">베타</span></button>
             </div>
@@ -185,12 +222,17 @@ export default function Timetable() {
             )}
           </>
         )}
+        {setting && <CatalogSwitch excluded={setting.excluded} onChange={saveExcluded} busy={savingSetting} />}
         </>)}
       </div>
 
       {sheet && (
-        <CourseSheet year={year} term={term} course={sheet.course} courses={courses}
+        <CourseSheet year={year} term={term} course={sheet.course} courses={courses} catalog={catalog}
           onClose={() => setSheet(null)} onSaved={afterSave} />
+      )}
+      {catalogOpen && (
+        <CatalogSheet year={year} term={term} existingCourses={courses} showToast={showToast}
+          onClose={() => setCatalogOpen(false)} onImported={() => { loadSemester(); loadList() }} />
       )}
       {pasting && (
         <PasteSheet year={year} term={term} existingCourses={courses}

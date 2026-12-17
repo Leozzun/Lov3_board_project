@@ -240,6 +240,31 @@ class TimetableCourseCatalogApiTest {
         assertThat(call(get(path() + "/catalog/courses/search"), me, null).status()).isEqualTo(400);
     }
 
+    // ── 넣은 방법 (source) ──
+
+    @Test
+    void 목록에서_고른_과목은_CATALOG_안_보내면_MANUAL_수정해도_그대로() throws Exception {
+        Member me = student(DEPT);
+        Map<String, Object> picked = course("목록넣기", 1);
+        picked.put("source", "CATALOG");
+        Res added = call(post(path() + "/courses"), me, picked);
+        assertThat(added.status()).isEqualTo(201);
+        assertThat(added.body().get("source").asText()).isEqualTo("CATALOG");
+        assertThat(call(post(path() + "/courses"), me, course("목록직접", 2)).body().get("source").asText()).isEqualTo("MANUAL");
+
+        Map<String, Object> edited = course("목록넣기 수정", 1);
+        edited.put("source", "MANUAL");
+        assertThat(call(put("/timetables/courses/" + added.body().get("courseId").asLong()), me, edited).body().get("source").asText()).isEqualTo("CATALOG");
+
+        for (String bad : List.of("AI_TEXT", "AI_IMAGE", "NOPE")) {                             // 하나씩 추가는 직접·목록만
+            picked.put("source", bad);
+            assertThat(call(post(path() + "/courses"), me, picked).status()).as(bad).isEqualTo(400);
+        }
+        Res batch = call(post(path() + "/courses/batch"), me, Map.of("source", "CATALOG", "courses", List.of(course("목록여러개", 3))));
+        assertThat(batch.status()).isEqualTo(201);
+        assertThat(batch.body().get("courses").findValuesAsText("source")).containsExactly("CATALOG", "MANUAL", "CATALOG");
+    }
+
     // ── 범위 ──
 
     @Test

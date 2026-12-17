@@ -245,7 +245,12 @@ export const parseTimetableImage = (blob) => {
 export const getTimetablePhotoUsage = () => api.get('/timetables/parse-image/usage')   // { remainingToday, dailyLimit, maxBytes, consented }
 export const consentTimetablePhoto  = () => api.post('/timetables/parse-image/consent')
 
-// ===== 우리 과 시간표 (U4-6, SPEC 7-6). 같은 학교·학과·학기만, key는 시간표 내용으로 만든 값 =====
+// ===== 우리 과 시간표·과목 목록 (U4-6, SPEC 7-6). 인원수·회원 정보는 오지 않음, key는 내용으로 만든 값 =====
+export const getCatalogSetting      = () => api.get('/timetables/catalog/setting')                      // { noticeSeen, excluded }
+export const seeCatalogNotice       = () => api.post('/timetables/catalog/notice')
+export const updateCatalogSetting   = (excluded) => api.put('/timetables/catalog/setting', { excluded })
+export const getCatalogCourses      = (year, term) => api.get(`/timetables/${year}/${term}/catalog/courses`)   // { department, courses: [{ key, official, name, professor, room, credit, times }] }
+export const searchCatalogCourses   = (year, term, name) => api.get(`/timetables/${year}/${term}/catalog/courses/search`, { params: { name } })   // 같은 모양, 최대 20개
 export const getCatalogTimetables   = (year, term) => api.get(`/timetables/${year}/${term}/catalog/timetables`)   // { department, timetables: [{ key, official, titles, mine, credits, courseNames }] }
 export const getCatalogTimetable    = (year, term, key) => api.get(`/timetables/${year}/${term}/catalog/timetables/${key}`)   // + courses, replace: { courses, grades } (덮어쓰면 지워질 수)
 export const importCatalogTimetable = (year, term, key, data) => api.post(`/timetables/${year}/${term}/catalog/timetables/${key}/import`, data)   // { mode: MERGE|REPLACE, expectedCourses, expectedGrades } → { added, skipped, creditUnknown, overlaps, ... }
