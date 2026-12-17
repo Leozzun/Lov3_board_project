@@ -8,7 +8,8 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 import java.util.List;
 
-// 시간표 학기 (U4-1). 회원·연도·학기마다 1줄, 첫 과목을 넣을 때 만들어짐. 시간표는 나만 봄
+// 시간표 학기 (U4-1). 회원·연도·학기마다 1줄, 첫 과목을 넣을 때 만들어짐
+// 관리자가 등록한 학과 시간표(V44)는 memberNo가 NULL이고 제목이 있음. 회원용 쿼리는 항상 회원 번호로 찾으므로 섞이지 않음
 @Entity
 @Table(name = "timetable_semester")
 @Getter @Setter @NoArgsConstructor
@@ -26,8 +27,8 @@ public class TimetableSemester {
     @Column(name = "timetable_semester_id")
     private Long timetableSemesterId;
 
-    @Column(name = "member_no", nullable = false)
-    private Long memberNo;
+    @Column(name = "member_no")
+    private Long memberNo;                  // NULL = 관리자 등록 학과 시간표
 
     @Column(name = "year", nullable = false)
     private int year;
@@ -37,4 +38,23 @@ public class TimetableSemester {
 
     @Column(name = "reg_date", nullable = false)
     private LocalDateTime regDate;
+
+    // 시간표 공유 (V44, SPEC 7-6): 공유 중일 때만 값이 있음
+    @Column(name = "share_school_id")
+    private Long shareSchoolId;
+
+    @Column(name = "share_department", length = 30)
+    private String shareDepartment;
+
+    @Column(name = "share_department_key", length = 60)
+    private String shareDepartmentKey;      // DepartmentKey.of로만 만듦
+
+    @Column(name = "share_hash", length = 64, columnDefinition = "char(64)")
+    private String shareHash;               // TimetableShareHash.of
+
+    @Column(name = "share_hidden_date")
+    private LocalDateTime shareHiddenDate;  // 관리자·신고로 숨긴 시각
+
+    @Column(name = "share_title", length = 30)
+    private String shareTitle;              // 관리자 등록분만
 }

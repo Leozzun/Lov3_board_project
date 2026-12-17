@@ -274,6 +274,7 @@ public class TimetableServiceImpl implements TimetableService {
 
     // 학기 찾기, 없으면 만들기 (동시에 두 번 만들면 유니크 키에 걸림 → 다시 찾음)
     private TimetableSemester semesterOf(Long memberNo, int year, String term) {
+        if (memberNo == null) throw new IllegalArgumentException("회원 번호가 없음");   // NULL은 관리자 등록분 전용 (V44)
         return semesterRepository.findByMemberNoAndYearAndTerm(memberNo, year, term).orElseGet(() -> {
             TimetableSemester s = new TimetableSemester();
             s.setMemberNo(memberNo);

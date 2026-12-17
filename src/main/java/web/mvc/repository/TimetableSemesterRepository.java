@@ -11,9 +11,13 @@ import java.util.Optional;
 
 public interface TimetableSemesterRepository extends JpaRepository<TimetableSemester, Long> {
 
-    Optional<TimetableSemester> findByMemberNoAndYearAndTerm(Long memberNo, int year, String term);
+    // 이름으로 만드는 쿼리를 쓰지 않음: 회원 번호가 null이면 IS NULL로 바뀌어 관리자 등록분(member_no NULL)을 찾아옴.
+    // 직접 적은 "= :memberNo"는 null이면 아무것도 안 나옴 (V44)
+    @Query("SELECT s FROM TimetableSemester s WHERE s.memberNo = :memberNo AND s.year = :year AND s.term = :term")
+    Optional<TimetableSemester> findByMemberNoAndYearAndTerm(@Param("memberNo") Long memberNo, @Param("year") int year, @Param("term") String term);
 
-    boolean existsByMemberNoAndYearAndTerm(Long memberNo, int year, String term);
+    @Query("SELECT COUNT(s) > 0 FROM TimetableSemester s WHERE s.memberNo = :memberNo AND s.year = :year AND s.term = :term")
+    boolean existsByMemberNoAndYearAndTerm(@Param("memberNo") Long memberNo, @Param("year") int year, @Param("term") String term);
 
     // 내 학기 목록 + 학기마다 과목 수 (Object[]: 학기, 과목 수)
     @Query("SELECT s, COUNT(c) FROM TimetableSemester s LEFT JOIN TimetableCourse c ON c.semester = s "
