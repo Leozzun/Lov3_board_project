@@ -226,7 +226,7 @@ export const adminHandleReport  = (data) => api.post('/admin/reports/handle', da
 export const adminRevealWriter  = (data) => api.post('/admin/reports/reveal', data)   // { targetType, targetId, reason } → { writerNo, writerName, writerStatus, schoolName }
 export const adminGetRevealLogs = () => api.get('/admin/reports/reveal-logs')
 
-// ===== 시간표 (U4-1, 나만 보기). term: SPRING(1학기)·SUMMER(여름)·FALL(2학기)·WINTER(겨울) =====
+// ===== 시간표 (U4-1, 내 것만. 공유는 아래 U4-6). term: SPRING(1학기)·SUMMER(여름)·FALL(2학기)·WINTER(겨울) =====
 export const getTimetables      = () => api.get('/timetables')                          // { currentYear, currentTerm, semesters: [{ year, term, courseCount }] }
 export const getTimetable       = (year, term) => api.get(`/timetables/${year}/${term}`)  // { year, term, courses: [...] }
 export const addTimetableCourse = (year, term, data) => api.post(`/timetables/${year}/${term}/courses`, data)
@@ -244,6 +244,14 @@ export const parseTimetableImage = (blob) => {
 }
 export const getTimetablePhotoUsage = () => api.get('/timetables/parse-image/usage')   // { remainingToday, dailyLimit, maxBytes, consented }
 export const consentTimetablePhoto  = () => api.post('/timetables/parse-image/consent')
+
+// ===== 시간표 공유 (U4-6, SPEC 7-6). 같은 학교·학과·학기만, key는 시간표 내용으로 만든 값 =====
+export const getTimetableShare     = () => api.get('/timetables/share')                    // { shared: true|false|null(아직 안 물어봄), department, semesters: [{ year, term, listed, reason, hiddenBy }] }
+export const updateTimetableShare  = (shared) => api.put('/timetables/share', { shared })
+export const getSharedTimetables   = (year, term) => api.get(`/timetables/${year}/${term}/shared`)   // { department, timetables: [{ key, users, official, titles, mine, credits, courseNames }] }
+export const getSharedTimetable    = (year, term, key) => api.get(`/timetables/${year}/${term}/shared/${key}`)   // + courses, replace: { courses, grades } (덮어쓰면 지워질 수)
+export const importSharedTimetable = (year, term, key, data) => api.post(`/timetables/${year}/${term}/shared/${key}/import`, data)   // { mode: MERGE|REPLACE, expectedCourses, expectedGrades } → { added, skipped, overlaps, ... }
+export const reportSharedTimetable = (year, term, key) => api.post(`/timetables/${year}/${term}/shared/${key}/report`)
 
 // ===== 학점 계산기 (U4-3, 나만 보기). 성적을 바꾸면 다시 계산한 전체 결과가 옴 =====
 export const getGrades          = () => api.get('/grades')

@@ -94,7 +94,7 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
             <input id="school-department" value={department} onChange={e => setDepartment(e.target.value)} maxLength={30} placeholder="예: 컴퓨터공학과" style={{ marginTop: '6px' }} />
             <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{department.length}/30</p>
           </div>
-          <p style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>과팅에서 같은 과 사람과 매칭되지 않게 할 때 써요.</p>
+          <p style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>과팅에서 같은 과 사람과 매칭되지 않게 할 때와 우리 과 시간표를 보여 줄 때 써요.</p>
           <EditActions saving={saving} error={error} onCancel={() => setEditing(false)} />
         </form>
       }

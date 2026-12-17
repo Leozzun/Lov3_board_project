@@ -6,8 +6,9 @@ import { createPortal } from 'react-dom'
  * - 화면 읽기: role="alertdialog" + aria-modal, 제목·본문 연결
  * - 열리면 "취소"에 포커스(실수로 지우는 것 방지), Tab은 창 안에서만, Esc·덮개 = 취소, 닫히면 원래 버튼으로 포커스
  * - 파괴 동작(삭제·탈퇴·강제탈퇴 등)은 danger: true → 확인 버튼이 빨강(.ui-btn.danger)
+ * - children: 본문 아래 고르는 칸(시간표 가져오기), busy: 처리하는 동안 버튼 잠금
  */
-export default function ConfirmDialog({ title, message, confirmLabel = '확인', cancelLabel = '취소', danger = false, onClose }) {
+export default function ConfirmDialog({ title, message, confirmLabel = '확인', cancelLabel = '취소', danger = false, busy = false, children, onClose }) {
   const boxRef = useRef(null)
   const cancelRef = useRef(null)
   useEffect(() => {
@@ -30,9 +31,10 @@ export default function ConfirmDialog({ title, message, confirmLabel = '확인',
         onClick={e => e.stopPropagation()} onKeyDown={onKeyDown}>
         <h2 id="confirm-title" className="confirm-title">{title}</h2>
         {message && <p id="confirm-message" className="confirm-message">{message}</p>}
+        {children}
         <div className="confirm-actions">
-          <button ref={cancelRef} type="button" className="ui-btn soft" onClick={() => onClose(false)}>{cancelLabel}</button>
-          <button type="button" className={danger ? 'ui-btn danger' : 'ui-btn primary'} onClick={() => onClose(true)}>{confirmLabel}</button>
+          <button ref={cancelRef} type="button" className="ui-btn soft" disabled={busy} onClick={() => onClose(false)}>{cancelLabel}</button>
+          <button type="button" className={danger ? 'ui-btn danger' : 'ui-btn primary'} disabled={busy} onClick={() => onClose(true)}>{confirmLabel}</button>
         </div>
       </div>
     </div>,

@@ -10,7 +10,11 @@ vi.mock('../api/axios', () => ({
   addTimetableCourse: vi.fn(),
   updateTimetableCourse: vi.fn(),
   deleteTimetableCourse: vi.fn(),
+  getTimetableShare: vi.fn(() => Promise.resolve({ data: { shared: false, department: null, semesters: [] } })),
+  updateTimetableShare: vi.fn(),
+  getSharedTimetables: vi.fn(() => Promise.resolve({ data: { department: null, timetables: [] } })),
 }))
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAdmin: false }) }))
 
 import { getTimetables, getTimetable } from '../api/axios'
 import Timetable from './Timetable'
