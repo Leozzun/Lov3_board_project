@@ -214,7 +214,7 @@ public class TimetableServiceImpl implements TimetableService {
             throw new TimetableException("한 학기에 과목은 " + MAX_COURSES + "개까지 넣을 수 있어요. (지금 " + existing.size() + "개, 가져올 " + toAdd.size() + "개)");
         }
         List<TimetableCourse> added = addCatalog(semester, existing, toAdd);
-        return importResult(semester, existing, added, bySame.get(true).stream().map(CourseReqDto::getName).toList(), 0, 0);
+        return importResult(semester, existing, added, bySame.get(true).stream().map(CourseReqDto::getName).toList(), creditUnknown(toAdd), 0, 0);
     }
 
     // 학기 행은 지우지 않고 과목만 바꿈
@@ -232,7 +232,12 @@ public class TimetableServiceImpl implements TimetableService {
         courseRepository.deleteAll(existing);
         courseRepository.flush();
         List<TimetableCourse> added = addCatalog(semester, List.of(), dtos);
-        return importResult(semester, List.of(), added, List.of(), existing.size(), grades);
+        return importResult(semester, List.of(), added, List.of(), creditUnknown(dtos), existing.size(), grades);
+    }
+
+    // 학점이 없어서 기본값(DEFAULT_CREDIT)으로 들어간 과목 이름
+    private static List<String> creditUnknown(List<CourseReqDto> dtos) {
+        return dtos.stream().filter(d -> d.getCredit() == null).map(d -> d.getName().strip()).toList();
     }
 
     private List<TimetableCourse> addCatalog(TimetableSemester semester, List<TimetableCourse> existing, List<CourseReqDto> dtos) {
@@ -253,7 +258,7 @@ public class TimetableServiceImpl implements TimetableService {
         return added;
     }
 
-    private ImportResDto importResult(TimetableSemester semester, List<TimetableCourse> existing, List<TimetableCourse> added, List<String> skipped, int removedCourses, int removedGrades) {
+    private ImportResDto importResult(TimetableSemester semester, List<TimetableCourse> existing, List<TimetableCourse> added, List<String> skipped, List<String> creditUnknown, int removedCourses, int removedGrades) {
         List<CourseResDto> courses = withOverlaps(courseRepository.findAllOfSemester(semester.getTimetableSemesterId()));
         Map<Long, String> existingNames = new HashMap<>();
         existing.forEach(c -> existingNames.put(c.getTimetableCourseId(), c.getName()));
@@ -262,7 +267,7 @@ public class TimetableServiceImpl implements TimetableService {
         List<ImportResDto.Overlap> overlaps = courses.stream().filter(c -> addedIds.contains(c.getCourseId()))
                 .flatMap(c -> c.getOverlapWith().stream().filter(existingNames::containsKey).map(id -> new ImportResDto.Overlap(c.getName(), existingNames.get(id))))
                 .toList();
-        return new ImportResDto(added.size(), skipped, removedCourses, removedGrades, overlaps,
+        return new ImportResDto(added.size(), skipped, creditUnknown, removedCourses, removedGrades, overlaps,
                 new SemesterResDto(semester.getYear(), semester.getTerm(), courses));
     }
 

@@ -1,12 +1,15 @@
 package web.mvc.repository;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import web.mvc.domain.TimetableCourse;
+import web.mvc.dto.timetable.CatalogCourseRow;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,14 +38,27 @@ public interface TimetableCourseRepository extends JpaRepository<TimetableCourse
     @Query("SELECT c FROM TimetableCourse c WHERE c.semester.timetableSemesterId IN :semesterIds ORDER BY c.timetableCourseId")
     List<TimetableCourse> findAllOfSemestersWithoutTimes(@Param("semesterIds") List<Long> semesterIds);
 
-    // 볼 수 있는 과목의 비교값 (과목 목록·자동완성, API는 3단계). 누구를 세고 언제 보이는지는 CatalogRule
-    // departmentKey: 우리 과 목록이면 값, 학교 전체 자동완성이면 null. namePattern: LIKE 패턴 (! 로 이스케이프)
-    @Query("SELECT c.courseKey FROM TimetableCourse c JOIN c.semester s LEFT JOIN Member m ON m.memberNo = s.memberNo WHERE " + CatalogRule.SCOPE
-            + "AND (:departmentKey IS NULL OR s.shareDepartmentKey = :departmentKey) AND c.courseKey IS NOT NULL AND c.nameKey LIKE :namePattern ESCAPE '!' " + CatalogRule.COUNTED
+    // 과목 목록·자동완성. 누구를 세고 언제 보이는지는 CatalogRule. 관리자가 숨긴 과목은 빠짐
+    // departmentKey: 우리 과 목록이면 값, 학교 전체 자동완성이면 null
+    String CATALOG_FROM = "FROM TimetableCourse c JOIN c.semester s LEFT JOIN Member m ON m.memberNo = s.memberNo WHERE " + CatalogRule.SCOPE
+            + "AND (:departmentKey IS NULL OR s.shareDepartmentKey = :departmentKey) AND c.courseKey IS NOT NULL " + CatalogRule.COUNTED;
+
+    // 볼 수 있는 과목의 비교값 (관리자 등록분 먼저, 그다음 이름순). namePattern: LIKE 패턴 (! 로 이스케이프)
+    @Query("SELECT c.courseKey " + CATALOG_FROM + "AND c.nameKey LIKE :namePattern ESCAPE '!' "
             + "AND NOT EXISTS (SELECT 1 FROM TimetableCatalogHidden h WHERE h.kind = 'COURSE' AND h.schoolId = s.shareSchoolId AND h.year = s.year AND h.term = s.term "
-            + "AND h.departmentKey = '' AND h.contentKey = c.courseKey) GROUP BY c.courseKey " + CatalogRule.VISIBLE)
+            + "AND h.departmentKey = '' AND h.contentKey = c.courseKey) GROUP BY c.courseKey " + CatalogRule.VISIBLE
+            + "ORDER BY MAX(CASE WHEN s.memberNo IS NULL THEN 1 ELSE 0 END) DESC, MIN(c.nameKey), c.courseKey")
     List<String> findVisibleCourseKeys(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
-                                       @Param("departmentKey") String departmentKey, @Param("viewer") Long viewer, @Param("namePattern") String namePattern);
+                                       @Param("departmentKey") String departmentKey, @Param("viewer") Long viewer, @Param("namePattern") String namePattern, Pageable limit);
+
+    // 그 과목들을 넣은 줄 전부 (이름 표기·교수·강의실·학점을 정할 때)
+    @Query("SELECT new web.mvc.dto.timetable.CatalogCourseRow(c.courseKey, c.timetableCourseId, s.timetableSemesterId, s.memberNo, c.name, c.professor, c.room, c.credit) "
+            + CATALOG_FROM + "AND c.courseKey IN :keys ORDER BY c.timetableCourseId")
+    List<CatalogCourseRow> findCatalogRows(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                                           @Param("departmentKey") String departmentKey, @Param("viewer") Long viewer, @Param("keys") List<String> keys);
+
+    @Query("SELECT DISTINCT c FROM TimetableCourse c LEFT JOIN FETCH c.times WHERE c.timetableCourseId IN :courseIds")
+    List<TimetableCourse> findAllWithTimes(@Param("courseIds") Collection<Long> courseIds);
 
     // 내 과목만 (남의 과목 번호면 없음 → 404)
     @Query("SELECT c FROM TimetableCourse c JOIN FETCH c.semester s WHERE c.timetableCourseId = :courseId AND s.memberNo = :memberNo")

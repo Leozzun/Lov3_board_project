@@ -374,7 +374,7 @@ class TimetableBundleApiTest {
         addAll(me, List.of(course("운영 체제", null, 5, "09:00", "10:00"), course("영어", null, 1, "09:30", "11:00")));
         Res r = merge(me, hash(a));
         assertThat(r.status()).isEqualTo(200);
-        assertThat(fields(r.body())).containsExactlyInAnyOrder("added", "skipped", "removedCourses", "removedGrades", "overlaps", "timetable");
+        assertThat(fields(r.body())).containsExactlyInAnyOrder("added", "skipped", "creditUnknown", "removedCourses", "removedGrades", "overlaps", "timetable");
         assertThat(r.body().get("added").asInt()).isEqualTo(2);
         assertThat(r.body().get("skipped")).hasSize(1);
         assertThat(r.body().get("skipped").get(0).asText()).isEqualTo("운영체제");
@@ -393,6 +393,26 @@ class TimetableBundleApiTest {
         assertThat(copied.get("credit").toString()).isEqualTo("2.5");
         assertThat(copied.get("color_index")).isEqualTo(3);                                    // 내 색 다음 번호 (네트워크가 2)
         assertThat(copied.get("source")).isEqualTo("CATALOG");
+    }
+
+    @Test
+    void 학점을_몰라_3학점으로_넣은_과목은_이름을_따로_알려줌() throws Exception {
+        Member a = detailOwner("김교수", "101", 2.0);
+        detailOwner("김교수", "101", 2.5);                                                      // 자료구조 학점만 서로 다름
+        Member me = student();
+        Res r = merge(me, hash(a));
+        assertThat(r.body().get("creditUnknown").toString()).isEqualTo("[\"자료구조\"]");
+        assertThat(saved(me, "자료구조").get("credit").toString()).isEqualTo("3.0");
+
+        Member has = student();
+        addAll(has, List.of(course("자료구조", null, 5, "09:00", "10:00")));
+        r = merge(has, hash(a));
+        assertThat(r.body().get("skipped")).hasSize(1);
+        assertThat(r.body().get("creditUnknown")).isEmpty();                                   // 건너뛴 과목은 안 알림
+
+        r = call(post(path() + "/catalog/timetables/" + hash(a) + "/import"), has, Map.of("mode", "REPLACE", "expectedCourses", 3, "expectedGrades", 0));
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(r.body().get("creditUnknown").toString()).isEqualTo("[\"자료구조\"]");
     }
 
     @Test

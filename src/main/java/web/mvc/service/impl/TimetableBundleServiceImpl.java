@@ -5,9 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import web.mvc.domain.Member;
 import web.mvc.domain.TimetableCourse;
-import web.mvc.domain.TimetableSemester;
 import web.mvc.dto.timetable.*;
 import web.mvc.exception.TimetableException;
 import web.mvc.repository.MemberRepository;
@@ -17,8 +15,6 @@ import web.mvc.service.TimetableBundleService;
 import web.mvc.service.TimetableCatalogService;
 import web.mvc.service.TimetableService;
 import web.mvc.util.CatalogCourse;
-import web.mvc.util.DepartmentKey;
-import web.mvc.util.SemesterCalendar;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -28,7 +24,7 @@ import java.util.stream.Collectors;
 
 /**
  * 우리 과 시간표 목록·미리보기·가져오기 (SPEC 7-6)
- * - 볼 수 있는지는 요청마다 서버에서 다시 확인: 활동 중 + 학교 인증 + 학과 있음 + 이번 학기 이후. 학교·학과는 요청이 아니라 회원 정보에서 읽음
+ * - 볼 수 있는지는 요청마다 서버에서 다시 확인 (CatalogScope + 학과 있음)
  *   (정지·미인증은 JWTFilter가 먼저 401·403으로 막고, 여기서도 404로 한 번 더 막음)
  * - 누구를 세고 언제 보이는지는 CatalogRule, 교수·강의실·학점 채우기는 CatalogCourse. 둘 다 보는 사람 것은 빼고 봄
  * - 정렬: 관리자 등록분(제목순) → 과목 이름순. 쓰는 사람 수가 드러나는 순서는 쓰지 않음
@@ -50,10 +46,6 @@ public class TimetableBundleServiceImpl implements TimetableBundleService {
     private final TimetableCatalogService timetableCatalogService;
     private final Clock clock;
 
-    // 보는 사람의 범위: 학교·학기·학과 비교값(학과가 없으면 null)
-    private record Scope(Member member, Long schoolId, int year, String term, String departmentKey) {
-    }
-
     private record Bundle(List<BundleRow> rows, List<CatalogCourse> courses) {
 
         boolean official() {
@@ -67,7 +59,7 @@ public class TimetableBundleServiceImpl implements TimetableBundleService {
 
     @Override
     public BundleListResDto getList(Long memberNo, int year, String term) {
-        Scope scope = scope(memberNo, year, term);
+        CatalogScope scope = scope(memberNo, year, term);
         String department = scope.member().getDepartment();
         if (scope.departmentKey() == null) return new BundleListResDto(null, List.of());
 
@@ -90,7 +82,7 @@ public class TimetableBundleServiceImpl implements TimetableBundleService {
 
     @Override
     public BundlePreviewResDto getPreview(Long memberNo, int year, String term, String key) {
-        Scope scope = scope(memberNo, year, term);
+        CatalogScope scope = scope(memberNo, year, term);
         Bundle bundle = bundle(scope, key);
         List<TimetableCourse> my = myCourses(scope);
         return new BundlePreviewResDto(key, bundle.official(), bundle.titles(), key.equals(TimetableCatalogServiceImpl.hashOf(my)), CatalogCourse.credits(bundle.courses()),
@@ -103,7 +95,7 @@ public class TimetableBundleServiceImpl implements TimetableBundleService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ImportResDto importTo(Long memberNo, int year, String term, String key, ImportReqDto dto) {
         timetableCatalogService.lock(memberNo);
-        Scope scope = scope(memberNo, year, term);
+        CatalogScope scope = scope(memberNo, year, term);
         Bundle bundle = bundle(scope, key);
         String mode = dto.getMode() == null ? "" : dto.getMode().strip().toUpperCase(Locale.ROOT);
         if (!MERGE.equals(mode) && !REPLACE.equals(mode)) throw new TimetableException("합치기나 덮어쓰기를 골라 주세요.");
@@ -117,16 +109,12 @@ public class TimetableBundleServiceImpl implements TimetableBundleService {
                 : timetableService.replaceWithCatalog(memberNo, scope.year(), scope.term(), copies, dto.getExpectedCourses(), dto.getExpectedGrades());
     }
 
-    private Scope scope(Long memberNo, int year, String term) {
-        Member member = memberRepository.findById(memberNo).orElseThrow(TimetableBundleServiceImpl::notFound);
-        String t = term == null ? "" : term.strip().toUpperCase(Locale.ROOT);
-        if (!Member.STATUS_ACTIVE.equals(member.getStatus()) || !member.isSchoolVerified() || !TimetableSemester.TERMS.contains(t)
-                || SemesterCalendar.isBefore(year, t, SemesterCalendar.currentOf(LocalDate.now(clock)))) throw notFound();
-        return new Scope(member, member.getSchool().getSchoolId(), year, t, DepartmentKey.of(member.getDepartment()));
+    private CatalogScope scope(Long memberNo, int year, String term) {
+        return CatalogScope.of(memberRepository.findById(memberNo).orElse(null), year, term, LocalDate.now(clock), TimetableBundleServiceImpl::notFound);
     }
 
     // 볼 수 있는 묶음 하나. 읽는 사이 누가 빠지거나 내용을 바꿨으면 404
-    private Bundle bundle(Scope scope, String key) {
+    private Bundle bundle(CatalogScope scope, String key) {
         if (scope.departmentKey() == null || key == null || !KEY.matcher(key).matches()) throw notFound();
         if (semesterRepository.findVisibleBundleKey(scope.schoolId(), scope.year(), scope.term(), scope.departmentKey(), scope.member().getMemberNo(), key).isEmpty()) throw notFound();
         List<BundleRow> found = rows(scope, List.of(key));
@@ -137,7 +125,7 @@ public class TimetableBundleServiceImpl implements TimetableBundleService {
         return new Bundle(rows, CatalogCourse.ofBundle(owners(rows, courses), true));
     }
 
-    private List<BundleRow> rows(Scope scope, List<String> keys) {
+    private List<BundleRow> rows(CatalogScope scope, List<String> keys) {
         return semesterRepository.findBundleRows(scope.schoolId(), scope.year(), scope.term(), scope.departmentKey(), scope.member().getMemberNo(), keys);
     }
 
@@ -145,7 +133,7 @@ public class TimetableBundleServiceImpl implements TimetableBundleService {
         return rows.stream().map(r -> new CatalogCourse.Owner(r.admin(), courses.getOrDefault(r.semesterId(), List.of()))).toList();
     }
 
-    private List<TimetableCourse> myCourses(Scope scope) {
+    private List<TimetableCourse> myCourses(CatalogScope scope) {
         return semesterRepository.findByMemberNoAndYearAndTerm(scope.member().getMemberNo(), scope.year(), scope.term())
                 .map(s -> courseRepository.findAllOfSemester(s.getTimetableSemesterId())).orElse(List.of());
     }

@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 /**
  * 같은 시간표(of)·같은 과목(courseKey) 판별 (우리 과 시간표·과목 목록, SPEC 7-6). 순수 함수
@@ -27,6 +28,7 @@ public final class TimetableShareHash {
 
     public static final int VERSION = 2;
     static final int NAME_KEY_MAX = 60;      // timetable_course.name_key
+    private static final Pattern BLANK = Pattern.compile("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+");
     private static final char FIELD = '\u001F';
     private static final char LINE = '\u001E';
 
@@ -69,8 +71,7 @@ public final class TimetableShareHash {
     // 과목 이름·강의실·교수 비교값: 전각·반각 통일, 공백·보이지 않는 글자 제거, 소문자. null은 빈 글
     public static String normalize(String value) {
         if (value == null) return "";
-        return Normalizer.normalize(value, Normalizer.Form.NFKC)
-                .replaceAll("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+", "").toLowerCase(Locale.ROOT);
+        return BLANK.matcher(Normalizer.normalize(value, Normalizer.Form.NFKC)).replaceAll("").toLowerCase(Locale.ROOT);
     }
 
     private static int minutes(LocalTime t) {

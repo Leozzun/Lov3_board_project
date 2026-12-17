@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,7 +36,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 // 과목 목록 규칙 (CatalogRule, SPEC 7-6): "나 말고 2명"이 묶음 목록·우리 과 과목·학교 전체 자동완성에서 똑같은지, 세지 않는 회원, 관리자 등록분·숨김
-// 과목 목록·자동완성 API는 3단계라 같은 쿼리(findVisibleCourseKeys)를 직접 부름
 @SpringBootTest
 @AutoConfigureMockMvc
 class TimetableCatalogRuleTest {
@@ -136,12 +136,20 @@ class TimetableCatalogRuleTest {
         return m;
     }
 
-    private List<String> courseKeys(Member m, String departmentKey) {
-        return courseRepository.findVisibleCourseKeys(m.getSchool().getSchoolId(), now.year(), now.term(), departmentKey, m.getMemberNo(), "%규칙%");
+    private List<String> courseKeys(int year, Long schoolId, String name) {
+        return courseRepository.findVisibleCourseKeys(schoolId, year, now.term(), null, viewer.getMemberNo(), "%" + name + "%", Pageable.unpaged());
     }
 
-    // 이 회원에게 보이는 것 전부: 묶음 목록 응답 전체, 묶음 key로 바로 연 결과, 우리 과 과목, 학교 전체 자동완성
-    private record Seen(String list, int preview, int importMerge, List<String> department, List<String> school) {
+    // 이 회원에게 보이는 것 전부: 묶음 목록 응답 전체, 묶음 key로 바로 연 결과, 우리 과 과목·학교 전체 자동완성 응답 전체
+    private record Seen(String list, int preview, int importMerge, JsonNode department, JsonNode school) {
+
+        List<String> departmentKeys() {
+            return department.findValuesAsText("key");
+        }
+
+        List<String> schoolKeys() {
+            return school.findValuesAsText("key");
+        }
     }
 
     private Seen seen(Member m) throws Exception {
@@ -149,7 +157,8 @@ class TimetableCatalogRuleTest {
         for (JsonNode i : list.get("timetables")) ((com.fasterxml.jackson.databind.node.ObjectNode) i).remove("mine");    // 내 것과 비교한 값이라 내가 바꾸면 달라지는 게 맞음
         int preview = call(get(path() + "/catalog/timetables/" + bundleKey()), m, null).status();
         int bad = call(post(path() + "/catalog/timetables/" + bundleKey() + "/import"), m, Map.of("mode", "X")).status();   // 볼 수 없으면 404, 볼 수 있으면 400
-        return new Seen(list.toString(), preview, bad, courseKeys(m, DepartmentKey.of(DEPT)).stream().sorted().toList(), courseKeys(m, null).stream().sorted().toList());
+        return new Seen(list.toString(), preview, bad, 
+                call(get(path() + "/catalog/courses"), m, null).body().get("courses"), call(get(path() + "/catalog/courses/search").param("name", "규칙"), m, null).body().get("courses"));
     }
 
     private void assertNothing(Member m) throws Exception {
@@ -157,8 +166,8 @@ class TimetableCatalogRuleTest {
         assertThat(objectMapper.readTree(s.list()).get("timetables")).isEmpty();
         assertThat(s.preview()).isEqualTo(404);
         assertThat(s.importMerge()).isEqualTo(404);
-        assertThat(s.department()).isEmpty();
-        assertThat(s.school()).isEmpty();
+        assertThat(s.departmentKeys()).isEmpty();
+        assertThat(s.schoolKeys()).isEmpty();
     }
 
     private void assertAll(Member m) throws Exception {
@@ -166,8 +175,8 @@ class TimetableCatalogRuleTest {
         assertThat(objectMapper.readTree(s.list()).get("timetables").findValuesAsText("key")).containsExactly(bundleKey());
         assertThat(s.preview()).isEqualTo(200);
         assertThat(s.importMerge()).isEqualTo(400);
-        assertThat(s.department()).containsExactlyInAnyOrder(courseKey(0), courseKey(1), courseKey(2));
-        assertThat(s.school()).containsExactlyInAnyOrder(courseKey(0), courseKey(1), courseKey(2));
+        assertThat(s.departmentKeys()).containsExactlyInAnyOrder(courseKey(0), courseKey(1), courseKey(2));
+        assertThat(s.schoolKeys()).containsExactlyInAnyOrder(courseKey(0), courseKey(1), courseKey(2));
     }
 
     // 관리자 등록분 (등록 API는 5단계라 DB에 직접). 과목 하나라도 넣으면 보임
@@ -207,8 +216,8 @@ class TimetableCatalogRuleTest {
         Seen s = seen(viewer);
         assertThat(objectMapper.readTree(s.list()).get("timetables")).isEmpty();
         assertThat(s.preview()).isEqualTo(404);
-        assertThat(s.school()).containsExactlyInAnyOrder(courseKey(1), courseKey(2));
-        assertThat(s.department()).isEqualTo(s.school());
+        assertThat(s.schoolKeys()).containsExactlyInAnyOrder(courseKey(1), courseKey(2));
+        assertThat(s.departmentKeys()).isEqualTo(s.schoolKeys());
     }
 
     @Test
@@ -250,13 +259,13 @@ class TimetableCatalogRuleTest {
         Member other = owner();
         assertThat(call(put("/members/my"), other, Map.of("department", "목록규칙다른과")).status()).isEqualTo(200);
         Seen s = seen(viewer);
-        assertThat(s.department()).isEmpty();                                                  // 우리 과에는 1명
-        assertThat(s.school()).hasSize(3);
+        assertThat(s.departmentKeys()).isEmpty();                                                  // 우리 과에는 1명
+        assertThat(s.schoolKeys()).hasSize(3);
         assertThat(s.preview()).isEqualTo(404);
         Long otherSchool = jdbcTemplate.queryForObject("SELECT MIN(school_id) FROM school WHERE school_id <> ?", Long.class, viewer.getSchool().getSchoolId());
-        assertThat(courseRepository.findVisibleCourseKeys(otherSchool, now.year(), now.term(), null, viewer.getMemberNo(), "%규칙%")).isEmpty();
-        assertThat(courseRepository.findVisibleCourseKeys(viewer.getSchool().getSchoolId(), now.year() + 1, now.term(), null, viewer.getMemberNo(), "%규칙%")).isEmpty();
-        assertThat(courseRepository.findVisibleCourseKeys(viewer.getSchool().getSchoolId(), now.year(), now.term(), null, viewer.getMemberNo(), "%규칙운영%")).containsExactly(courseKey(1));
+        assertThat(courseKeys(now.year(), otherSchool, "규칙")).isEmpty();
+        assertThat(courseKeys(now.year() + 1, viewer.getSchool().getSchoolId(), "규칙")).isEmpty();
+        assertThat(courseKeys(now.year(), viewer.getSchool().getSchoolId(), "규칙운영")).containsExactly(courseKey(1));
     }
 
     // ── 세지 않는 회원·과목 ──
@@ -300,8 +309,8 @@ class TimetableCatalogRuleTest {
         }
         Seen s = seen(viewer);
         assertThat(objectMapper.readTree(s.list()).get("timetables")).isEmpty();
-        assertThat(s.school()).containsExactlyInAnyOrder(courseKey(1), courseKey(2));
-        assertThat(s.department()).isEqualTo(s.school());
+        assertThat(s.schoolKeys()).containsExactlyInAnyOrder(courseKey(1), courseKey(2));
+        assertThat(s.departmentKeys()).isEqualTo(s.schoolKeys());
     }
 
     // ── 관리자 ──
@@ -311,8 +320,8 @@ class TimetableCatalogRuleTest {
         admin("과목 목록", null, 0);
         Seen s = seen(viewer);
         assertThat(objectMapper.readTree(s.list()).get("timetables")).isEmpty();
-        assertThat(s.school()).containsExactly(courseKey(0));
-        assertThat(s.department()).containsExactly(courseKey(0));
+        assertThat(s.schoolKeys()).containsExactly(courseKey(0));
+        assertThat(s.departmentKeys()).containsExactly(courseKey(0));
         admin("1학년 A반", bundleKey(), 0, 1, 2);
         assertAll(viewer);
     }
@@ -325,7 +334,7 @@ class TimetableCatalogRuleTest {
         Seen s = seen(viewer);
         assertThat(objectMapper.readTree(s.list()).get("timetables")).isEmpty();
         assertThat(s.preview()).isEqualTo(404);
-        assertThat(s.school()).hasSize(3);                                                     // 과목은 그대로
+        assertThat(s.schoolKeys()).hasSize(3);                                                     // 과목은 그대로
         owner();
         owner();
         admin("1학년 A반", bundleKey(), 0, 1, 2);                                                // 관리자 등록분이어도
@@ -336,8 +345,8 @@ class TimetableCatalogRuleTest {
         hide("COURSE", "", courseKey(0));
         owner();
         s = seen(viewer);
-        assertThat(s.school()).containsExactlyInAnyOrder(courseKey(1), courseKey(2));
-        assertThat(s.department()).isEqualTo(s.school());
+        assertThat(s.schoolKeys()).containsExactlyInAnyOrder(courseKey(1), courseKey(2));
+        assertThat(s.departmentKeys()).isEqualTo(s.schoolKeys());
         assertThat(s.preview()).isEqualTo(404);                                                // 숨긴 과목이 들어 있는 시간표도
     }
 

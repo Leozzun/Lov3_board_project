@@ -79,10 +79,11 @@ public record CatalogCourse(String name, String professor, String room, BigDecim
                 .map(Map.Entry::getKey).orElseThrow();
     }
 
-    private static List<CourseTimeDto> times(List<TimetableCourse> rows) {
+    // 한 사람이 넣은 같은 과목 행들의 시간 (비교값과 같은 방식으로 합침)
+    public static List<CourseTimeDto> times(List<TimetableCourse> rows) {
         List<CourseTimeDto> all = rows.stream().flatMap(c -> c.getTimes().stream())
                 .map(t -> new CourseTimeDto(t.getDayOfWeek(), t.getStartTime(), t.getEndTime())).toList();
-        return TimetableDraftParser.mergeTimes(all, TimetableDraftParser.DEFAULT_MERGE_GAP_MINUTES);      // 비교값과 같은 방식
+        return TimetableDraftParser.mergeTimes(all, TimetableDraftParser.DEFAULT_MERGE_GAP_MINUTES);
     }
 
     // 학점 합계. 모르는 과목이 있으면 null
