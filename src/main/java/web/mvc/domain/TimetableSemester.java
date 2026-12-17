@@ -13,7 +13,7 @@ import java.util.List;
 // 관리자가 등록한 학과 시간표(V44)는 memberNo가 NULL이고 제목이 있음. 회원용 쿼리는 항상 회원 번호로 찾으므로 섞이지 않음
 @Entity
 @Table(name = "timetable_semester")
-@DynamicUpdate   // 바뀐 칸만 저장: 과목을 고치는 동안 관리자·신고가 붙인 숨김 표시를 옛 값으로 덮지 않게
+@DynamicUpdate   // 바뀐 칸만 저장: 동시에 바뀐 다른 칸을 옛 값으로 덮지 않게
 @Getter @Setter @NoArgsConstructor
 public class TimetableSemester {
 
@@ -23,6 +23,9 @@ public class TimetableSemester {
     public static final String TERM_FALL = "FALL";       // 2학기
     public static final String TERM_WINTER = "WINTER";   // 겨울 계절학기
     public static final List<String> TERMS = List.of(TERM_SPRING, TERM_SUMMER, TERM_FALL, TERM_WINTER);
+
+    // 관리자가 과목만 하나씩 등록한 행의 제목 (묶음이 아님). 묶음 제목으로는 못 씀
+    public static final String TITLE_COURSES = "과목 목록";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -41,7 +44,7 @@ public class TimetableSemester {
     @Column(name = "reg_date", nullable = false)
     private LocalDateTime regDate;
 
-    // 시간표 공유 (V44, SPEC 7-6): 공유 중일 때만 값이 있음
+    // 과목 목록 (V44·V46, SPEC 7-6): 목록에 셀 때만 값이 있음
     @Column(name = "share_school_id")
     private Long shareSchoolId;
 
@@ -52,10 +55,10 @@ public class TimetableSemester {
     private String shareDepartmentKey;      // DepartmentKey.of로만 만듦
 
     @Column(name = "share_hash", length = 64, columnDefinition = "char(64)")
-    private String shareHash;               // TimetableShareHash.of
+    private String shareHash;               // 묶음 비교값 TimetableShareHash.of (묶음이 아니면 NULL)
 
-    @Column(name = "share_hidden_id")
-    private Long shareHiddenId;             // 숨길 때 같은 묶음이었으면 그 숨김 기록 (V45, 내용을 고쳐도 유지)
+    @Column(name = "share_key_version")
+    private Integer shareKeyVersion;        // 비교값을 만든 규칙 번호 (TimetableShareHash.VERSION)
 
     @Column(name = "share_title", length = 30)
     private String shareTitle;              // 관리자 등록분만

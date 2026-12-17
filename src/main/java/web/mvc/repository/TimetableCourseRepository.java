@@ -26,7 +26,7 @@ public interface TimetableCourseRepository extends JpaRepository<TimetableCourse
     @Query("SELECT c FROM TimetableCourse c WHERE c.semester.timetableSemesterId = :semesterId")
     List<TimetableCourse> lockAllOfSemester(@Param("semesterId") Long semesterId);
 
-    // 여러 학기의 과목 + 시간대 한 번에 (공유 시간표 목록)
+    // 여러 학기의 과목 + 시간대 한 번에 (우리 과 시간표 목록)
     @Query("SELECT DISTINCT c FROM TimetableCourse c LEFT JOIN FETCH c.times WHERE c.semester.timetableSemesterId IN :semesterIds "
             + "ORDER BY c.timetableCourseId")
     List<TimetableCourse> findAllOfSemesters(@Param("semesterIds") List<Long> semesterIds);

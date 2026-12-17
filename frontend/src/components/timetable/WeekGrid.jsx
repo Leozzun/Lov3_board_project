@@ -8,7 +8,7 @@ const ROW = 28        // 30분 칸 높이(px)
  * - 행: 30분 칸, 기본 09:00~18:00, 더 이른·늦은 과목이 있으면 그 시각까지 늘어남
  * - 겹치는 과목은 같은 요일 안에서 나란히(반씩) + ⚠
  * - 칸 (2026-12-16): 모든 과목 칸은 파스텔 색(colorIndex) + 1px 옅은 테두리 (검은 칸 없음)
- * - onSelect가 없으면(공유 시간표 미리보기) 누를 수 없는 칸
+ * - onSelect가 없으면(우리 과 시간표 미리보기) 누를 수 없는 칸
  */
 export default function WeekGrid({ courses, onSelect }) {
   const slots = courses.flatMap(c => c.times.map((t, i) => ({ course: c, key: `${c.courseId}-${i}`, day: t.dayOfWeek, start: toMinutes(t.startTime), end: toMinutes(t.endTime) })))

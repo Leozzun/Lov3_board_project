@@ -12,7 +12,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -20,7 +19,7 @@ import web.mvc.domain.Member;
 import web.mvc.dto.timetable.ImportReqDto;
 import web.mvc.exception.TimetableException;
 import web.mvc.repository.MemberRepository;
-import web.mvc.service.RetentionService;
+import web.mvc.service.TimetableCatalogService;
 import web.mvc.service.TimetableSharedService;
 import web.mvc.support.TestMembers;
 import web.mvc.util.DepartmentKey;
@@ -37,7 +36,7 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-// U4-6 3단계: 공유 시간표 목록·미리보기·가져오기 (응답 필드 고정, 범위 밖은 같은 404, 합치기·덮어쓰기)
+// U4-6: 우리 과 시간표 목록·미리보기·가져오기 (응답 필드 고정, 범위 밖은 같은 404, 합치기·덮어쓰기)
 @SpringBootTest
 @AutoConfigureMockMvc
 class TimetableSharedApiTest {
@@ -50,8 +49,7 @@ class TimetableSharedApiTest {
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private MemberRepository memberRepository;
     @Autowired private TimetableSharedService sharedService;
-    @Autowired private RetentionService retentionService;
-    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private TimetableCatalogService catalogService;
 
     private final List<Long> members = new ArrayList<>();
     private SemesterCalendar.YearTerm now;
@@ -65,10 +63,7 @@ class TimetableSharedApiTest {
     void cleanUp() {
         for (Long no : members) jdbcTemplate.update("DELETE FROM timetable_semester WHERE member_no = ?", no);
         jdbcTemplate.update("DELETE FROM timetable_semester WHERE member_no IS NULL AND share_department_key = ?", DepartmentKey.of(DEPT));
-        for (String dept : List.of(DEPT, "공유목록다른과")) {
-            jdbcTemplate.update("DELETE FROM timetable_share_report WHERE department_key = ?", DepartmentKey.of(dept));
-            jdbcTemplate.update("DELETE FROM timetable_share_hidden WHERE department_key = ?", DepartmentKey.of(dept));
-        }
+        jdbcTemplate.update("DELETE FROM timetable_catalog_hidden WHERE summary = ?", DEPT);
         members.clear();
         testMembers.cleanUp();
     }
@@ -114,14 +109,16 @@ class TimetableSharedApiTest {
         assertThat(call(post(path() + "/courses/batch"), m, Map.of("source", "MANUAL", "courses", courses)).status()).isEqualTo(201);
     }
 
-    private void share(Member m, boolean on) throws Exception {
-        assertThat(call(put("/timetables/share"), m, Map.of("shared", on)).status()).isEqualTo(200);
+    // 안내를 봤음 / 쓰지 않기 (설정 API는 2단계)
+    private void setting(Member m, boolean counted) {
+        jdbcTemplate.update("INSERT INTO timetable_catalog_setting (member_no, excluded, notice_date, mod_date) VALUES (?, ?, NOW(6), NOW(6)) ON DUPLICATE KEY UPDATE excluded = VALUES(excluded)", m.getMemberNo(), !counted);
+        catalogService.onDepartmentChanged(m.getMemberNo());
     }
 
     private Member sharing(String prefix) throws Exception {
         Member m = student();
         addAll(m, three(prefix));
-        share(m, true);
+        setting(m, true);
         return m;
     }
 
@@ -158,7 +155,7 @@ class TimetableSharedApiTest {
         List<TimetableShareHash.Course> input = new ArrayList<>();
         for (Map<String, Object> c : three(prefix)) {
             Map<?, ?> t = (Map<?, ?>) ((List<?>) c.get("times")).get(0);
-            input.add(new TimetableShareHash.Course((String) c.get("name"), (String) c.get("room"),
+            input.add(new TimetableShareHash.Course((String) c.get("name"),
                     List.of(new TimetableShareHash.Slot((Integer) t.get("dayOfWeek"), LocalTime.of(9, 0), LocalTime.of(10, 0)))));
         }
         String hash = TimetableShareHash.of(input);
@@ -166,7 +163,7 @@ class TimetableSharedApiTest {
                 + "VALUES (NULL, ?, ?, NOW(6), ?, ?, ?, ?, ?)", now.year(), now.term(), schoolId, DEPT, DepartmentKey.of(DEPT), hash, title);
         Long id = jdbcTemplate.queryForObject("SELECT timetable_semester_id FROM timetable_semester WHERE member_no IS NULL AND share_department_key = ? AND share_title = ?", Long.class, DepartmentKey.of(DEPT), title);
         for (TimetableShareHash.Course c : input) {
-            jdbcTemplate.update("INSERT INTO timetable_course (timetable_semester_id, name, room, professor, credit, major, exclude_from_gpa, color_index, source, reg_date, mod_date) VALUES (?, ?, ?, ?, 3.0, 0, 0, 0, 'MANUAL', NOW(6), NOW(6))", id, c.name(), c.room(), professor);
+            jdbcTemplate.update("INSERT INTO timetable_course (timetable_semester_id, name, room, professor, credit, major, exclude_from_gpa, color_index, source, reg_date, mod_date) VALUES (?, ?, ?, ?, 3.0, 0, 0, 0, 'MANUAL', NOW(6), NOW(6))", id, c.name(), "학과강의실", professor);
             jdbcTemplate.update("INSERT INTO timetable_course_time (timetable_course_id, day_of_week, start_time, end_time) SELECT MAX(timetable_course_id), ?, '09:00', '10:00' FROM timetable_course WHERE timetable_semester_id = ?", c.times().get(0).dayOfWeek(), id);
         }
         return hash;
@@ -175,41 +172,37 @@ class TimetableSharedApiTest {
     // ── 목록 ──
 
     @Test
-    void 사용자_많은_순_이름순이고_관리자_등록분은_사용자에_안_들어감() throws Exception {
+    void 관리자_등록분이_먼저_제목순이고_나머지는_이름순_인원수로_정렬하지_않음() throws Exception {
         Member me = student();
         sharing("나");
-        sharing("가");
         sharing("다");
         sharing("다");
-        String admin = adminTimetable(me.getSchool().getSchoolId(), "1학년 A반", "가", "학과교수");       // "가"와 같은 시간표
         adminTimetable(me.getSchool().getSchoolId(), "1학년 B반", "라", "학과교수");                     // 관리자 것만 있는 시간표
+        String admin = adminTimetable(me.getSchool().getSchoolId(), "1학년 A반", "마", "학과교수");
+        sharing("마");                                                                                // A반과 같은 시간표
 
         JsonNode list = list(me);
-        assertThat(list.findValuesAsText("users")).containsExactly("2", "1", "1", "0");
-        assertThat(list.get(0).get("courseNames").get(0).asText()).startsWith("다");
-        assertThat(list.get(1).get("courseNames").get(0).asText()).startsWith("가");
-        assertThat(list.get(2).get("courseNames").get(0).asText()).startsWith("나");
-        assertThat(list.findValuesAsText("official")).containsExactly("false", "true", "false", "true");
-        assertThat(list.get(1).get("key").asText()).isEqualTo(admin);
-        assertThat(list.get(1).get("titles").get(0).asText()).isEqualTo("1학년 A반");
-        assertThat(list.get(0).get("titles")).isEmpty();
+        assertThat(list.findValuesAsText("official")).containsExactly("true", "true", "false", "false");
+        assertThat(list.get(0).get("titles").get(0).asText()).isEqualTo("1학년 A반");
+        assertThat(list.get(0).get("key").asText()).isEqualTo(admin);
+        assertThat(list.get(1).get("titles").get(0).asText()).isEqualTo("1학년 B반");
+        assertThat(list.get(2).get("courseNames").get(0).asText()).startsWith("나");                    // "다"는 2명이지만 이름순
+        assertThat(list.get(3).get("courseNames").get(0).asText()).startsWith("다");
+        assertThat(list.get(2).get("titles")).isEmpty();
         assertThat(list.get(0).get("credits").decimalValue()).isEqualByComparingTo("9");
-
-        JsonNode p = preview(me, admin).body();
-        assertThat(p.get("users").asInt()).isEqualTo(1);
-        assertThat(p.get("courses").get(0).get("professor").asText()).isEqualTo("학과교수");                // 관리자 등록분 내용이 우선
+        assertThat(preview(me, admin).body().get("courses").get(0).get("professor").asText()).isEqualTo("학과교수");   // 관리자 등록분 내용이 우선
     }
 
     @Test
-    void 응답_필드는_정해진_것만_회원_번호_학기_번호_시각_없음() throws Exception {
+    void 응답_필드는_정해진_것만_회원_번호_학기_번호_시각_인원수_없음() throws Exception {
         Member owner = sharing("가");
         Member me = student();
         Res list = call(get(path() + "/shared"), me, null);
         assertThat(fields(list.body())).containsExactlyInAnyOrder("department", "timetables");
-        assertThat(fields(list.body().get("timetables").get(0))).containsExactlyInAnyOrder("key", "users", "official", "titles", "mine", "credits", "courseNames");
+        assertThat(fields(list.body().get("timetables").get(0))).containsExactlyInAnyOrder("key", "official", "titles", "mine", "credits", "courseNames");
 
         JsonNode p = preview(me, hash(owner)).body();
-        assertThat(fields(p)).containsExactlyInAnyOrder("key", "users", "official", "titles", "mine", "credits", "courses", "replace");
+        assertThat(fields(p)).containsExactlyInAnyOrder("key", "official", "titles", "mine", "credits", "courses", "replace");
         assertThat(fields(p.get("courses").get(0))).containsExactlyInAnyOrder("name", "professor", "room", "credit", "major", "times");
         assertThat(fields(p.get("courses").get(0).get("times").get(0))).containsExactlyInAnyOrder("dayOfWeek", "startTime", "endTime");
         assertThat(fields(p.get("replace"))).containsExactlyInAnyOrder("courses", "grades");
@@ -301,18 +294,18 @@ class TimetableSharedApiTest {
     }
 
     @Test
-    void 숨겼거나_공유를_끈_시간표는_목록에_없고_key도_404() throws Exception {
+    void 숨겼거나_쓰지_않기를_켠_시간표는_목록에_없고_key도_404() throws Exception {
         Member owner = sharing("가");
         String key = hash(owner);
         Member me = student();
         String message = preview(me, "0".repeat(64)).body().get("message").asText();
-        jdbcTemplate.update("INSERT INTO timetable_share_hidden (school_id, year, term, department_key, share_hash, reason, hidden_date) "
-                + "SELECT share_school_id, year, term, share_department_key, share_hash, 'ADMIN', NOW(6) FROM timetable_semester WHERE member_no = ?", owner.getMemberNo());
+        jdbcTemplate.update("INSERT INTO timetable_catalog_hidden (kind, school_id, year, term, department_key, content_key, key_version, summary, hidden_date) "
+                + "SELECT 'BUNDLE', share_school_id, year, term, share_department_key, share_hash, share_key_version, ?, NOW(6) FROM timetable_semester WHERE member_no = ?", DEPT, owner.getMemberNo());
         assertThat(list(me)).isEmpty();
         assertSame404(me, key, message);
-        jdbcTemplate.update("DELETE FROM timetable_share_hidden WHERE share_hash = ?", key);
+        jdbcTemplate.update("DELETE FROM timetable_catalog_hidden WHERE summary = ?", DEPT);
         assertThat(list(me)).hasSize(1);
-        share(owner, false);
+        setting(owner, false);
         assertThat(list(me)).isEmpty();
         assertSame404(me, key, message);
     }
@@ -328,7 +321,7 @@ class TimetableSharedApiTest {
         full.put("major", true);
         full.put("colorIndex", 7);
         addAll(owner, List.of(full, course("운영체제", "102", 2, "09:00", "10:00"), course("네트워크", "103", 3, "09:00", "10:00")));
-        share(owner, true);
+        setting(owner, true);
         Long graded = jdbcTemplate.queryForObject("SELECT c.timetable_course_id FROM timetable_course c JOIN timetable_semester s ON s.timetable_semester_id = c.timetable_semester_id WHERE s.member_no = ? AND c.name = '자료구조'", Long.class, owner.getMemberNo());
         assertThat(call(put("/timetables/courses/" + graded + "/grade"), owner, Map.of("grade", "A+", "excludeFromGpa", true)).status()).isEqualTo(200);
 
@@ -353,7 +346,7 @@ class TimetableSharedApiTest {
         assertThat(copied.get("credit").toString()).isEqualTo("2.5");
         assertThat(copied.get("major").toString()).isIn("true", "1");
         assertThat(copied.get("color_index")).isEqualTo(2);                                // 내 색 다음 번호
-        assertThat(copied.get("source")).isEqualTo("SHARED");
+        assertThat(copied.get("source")).isEqualTo("CATALOG");
     }
 
     @Test
@@ -400,211 +393,20 @@ class TimetableSharedApiTest {
     }
 
     @Test
-    void 공유가_켜져_있으면_같은_묶음에_들어가_N이_1만_늘고_주인이_끄면_내_것은_남음() throws Exception {
+    void 가져와도_묶음은_하나이고_두_번은_409_주인이_지워도_내_것은_남음() throws Exception {
         Member owner = sharing("가");
         String key = hash(owner);
-        Member off = student();
-        assertThat(replace(off, key, 0, 0).status()).isEqualTo(200);                      // 공유를 안 켠 사람은 N에 영향 없음
-        assertThat(list(off).get(0).get("users").asInt()).isEqualTo(1);
-        assertThat(list(off).get(0).get("mine").asBoolean()).isTrue();
-
         Member me = student();
-        share(me, true);
+        setting(me, true);
         assertThat(merge(me, key).status()).isEqualTo(200);
         assertThat(hash(me)).isEqualTo(key);
         assertThat(list(me)).hasSize(1);
-        assertThat(list(me).get(0).get("users").asInt()).isEqualTo(2);
-        assertThat(merge(me, key).status()).isEqualTo(409);                                // 다시 가져와도 늘지 않음
+        assertThat(list(me).get(0).get("mine").asBoolean()).isTrue();
+        assertThat(merge(me, key).status()).isEqualTo(409);
         assertThat(replace(me, key, 3, 0).status()).isEqualTo(409);
-        assertThat(list(me).get(0).get("users").asInt()).isEqualTo(2);
 
         assertThat(call(delete(path()), owner, null).status()).isEqualTo(204);
-        assertThat(list(me).get(0).get("users").asInt()).isEqualTo(1);
         assertThat(call(get(path()), me, null).body().get("courses")).hasSize(3);
-    }
-
-    // ── 신고·숨김 ──
-
-    private Res report(Member m, String key) throws Exception {
-        return call(post(path() + "/shared/" + key + "/report"), m, null);
-    }
-
-    private void reportBy(int count, String key) throws Exception {
-        for (int i = 0; i < count; i++) assertThat(report(student(), key).status()).isEqualTo(204);
-    }
-
-    private JsonNode myShare(Member m) throws Exception {
-        return call(get("/timetables/share"), m, null).body().get("semesters").get(0);
-    }
-
-    private Long hiddenId(String key) {
-        return jdbcTemplate.queryForObject("SELECT timetable_share_hidden_id FROM timetable_share_hidden WHERE share_hash = ? AND department_key = ?", Long.class, key, DepartmentKey.of(DEPT));
-    }
-
-    private int count(String sql, Object... args) {
-        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + sql, Integer.class, args);
-    }
-
-    @Test
-    void 세_명이_신고하면_묶음_전체가_숨겨지고_같은_내용을_새로_올려도_숨김() throws Exception {
-        Member owner = sharing("가");
-        Member user = sharing("가");
-        Member other = sharing("나");
-        String key = hash(owner);
-        Member viewer = student();
-        String message = preview(viewer, "0".repeat(64)).body().get("message").asText();
-
-        Member first = student();
-        assertThat(report(first, key).status()).isEqualTo(204);
-        assertThat(report(first, key).status()).isEqualTo(409);                            // 같은 회원은 한 번만
-        assertThat(report(user, key).status()).isEqualTo(400);                             // 내가 쓰는 시간표
-        Member privateUser = student();
-        addAll(privateUser, three("가"));                                                   // 공유를 안 켰어도 내용이 같으면 내 것
-        assertThat(report(privateUser, key).status()).isEqualTo(400);
-        reportBy(1, key);
-        assertThat(list(viewer)).hasSize(2);
-        assertThat(myShare(owner).get("listed").asBoolean()).isTrue();
-        reportBy(1, key);                                                                   // 3번째
-
-        assertThat(list(viewer)).hasSize(1);
-        assertThat(list(viewer).get(0).get("key").asText()).isEqualTo(hash(other));
-        assertSame404(viewer, key, message);
-        assertThat(report(viewer, key).status()).isEqualTo(404);
-        assertThat(report(first, key).status()).isEqualTo(404);
-
-        for (Member m : List.of(owner, user)) {                                             // 같이 숨겨진 사람에게 이유만
-            JsonNode s = myShare(m);
-            assertThat(fields(s)).containsExactlyInAnyOrder("year", "term", "listed", "reason", "hiddenBy");
-            assertThat(s.get("listed").asBoolean()).isFalse();
-            assertThat(s.get("reason").asText()).isEqualTo("HIDDEN");
-            assertThat(s.get("hiddenBy").asText()).isEqualTo("REPORT");
-        }
-        assertThat(myShare(other).get("hiddenBy").isNull()).isTrue();
-        assertThat(call(get(path()), owner, null).body().get("courses")).hasSize(3);      // 내 시간표는 그대로 씀
-
-        addAll(owner, List.of(course("한 과목 추가", null, 5, "09:00", "10:00")));             // 고쳐도 숨김
-        assertThat(list(viewer)).hasSize(1);
-        assertThat(myShare(owner).get("reason").asText()).isEqualTo("HIDDEN");
-        assertThat(call(delete(path()), user, null).status()).isEqualTo(204);               // 지웠다가 똑같이 다시 만들어도 숨김
-        addAll(user, three("가"));
-        Member fresh = sharing("가");
-        assertThat(list(viewer)).hasSize(1);
-        assertThat(myShare(user).get("hiddenBy").asText()).isEqualTo("REPORT");
-        assertThat(myShare(fresh).get("hiddenBy").asText()).isEqualTo("REPORT");
-    }
-
-    @Test
-    void 숨김을_해제하면_고친_사람까지_풀리고_새_신고가_다시_3건이어야_숨김() throws Exception {
-        Member owner = sharing("가");
-        Member edited = sharing("가");
-        String key = hash(owner);
-        List<Member> reporters = List.of(student(), student(), student());
-        for (Member r : reporters) assertThat(report(r, key).status()).isEqualTo(204);
-        addAll(edited, List.of(course("추가", null, 5, "09:00", "10:00")));
-        Member viewer = student();
-        assertThat(list(viewer)).isEmpty();
-
-        sharedService.unhide(hiddenId(key));
-        assertThat(count("timetable_share_hidden WHERE share_hash = ?", key)).isZero();
-        assertThat(count("timetable_semester WHERE share_hidden_id IS NOT NULL AND member_no IN (?, ?)", owner.getMemberNo(), edited.getMemberNo())).isZero();
-        assertThat(count("timetable_share_report WHERE share_hash = ? AND status = 'PENDING'", key)).isZero();
-        assertThat(count("timetable_share_report WHERE share_hash = ? AND status = 'HANDLED'", key)).isEqualTo(3);
-        assertThat(list(viewer)).hasSize(2);
-        assertThat(myShare(edited).get("listed").asBoolean()).isTrue();
-
-        assertThat(report(reporters.get(0), key).status()).isEqualTo(409);                 // 예전에 신고한 사람이 다시 쌓을 수 없음
-        reportBy(2, key);
-        assertThat(preview(viewer, key).status()).isEqualTo(200);                           // 새 신고 2건
-        reportBy(1, key);
-        assertThat(preview(viewer, key).status()).isEqualTo(404);
-        Long id = hiddenId(key);
-        sharedService.unhide(id);
-        assertThatThrownBy(() -> sharedService.unhide(id)).isInstanceOfSatisfying(TimetableException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
-    }
-
-    @Test
-    void 신고도_범위_밖이면_같은_404이고_다른_학과의_같은_내용은_안_숨겨짐() throws Exception {
-        Member owner = sharing("가");
-        String key = hash(owner);
-        Member me = student();
-        String message = preview(me, "0".repeat(64)).body().get("message").asText();
-        Member otherDept = student();
-        otherDept.setDepartment("공유목록다른과");
-        memberRepository.save(otherDept);
-        addAll(otherDept, three("가"));
-        share(otherDept, true);
-        for (Res r : List.of(report(me, "0".repeat(64)), report(me, "x"), call(post("/timetables/" + (now.year() + 1) + "/" + now.term() + "/shared/" + key + "/report"), me, null))) {
-            assertThat(r.status()).isEqualTo(404);
-            assertThat(r.body().get("message").asText()).isEqualTo(message);
-        }
-        Member stranger = student();
-        stranger.setDepartment("아무과");
-        memberRepository.save(stranger);
-        assertThat(report(stranger, key).status()).isEqualTo(404);
-        Member suspended = student();
-        suspended.setStatus(Member.STATUS_SUSPENDED);
-        memberRepository.save(suspended);
-        for (Member m : List.of(suspended, testMembers.createUnverified())) {
-            assertThatThrownBy(() -> sharedService.report(m.getMemberNo(), now.year(), now.term(), key))
-                    .isInstanceOfSatisfying(TimetableException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
-        }
-        reportBy(3, key);
-        assertThat(list(me)).isEmpty();
-        assertThat(list(otherDept)).hasSize(1);                                             // 해시는 같아도 학과가 다른 묶음
-    }
-
-    @Test
-    void 관리자_등록분이_있는_묶음은_신고가_쌓여도_안_숨김() throws Exception {
-        Member me = student();
-        String key = adminTimetable(me.getSchool().getSchoolId(), "1학년 A반", "가", "학과교수");
-        reportBy(3, key);
-        assertThat(list(me)).hasSize(1);
-        assertThat(count("timetable_share_report WHERE share_hash = ? AND status = 'PENDING'", key)).isEqualTo(3);
-    }
-
-    @Test
-    void 신고한_회원이_탈퇴하면_그_신고만_삭제() throws Exception {
-        String key = hash(sharing("가"));
-        Member leaver = testMembers.create("ROLE_USER", LocalDate.of(2000, 1, 1), passwordEncoder.encode("abcd1234"));
-        leaver.setDepartment(DEPT);
-        memberRepository.save(leaver);
-        assertThat(report(leaver, key).status()).isEqualTo(204);
-        reportBy(1, key);
-        assertThat(call(post("/members/my/withdraw"), leaver, Map.of("pwd", "abcd1234")).status()).isEqualTo(204);
-        assertThat(count("timetable_share_report WHERE share_hash = ?", key)).isEqualTo(1);
-        reportBy(1, key);                                                                   // 남은 신고 2건
-        assertThat(preview(student(), key).status()).isEqualTo(200);
-    }
-
-    @Test
-    void 일년_지난_신고와_숨김_기록을_지우면_행의_숨김도_풀림() throws Exception {
-        Member owner = sharing("가");
-        String key = hash(owner);
-        reportBy(3, key);
-        retentionService.purgeOldTimetableShareReports();
-        retentionService.purgeOldTimetableShareHidden();
-        assertThat(count("timetable_share_report WHERE share_hash = ?", key)).isEqualTo(3);
-        assertThat(count("timetable_share_hidden WHERE share_hash = ?", key)).isEqualTo(1);
-
-        jdbcTemplate.update("UPDATE timetable_share_report SET reg_date = NOW(6) - INTERVAL 367 DAY WHERE share_hash = ?", key);
-        jdbcTemplate.update("UPDATE timetable_share_hidden SET hidden_date = NOW(6) - INTERVAL 367 DAY WHERE share_hash = ?", key);
-        assertThat(retentionService.purgeOldTimetableShareReports()).isGreaterThanOrEqualTo(3);
-        assertThat(retentionService.purgeOldTimetableShareHidden()).isGreaterThanOrEqualTo(1);
-        assertThat(count("timetable_share_report WHERE share_hash = ?", key)).isZero();
-        assertThat(count("timetable_semester WHERE member_no = ? AND share_hidden_id IS NULL", owner.getMemberNo())).isEqualTo(1);
-    }
-
-    @RepeatedTest(10)
-    void 세_명이_동시에_신고해도_빠짐없이_세어_숨김() throws Exception {
-        String key = hash(sharing("가"));
-        List<Callable<Res>> tasks = new ArrayList<>();
-        for (int i = 0; i < 3; i++) {
-            Member m = student();
-            tasks.add(() -> report(m, key));
-        }
-        assertThat(together(tasks)).containsOnly(204);
-        assertThat(count("timetable_share_hidden WHERE share_hash = ?", key)).isEqualTo(1);
-        assertThat(preview(student(), key).status()).isEqualTo(404);
     }
 
     // ── 동시 요청 ──
@@ -614,7 +416,7 @@ class TimetableSharedApiTest {
         for (JsonNode c : call(get(path()), m, null).body().get("courses")) {
             List<TimetableShareHash.Slot> slots = new ArrayList<>();
             c.get("times").forEach(t -> slots.add(new TimetableShareHash.Slot(t.get("dayOfWeek").asInt(), LocalTime.parse(t.get("startTime").asText()), LocalTime.parse(t.get("endTime").asText()))));
-            courses.add(new TimetableShareHash.Course(c.get("name").asText(), c.get("room").isNull() ? null : c.get("room").asText(), slots));
+            courses.add(new TimetableShareHash.Course(c.get("name").asText(), slots));
         }
         return TimetableShareHash.of(courses);
     }
@@ -637,7 +439,7 @@ class TimetableSharedApiTest {
         String key = hash(sharing("가"));
         Member me = student();
         addAll(me, List.of(course("내 과목", null, 4, "09:00", "10:00")));
-        share(me, true);
+        setting(me, true);
         long id = call(get(path()), me, null).body().get("courses").get(0).get("courseId").asLong();
         List<Integer> r = together(List.of(() -> merge(me, key), () -> merge(me, key),
                 () -> call(post(path() + "/courses"), me, course("동시", null, 5, "09:00", "10:00")),

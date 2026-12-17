@@ -32,11 +32,11 @@ public interface TimetableService {
 
     void deleteSemester(Long memberNo, int year, String term);
 
-    // 공유 시간표 합치기 (U4-6): 이름이 같은 과목은 건너뜀. 합쳐서 30과목을 넘으면 하나도 안 넣음
-    ImportResDto mergeShared(Long memberNo, int year, String term, List<CourseReqDto> courses);
+    // 우리 과 시간표 합치기 (U4-6): 이름이 같은 과목은 건너뜀. 합쳐서 30과목을 넘으면 하나도 안 넣음
+    ImportResDto mergeCatalog(Long memberNo, int year, String term, List<CourseReqDto> courses);
 
-    // 공유 시간표로 덮어쓰기: 그 학기 내 과목·성적을 지우고 넣음. 지울 수가 화면에서 본 값과 다르면 409
-    ImportResDto replaceWithShared(Long memberNo, int year, String term, List<CourseReqDto> courses, int expectedCourses, int expectedGrades);
+    // 우리 과 시간표로 덮어쓰기: 그 학기 내 과목·성적을 지우고 넣음. 지울 수가 화면에서 본 값과 다르면 409
+    ImportResDto replaceWithCatalog(Long memberNo, int year, String term, List<CourseReqDto> courses, int expectedCourses, int expectedGrades);
 
     // 탈퇴 시 내 시간표 전부 삭제
     void onWithdraw(Long memberNo);

@@ -1,22 +1,22 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getSharedTimetables, getSharedTimetable, importSharedTimetable, reportSharedTimetable } from '../../api/axios'
+import { getSharedTimetables, getSharedTimetable, importSharedTimetable } from '../../api/axios'
 import { DAYS, hhmm, semesterLabel } from '../../utils/timetable'
-import { replaceLine } from '../../utils/timetableShare'
-import ConfirmDialog, { useConfirm } from '../ui/ConfirmDialog'
+import { replaceLine } from '../../utils/timetableCatalog'
+import ConfirmDialog from '../ui/ConfirmDialog'
 import WeekGrid from './WeekGrid'
 
 const timesText = (times) => (times.length ? times.map(t => `${DAYS[t.dayOfWeek - 1]} ${hhmm(t.startTime)}~${hhmm(t.endTime)}`).join(', ') : '시간 없음')
 
 /**
  * 우리 과 시간표 창 (U4-6, SPEC 7-6): 목록 → 미리보기(주간 표 + 과목 목록) → 가져오기 확인 창 → 결과
- * - 누가 공유했는지는 서버가 보내지 않음. "N명이 사용 중"만
+ * - 누구 시간표인지, 몇 명이 쓰는지는 서버가 보내지 않음
  * - 합치기(기본): 건너뛴 과목·시간 겹침이 있으면 결과로 보여 줌. 없으면 토스트만 띄우고 닫음
  * - 덮어쓰기: 지워질 과목·성적 수를 보여 주고 그 숫자를 같이 보냄. 409면 미리보기를 다시 불러와 새 숫자로 다시 확인
- * - onImported: 가져온 직후(창은 열려 있을 수 있음), onShare: 빈 목록의 "공유하기"
+ * - onImported: 가져온 직후(창은 열려 있을 수 있음)
+ * - 시간표 화면의 진입 버튼은 4단계(화면)에서 붙임
  */
-export default function SharedSheet({ year, term, shared, onShare, onClose, onImported, showToast }) {
-  const [confirmEl, confirm] = useConfirm()
+export default function SharedSheet({ year, term, onClose, onImported, showToast }) {
   const [list, setList] = useState(null)          // { department, timetables }
   const [preview, setPreview] = useState(null)
   const [choice, setChoice] = useState(null)      // 가져오기 확인 창: { mode, notice }
@@ -27,9 +27,9 @@ export default function SharedSheet({ year, term, shared, onShare, onClose, onIm
   const loadList = () => getSharedTimetables(year, term)
     .then(r => { setList(r.data); setError('') })
     .catch(err => setError(err.response?.data?.message || '목록을 불러오지 못했어요.'))
-  useEffect(() => { loadList() }, [year, term, shared])
+  useEffect(() => { loadList() }, [year, term])
 
-  // 보는 사이 공유가 꺼지거나 숨겨짐 → 목록으로 돌아가서 새로 불러옴
+  // 보는 사이 목록에서 빠지거나 숨겨짐 → 목록으로 돌아가서 새로 불러옴
   const gone = () => {
     setChoice(null)
     setPreview(null)
@@ -85,24 +85,10 @@ export default function SharedSheet({ year, term, shared, onShare, onClose, onIm
     }
   }
 
-  const handleReport = async () => {
-    if (!(await confirm({ title: '이 시간표를 신고할까요?', message: '욕설이나 개인정보처럼 시간표가 아닌 내용이 있을 때 신고해 주세요. 누가 신고했는지는 보이지 않아요.', confirmLabel: '신고' }))) return
-    try {
-      await reportSharedTimetable(year, term, preview.key)
-      showToast('신고했어요')
-      setPreview(null)
-      loadList()
-    } catch (err) {
-      if (err.response?.status === 404) gone()
-      else showToast(err.response?.data?.message || '신고하지 못했어요.')
-    }
-  }
-
   const title = result ? '가져왔어요' : preview ? '시간표 미리보기' : '우리 과 시간표'
   return (
     <div className="modal-overlay tt-sheet-overlay" onClick={busy ? undefined : onClose}>
       <div className="modal tt-sheet ts-sheet" role="dialog" aria-modal="true" aria-labelledby="shared-title" onClick={e => e.stopPropagation()}>
-        {confirmEl}
         <h2 id="shared-title" className="modal-title">{title}</h2>
         <p className="ui-meta ts-sub">{semesterLabel(year, term)}{!preview && list?.department ? ` · ${list.department}` : ''}</p>
 
@@ -124,7 +110,6 @@ export default function SharedSheet({ year, term, shared, onShare, onClose, onIm
               {error && <p role="alert" className="ui-error">{error}</p>}
               {preview.mine && <p className="ui-meta ts-mine">지금 내 시간표와 같아요</p>}
               <div className="ts-actions">
-                {!preview.mine && <button type="button" className="ui-btn quiet" onClick={handleReport} disabled={busy}>신고</button>}
                 <span className="ts-gap" />
                 <button type="button" className="ui-btn soft" onClick={() => { setPreview(null); setError('') }} disabled={busy}>목록</button>
                 {!preview.mine && <button type="button" className="ui-btn primary" onClick={() => setChoice({ mode: 'MERGE' })} disabled={busy}>가져오기</button>}
@@ -141,8 +126,7 @@ export default function SharedSheet({ year, term, shared, onShare, onClose, onIm
                     </div>
                   ) : list.timetables.length === 0 ? (
                     <div className="ts-empty">
-                      <p>아직 공유된 시간표가 없어요.{!shared && ' 먼저 공유해 볼까요?'}</p>
-                      {!shared && <button type="button" className="ui-btn primary" onClick={onShare}>공유하기</button>}
+                      <p>아직 보여 줄 우리 과 시간표가 없어요. 같은 시간표를 여러 명이 넣으면 여기에 나와요.</p>
                     </div>
                   ) : (
                     <ul className="ts-list">
@@ -183,20 +167,19 @@ export default function SharedSheet({ year, term, shared, onShare, onClose, onIm
   )
 }
 
-// 목록 카드·미리보기 공용 첫 줄: 사용 인원(관리자 등록분은 0명일 수 있음)·제목·학점
+// 목록 카드·미리보기 공용 첫 줄: 제목(관리자 등록분만)·과목 수·학점
 function PreviewHead({ item }) {
   return (
     <span className="ts-head">
       {item.official && <span className="ui-badge free">학과 시간표</span>}
       {item.mine && <span className="ui-badge class">내 시간표</span>}
       {item.titles.map(t => <strong key={t}>{t}</strong>)}
-      {item.users > 0 && <strong>{item.users}명이 사용 중</strong>}
       <span className="ui-meta">{item.courses?.length ?? item.courseNames.length}과목 · {Number(item.credits)}학점</span>
     </span>
   )
 }
 
-// 미리보기 주간 표: 색은 순서대로 (공유에는 색이 없음, 가져오면 서버가 안 쓴 색으로 정함)
+// 미리보기 주간 표: 색은 순서대로 (목록에는 색이 없음, 가져오면 서버가 안 쓴 색으로 정함)
 function SharedGrid({ courses }) {
   const timed = courses.map((c, i) => ({ ...c, courseId: i, colorIndex: i })).filter(c => c.times.length > 0)
   if (timed.length === 0) return null

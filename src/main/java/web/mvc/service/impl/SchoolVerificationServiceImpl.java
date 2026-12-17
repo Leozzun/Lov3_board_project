@@ -18,7 +18,7 @@ import web.mvc.domain.SchoolDomainRequest;
 import web.mvc.service.BlockedEmailService;
 import web.mvc.service.EmailVerificationService;
 import web.mvc.service.SchoolVerificationService;
-import web.mvc.service.TimetableShareService;
+import web.mvc.service.TimetableCatalogService;
 import web.mvc.util.SchoolDomainMatcher;
 
 import java.time.Clock;
@@ -57,7 +57,7 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
     private final EmailVerificationService emailVerificationService;
     private final BlockedEmailService blockedEmailService;
     private final EmailHasher emailHasher;
-    private final TimetableShareService timetableShareService;
+    private final TimetableCatalogService timetableCatalogService;
     private final Clock clock;
 
     @Override
@@ -232,8 +232,8 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
         } catch (DataIntegrityViolationException e) {      // 동시에 같은 메일로 인증한 경우 (유니크 제약)
             throw new MemberException("이미 다른 계정에서 인증한 학교 메일이에요.", HttpStatus.CONFLICT);
         }
-        // 시간표 공유는 "같은 학교" 안에서만 동의한 것이라 학교가 바뀌면 끔 (다음에 다시 물어봄, SPEC 7-6)
-        if (!sameSchool) timetableShareService.onSchoolChanged(member.getMemberNo());
+        // 과목 목록은 학교마다 따로라 이전 학교에서 센 표시를 지움 (SPEC 7-6)
+        if (!sameSchool) timetableCatalogService.onSchoolChanged(member.getMemberNo());
     }
 
     private LocalDate nextChangeDate(Member member) {

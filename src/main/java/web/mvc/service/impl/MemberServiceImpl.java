@@ -40,7 +40,7 @@ import web.mvc.service.BoardCommentService;
 import web.mvc.service.BoardLikeService;
 import web.mvc.service.ReportService;
 import web.mvc.service.TimetableService;
-import web.mvc.service.TimetableShareService;
+import web.mvc.service.TimetableCatalogService;
 import web.mvc.service.GradeService;
 import web.mvc.config.FeatureFlags;
 import web.mvc.service.MemberService;
@@ -106,7 +106,7 @@ public class MemberServiceImpl implements MemberService {
     private final BoardLikeService boardLikeService;
     private final ReportService reportService;
     private final TimetableService timetableService;
-    private final TimetableShareService timetableShareService;
+    private final TimetableCatalogService timetableCatalogService;
     private final GradeService gradeService;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
@@ -233,7 +233,7 @@ public class MemberServiceImpl implements MemberService {
 
     // 내 정보 수정: 보낸 항목만 바꿈 (null = 그대로, 선택 항목은 "" = 비움). 화면의 카드마다 자기 항목만 보냄
     // 성별·생년월일은 수정 불가(관리자만), 이메일은 읽기 전용
-    // READ COMMITTED: 학과를 바꾸면 회원 행을 잠근 뒤 시간표를 읽어 공유 표시를 다시 계산 (SPEC 7-6)
+    // READ COMMITTED: 학과를 바꾸면 회원 행을 잠근 뒤 시간표를 읽어 과목 목록 표시를 다시 계산 (SPEC 7-6)
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public MemberResDto updateMyInfo(Long memberNo, MemberReqDto dto) {
@@ -266,7 +266,7 @@ public class MemberServiceImpl implements MemberService {
             checkPasswordRule(dto.getPwd());
             member.setPwd(passwordEncoder.encode(dto.getPwd()));
         }
-        if (departmentChanged) timetableShareService.onDepartmentChanged(memberNo);
+        if (departmentChanged) timetableCatalogService.onDepartmentChanged(memberNo);
 
         return toResDto(member);
     }

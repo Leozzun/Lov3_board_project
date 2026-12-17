@@ -15,7 +15,7 @@ import java.util.List;
 // 성적은 학점 계산기(U4-3, V36)에서만 쓰고 시간표 응답에는 넣지 않음
 @Entity
 @Table(name = "timetable_course")
-@DynamicUpdate   // 바뀐 칸만 저장: 성적 저장과 과목 수정이 겹쳐도 서로의 값을 덮지 않게 (공유 해시가 과목 내용과 어긋나지 않음)
+@DynamicUpdate   // 바뀐 칸만 저장: 성적 저장과 과목 수정이 겹쳐도 서로의 값을 덮지 않게 (비교값이 과목 내용과 어긋나지 않음)
 @Getter @Setter @NoArgsConstructor
 public class TimetableCourse {
 
@@ -23,7 +23,7 @@ public class TimetableCourse {
     public static final String SOURCE_MANUAL = "MANUAL";
     public static final String SOURCE_AI_TEXT = "AI_TEXT";
     public static final String SOURCE_AI_IMAGE = "AI_IMAGE";
-    public static final String SOURCE_SHARED = "SHARED";     // 공유 시간표에서 가져옴 (U4-6, 서버만 붙임)
+    public static final String SOURCE_CATALOG = "CATALOG";   // 우리 과 시간표·과목 목록에서 넣음 (U4-6, V46)
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -36,6 +36,13 @@ public class TimetableCourse {
 
     @Column(name = "name", nullable = false, length = 50)
     private String name;
+
+    // 과목 목록 비교값 (V46, SPEC 7-6). 학기에 목록 표시(shareSchoolId)가 있을 때만 씀
+    @Column(name = "name_key", length = 60)
+    private String nameKey;                 // 검색용 이름, TimetableShareHash.nameKey
+
+    @Column(name = "course_key", length = 64, columnDefinition = "char(64)")
+    private String courseKey;               // 이름+시간, TimetableShareHash.courseKey. 연락처가 있으면 NULL
 
     @Column(name = "professor", length = 30)
     private String professor;

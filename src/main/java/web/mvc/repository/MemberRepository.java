@@ -41,7 +41,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     boolean existsByEmail(String email);
 
 
-    // 회원 행 잠금 (시간표 공유, SPEC 7-6): 같은 회원의 시간표·학과·학교 변경을 차례로 처리. 없는 회원이면 null
+    // 회원 행 잠금 (과목 목록, SPEC 7-6): 같은 회원의 시간표·학과·학교 변경을 차례로 처리. 없는 회원이면 null
     // 네이티브 쿼리라 실행 전에 밀린 변경(바꾼 학과 등)이 먼저 저장되고, 함께 조회되는 school 행은 잠그지 않음
     @Query(value = "SELECT member_no FROM member WHERE member_no = :memberNo FOR UPDATE", nativeQuery = true)
     Long lockByMemberNo(@Param("memberNo") Long memberNo);
