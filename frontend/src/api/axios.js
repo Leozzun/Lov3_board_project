@@ -246,9 +246,9 @@ export const getTimetablePhotoUsage = () => api.get('/timetables/parse-image/usa
 export const consentTimetablePhoto  = () => api.post('/timetables/parse-image/consent')
 
 // ===== 우리 과 시간표 (U4-6, SPEC 7-6). 같은 학교·학과·학기만, key는 시간표 내용으로 만든 값 =====
-export const getSharedTimetables   = (year, term) => api.get(`/timetables/${year}/${term}/shared`)   // { department, timetables: [{ key, official, titles, mine, credits, courseNames }] }
-export const getSharedTimetable    = (year, term, key) => api.get(`/timetables/${year}/${term}/shared/${key}`)   // + courses, replace: { courses, grades } (덮어쓰면 지워질 수)
-export const importSharedTimetable = (year, term, key, data) => api.post(`/timetables/${year}/${term}/shared/${key}/import`, data)   // { mode: MERGE|REPLACE, expectedCourses, expectedGrades } → { added, skipped, overlaps, ... }
+export const getCatalogTimetables   = (year, term) => api.get(`/timetables/${year}/${term}/catalog/timetables`)   // { department, timetables: [{ key, official, titles, mine, credits, courseNames }] }
+export const getCatalogTimetable    = (year, term, key) => api.get(`/timetables/${year}/${term}/catalog/timetables/${key}`)   // + courses, replace: { courses, grades } (덮어쓰면 지워질 수)
+export const importCatalogTimetable = (year, term, key, data) => api.post(`/timetables/${year}/${term}/catalog/timetables/${key}/import`, data)   // { mode: MERGE|REPLACE, expectedCourses, expectedGrades } → { added, skipped, overlaps, ... }
 
 // ===== 학점 계산기 (U4-3, 나만 보기). 성적을 바꾸면 다시 계산한 전체 결과가 옴 =====
 export const getGrades          = () => api.get('/grades')

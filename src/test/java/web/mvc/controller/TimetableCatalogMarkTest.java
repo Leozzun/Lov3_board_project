@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import web.mvc.domain.Member;
-import web.mvc.dto.timetable.ShareGroup;
+import web.mvc.dto.timetable.BundleRow;
 import web.mvc.repository.MemberRepository;
 import web.mvc.repository.TimetableSemesterRepository;
 import web.mvc.service.RetentionService;
@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// U4-6: 안내를 본 회원만 세고, 쓰지 않기·과목·학과·학교·상태 변경과 탈퇴가 목록 대상(findShareGroups)에 바로 반영되는지, 비교값 규칙이 바뀌면 다시 계산하는지 (V46)
+// U4-6: 안내를 본 회원만 세고, 쓰지 않기·과목·학과·학교·상태 변경과 탈퇴가 목록 대상(findBundleRows)에 바로 반영되는지, 비교값 규칙이 바뀌면 다시 계산하는지 (V46)
 @SpringBootTest
 @AutoConfigureMockMvc
 class TimetableCatalogMarkTest {
@@ -110,10 +110,10 @@ class TimetableCatalogMarkTest {
                 add(m, course("네트워크", "103", 3, "09:00", "10:00")));
     }
 
-    // 안내를 봤음(counted) / 쓰지 않기 (설정 API는 2단계라 DB에 직접 넣고 다시 계산)
-    private void setting(Member m, boolean counted) {
-        jdbcTemplate.update("INSERT INTO timetable_catalog_setting (member_no, excluded, notice_date, mod_date) VALUES (?, ?, NOW(6), NOW(6)) ON DUPLICATE KEY UPDATE excluded = VALUES(excluded)", m.getMemberNo(), !counted);
-        catalogService.onDepartmentChanged(m.getMemberNo());
+    // 안내를 봤음(counted) / 쓰지 않기
+    private void setting(Member m, boolean counted) throws Exception {
+        json(post("/timetables/catalog/notice"), m, Map.of()).andExpect(status().isOk());
+        json(put("/timetables/catalog/setting"), m, Map.of("excluded", !counted)).andExpect(status().isOk());
     }
 
     private Member sharing() throws Exception {
@@ -123,12 +123,20 @@ class TimetableCatalogMarkTest {
         return m;
     }
 
-    private List<ShareGroup> groups(Member m, String department) {
-        return semesterRepository.findShareGroups(m.getSchool().getSchoolId(), now.year(), now.term(), DepartmentKey.of(department));
+    // 목록이 세는 행 (아무도 빼지 않고)
+    private List<BundleRow> rows(Long schoolId, String department) {
+        List<String> keys = jdbcTemplate.queryForList("SELECT DISTINCT share_hash FROM timetable_semester WHERE share_hash IS NOT NULL AND share_school_id = ?", String.class, schoolId);
+        return keys.isEmpty() ? List.of() : semesterRepository.findBundleRows(schoolId, now.year(), now.term(), DepartmentKey.of(department), -1L, keys);
+    }
+
+    private Set<String> groups(Member m, String department) {
+        Set<String> keys = new HashSet<>();
+        rows(m.getSchool().getSchoolId(), department).forEach(x -> keys.add(x.key()));
+        return keys;
     }
 
     private long users(Member m, String department) {
-        return groups(m, department).stream().mapToLong(ShareGroup::userCount).sum();
+        return rows(m.getSchool().getSchoolId(), department).stream().filter(x -> !x.admin()).count();
     }
 
     private String savedHash(Member m) {
@@ -221,23 +229,22 @@ class TimetableCatalogMarkTest {
     }
 
     @Test
-    void 학교를_바꾸면_이전_학교에서_빠지고_과목을_바꾸면_새_학교로_셈() throws Exception {
+    void 학교를_바꾸면_과목을_안_건드려도_바로_새_학교로_옮겨감() throws Exception {
         Member a = sharing();
         Long oldSchool = a.getSchool().getSchoolId();
         // 다른 학교로 인증한 지 31일 지난 상태에서, 가입 이메일(신구대)로 학교를 바꿈
         Long other = jdbcTemplate.queryForObject("SELECT MIN(school_id) FROM school WHERE school_id <> ?", Long.class, oldSchool);
         jdbcTemplate.update("UPDATE member SET school_id = ?, school_verified_date = NOW(6) - INTERVAL 31 DAY WHERE member_no = ?", other, a.getMemberNo());
         jdbcTemplate.update("UPDATE timetable_semester SET share_school_id = ? WHERE member_no = ?", other, a.getMemberNo());
-        assertThat(semesterRepository.findShareGroups(other, now.year(), now.term(), DepartmentKey.of(DEPT))).hasSize(1);
+        assertThat(rows(other, DEPT)).hasSize(1);
 
         mockMvc.perform(post("/members/my/school/signup-email").header("Authorization", testMembers.bearer(a))).andExpect(status().isOk());
 
         assertThat(memberRepository.findById(a.getMemberNo()).orElseThrow().getSchool().getSchoolId()).isEqualTo(oldSchool);
-        assertThat(semesterRepository.findShareGroups(other, now.year(), now.term(), DepartmentKey.of(DEPT))).isEmpty();
-        assertThat(groups(a, DEPT)).isEmpty();
-        add(a, course("새 과목", null, 4, "09:00", "10:00"));
+        assertThat(rows(other, DEPT)).isEmpty();
         assertThat(users(a, DEPT)).isEqualTo(1);
-        assertThat(semesterRepository.findShareGroups(other, now.year(), now.term(), DepartmentKey.of(DEPT))).isEmpty();
+        assertThat(savedHash(a)).isEqualTo(expectedHash(a));
+        assertThat(courseKeys(a)).doesNotContainNull();
     }
 
     @Test
@@ -405,6 +412,20 @@ class TimetableCatalogMarkTest {
         assertThat(savedHash(a)).isEqualTo(expectedHash(a));
     }
 
+    @RepeatedTest(10)
+    void 학교_변경과_과목_추가가_동시에_와도_새_학교와_해시가_맞음() throws Exception {
+        Member a = sharing();
+        Long school = a.getSchool().getSchoolId();
+        Long other = jdbcTemplate.queryForObject("SELECT MIN(school_id) FROM school WHERE school_id <> ?", Long.class, school);
+        jdbcTemplate.update("UPDATE member SET school_id = ?, school_verified_date = NOW(6) - INTERVAL 31 DAY WHERE member_no = ?", other, a.getMemberNo());
+        jdbcTemplate.update("UPDATE timetable_semester SET share_school_id = ? WHERE member_no = ?", other, a.getMemberNo());
+        together(List.of(call(post("/members/my/school/signup-email"), a, Map.of()),
+                call(post(path() + "/courses"), a, course("동시", null, 4, "09:00", "10:00"))), 200, 201);
+        assertThat(rows(other, DEPT)).isEmpty();
+        assertThat(users(a, DEPT)).isEqualTo(1);
+        assertThat(savedHash(a)).isEqualTo(expectedHash(a));
+    }
+
     // ── 비교값 규칙이 바뀌었을 때 (TimetableShareHash.VERSION) ──
 
     private void makeOld(Member m, String hash, String courseKey) {
@@ -451,7 +472,7 @@ class TimetableCatalogMarkTest {
             assertThat(courseKeys(m)).containsExactly(courseKey("자료구조", 1), courseKey("운영체제", 2), courseKey("네트워크", 3));
         }
         assertThat(savedHash(excluded)).isNull();                                          // 조건도 지금 기준으로 다시 봄
-        assertThat(groups(a, DEPT)).extracting(ShareGroup::hash).doesNotContain(bundle);   // 숨긴 묶음은 계속 숨김
+        assertThat(groups(a, DEPT)).doesNotContain(bundle);   // 숨긴 묶음은 계속 숨김
         assertThat(hidden()).hasSize(2).allSatisfy(h -> {
             assertThat(h.get("key_version")).isEqualTo(TimetableShareHash.VERSION);
             assertThat(h.get("kept").toString()).isEqualTo("1");                           // 숨긴 날짜(보관 기간)는 그대로

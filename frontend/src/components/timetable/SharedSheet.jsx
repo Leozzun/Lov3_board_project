@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getSharedTimetables, getSharedTimetable, importSharedTimetable } from '../../api/axios'
+import { getCatalogTimetables, getCatalogTimetable, importCatalogTimetable } from '../../api/axios'
 import { DAYS, hhmm, semesterLabel } from '../../utils/timetable'
 import { replaceLine } from '../../utils/timetableCatalog'
 import ConfirmDialog from '../ui/ConfirmDialog'
@@ -24,7 +24,7 @@ export default function SharedSheet({ year, term, onClose, onImported, showToast
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const loadList = () => getSharedTimetables(year, term)
+  const loadList = () => getCatalogTimetables(year, term)
     .then(r => { setList(r.data); setError('') })
     .catch(err => setError(err.response?.data?.message || '목록을 불러오지 못했어요.'))
   useEffect(() => { loadList() }, [year, term])
@@ -42,7 +42,7 @@ export default function SharedSheet({ year, term, onClose, onImported, showToast
     setBusy(true)
     setError('')
     try {
-      setPreview((await getSharedTimetable(year, term, key)).data)
+      setPreview((await getCatalogTimetable(year, term, key)).data)
     } catch (err) {
       if (err.response?.status === 404) gone()
       else setError(err.response?.data?.message || '시간표를 불러오지 못했어요.')
@@ -56,7 +56,7 @@ export default function SharedSheet({ year, term, onClose, onImported, showToast
     setBusy(true)
     setError('')
     try {
-      const { data } = await importSharedTimetable(year, term, preview.key, {
+      const { data } = await importCatalogTimetable(year, term, preview.key, {
         mode, ...(mode === 'REPLACE' ? { expectedCourses: preview.replace.courses, expectedGrades: preview.replace.grades } : {}),
       })
       setChoice(null)
@@ -76,7 +76,7 @@ export default function SharedSheet({ year, term, onClose, onImported, showToast
   // 409: 그 사이 내 시간표가 바뀜 → 새 숫자를 보여 주고 사용자가 다시 눌러야 함
   const refresh = async (mode) => {
     try {
-      const { data } = await getSharedTimetable(year, term, preview.key)
+      const { data } = await getCatalogTimetable(year, term, preview.key)
       setPreview(data)
       setChoice(data.mine ? null : { mode: data.replace.courses ? mode : 'MERGE', notice: '그 사이 내 시간표가 바뀌었어요. 다시 확인해 주세요.' })
     } catch (err) {
@@ -103,7 +103,7 @@ export default function SharedSheet({ year, term, onClose, onImported, showToast
                   <li key={i}>
                     <strong>{c.name}</strong>
                     <span>{timesText(c.times)}</span>
-                    <span>{[c.professor, c.room, `${Number(c.credit)}학점`, c.major && '전공'].filter(Boolean).join(' · ')}</span>
+                    <span>{[c.professor, c.room, c.credit != null && `${Number(c.credit)}학점`].filter(Boolean).join(' · ')}</span>
                   </li>
                 ))}
               </ul>
@@ -174,7 +174,7 @@ function PreviewHead({ item }) {
       {item.official && <span className="ui-badge free">학과 시간표</span>}
       {item.mine && <span className="ui-badge class">내 시간표</span>}
       {item.titles.map(t => <strong key={t}>{t}</strong>)}
-      <span className="ui-meta">{item.courses?.length ?? item.courseNames.length}과목 · {Number(item.credits)}학점</span>
+      <span className="ui-meta">{item.courses?.length ?? item.courseNames.length}과목{item.credits != null && ` · ${Number(item.credits)}학점`}</span>
     </span>
   )
 }

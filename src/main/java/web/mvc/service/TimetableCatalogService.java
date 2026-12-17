@@ -1,12 +1,21 @@
 package web.mvc.service;
 
 import web.mvc.domain.TimetableSemester;
+import web.mvc.dto.timetable.CatalogSettingResDto;
 
 /**
  * 과목 목록에 셀 시간표 표시 (SPEC 7-6)
  * 표시 = timetable_semester의 학교·학과·묶음 비교값 + timetable_course의 검색 이름·과목 비교값. 목록은 이 표시가 있는 원본을 볼 때마다 셈
  */
 public interface TimetableCatalogService {
+
+    CatalogSettingResDto getSetting(Long memberNo);
+
+    // 안내를 봄: 처음이면 본 시각을 기록하고 이때부터 내 과목을 셈. 이미 봤으면 아무것도 안 바꿈
+    CatalogSettingResDto seeNotice(Long memberNo);
+
+    // 내 과목을 과목 목록에 쓰지 않기. 켜면 바로 빠지고 끄면 바로 다시 셈 (안내를 본 적이 없으면 본 것으로 기록)
+    CatalogSettingResDto setExcluded(Long memberNo, Boolean excluded);
 
     // 회원 행을 잠금. 과목을 바꾸기 전에 먼저 불러서 같은 회원의 과목 변경·설정·학과·학교 변경을 차례로 처리 (READ COMMITTED에서 부를 것)
     void lock(Long memberNo);
@@ -17,7 +26,7 @@ public interface TimetableCatalogService {
     // 학과를 바꾼 뒤: 새 학과로 다시 표시 (READ COMMITTED에서 부를 것)
     void onDepartmentChanged(Long memberNo);
 
-    // 다른 학교로 바꾼 뒤: 이전 학교에서 센 표시를 지움. 과목을 다시 바꾸면 새 학교 기준으로 붙음
+    // 다른 학교로 바꾼 뒤: 이전 학교에서 빠지고 새 학교로 다시 표시 (READ COMMITTED에서 부를 것)
     void onSchoolChanged(Long memberNo);
 
     // 탈퇴: 설정 삭제 (시간표는 TimetableService가 지움)

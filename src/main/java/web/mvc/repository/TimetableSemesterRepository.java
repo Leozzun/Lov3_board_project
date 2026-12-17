@@ -5,7 +5,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import web.mvc.domain.TimetableSemester;
-import web.mvc.dto.timetable.ShareGroup;
+import web.mvc.dto.timetable.BundleRow;
 
 import java.util.List;
 import java.util.Optional;
@@ -35,36 +35,28 @@ public interface TimetableSemesterRepository extends JpaRepository<TimetableSeme
     @Query("SELECT s FROM TimetableSemester s WHERE s.memberNo = :memberNo")
     List<TimetableSemester> findAllOfMember(@Param("memberNo") Long memberNo);
 
-    // 목록 대상: 표시가 있고, 숨기지 않았고, 활동 중인 회원 것이거나 관리자 등록분. 같은 시간표(해시)끼리 묶음
-    // COUNT(memberNo)는 NULL을 세지 않으므로 관리자 등록분은 사용 인원에 안 들어감
-    String SHARE_GROUP = "SELECT new web.mvc.dto.timetable.ShareGroup(s.shareHash, COUNT(s.memberNo), MIN(s.timetableSemesterId), "
-            + "MIN(CASE WHEN s.memberNo IS NULL THEN s.timetableSemesterId END)) FROM TimetableSemester s "
-            + "LEFT JOIN Member m ON m.memberNo = s.memberNo "
-            + "WHERE s.shareSchoolId = :schoolId AND s.year = :year AND s.term = :term AND s.shareDepartmentKey = :departmentKey "
-            + "AND s.shareHash IS NOT NULL AND (s.memberNo IS NULL OR m.status = 'ACTIVE') "
+    // 우리 과 시간표 묶음. 누구를 세고 언제 보이는지는 CatalogRule. 관리자가 숨긴 묶음이나 숨긴 과목이 들어 있는 시간표는 빠짐
+    String BUNDLE_FROM = "FROM TimetableSemester s LEFT JOIN Member m ON m.memberNo = s.memberNo WHERE " + CatalogRule.SCOPE
+            + "AND s.shareDepartmentKey = :departmentKey AND s.shareHash IS NOT NULL " + CatalogRule.COUNTED
             + "AND NOT EXISTS (SELECT 1 FROM TimetableCatalogHidden h WHERE h.kind = 'BUNDLE' AND h.schoolId = s.shareSchoolId AND h.year = s.year AND h.term = s.term "
-            + "AND h.departmentKey = s.shareDepartmentKey AND h.contentKey = s.shareHash) ";
+            + "AND h.departmentKey = s.shareDepartmentKey AND h.contentKey = s.shareHash) "
+            + "AND NOT EXISTS (SELECT 1 FROM TimetableCatalogHidden h, TimetableCourse hc WHERE hc.semester = s AND h.kind = 'COURSE' AND h.schoolId = s.shareSchoolId "
+            + "AND h.year = s.year AND h.term = s.term AND h.departmentKey = '' AND h.contentKey = hc.courseKey) ";
 
-    @Query(SHARE_GROUP + "GROUP BY s.shareHash")
-    List<ShareGroup> findShareGroups(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
-                                     @Param("departmentKey") String departmentKey);
+    // 볼 수 있는 묶음의 비교값
+    @Query("SELECT s.shareHash " + BUNDLE_FROM + "GROUP BY s.shareHash " + CatalogRule.VISIBLE)
+    List<String> findVisibleBundleKeys(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                                       @Param("departmentKey") String departmentKey, @Param("viewer") Long viewer);
 
-    // 묶음 하나 (조건은 목록과 같음)
-    @Query(SHARE_GROUP + "AND s.shareHash = :hash GROUP BY s.shareHash")
-    Optional<ShareGroup> findShareGroup(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
-                                        @Param("departmentKey") String departmentKey, @Param("hash") String hash);
+    @Query("SELECT s.shareHash " + BUNDLE_FROM + "AND s.shareHash = :key GROUP BY s.shareHash " + CatalogRule.VISIBLE)
+    Optional<String> findVisibleBundleKey(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                                          @Param("departmentKey") String departmentKey, @Param("viewer") Long viewer, @Param("key") String key);
 
-    // 관리자 등록분 제목 (Object[]: 해시, 제목)
-    @Query("SELECT s.shareHash, s.shareTitle FROM TimetableSemester s WHERE s.memberNo IS NULL AND s.shareSchoolId = :schoolId AND s.year = :year "
-            + "AND s.term = :term AND s.shareDepartmentKey = :departmentKey AND s.shareHash IS NOT NULL ORDER BY s.shareTitle")
-    List<Object[]> findAdminTitles(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
-                                   @Param("departmentKey") String departmentKey);
-
-    // 학교 변경: 내 모든 학기의 목록 표시 지우기
-    @Modifying
-    @Query("UPDATE TimetableSemester s SET s.shareSchoolId = NULL, s.shareDepartment = NULL, s.shareDepartmentKey = NULL, s.shareHash = NULL, s.shareKeyVersion = NULL "
-            + "WHERE s.memberNo = :memberNo AND s.shareSchoolId IS NOT NULL")
-    int clearShareOfMember(@Param("memberNo") Long memberNo);
+    // 그 묶음에 들어간 학기들 (내용을 읽을 곳)
+    @Query("SELECT new web.mvc.dto.timetable.BundleRow(s.shareHash, s.timetableSemesterId, s.memberNo, s.shareTitle) " + BUNDLE_FROM
+            + "AND s.shareHash IN :keys ORDER BY s.timetableSemesterId")
+    List<BundleRow> findBundleRows(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                                   @Param("departmentKey") String departmentKey, @Param("viewer") Long viewer, @Param("keys") List<String> keys);
 
     // 매일 정리: 지난 학기의 목록 표시 지우기. 관리자 등록분(member_no NULL)은 건드리지 않음
     // pastTerms: year와 같은 해에서 이미 지난 학기 이름들

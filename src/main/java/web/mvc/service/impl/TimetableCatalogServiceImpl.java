@@ -6,13 +6,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import web.mvc.domain.Member;
 import web.mvc.domain.TimetableCatalogHidden;
+import web.mvc.domain.TimetableCatalogSetting;
 import web.mvc.domain.TimetableCourse;
 import web.mvc.domain.TimetableSemester;
+import web.mvc.dto.timetable.CatalogSettingResDto;
 import web.mvc.exception.TimetableException;
 import web.mvc.repository.MemberRepository;
 import web.mvc.repository.TimetableCatalogHiddenRepository;
@@ -27,6 +30,7 @@ import web.mvc.util.TimetableShareHash;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,6 +76,56 @@ public class TimetableCatalogServiceImpl implements TimetableCatalogService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public CatalogSettingResDto getSetting(Long memberNo) {
+        return toResDto(settingRepository.findById(memberNo).orElse(null));
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CatalogSettingResDto seeNotice(Long memberNo) {
+        Member member = lockVerified(memberNo);
+        TimetableCatalogSetting setting = settingRepository.findById(memberNo).orElse(null);
+        if (setting != null) return toResDto(setting);
+        return save(member, newSetting(memberNo), false);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CatalogSettingResDto setExcluded(Long memberNo, Boolean excluded) {
+        if (excluded == null) throw new TimetableException("설정 값을 보내 주세요.");
+        Member member = lockVerified(memberNo);
+        return save(member, settingRepository.findById(memberNo).orElseGet(() -> newSetting(memberNo)), excluded);
+    }
+
+    // 관리자는 학교가 없어서 과목 목록을 쓰지 않음
+    private Member lockVerified(Long memberNo) {
+        lock(memberNo);
+        Member member = member(memberNo);
+        if (!member.isSchoolVerified()) throw new TimetableException("학교 인증을 한 회원만 쓸 수 있어요.");
+        return member;
+    }
+
+    private TimetableCatalogSetting newSetting(Long memberNo) {
+        TimetableCatalogSetting s = new TimetableCatalogSetting();
+        s.setMemberNo(memberNo);
+        s.setNoticeDate(LocalDateTime.now(clock));
+        return s;
+    }
+
+    private CatalogSettingResDto save(Member member, TimetableCatalogSetting setting, boolean excluded) {
+        setting.setExcluded(excluded);
+        setting.setModDate(LocalDateTime.now(clock));
+        settingRepository.saveAndFlush(setting);
+        refreshAll(member);
+        return toResDto(setting);
+    }
+
+    private static CatalogSettingResDto toResDto(TimetableCatalogSetting s) {
+        return new CatalogSettingResDto(s != null, s != null && s.isExcluded());
+    }
+
+    @Override
     public void lock(Long memberNo) {
         if (memberRepository.lockByMemberNo(memberNo) == null) throw new TimetableException("회원을 찾을 수 없어요.", HttpStatus.NOT_FOUND);
     }
@@ -89,7 +143,8 @@ public class TimetableCatalogServiceImpl implements TimetableCatalogService {
 
     @Override
     public void onSchoolChanged(Long memberNo) {
-        semesterRepository.clearShareOfMember(memberNo);
+        lock(memberNo);
+        refreshAll(member(memberNo));
     }
 
     @Override

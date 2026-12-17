@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.crypto.EmailHasher;
 import web.mvc.domain.Member;
@@ -75,7 +76,9 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
         return school.getSchoolName();
     }
 
+    // READ COMMITTED: 학교를 바꾸면 회원 행을 잠근 뒤 시간표를 읽어 과목 목록 표시를 다시 계산 (SPEC 7-6)
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public MySchoolResDto verify(Long memberNo, String schoolEmail, String code) {
         Member member = member(memberNo);
         String email = normalize(schoolEmail);
@@ -135,6 +138,7 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public MySchoolResDto verifyWithSignupEmail(Long memberNo) {
         Member member = member(memberNo);
         if (member.getEmail() == null || signupEmailDomain(member) == null) {
@@ -232,7 +236,7 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
         } catch (DataIntegrityViolationException e) {      // 동시에 같은 메일로 인증한 경우 (유니크 제약)
             throw new MemberException("이미 다른 계정에서 인증한 학교 메일이에요.", HttpStatus.CONFLICT);
         }
-        // 과목 목록은 학교마다 따로라 이전 학교에서 센 표시를 지움 (SPEC 7-6)
+        // 과목 목록은 학교마다 따로라 이전 학교에서 빼고 새 학교로 다시 표시 (SPEC 7-6)
         if (!sameSchool) timetableCatalogService.onSchoolChanged(member.getMemberNo());
     }
 

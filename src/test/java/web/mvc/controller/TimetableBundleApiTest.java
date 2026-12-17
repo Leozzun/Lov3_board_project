@@ -19,8 +19,7 @@ import web.mvc.domain.Member;
 import web.mvc.dto.timetable.ImportReqDto;
 import web.mvc.exception.TimetableException;
 import web.mvc.repository.MemberRepository;
-import web.mvc.service.TimetableCatalogService;
-import web.mvc.service.TimetableSharedService;
+import web.mvc.service.TimetableBundleService;
 import web.mvc.support.TestMembers;
 import web.mvc.util.DepartmentKey;
 import web.mvc.util.SemesterCalendar;
@@ -36,10 +35,10 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-// U4-6: 우리 과 시간표 목록·미리보기·가져오기 (응답 필드 고정, 범위 밖은 같은 404, 합치기·덮어쓰기)
+// U4-6: 우리 과 시간표 목록·미리보기·가져오기 (나 말고 2명, 응답 필드 고정, 범위 밖은 같은 404, 2명 이상 같은 값만 채우기, 합치기·덮어쓰기)
 @SpringBootTest
 @AutoConfigureMockMvc
-class TimetableSharedApiTest {
+class TimetableBundleApiTest {
 
     private static final String DEPT = "공유목록시험과";
 
@@ -48,8 +47,7 @@ class TimetableSharedApiTest {
     @Autowired private TestMembers testMembers;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private MemberRepository memberRepository;
-    @Autowired private TimetableSharedService sharedService;
-    @Autowired private TimetableCatalogService catalogService;
+    @Autowired private TimetableBundleService bundleService;
 
     private final List<Long> members = new ArrayList<>();
     private SemesterCalendar.YearTerm now;
@@ -109,21 +107,28 @@ class TimetableSharedApiTest {
         assertThat(call(post(path() + "/courses/batch"), m, Map.of("source", "MANUAL", "courses", courses)).status()).isEqualTo(201);
     }
 
-    // 안내를 봤음 / 쓰지 않기 (설정 API는 2단계)
-    private void setting(Member m, boolean counted) {
-        jdbcTemplate.update("INSERT INTO timetable_catalog_setting (member_no, excluded, notice_date, mod_date) VALUES (?, ?, NOW(6), NOW(6)) ON DUPLICATE KEY UPDATE excluded = VALUES(excluded)", m.getMemberNo(), !counted);
-        catalogService.onDepartmentChanged(m.getMemberNo());
+    // 안내를 봤음 / 쓰지 않기
+    private void setting(Member m, boolean counted) throws Exception {
+        assertThat(call(post("/timetables/catalog/notice"), m, null).status()).isEqualTo(200);
+        assertThat(call(put("/timetables/catalog/setting"), m, Map.of("excluded", !counted)).status()).isEqualTo(200);
     }
 
-    private Member sharing(String prefix) throws Exception {
+    private Member owner(List<Map<String, Object>> courses) throws Exception {
         Member m = student();
-        addAll(m, three(prefix));
+        addAll(m, courses);
         setting(m, true);
         return m;
     }
 
+    // 같은 시간표를 넣은 회원 2명 (첫 번째를 돌려줌)
+    private Member sharing(String prefix) throws Exception {
+        Member m = owner(three(prefix));
+        owner(three(prefix));
+        return m;
+    }
+
     private JsonNode list(Member m) throws Exception {
-        Res r = call(get(path() + "/shared"), m, null);
+        Res r = call(get(path() + "/catalog/timetables"), m, null);
         assertThat(r.status()).isEqualTo(200);
         return r.body().get("timetables");
     }
@@ -133,15 +138,15 @@ class TimetableSharedApiTest {
     }
 
     private Res preview(Member m, String key) throws Exception {
-        return call(get(path() + "/shared/" + key), m, null);
+        return call(get(path() + "/catalog/timetables/" + key), m, null);
     }
 
     private Res merge(Member m, String key) throws Exception {
-        return call(post(path() + "/shared/" + key + "/import"), m, Map.of("mode", "MERGE"));
+        return call(post(path() + "/catalog/timetables/" + key + "/import"), m, Map.of("mode", "MERGE"));
     }
 
     private Res replace(Member m, String key, int courses, int grades) throws Exception {
-        return call(post(path() + "/shared/" + key + "/import"), m, Map.of("mode", "REPLACE", "expectedCourses", courses, "expectedGrades", grades));
+        return call(post(path() + "/catalog/timetables/" + key + "/import"), m, Map.of("mode", "REPLACE", "expectedCourses", courses, "expectedGrades", grades));
     }
 
     private static List<String> fields(JsonNode n) {
@@ -176,7 +181,7 @@ class TimetableSharedApiTest {
         Member me = student();
         sharing("나");
         sharing("다");
-        sharing("다");
+        owner(three("다"));
         adminTimetable(me.getSchool().getSchoolId(), "1학년 B반", "라", "학과교수");                     // 관리자 것만 있는 시간표
         String admin = adminTimetable(me.getSchool().getSchoolId(), "1학년 A반", "마", "학과교수");
         sharing("마");                                                                                // A반과 같은 시간표
@@ -186,7 +191,7 @@ class TimetableSharedApiTest {
         assertThat(list.get(0).get("titles").get(0).asText()).isEqualTo("1학년 A반");
         assertThat(list.get(0).get("key").asText()).isEqualTo(admin);
         assertThat(list.get(1).get("titles").get(0).asText()).isEqualTo("1학년 B반");
-        assertThat(list.get(2).get("courseNames").get(0).asText()).startsWith("나");                    // "다"는 2명이지만 이름순
+        assertThat(list.get(2).get("courseNames").get(0).asText()).startsWith("나");                    // "다"가 3명이지만 이름순
         assertThat(list.get(3).get("courseNames").get(0).asText()).startsWith("다");
         assertThat(list.get(2).get("titles")).isEmpty();
         assertThat(list.get(0).get("credits").decimalValue()).isEqualByComparingTo("9");
@@ -197,17 +202,17 @@ class TimetableSharedApiTest {
     void 응답_필드는_정해진_것만_회원_번호_학기_번호_시각_인원수_없음() throws Exception {
         Member owner = sharing("가");
         Member me = student();
-        Res list = call(get(path() + "/shared"), me, null);
+        Res list = call(get(path() + "/catalog/timetables"), me, null);
         assertThat(fields(list.body())).containsExactlyInAnyOrder("department", "timetables");
         assertThat(fields(list.body().get("timetables").get(0))).containsExactlyInAnyOrder("key", "official", "titles", "mine", "credits", "courseNames");
 
         JsonNode p = preview(me, hash(owner)).body();
         assertThat(fields(p)).containsExactlyInAnyOrder("key", "official", "titles", "mine", "credits", "courses", "replace");
-        assertThat(fields(p.get("courses").get(0))).containsExactlyInAnyOrder("name", "professor", "room", "credit", "major", "times");
+        assertThat(fields(p.get("courses").get(0))).containsExactlyInAnyOrder("name", "professor", "room", "credit", "times");
         assertThat(fields(p.get("courses").get(0).get("times").get(0))).containsExactlyInAnyOrder("dayOfWeek", "startTime", "endTime");
         assertThat(fields(p.get("replace"))).containsExactlyInAnyOrder("courses", "grades");
         for (JsonNode body : List.of(list.body(), p)) {
-            assertThat(body.toString()).doesNotContainIgnoringCase("member", "semester", "date", "grade\"", "courseId", owner.getName(), owner.getId());
+            assertThat(body.toString()).doesNotContainIgnoringCase("member", "semester", "date", "users", "count", "grade\"", "courseId", owner.getName(), owner.getId());
         }
     }
 
@@ -216,10 +221,10 @@ class TimetableSharedApiTest {
         sharing("가");
         Member me = student();
         assertThat(call(put("/members/my"), me, Map.of("department", "")).status()).isEqualTo(200);
-        Res r = call(get(path() + "/shared"), me, null);
+        Res r = call(get(path() + "/catalog/timetables"), me, null);
         assertThat(r.body().get("department").isNull()).isTrue();
         assertThat(r.body().get("timetables")).isEmpty();
-        assertThat(call(get("/timetables/" + (now.year() - 1) + "/SPRING/shared"), me, null).status()).isEqualTo(404);
+        assertThat(call(get("/timetables/" + (now.year() - 1) + "/SPRING/catalog/timetables"), me, null).status()).isEqualTo(404);
     }
 
     // ── key API 범위 ──
@@ -258,10 +263,10 @@ class TimetableSharedApiTest {
         assertSame404(otherSchool, key, message);
 
         for (String p : List.of((now.year() + 1) + "/" + now.term(), (now.year() - 1) + "/" + now.term(), now.year() + "/AUTUMN")) {   // 다른 학기·지난 학기·없는 학기
-            Res r = call(get("/timetables/" + p + "/shared/" + key), me, null);
+            Res r = call(get("/timetables/" + p + "/catalog/timetables/" + key), me, null);
             assertThat(r.status()).isEqualTo(404);
             assertThat(r.body().get("message").asText()).isEqualTo(message);
-            assertThat(call(post("/timetables/" + p + "/shared/" + key + "/import"), me, Map.of("mode", "MERGE")).status()).isEqualTo(404);
+            assertThat(call(post("/timetables/" + p + "/catalog/timetables/" + key + "/import"), me, Map.of("mode", "MERGE")).status()).isEqualTo(404);
         }
     }
 
@@ -281,9 +286,9 @@ class TimetableSharedApiTest {
         ImportReqDto merge = new ImportReqDto();
         merge.setMode("MERGE");
         for (Member m : List.of(unverified, suspended, testMembers.create("ROLE_ADMIN"))) {       // 관리자는 학교가 없음
-            for (ThrowingCallable c : List.<ThrowingCallable>of(() -> sharedService.getPreview(m.getMemberNo(), now.year(), now.term(), key),
-                    () -> sharedService.importTo(m.getMemberNo(), now.year(), now.term(), key, merge),
-                    () -> sharedService.getList(m.getMemberNo(), now.year(), now.term()))) {
+            for (ThrowingCallable c : List.<ThrowingCallable>of(() -> bundleService.getPreview(m.getMemberNo(), now.year(), now.term(), key),
+                    () -> bundleService.importTo(m.getMemberNo(), now.year(), now.term(), key, merge),
+                    () -> bundleService.getList(m.getMemberNo(), now.year(), now.term()))) {
                 assertThatThrownBy(c::call).isInstanceOfSatisfying(TimetableException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
             }
         }
@@ -312,22 +317,62 @@ class TimetableSharedApiTest {
 
     // ── 가져오기 ──
 
+    private static Map<String, Object> detail(String professor, String room, Double credit) {
+        Map<String, Object> c = course("자료구조", room, 1, "09:00", "10:00");
+        c.put("professor", professor);
+        if (credit != null) c.put("credit", credit);
+        c.put("major", true);
+        c.put("colorIndex", 7);
+        return c;
+    }
+
+    private Member detailOwner(String professor, String room, Double credit) throws Exception {
+        return owner(List.of(detail(professor, room, credit), course("운영체제", "102", 2, "09:00", "10:00"), course("네트워크", null, 3, "09:00", "10:00")));
+    }
+
+    private JsonNode courseOf(JsonNode preview, String name) {
+        for (JsonNode c : preview.get("courses")) if (c.get("name").asText().equals(name)) return c;
+        throw new AssertionError(name);
+    }
+
     @Test
-    void 합치기는_같은_이름을_건너뛰고_겹침을_알려주고_성적은_안_가져옴() throws Exception {
-        Member owner = student();
-        Map<String, Object> full = course("자료구조", "101", 1, "09:00", "10:00");
-        full.put("professor", "김교수");
-        full.put("credit", 2.5);
-        full.put("major", true);
-        full.put("colorIndex", 7);
-        addAll(owner, List.of(full, course("운영체제", "102", 2, "09:00", "10:00"), course("네트워크", "103", 3, "09:00", "10:00")));
-        setting(owner, true);
-        Long graded = jdbcTemplate.queryForObject("SELECT c.timetable_course_id FROM timetable_course c JOIN timetable_semester s ON s.timetable_semester_id = c.timetable_semester_id WHERE s.member_no = ? AND c.name = '자료구조'", Long.class, owner.getMemberNo());
-        assertThat(call(put("/timetables/courses/" + graded + "/grade"), owner, Map.of("grade", "A+", "excludeFromGpa", true)).status()).isEqualTo(200);
+    void 교수_강의실_학점은_나_말고_2명이_같을_때만_채움() throws Exception {
+        Member a = detailOwner("김교수", "공학관 301", 2.0);
+        detailOwner("박교수", "공301", 2.5);
+        String key = hash(a);
+        Member me = detailOwner("김교수", "공학관 301", 2.0);                                   // 나와 1명만 같은 값은 안 보임 (내 것은 안 셈)
+        JsonNode c = courseOf(preview(me, key).body(), "자료구조");
+        for (String f : List.of("professor", "room", "credit")) assertThat(c.get(f).isNull()).as(f).isTrue();
+        assertThat(preview(me, key).body().get("credits").isNull()).isTrue();                   // 모르는 학점이 있으면 합계도 없음
+        assertThat(list(me).get(0).get("credits").isNull()).isTrue();
+        assertThat(courseOf(preview(me, key).body(), "운영체제").get("room").asText()).isEqualTo("102");
+
+        detailOwner("김 교수", "공학관301", 2.0);                                               // 띄어쓰기는 무시
+        c = courseOf(preview(me, key).body(), "자료구조");
+        assertThat(c.get("professor").asText()).isIn("김교수", "김 교수");
+        assertThat(c.get("room").asText()).isIn("공학관 301", "공학관301");
+        assertThat(c.get("credit").decimalValue()).isEqualByComparingTo("2");
+        assertThat(list(me).get(0).get("credits").decimalValue()).isEqualByComparingTo("8");
+
+        detailOwner("박교수", "공301", 2.5);                                                    // 2:2면 비움
+        c = courseOf(preview(me, key).body(), "자료구조");
+        for (String f : List.of("professor", "room", "credit")) assertThat(c.get(f).isNull()).as(f).isTrue();
+    }
+
+    private Map<String, Object> saved(Member m, String name) {
+        return jdbcTemplate.queryForMap("SELECT c.* FROM timetable_course c JOIN timetable_semester s ON s.timetable_semester_id = c.timetable_semester_id WHERE s.member_no = ? AND c.name = ?", m.getMemberNo(), name);
+    }
+
+    @Test
+    void 합치기는_같은_이름을_건너뛰고_겹침을_알려주고_성적과_전공은_안_가져옴() throws Exception {
+        Member a = detailOwner("김교수", "101", 2.5);
+        detailOwner("김교수", "202", 2.5);
+        Long graded = ((Number) saved(a, "자료구조").get("timetable_course_id")).longValue();
+        assertThat(call(put("/timetables/courses/" + graded + "/grade"), a, Map.of("grade", "A+", "excludeFromGpa", true)).status()).isEqualTo(200);
 
         Member me = student();
         addAll(me, List.of(course("운영 체제", null, 5, "09:00", "10:00"), course("영어", null, 1, "09:30", "11:00")));
-        Res r = merge(me, hash(owner));
+        Res r = merge(me, hash(a));
         assertThat(r.status()).isEqualTo(200);
         assertThat(fields(r.body())).containsExactlyInAnyOrder("added", "skipped", "removedCourses", "removedGrades", "overlaps", "timetable");
         assertThat(r.body().get("added").asInt()).isEqualTo(2);
@@ -339,13 +384,14 @@ class TimetableSharedApiTest {
         assertThat(r.body().get("removedCourses").asInt()).isZero();
         assertThat(r.body().get("timetable").get("courses")).hasSize(4);
 
-        Map<String, Object> copied = jdbcTemplate.queryForMap("SELECT c.* FROM timetable_course c JOIN timetable_semester s ON s.timetable_semester_id = c.timetable_semester_id WHERE s.member_no = ? AND c.name = '자료구조'", me.getMemberNo());
+        Map<String, Object> copied = saved(me, "자료구조");
         assertThat(copied.get("grade")).isNull();
         assertThat(copied.get("exclude_from_gpa").toString()).isIn("false", "0");
+        assertThat(copied.get("major").toString()).isIn("false", "0");                         // 둘 다 전공으로 넣었어도
         assertThat(copied.get("professor")).isEqualTo("김교수");
+        assertThat(copied.get("room")).isNull();                                               // 서로 다름
         assertThat(copied.get("credit").toString()).isEqualTo("2.5");
-        assertThat(copied.get("major").toString()).isIn("true", "1");
-        assertThat(copied.get("color_index")).isEqualTo(2);                                // 내 색 다음 번호
+        assertThat(copied.get("color_index")).isEqualTo(3);                                    // 내 색 다음 번호 (네트워크가 2)
         assertThat(copied.get("source")).isEqualTo("CATALOG");
     }
 
@@ -375,8 +421,8 @@ class TimetableSharedApiTest {
         JsonNode notice = preview(me, key).body().get("replace");
         assertThat(notice.get("courses").asInt()).isEqualTo(2);
         assertThat(notice.get("grades").asInt()).isEqualTo(1);
-        assertThat(call(post(path() + "/shared/" + key + "/import"), me, Map.of("mode", "REPLACE")).status()).isEqualTo(400);     // 확인 없이 덮어쓰기
-        assertThat(call(post(path() + "/shared/" + key + "/import"), me, Map.of()).status()).isEqualTo(400);
+        assertThat(call(post(path() + "/catalog/timetables/" + key + "/import"), me, Map.of("mode", "REPLACE")).status()).isEqualTo(400);     // 확인 없이 덮어쓰기
+        assertThat(call(post(path() + "/catalog/timetables/" + key + "/import"), me, Map.of()).status()).isEqualTo(400);
 
         call(put("/timetables/courses/" + mine.get(1).get("courseId").asLong() + "/grade"), me, Map.of("grade", "A0"));           // 그 사이 성적이 늘어남
         assertThat(replace(me, key, 2, 1).status()).isEqualTo(409);
@@ -406,7 +452,11 @@ class TimetableSharedApiTest {
         assertThat(replace(me, key, 3, 0).status()).isEqualTo(409);
 
         assertThat(call(delete(path()), owner, null).status()).isEqualTo(204);
+        assertThat(list(me)).isEmpty();                                                        // 나 말고 1명
+        assertThat(merge(me, key).status()).isEqualTo(404);
         assertThat(call(get(path()), me, null).body().get("courses")).hasSize(3);
+        Member newcomer = student();
+        assertThat(list(newcomer)).hasSize(1);                                                  // 가져간 나도 1명으로 셈
     }
 
     // ── 동시 요청 ──

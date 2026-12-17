@@ -31,6 +31,19 @@ public interface TimetableCourseRepository extends JpaRepository<TimetableCourse
             + "ORDER BY c.timetableCourseId")
     List<TimetableCourse> findAllOfSemesters(@Param("semesterIds") List<Long> semesterIds);
 
+    // 시간대는 안 읽음 (목록 화면용)
+    @Query("SELECT c FROM TimetableCourse c WHERE c.semester.timetableSemesterId IN :semesterIds ORDER BY c.timetableCourseId")
+    List<TimetableCourse> findAllOfSemestersWithoutTimes(@Param("semesterIds") List<Long> semesterIds);
+
+    // 볼 수 있는 과목의 비교값 (과목 목록·자동완성, API는 3단계). 누구를 세고 언제 보이는지는 CatalogRule
+    // departmentKey: 우리 과 목록이면 값, 학교 전체 자동완성이면 null. namePattern: LIKE 패턴 (! 로 이스케이프)
+    @Query("SELECT c.courseKey FROM TimetableCourse c JOIN c.semester s LEFT JOIN Member m ON m.memberNo = s.memberNo WHERE " + CatalogRule.SCOPE
+            + "AND (:departmentKey IS NULL OR s.shareDepartmentKey = :departmentKey) AND c.courseKey IS NOT NULL AND c.nameKey LIKE :namePattern ESCAPE '!' " + CatalogRule.COUNTED
+            + "AND NOT EXISTS (SELECT 1 FROM TimetableCatalogHidden h WHERE h.kind = 'COURSE' AND h.schoolId = s.shareSchoolId AND h.year = s.year AND h.term = s.term "
+            + "AND h.departmentKey = '' AND h.contentKey = c.courseKey) GROUP BY c.courseKey " + CatalogRule.VISIBLE)
+    List<String> findVisibleCourseKeys(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                                       @Param("departmentKey") String departmentKey, @Param("viewer") Long viewer, @Param("namePattern") String namePattern);
+
     // 내 과목만 (남의 과목 번호면 없음 → 404)
     @Query("SELECT c FROM TimetableCourse c JOIN FETCH c.semester s WHERE c.timetableCourseId = :courseId AND s.memberNo = :memberNo")
     Optional<TimetableCourse> findMine(@Param("courseId") Long courseId, @Param("memberNo") Long memberNo);
