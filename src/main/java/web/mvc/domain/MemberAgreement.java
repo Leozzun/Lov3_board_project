@@ -19,6 +19,7 @@ public class MemberAgreement {
     public static final String OVERSEAS_TRANSFER = "OVERSEAS_TRANSFER";      // 개인정보 국외 이전
     public static final String AGE_14 = "AGE_14";                            // "만 14세 이상입니다" 본인 확인 (2026-12-09)
     public static final String TIMETABLE_PHOTO_AI = "TIMETABLE_PHOTO_AI";    // 시간표 사진 AI 인식 동의 (U4-5, 처음 한 번)
+    public static final String TIMETABLE_SHARE = "TIMETABLE_SHARE";          // 시간표 공유 동의 (U4-6, 공유를 켤 때)
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

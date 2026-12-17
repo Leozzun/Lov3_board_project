@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.TimetableCourse;
 import web.mvc.domain.TimetableCourseTime;
@@ -15,6 +16,7 @@ import web.mvc.repository.TimetableCourseRepository;
 import web.mvc.repository.TimetableSemesterRepository;
 import web.mvc.service.FreeTimeService;
 import web.mvc.service.TimetableService;
+import web.mvc.service.TimetableShareService;
 import web.mvc.util.SemesterCalendar;
 import web.mvc.util.TimetableOverlap;
 
@@ -31,6 +33,7 @@ import java.util.*;
  * - 과목 시간대는 요일 1~7, 5분 단위, 시작 < 끝. 시간대 없는 과목도 됨
  * - 시간이 겹쳐도 저장하고 겹치는 과목 번호만 알려줌 (화면 경고)
  * - 과목 검사(apply)는 AI 미리보기 저장(addCourses, U4-4)에서도 같이 씀
+ * - 과목을 바꾸는 메서드는 회원 행을 먼저 잠그고(READ COMMITTED) 끝에 공유 표시를 다시 계산 (U4-6, TimetableShareService)
  */
 @Service
 @RequiredArgsConstructor
@@ -52,6 +55,7 @@ public class TimetableServiceImpl implements TimetableService {
     private final TimetableSemesterRepository semesterRepository;
     private final TimetableCourseRepository courseRepository;
     private final FreeTimeService freeTimeService;
+    private final TimetableShareService timetableShareService;
     private final Clock clock;
 
     @Override
@@ -101,8 +105,10 @@ public class TimetableServiceImpl implements TimetableService {
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CourseResDto addCourse(Long memberNo, int year, String term, CourseReqDto dto) {
         String t = checkYearTerm(year, term);
+        timetableShareService.lock(memberNo);
         TimetableSemester semester = semesterOf(memberNo, year, t);
         List<TimetableCourse> existing = courseRepository.findAllOfSemester(semester.getTimetableSemesterId());
         if (existing.size() >= MAX_COURSES) {
@@ -117,17 +123,20 @@ public class TimetableServiceImpl implements TimetableService {
         course.setRegDate(now);
         apply(course, dto, now);
         courseRepository.save(course);
+        timetableShareService.refresh(semester);
 
         return responseOf(course, semester);
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public SemesterResDto addCourses(Long memberNo, int year, String term, String source, List<CourseReqDto> dtos) {
         String t = checkYearTerm(year, term);
         String src = source == null ? TimetableCourse.SOURCE_MANUAL : source.strip().toUpperCase(Locale.ROOT);
         if (!SOURCES.contains(src)) throw new TimetableException("저장 방식이 올바르지 않아요.");
         if (dtos == null || dtos.isEmpty()) throw new TimetableException("저장할 과목이 없어요.");
 
+        timetableShareService.lock(memberNo);
         TimetableSemester semester = semesterOf(memberNo, year, t);
         List<TimetableCourse> existing = courseRepository.findAllOfSemester(semester.getTimetableSemesterId());
         if (existing.size() + dtos.size() > MAX_COURSES) {
@@ -151,26 +160,37 @@ public class TimetableServiceImpl implements TimetableService {
             all.add(course);
             courseRepository.save(course);
         }
+        timetableShareService.refresh(semester);
         return new SemesterResDto(year, t, withOverlaps(courseRepository.findAllOfSemester(semester.getTimetableSemesterId())));
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CourseResDto updateCourse(Long memberNo, Long courseId, CourseReqDto dto) {
+        timetableShareService.lock(memberNo);
         TimetableCourse course = mine(memberNo, courseId);
         if (dto.getColorIndex() != null) course.setColorIndex(checkColor(dto.getColorIndex()));
         apply(course, dto, LocalDateTime.now(clock));
         courseRepository.flush();
+        timetableShareService.refresh(course.getSemester());
         return responseOf(course, course.getSemester());
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteCourse(Long memberNo, Long courseId) {
-        courseRepository.delete(mine(memberNo, courseId));
+        timetableShareService.lock(memberNo);
+        TimetableCourse course = mine(memberNo, courseId);
+        courseRepository.delete(course);
+        courseRepository.flush();
+        timetableShareService.refresh(course.getSemester());
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteSemester(Long memberNo, int year, String term) {
         String t = checkYearTerm(year, term);
+        timetableShareService.lock(memberNo);
         TimetableSemester semester = semesterRepository.findByMemberNoAndYearAndTerm(memberNo, year, t)
                 .orElseThrow(() -> new TimetableException("없는 학기예요.", HttpStatus.NOT_FOUND));
         courseRepository.deleteAll(courseRepository.findAllOfSemester(semester.getTimetableSemesterId()));
@@ -179,7 +199,9 @@ public class TimetableServiceImpl implements TimetableService {
 
     @Override
     public void onWithdraw(Long memberNo) {
+        timetableShareService.lock(memberNo);
         semesterRepository.deleteByMemberNo(memberNo);
+        timetableShareService.onWithdraw(memberNo);
     }
 
     // 입력값 검사 후 과목에 반영 (시간대는 통째로 교체)

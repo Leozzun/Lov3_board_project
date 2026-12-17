@@ -7,6 +7,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.Member;
 import web.mvc.domain.MemberAgreement;
@@ -39,6 +40,7 @@ import web.mvc.service.BoardCommentService;
 import web.mvc.service.BoardLikeService;
 import web.mvc.service.ReportService;
 import web.mvc.service.TimetableService;
+import web.mvc.service.TimetableShareService;
 import web.mvc.service.GradeService;
 import web.mvc.config.FeatureFlags;
 import web.mvc.service.MemberService;
@@ -104,6 +106,7 @@ public class MemberServiceImpl implements MemberService {
     private final BoardLikeService boardLikeService;
     private final ReportService reportService;
     private final TimetableService timetableService;
+    private final TimetableShareService timetableShareService;
     private final GradeService gradeService;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
@@ -230,7 +233,9 @@ public class MemberServiceImpl implements MemberService {
 
     // 내 정보 수정: 보낸 항목만 바꿈 (null = 그대로, 선택 항목은 "" = 비움). 화면의 카드마다 자기 항목만 보냄
     // 성별·생년월일은 수정 불가(관리자만), 이메일은 읽기 전용
+    // READ COMMITTED: 학과를 바꾸면 회원 행을 잠근 뒤 시간표를 읽어 공유 표시를 다시 계산 (SPEC 7-6)
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public MemberResDto updateMyInfo(Long memberNo, MemberReqDto dto) {
         Member member = memberRepository.findById(memberNo).orElseThrow(() -> new MemberException("수정할 정보가 없음"));
 
@@ -246,8 +251,11 @@ public class MemberServiceImpl implements MemberService {
         if (dto.getHeadline() != null) {
             member.setHeadline(checkOptionalText(dto.getHeadline(), HEADLINE_MAX_LENGTH, "한 줄 메시지"));
         }
+        boolean departmentChanged = false;
         if (dto.getDepartment() != null) {
-            member.setDepartment(checkOptionalText(dto.getDepartment(), DEPARTMENT_MAX_LENGTH, "학과"));
+            String department = checkOptionalText(dto.getDepartment(), DEPARTMENT_MAX_LENGTH, "학과");
+            departmentChanged = !Objects.equals(department, member.getDepartment());
+            member.setDepartment(department);
         }
 
         // 비밀번호는 새 비밀번호를 보냈을 때만 변경, 현재 비밀번호 확인 필수
@@ -258,6 +266,7 @@ public class MemberServiceImpl implements MemberService {
             checkPasswordRule(dto.getPwd());
             member.setPwd(passwordEncoder.encode(dto.getPwd()));
         }
+        if (departmentChanged) timetableShareService.onDepartmentChanged(memberNo);
 
         return toResDto(member);
     }

@@ -37,6 +37,12 @@ public final class SemesterCalendar {
         return new YearTerm(date.getYear() - 1, TimetableSemester.TERM_WINTER);
     }
 
+    // (year, term)이 base보다 앞선 학기인지 (같은 해 안에서는 1학기 < 여름 < 2학기 < 겨울)
+    public static boolean isBefore(int year, String term, YearTerm base) {
+        if (year != base.year()) return year < base.year();
+        return TimetableSemester.TERMS.indexOf(term) < TimetableSemester.TERMS.indexOf(base.term());
+    }
+
     public static YearTerm currentOf(LocalDate date) {
         int month = date.getMonthValue();
         if (month <= 2) return new YearTerm(date.getYear() - 1, TimetableSemester.TERM_FALL);

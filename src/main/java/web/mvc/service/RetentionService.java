@@ -35,4 +35,7 @@ public interface RetentionService {
 
     // 처리 90일 지난 학교 추가 요청
     int purgeHandledDomainRequests();
+
+    // 지난 학기 시간표의 공유 표시 지우기 (시간표는 그대로, 관리자 등록 학과 시간표는 안 건드림, SPEC 7-6)
+    int clearPastTimetableShares();
 }

@@ -17,7 +17,10 @@ import web.mvc.repository.MemberDailyUsageRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.repository.ReportRepository;
 import web.mvc.repository.SchoolDomainRequestRepository;
+import web.mvc.repository.TimetableSemesterRepository;
+import web.mvc.domain.TimetableSemester;
 import web.mvc.service.RetentionService;
+import web.mvc.util.SemesterCalendar;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -48,6 +51,7 @@ public class RetentionServiceImpl implements RetentionService {
     private final MemberDailyUsageRepository memberDailyUsageRepository;
     private final ReportRepository reportRepository;
     private final SchoolDomainRequestRepository schoolDomainRequestRepository;
+    private final TimetableSemesterRepository timetableSemesterRepository;
     private final Clock clock;
 
     private LocalDateTime yearAgo() {
@@ -119,5 +123,13 @@ public class RetentionServiceImpl implements RetentionService {
     @Transactional
     public int purgeHandledDomainRequests() {
         return schoolDomainRequestRepository.deleteHandledBefore(LocalDateTime.now(clock).minusDays(DOMAIN_REQUEST_KEEP_DAYS));
+    }
+
+    @Override
+    @Transactional
+    public int clearPastTimetableShares() {
+        SemesterCalendar.YearTerm current = SemesterCalendar.currentOf(LocalDate.now(clock));
+        return timetableSemesterRepository.clearPastShares(current.year(),
+                TimetableSemester.TERMS.subList(0, TimetableSemester.TERMS.indexOf(current.term())));
     }
 }

@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -14,6 +15,7 @@ import java.util.List;
 // 성적은 학점 계산기(U4-3, V36)에서만 쓰고 시간표 응답에는 넣지 않음
 @Entity
 @Table(name = "timetable_course")
+@DynamicUpdate   // 바뀐 칸만 저장: 성적 저장과 과목 수정이 겹쳐도 서로의 값을 덮지 않게 (공유 해시가 과목 내용과 어긋나지 않음)
 @Getter @Setter @NoArgsConstructor
 public class TimetableCourse {
 
