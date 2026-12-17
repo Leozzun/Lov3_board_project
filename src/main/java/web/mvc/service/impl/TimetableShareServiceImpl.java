@@ -9,6 +9,7 @@ import web.mvc.domain.Member;
 import web.mvc.domain.MemberAgreement;
 import web.mvc.domain.TimetableCourse;
 import web.mvc.domain.TimetableSemester;
+import web.mvc.domain.TimetableShareHidden;
 import web.mvc.domain.TimetableShareSetting;
 import web.mvc.dto.timetable.ShareStatusResDto;
 import web.mvc.dto.timetable.ShareStatusResDto.Reason;
@@ -17,6 +18,8 @@ import web.mvc.repository.MemberAgreementRepository;
 import web.mvc.repository.MemberRepository;
 import web.mvc.repository.TimetableCourseRepository;
 import web.mvc.repository.TimetableSemesterRepository;
+import web.mvc.repository.TimetableShareHiddenRepository;
+import web.mvc.repository.TimetableShareReportRepository;
 import web.mvc.repository.TimetableShareSettingRepository;
 import web.mvc.service.TimetableShareService;
 import web.mvc.text.ContactPatternChecker;
@@ -35,7 +38,7 @@ import java.util.Objects;
  * 시간표 공유 (SPEC 7-6)
  * - 공유 표시를 붙이는 조건: 공유 켬 + 학교 인증 + 학과 있음 + 이번 학기 이후 + 시간 있는 과목 3개 이상 + 연락처 없음. 하나라도 아니면 표시를 지움
  * - 정지 회원은 표시를 그대로 두고 목록 쿼리(findShareGroups)에서 뺌 → 정지가 풀리면 저절로 다시 나옴
- * - 숨김(share_hidden_date)은 여기서 건드리지 않음 → 내용을 고치거나 공유를 껐다 켜도 안 풀림
+ * - 숨김(share_hidden_id)은 여기서 건드리지 않음 → 내용을 고치거나 공유를 껐다 켜도 안 풀림
  * - 동시 요청: 같은 회원의 변경은 회원 행 잠금으로 차례로. 잠금을 얻은 뒤 읽어야 먼저 끝난 변경이 보이므로 READ COMMITTED
  */
 @Service
@@ -43,6 +46,8 @@ import java.util.Objects;
 public class TimetableShareServiceImpl implements TimetableShareService {
 
     private final TimetableShareSettingRepository settingRepository;
+    private final TimetableShareHiddenRepository hiddenRepository;
+    private final TimetableShareReportRepository reportRepository;
     private final TimetableSemesterRepository semesterRepository;
     private final TimetableCourseRepository courseRepository;
     private final MemberRepository memberRepository;
@@ -52,12 +57,15 @@ public class TimetableShareServiceImpl implements TimetableShareService {
     private final int minCourses;
     private final String agreementVersion;
 
-    public TimetableShareServiceImpl(TimetableShareSettingRepository settingRepository, TimetableSemesterRepository semesterRepository,
+    public TimetableShareServiceImpl(TimetableShareSettingRepository settingRepository, TimetableShareHiddenRepository hiddenRepository,
+                                     TimetableShareReportRepository reportRepository, TimetableSemesterRepository semesterRepository,
                                      TimetableCourseRepository courseRepository, MemberRepository memberRepository,
                                      MemberAgreementRepository agreementRepository, ContactPatternChecker contactPatternChecker, Clock clock,
                                      @Value("${timetable.share.min-courses:3}") int minCourses,
                                      @Value("${agreement.version.timetable-share:v1}") String agreementVersion) {
         this.settingRepository = settingRepository;
+        this.hiddenRepository = hiddenRepository;
+        this.reportRepository = reportRepository;
         this.semesterRepository = semesterRepository;
         this.courseRepository = courseRepository;
         this.memberRepository = memberRepository;
@@ -119,6 +127,7 @@ public class TimetableShareServiceImpl implements TimetableShareService {
     @Override
     public void onWithdraw(Long memberNo) {
         settingRepository.deleteByMemberNo(memberNo);
+        reportRepository.deleteByMemberNo(memberNo);          // 내가 한 신고 (이미 숨겨진 것은 그대로)
     }
 
     private void refreshAll(Member member, boolean shared) {
@@ -138,7 +147,7 @@ public class TimetableShareServiceImpl implements TimetableShareService {
         s.setShareSchoolId(member.getSchool().getSchoolId());
         s.setShareDepartment(member.getDepartment());
         s.setShareDepartmentKey(DepartmentKey.of(member.getDepartment()));
-        s.setShareHash(TimetableShareHash.of(courses.stream().map(TimetableShareServiceImpl::hashInput).toList()));
+        s.setShareHash(hashOf(courses));
     }
 
     // 공유 표시를 붙일 수 없는 이유 (없으면 null). 화면 안내와 같은 기준
@@ -154,6 +163,11 @@ public class TimetableShareServiceImpl implements TimetableShareService {
     private boolean hasContact(TimetableCourse c) {
         return contactPatternChecker.containsContact(c.getName()) || contactPatternChecker.containsContact(c.getProfessor())
                 || contactPatternChecker.containsContact(c.getRoom());
+    }
+
+    // 시간표 내용의 해시 (과목이 없으면 null)
+    static String hashOf(List<TimetableCourse> courses) {
+        return TimetableShareHash.of(courses.stream().map(TimetableShareServiceImpl::hashInput).toList());
     }
 
     private static TimetableShareHash.Course hashInput(TimetableCourse c) {
@@ -176,10 +190,18 @@ public class TimetableShareServiceImpl implements TimetableShareService {
                 .sorted(Comparator.comparingInt(TimetableSemester::getYear).thenComparingInt(s -> TimetableSemester.TERMS.indexOf(s.getTerm())))
                 .map(s -> {
                     Reason reason = blockedReason(member, Boolean.TRUE.equals(shared), courseRepository.findAllOfSemester(s.getTimetableSemesterId()));
-                    if (reason == null && s.getShareHiddenDate() != null) reason = Reason.HIDDEN;
-                    return new ShareStatusResDto.Semester(s.getYear(), s.getTerm(), reason == null, reason);
+                    String hiddenBy = reason == null ? hiddenBy(s) : null;
+                    if (hiddenBy != null) reason = Reason.HIDDEN;
+                    return new ShareStatusResDto.Semester(s.getYear(), s.getTerm(), reason == null, reason, hiddenBy);
                 }).toList();
         return new ShareStatusResDto(shared, member.getDepartment(), semesters);
+    }
+
+    // 숨겨졌으면 이유: 숨길 때 같은 묶음이었거나(고쳐도 유지), 지금 내용이 숨긴 묶음과 같음. 아니면 null
+    private String hiddenBy(TimetableSemester s) {
+        return (s.getShareHiddenId() != null ? hiddenRepository.findById(s.getShareHiddenId())
+                : hiddenRepository.findGroup(s.getShareSchoolId(), s.getYear(), s.getTerm(), s.getShareDepartmentKey(), s.getShareHash()))
+                .map(TimetableShareHidden::getReason).orElse(null);
     }
 
     // 동의 기록은 약관 버전마다 한 번

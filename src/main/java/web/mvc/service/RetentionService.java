@@ -38,4 +38,10 @@ public interface RetentionService {
 
     // 지난 학기 시간표의 공유 표시 지우기 (시간표는 그대로, 관리자 등록 학과 시간표는 안 건드림, SPEC 7-6)
     int clearPastTimetableShares();
+
+    // 1년 지난 공유 시간표 신고 (처리 여부와 상관없이)
+    int purgeOldTimetableShareReports();
+
+    // 숨긴 지 1년 지난 공유 시간표 숨김 기록 (관리자가 해제하면 그때 바로 지워짐)
+    int purgeOldTimetableShareHidden();
 }

@@ -46,6 +46,8 @@ public class BoardPurgeScheduler {
         rules.put("처리한 신고", retentionService::purgeHandledReports);
         rules.put("처리한 학교 요청", retentionService::purgeHandledDomainRequests);
         rules.put("지난 학기 시간표 공유", retentionService::clearPastTimetableShares);
+        rules.put("시간표 신고", retentionService::purgeOldTimetableShareReports);
+        rules.put("시간표 숨김 기록", retentionService::purgeOldTimetableShareHidden);
 
         StringJoiner counts = new StringJoiner(", ");
         for (Map.Entry<String, IntSupplier> rule : rules.entrySet()) {

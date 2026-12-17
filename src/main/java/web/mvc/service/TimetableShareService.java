@@ -26,6 +26,6 @@ public interface TimetableShareService {
     // 다른 학교로 바꾼 뒤: 공유를 끄고 다음에 다시 물어봄
     void onSchoolChanged(Long memberNo);
 
-    // 탈퇴: 공유 설정 삭제 (시간표는 TimetableService가 지움)
+    // 탈퇴: 공유 설정·내가 한 신고 삭제 (시간표는 TimetableService가 지움)
     void onWithdraw(Long memberNo);
 }

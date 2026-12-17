@@ -37,12 +37,41 @@ public interface TimetableSemesterRepository extends JpaRepository<TimetableSeme
 
     // 목록 대상: 공유 표시가 있고, 숨기지 않았고, 활동 중인 회원 것이거나 관리자 등록분. 같은 시간표(해시)끼리 묶음
     // COUNT(memberNo)는 NULL을 세지 않으므로 관리자 등록분은 사용 인원에 안 들어감
-    @Query("SELECT new web.mvc.dto.timetable.ShareGroup(s.shareHash, COUNT(s.memberNo)) FROM TimetableSemester s "
+    String SHARE_GROUP = "SELECT new web.mvc.dto.timetable.ShareGroup(s.shareHash, COUNT(s.memberNo), MIN(s.timetableSemesterId), "
+            + "MIN(CASE WHEN s.memberNo IS NULL THEN s.timetableSemesterId END)) FROM TimetableSemester s "
             + "LEFT JOIN Member m ON m.memberNo = s.memberNo "
             + "WHERE s.shareSchoolId = :schoolId AND s.year = :year AND s.term = :term AND s.shareDepartmentKey = :departmentKey "
-            + "AND s.shareHash IS NOT NULL AND s.shareHiddenDate IS NULL AND (s.memberNo IS NULL OR m.status = 'ACTIVE') GROUP BY s.shareHash")
+            + "AND s.shareHash IS NOT NULL AND s.shareHiddenId IS NULL AND (s.memberNo IS NULL OR m.status = 'ACTIVE') "
+            + "AND NOT EXISTS (SELECT 1 FROM TimetableShareHidden h WHERE h.schoolId = s.shareSchoolId AND h.year = s.year AND h.term = s.term "
+            + "AND h.departmentKey = s.shareDepartmentKey AND h.shareHash = s.shareHash) ";
+
+    @Query(SHARE_GROUP + "GROUP BY s.shareHash")
     List<ShareGroup> findShareGroups(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
                                      @Param("departmentKey") String departmentKey);
+
+    // 묶음 하나 (조건은 목록과 같음)
+    @Query(SHARE_GROUP + "AND s.shareHash = :hash GROUP BY s.shareHash")
+    Optional<ShareGroup> findShareGroup(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                                        @Param("departmentKey") String departmentKey, @Param("hash") String hash);
+
+    // 관리자 등록분 제목 (Object[]: 해시, 제목)
+    @Query("SELECT s.shareHash, s.shareTitle FROM TimetableSemester s WHERE s.memberNo IS NULL AND s.shareSchoolId = :schoolId AND s.year = :year "
+            + "AND s.term = :term AND s.shareDepartmentKey = :departmentKey AND s.shareHash IS NOT NULL AND s.shareHiddenId IS NULL ORDER BY s.shareTitle")
+    List<Object[]> findAdminTitles(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                                   @Param("departmentKey") String departmentKey);
+
+    // 묶음 행 잠금 (신고): 같은 묶음의 신고를 차례로 세려고
+    @Query(value = "SELECT timetable_semester_id FROM timetable_semester WHERE share_school_id = :schoolId AND year = :year AND term = :term "
+            + "AND share_department_key = :departmentKey AND share_hash = :hash ORDER BY timetable_semester_id FOR UPDATE", nativeQuery = true)
+    List<Long> lockShareGroup(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                              @Param("departmentKey") String departmentKey, @Param("hash") String hash);
+
+    // 숨기기: 지금 같은 묶음인 행 전부
+    @Modifying
+    @Query("UPDATE TimetableSemester s SET s.shareHiddenId = :hiddenId WHERE s.shareSchoolId = :schoolId AND s.year = :year AND s.term = :term "
+            + "AND s.shareDepartmentKey = :departmentKey AND s.shareHash = :hash AND s.shareHiddenId IS NULL")
+    int hideShareGroup(@Param("hiddenId") Long hiddenId, @Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                       @Param("departmentKey") String departmentKey, @Param("hash") String hash);
 
     // 학교 변경: 내 모든 학기의 공유 표시 지우기
     @Modifying

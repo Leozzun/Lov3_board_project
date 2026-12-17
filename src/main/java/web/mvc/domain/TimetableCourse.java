@@ -23,6 +23,7 @@ public class TimetableCourse {
     public static final String SOURCE_MANUAL = "MANUAL";
     public static final String SOURCE_AI_TEXT = "AI_TEXT";
     public static final String SOURCE_AI_IMAGE = "AI_IMAGE";
+    public static final String SOURCE_SHARED = "SHARED";     // 공유 시간표에서 가져옴 (U4-6, 서버만 붙임)
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

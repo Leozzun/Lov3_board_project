@@ -19,6 +19,7 @@ import web.mvc.service.TimetableService;
 import web.mvc.service.TimetableShareService;
 import web.mvc.util.SemesterCalendar;
 import web.mvc.util.TimetableOverlap;
+import web.mvc.util.TimetableShareHash;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -195,6 +196,74 @@ public class TimetableServiceImpl implements TimetableService {
                 .orElseThrow(() -> new TimetableException("없는 학기예요.", HttpStatus.NOT_FOUND));
         courseRepository.deleteAll(courseRepository.findAllOfSemester(semester.getTimetableSemesterId()));
         semesterRepository.delete(semester);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ImportResDto mergeShared(Long memberNo, int year, String term, List<CourseReqDto> dtos) {
+        String t = checkYearTerm(year, term);
+        timetableShareService.lock(memberNo);
+        TimetableSemester semester = semesterOf(memberNo, year, t);
+        List<TimetableCourse> existing = courseRepository.findAllOfSemester(semester.getTimetableSemesterId());
+        Set<String> names = new HashSet<>();
+        existing.forEach(c -> names.add(TimetableShareHash.normalize(c.getName())));
+        Map<Boolean, List<CourseReqDto>> bySame = new HashMap<>(Map.of(true, new ArrayList<>(), false, new ArrayList<>()));
+        dtos.forEach(d -> bySame.get(names.contains(TimetableShareHash.normalize(d.getName()))).add(d));
+        List<CourseReqDto> toAdd = bySame.get(false);
+        if (existing.size() + toAdd.size() > MAX_COURSES) {
+            throw new TimetableException("한 학기에 과목은 " + MAX_COURSES + "개까지 넣을 수 있어요. (지금 " + existing.size() + "개, 가져올 " + toAdd.size() + "개)");
+        }
+        List<TimetableCourse> added = addShared(semester, existing, toAdd);
+        return importResult(semester, existing, added, bySame.get(true).stream().map(CourseReqDto::getName).toList(), 0, 0);
+    }
+
+    // 학기 행은 지우지 않고 과목만 바꿈 (숨긴 상태가 덮어쓰기로 풀리지 않게)
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ImportResDto replaceWithShared(Long memberNo, int year, String term, List<CourseReqDto> dtos, int expectedCourses, int expectedGrades) {
+        String t = checkYearTerm(year, term);
+        timetableShareService.lock(memberNo);
+        TimetableSemester semester = semesterOf(memberNo, year, t);
+        List<TimetableCourse> existing = courseRepository.lockAllOfSemester(semester.getTimetableSemesterId());   // 성적 저장은 회원 행을 안 잠그므로 과목 행도 잠금
+        int grades = (int) courseRepository.countGrades(semester.getTimetableSemesterId());          // 잠근 뒤 DB 값으로 (앞에서 읽어 둔 과목은 옛 성적일 수 있음)
+        if (existing.size() != expectedCourses || grades != expectedGrades) {
+            throw new TimetableException("그 사이 내 시간표가 바뀌었어요. 지워질 과목을 다시 확인해 주세요.", HttpStatus.CONFLICT);
+        }
+        courseRepository.deleteAll(existing);
+        courseRepository.flush();
+        List<TimetableCourse> added = addShared(semester, List.of(), dtos);
+        return importResult(semester, List.of(), added, List.of(), existing.size(), grades);
+    }
+
+    private List<TimetableCourse> addShared(TimetableSemester semester, List<TimetableCourse> existing, List<CourseReqDto> dtos) {
+        List<TimetableCourse> all = new ArrayList<>(existing);
+        List<TimetableCourse> added = new ArrayList<>();
+        LocalDateTime now = LocalDateTime.now(clock);
+        for (CourseReqDto dto : dtos) {
+            TimetableCourse course = new TimetableCourse();
+            course.setSemester(semester);
+            course.setSource(TimetableCourse.SOURCE_SHARED);
+            course.setColorIndex(nextColor(all));
+            course.setRegDate(now);
+            apply(course, dto, now);
+            all.add(course);
+            added.add(courseRepository.save(course));
+        }
+        timetableShareService.refresh(semester);
+        return added;
+    }
+
+    private ImportResDto importResult(TimetableSemester semester, List<TimetableCourse> existing, List<TimetableCourse> added, List<String> skipped, int removedCourses, int removedGrades) {
+        List<CourseResDto> courses = withOverlaps(courseRepository.findAllOfSemester(semester.getTimetableSemesterId()));
+        Map<Long, String> existingNames = new HashMap<>();
+        existing.forEach(c -> existingNames.put(c.getTimetableCourseId(), c.getName()));
+        Set<Long> addedIds = new HashSet<>();
+        added.forEach(c -> addedIds.add(c.getTimetableCourseId()));
+        List<ImportResDto.Overlap> overlaps = courses.stream().filter(c -> addedIds.contains(c.getCourseId()))
+                .flatMap(c -> c.getOverlapWith().stream().filter(existingNames::containsKey).map(id -> new ImportResDto.Overlap(c.getName(), existingNames.get(id))))
+                .toList();
+        return new ImportResDto(added.size(), skipped, removedCourses, removedGrades, overlaps,
+                new SemesterResDto(semester.getYear(), semester.getTerm(), courses));
     }
 
     @Override

@@ -13,7 +13,7 @@ import java.util.List;
 // 관리자가 등록한 학과 시간표(V44)는 memberNo가 NULL이고 제목이 있음. 회원용 쿼리는 항상 회원 번호로 찾으므로 섞이지 않음
 @Entity
 @Table(name = "timetable_semester")
-@DynamicUpdate   // 바뀐 칸만 저장: 과목을 고치는 동안 관리자·신고가 숨긴 시각을 옛 값으로 덮지 않게
+@DynamicUpdate   // 바뀐 칸만 저장: 과목을 고치는 동안 관리자·신고가 붙인 숨김 표시를 옛 값으로 덮지 않게
 @Getter @Setter @NoArgsConstructor
 public class TimetableSemester {
 
@@ -54,8 +54,8 @@ public class TimetableSemester {
     @Column(name = "share_hash", length = 64, columnDefinition = "char(64)")
     private String shareHash;               // TimetableShareHash.of
 
-    @Column(name = "share_hidden_date")
-    private LocalDateTime shareHiddenDate;  // 관리자·신고로 숨긴 시각
+    @Column(name = "share_hidden_id")
+    private Long shareHiddenId;             // 숨길 때 같은 묶음이었으면 그 숨김 기록 (V45, 내용을 고쳐도 유지)
 
     @Column(name = "share_title", length = 30)
     private String shareTitle;              // 관리자 등록분만

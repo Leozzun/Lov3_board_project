@@ -65,6 +65,7 @@ class TimetableShareApiTest {
     void cleanUp() {
         for (Long no : members) jdbcTemplate.update("DELETE FROM timetable_semester WHERE member_no = ?", no);
         jdbcTemplate.update("DELETE FROM timetable_semester WHERE member_no IS NULL AND share_department_key = ?", DepartmentKey.of(DEPT));
+        jdbcTemplate.update("DELETE FROM timetable_share_hidden WHERE department_key = ?", DepartmentKey.of(DEPT));
         members.clear();
         testMembers.cleanUp();
     }
@@ -315,13 +316,16 @@ class TimetableShareApiTest {
     @Test
     void 숨긴_시간표는_내용을_고치거나_껐다_켜도_안_나옴() throws Exception {
         Member a = sharing();
-        jdbcTemplate.update("UPDATE timetable_semester SET share_hidden_date = NOW(6) WHERE member_no = ?", a.getMemberNo());
+        jdbcTemplate.update("INSERT INTO timetable_share_hidden (school_id, year, term, department_key, share_hash, reason, hidden_date) "
+                + "SELECT share_school_id, year, term, share_department_key, share_hash, 'ADMIN', NOW(6) FROM timetable_semester WHERE member_no = ?", a.getMemberNo());
+        jdbcTemplate.update("UPDATE timetable_semester SET share_hidden_id = (SELECT MAX(timetable_share_hidden_id) FROM timetable_share_hidden WHERE department_key = ?) WHERE member_no = ?", DepartmentKey.of(DEPT), a.getMemberNo());
         assertThat(groups(a, DEPT)).isEmpty();
         add(a, course("바꿔 보기", null, 5, "09:00", "10:00"));
         share(a, false);
         share(a, true);
         assertThat(groups(a, DEPT)).isEmpty();
         assertThat(reason(a)).isEqualTo("HIDDEN");
+        assertThat(myStatus(a).get("semesters").get(0).get("hiddenBy").asText()).isEqualTo("ADMIN");
     }
 
     @Test

@@ -33,5 +33,7 @@ class BoardPurgeSchedulerTest {
         verify(retention).purgeHandledReports();
         verify(retention).purgeHandledDomainRequests();
         verify(retention).clearPastTimetableShares();
+        verify(retention).purgeOldTimetableShareReports();
+        verify(retention).purgeOldTimetableShareHidden();
     }
 }
