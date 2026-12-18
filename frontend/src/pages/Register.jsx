@@ -21,12 +21,8 @@ const STEP_TITLES = { 1: '약관 동의', 2: '아이디·비밀번호', 3: '학�
 const hintStyle = (ok) => ({ fontSize: '12px', color: ok ? 'var(--c-text)' : 'var(--c-sub2)' })
 const warnStyle = { fontSize: '12px', color: 'var(--c-danger)' }
 
-const linkButtonStyle = {
-  background: 'none', border: 'none', padding: '14px 0',
-  fontSize: '12px', fontWeight: '700', letterSpacing: '0.5px',
-  color: 'var(--c-text)', borderBottom: '1.5px solid var(--c-text)',
-  cursor: 'pointer', flexShrink: 0,
-}
+// 인증 코드 받기·확인 버튼: 입력칸 아래 한 줄을 다 씀. 글자가 커져도 줄바꿈되게 높이 대신 최소 높이
+const fullButtonStyle = { width: '100%', height: 'auto', minHeight: 'var(--h-44)', padding: '8px 16px', whiteSpace: 'normal', textAlign: 'center' }
 
 /**
  * 회원가입 (2026-12-09: 3단계)
@@ -319,26 +315,23 @@ export default function Register() {
               <div className="form-group">
                 <label htmlFor="signup-email">학교 메일</label>
                 <span style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>학교 메일로 가입해요 (예: 학번@학교메일.ac.kr)</span>
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px' }}>
+                {/* 입력칸과 버튼을 세로로 (좁은 폰·큰 글자에서 버튼이 화면 밖으로 밀리지 않게) */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <input id="signup-email" type="email" placeholder="학번@학교메일.ac.kr" value={form.email} onChange={set('email')} required
                     autoComplete="email" aria-describedby="signup-email-school"
-                    style={{ flex: 1, borderBottomColor: emailStep === 'verified' || emailSchool ? 'var(--c-text)' : emailSchool === null ? 'var(--c-danger)' : undefined }} />
+                    style={{ width: '100%', minWidth: 0, borderBottomColor: emailStep === 'verified' || emailSchool ? 'var(--c-text)' : emailSchool === null ? 'var(--c-danger)' : undefined }} />
                   {emailStep !== 'verified' && (
-                    <button type="button" onClick={handleSendCode} disabled={cooldown > 0} style={{
-                      ...linkButtonStyle,
-                      color: cooldown > 0 ? 'var(--c-sub2)' : 'var(--c-text)',
-                      cursor: cooldown > 0 ? 'default' : 'pointer',
-                    }}>
+                    <button type="button" onClick={handleSendCode} disabled={cooldown > 0} className="ui-btn soft" style={fullButtonStyle}>
                       {cooldown > 0 ? `다시 받기 ${cooldown}초` : emailStep === 'sent' ? '다시 받기' : '인증 코드 받기'}
                     </button>
                   )}
                 </div>
                 {emailStep === 'sent' && (
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', marginTop: '12px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
                     <label htmlFor="signup-code" className="sr-only">인증 코드</label>
                     <input id="signup-code" type="text" inputMode="numeric" placeholder="인증 코드 6자리" maxLength={6} autoComplete="one-time-code"
-                      value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} style={{ flex: 1 }} />
-                    <button type="button" onClick={handleVerifyCode} style={linkButtonStyle}>확인</button>
+                      value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} style={{ width: '100%', minWidth: 0 }} />
+                    <button type="button" onClick={handleVerifyCode} className="ui-btn soft" style={fullButtonStyle}>확인</button>
                   </div>
                 )}
                 {emailMessage && (
