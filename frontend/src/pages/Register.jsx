@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signUp, checkId, sendEmailCode, verifyEmailCode, lookupSchool, requestSchoolBeforeSignup } from '../api/axios'
 import { useAuth } from '../contexts/AuthContext'
+import CodeTimer, { useCodeTimer } from '../components/auth/CodeTimer'
 
 // 서버와 같은 기준 (서버도 가입 요청에서 모두 다시 검사함)
 const ID_RULE = /^[a-z0-9_]{4,20}$/
@@ -47,6 +48,7 @@ export default function Register() {
   const [emailMessage, setEmailMessage] = useState('')
   const [emailFailed, setEmailFailed] = useState(false)       // 코드 받기·확인 실패 문구는 빨간색
   const [cooldown, setCooldown] = useState(0)
+  const timer = useCodeTimer()   // 코드 유효 남은 시간 (서버가 보낸 초 기준)
   // 학교 메일로만 가입: 입력한 메일의 도메인이 등록된 학교인지 바로 표시 (도메인만 서버로 보냄, 입력이 멈추고 0.5초 뒤)
   const [emailSchool, setEmailSchool] = useState(undefined)   // undefined = 아직 모름, null = 등록 안 된 도메인, '○○대학교'
   const [unsupported, setUnsupported] = useState(false)       // 코드 받기에서 422 → "우리 학교 추가 요청" 버튼
@@ -107,6 +109,7 @@ export default function Register() {
       setEmailStep('sent')
       setCode('')
       setCooldown(RESEND_SECONDS)
+      timer.start(res.data.expiresInSeconds)
       setEmailMessage(`${res.data.message} 메일이 안 보이면 스팸함을 확인해 주세요.`)
     } catch (err) {
       setEmailFailed(true)
@@ -125,11 +128,12 @@ export default function Register() {
   }
 
   const handleVerifyCode = async () => {
-    if (!code) return
+    if (!code || timer.expired) return
     try {
       const res = await verifyEmailCode(form.email, code)
       setSignupToken(res.data.signupToken)
       setEmailStep('verified')
+      timer.stop()
       setEmailFailed(false)
       setEmailMessage(res.data.message)
     } catch (err) {
@@ -193,6 +197,7 @@ export default function Register() {
     // 이메일을 바꾸면 인증을 처음부터 다시
     if (key === 'email') {
       setEmailStep('idle')
+      timer.stop()
       setSignupToken('')
       setCode('')
       setEmailMessage('')
@@ -322,7 +327,7 @@ export default function Register() {
                     style={{ width: '100%', minWidth: 0, borderBottomColor: emailStep === 'verified' || emailSchool ? 'var(--c-text)' : emailSchool === null ? 'var(--c-danger)' : undefined }} />
                   {emailStep !== 'verified' && (
                     <button type="button" onClick={handleSendCode} disabled={cooldown > 0} className="ui-btn soft" style={fullButtonStyle}>
-                      {cooldown > 0 ? `다시 받기 ${cooldown}초` : emailStep === 'sent' ? '다시 받기' : '인증 코드 받기'}
+                      {cooldown > 0 ? `코드 다시 받기 (${cooldown}초 뒤 가능)` : emailStep === 'sent' ? '코드 다시 받기' : '인증 코드 받기'}
                     </button>
                   )}
                 </div>
@@ -331,7 +336,8 @@ export default function Register() {
                     <label htmlFor="signup-code" className="sr-only">인증 코드</label>
                     <input id="signup-code" type="text" inputMode="numeric" placeholder="인증 코드 6자리" maxLength={6} autoComplete="one-time-code"
                       value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} style={{ width: '100%', minWidth: 0 }} />
-                    <button type="button" onClick={handleVerifyCode} className="ui-btn soft" style={fullButtonStyle}>확인</button>
+                    <button type="button" onClick={handleVerifyCode} disabled={timer.expired} className="ui-btn soft" style={fullButtonStyle}>확인</button>
+                    <CodeTimer left={timer.left} />
                   </div>
                 )}
                 {emailMessage && (

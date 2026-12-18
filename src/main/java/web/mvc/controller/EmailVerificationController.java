@@ -24,11 +24,11 @@ public class EmailVerificationController {
 
     // 인증 코드 발송 (학교 메일로만 가입, 이미 가입된 메일은 거절). 운영에서는 request.getRemoteAddr()가 X-Forwarded-For로 찾은 진짜 사용자 IP
     @PostMapping
-    public ResponseEntity<Map<String, String>> sendCode(@RequestBody EmailVerificationReqDto dto, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> sendCode(@RequestBody EmailVerificationReqDto dto, HttpServletRequest request) {
 
         memberService.sendSignupCode(dto.getEmail(), request.getRemoteAddr());
 
-        return ResponseEntity.ok(Map.of("message", "인증 코드를 보냈어요. 10분 안에 입력해 주세요."));
+        return ResponseEntity.ok(EmailVerificationService.sentResponse("인증 코드를 보냈어요."));
     }
 
     // 인증 코드 확인 → 일회용 가입 토큰 발급 (가입 요청에 이메일과 함께 보냄, 30분 유효)

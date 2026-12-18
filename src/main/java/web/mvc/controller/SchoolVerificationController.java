@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import web.mvc.dto.school.MySchoolResDto;
 import web.mvc.dto.school.SchoolEmailReqDto;
 import web.mvc.security.CustomMemberDetails;
+import web.mvc.service.EmailVerificationService;
 import web.mvc.service.SchoolVerificationService;
 
 import java.util.Map;
@@ -27,10 +28,12 @@ public class SchoolVerificationController {
 
     // 학교 메일로 코드 받기. 운영에서는 request.getRemoteAddr()가 X-Forwarded-For로 찾은 진짜 사용자 IP
     @PostMapping("/code")
-    public ResponseEntity<Map<String, String>> sendCode(@AuthenticationPrincipal CustomMemberDetails memberDetails,
+    public ResponseEntity<Map<String, Object>> sendCode(@AuthenticationPrincipal CustomMemberDetails memberDetails,
                                                         @RequestBody SchoolEmailReqDto dto, HttpServletRequest request) {
         String schoolName = schoolVerificationService.sendCode(memberDetails.getMember().getMemberNo(), dto.getSchoolEmail(), request.getRemoteAddr());
-        return ResponseEntity.ok(Map.of("schoolName", schoolName, "message", schoolName + " 메일로 인증 코드를 보냈어요. 10분 안에 입력해 주세요."));
+        Map<String, Object> body = new java.util.HashMap<>(EmailVerificationService.sentResponse(schoolName + " 메일로 인증 코드를 보냈어요."));
+        body.put("schoolName", schoolName);
+        return ResponseEntity.ok(body);
     }
 
     @PostMapping("/verify")

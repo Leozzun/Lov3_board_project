@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
 
 /**
  * 가입 이메일 인증 코드
- * - 6자리 숫자, 10분 유효, 가장 최근에 보낸 코드만 유효
+ * - 6자리 숫자, CODE_VALID_MINUTES(10분) 유효, 가장 최근에 보낸 코드만 유효
  * - 같은 이메일: 1분에 1번, 24시간에 5번까지
  * - 같은 IP: 1시간·24시간 횟수 제한 (이메일을 바꿔가며 보내는 남용 방지). 횟수는 application.properties의 email-verification.*
  * - 틀린 코드는 5번까지. 넘으면 코드를 다시 받아야 함
@@ -42,7 +42,6 @@ import java.util.regex.Pattern;
 @Transactional
 public class EmailVerificationServiceImpl implements EmailVerificationService {
 
-    private static final int CODE_VALID_MINUTES = 10;
     private static final int RESEND_INTERVAL_SECONDS = 60;
     private static final int EMAIL_DAILY_LIMIT = 5;
     private static final int MAX_ATTEMPTS = 5;

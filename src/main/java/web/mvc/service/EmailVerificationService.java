@@ -2,6 +2,15 @@ package web.mvc.service;
 
 public interface EmailVerificationService {
 
+    // 인증 코드 유효 시간 (분). 저장하는 만료 시각·메일 본문·발송 응답 문구·화면 타이머(expiresInSeconds)가 모두 이 값을 씀
+    int CODE_VALID_MINUTES = 10;
+
+    // 발송 응답: 안내 문구와 남은 초. 화면은 폰 시계 대신 받은 순간부터 이 초를 셈 (폰 시계가 틀려도 맞게)
+    static java.util.Map<String, Object> sentResponse(String message) {
+        return java.util.Map.of("message", message + " " + CODE_VALID_MINUTES + "분 안에 입력해 주세요.",
+                "expiresInSeconds", CODE_VALID_MINUTES * 60);
+    }
+
     // 인증 코드 발송. 이미 가입된 이메일인지는 알려주지 않음(가입 완료 단계에서만 검사)
     void sendCode(String email, String requestIp);
 

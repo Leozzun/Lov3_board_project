@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getMySchool, sendSchoolCode, verifySchoolCode, verifyWithSignupEmail, requestSchool } from '../../api/axios'
 import { useAuth } from '../../contexts/AuthContext'
+import CodeTimer, { useCodeTimer } from '../auth/CodeTimer'
 
 /**
  * 학교 인증 폼 (학교 인증 전 계정 화면·프로필 학교 카드 공용, U2)
@@ -10,6 +11,8 @@ import { useAuth } from '../../contexts/AuthContext'
  * - 성공하면 로그인 정보(schoolVerified·schoolName)를 갱신하고 onVerified(내 학교 응답) 호출
  */
 const errorText = { fontSize: '13px', color: 'var(--c-danger)', marginTop: '8px' }
+// 긴 학교 이름·큰 글자에서 버튼이 카드 밖으로 나가지 않게 줄바꿈
+const wrapButton = { height: 'auto', minHeight: 'var(--h-44)', padding: '8px 16px', whiteSpace: 'normal', maxWidth: '100%', textAlign: 'center' }
 const noteText = { fontSize: '12px', color: 'var(--c-sub2)', lineHeight: 1.7 }
 
 export default function SchoolVerificationForm({ onVerified, school: initialSchool }) {
@@ -23,6 +26,7 @@ export default function SchoolVerificationForm({ onVerified, school: initialScho
   const [busy, setBusy] = useState(false)
   const [unsupported, setUnsupported] = useState(false)    // 지원 안 하는 학교 → 추가 요청 버튼
   const [requested, setRequested] = useState('')
+  const timer = useCodeTimer()   // 코드 유효 남은 시간 (서버가 보낸 초 기준)
 
   useEffect(() => {
     if (!initialSchool) getMySchool().then(r => setSchool(r.data)).catch(() => {})
@@ -54,11 +58,13 @@ export default function SchoolVerificationForm({ onVerified, school: initialScho
       setSentTo({ email: email.trim(), schoolName: res.data.schoolName })
       setCode('')
       setMessage(res.data.message)
+      timer.start(res.data.expiresInSeconds)
     })
   }
 
   const handleVerify = (e) => {
     e.preventDefault()
+    if (timer.expired) return
     run(async () => done((await verifySchoolCode(sentTo.email, code)).data))
   }
 
@@ -110,17 +116,18 @@ export default function SchoolVerificationForm({ onVerified, school: initialScho
         <form onSubmit={handleVerify}>
           <p style={{ ...noteText, marginBottom: '12px' }}>{message}</p>
           <div className="form-group">
-            <label htmlFor="school-code">인증 코드 ({sentTo.email})</label>
+            <label htmlFor="school-code" style={{ overflowWrap: 'anywhere' }}>인증 코드 ({sentTo.email})</label>
             <input id="school-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} required inputMode="numeric"
               maxLength={6} placeholder="6자리 숫자" autoComplete="one-time-code" style={{ marginTop: '6px' }} />
+            <CodeTimer left={timer.left} />
           </div>
           {error && <p role="alert" style={errorText}>{error}</p>}
           <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
-            <button type="submit" disabled={busy || code.length !== 6} className="ui-btn primary">
+            <button type="submit" disabled={busy || code.length !== 6 || timer.expired} className="ui-btn primary" style={wrapButton}>
               {busy ? '확인 중...' : `${sentTo.schoolName} 인증하기`}
             </button>
-            <button type="button" disabled={busy} className="ui-btn soft"
-              onClick={() => { setSentTo(null); setError(''); setMessage('') }}>
+            <button type="button" disabled={busy} className="ui-btn soft" style={wrapButton}
+              onClick={() => { setSentTo(null); setError(''); setMessage(''); timer.stop() }}>
               메일 다시 입력
             </button>
           </div>

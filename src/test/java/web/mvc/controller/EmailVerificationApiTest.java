@@ -131,7 +131,8 @@ class EmailVerificationApiTest {
 
         send("  " + email.toUpperCase() + " ", publicIp())
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("인증 코드를 보냈어요. 10분 안에 입력해 주세요."));
+                .andExpect(jsonPath("$.message").value("인증 코드를 보냈어요. 10분 안에 입력해 주세요."))
+                .andExpect(jsonPath("$.expiresInSeconds").value(600));
 
         verify(emailSender).send(eq(email), anyString(), anyString(), anyString());
         String code = lastSentCode();
@@ -266,6 +267,27 @@ class EmailVerificationApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("입력 횟수를 넘었어요. 코드를 다시 받아 주세요."));
         assertThat(latest(email).getVerifiedDate()).isNull();
+    }
+
+    @Test
+    void 메일_본문의_유효_시간도_같은_값() throws Exception {
+        String email = newEmail();
+        send(email, publicIp());
+        org.mockito.ArgumentCaptor<String> text = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<String> html = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(emailSender).send(eq(email), anyString(), text.capture(), html.capture());
+        assertThat(text.getValue()).contains("10분 안에 입력해 주세요");
+        assertThat(html.getValue()).contains("10분 안에 입력해 주세요");
+    }
+
+    @Test
+    void 만료_1초_전에는_인증된다() throws Exception {
+        String email = newEmail();
+        send(email, publicIp());
+        String code = lastSentCode();
+
+        at(now.plusMinutes(10).minusSeconds(1));
+        verifyCode(email, code).andExpect(status().isOk());
     }
 
     @Test

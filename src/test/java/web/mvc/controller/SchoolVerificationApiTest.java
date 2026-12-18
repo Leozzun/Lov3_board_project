@@ -93,7 +93,9 @@ class SchoolVerificationApiTest {
         String bearer = testMembers.bearer(me);
         String email = shingu();
 
-        sendCode(bearer, email).andExpect(status().isOk()).andExpect(jsonPath("$.schoolName").value("신구대학교"));
+        sendCode(bearer, email).andExpect(status().isOk()).andExpect(jsonPath("$.schoolName").value("신구대학교"))
+                .andExpect(jsonPath("$.message").value("신구대학교 메일로 인증 코드를 보냈어요. 10분 안에 입력해 주세요."))
+                .andExpect(jsonPath("$.expiresInSeconds").value(600));
         verifyCode(bearer, email, "000000").andExpect(status().isBadRequest());                    // 틀린 코드
         verifyCode(bearer, email, lastCode(email)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.schoolName").value("신구대학교"))

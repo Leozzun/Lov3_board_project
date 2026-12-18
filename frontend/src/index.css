@@ -732,3 +732,7 @@ li:last-child > .home-row { border-bottom: none; }
 .st-section-title { margin: 0 0 10px; font-size: var(--fs-16); font-weight: var(--fw-title); }
 .st-timetable .st-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 600px) { .st-timetable .st-tiles { grid-template-columns: minmax(0, 1fr); } }
+
+/* 인증 코드 남은 시간 (가입·학교 인증) */
+.code-timer { display: block; font-size: var(--fs-13); font-weight: var(--fw-strong); color: var(--c-sub1); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.code-timer.expired { color: var(--c-danger); }
