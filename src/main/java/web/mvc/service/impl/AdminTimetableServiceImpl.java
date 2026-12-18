@@ -44,7 +44,7 @@ public class AdminTimetableServiceImpl implements AdminTimetableService {
     static final int MAX_BUNDLE_COURSES = TimetableServiceImpl.MAX_COURSES;   // 묶음 하나 = 시간표 하나
     static final int MAX_LIST_COURSES = 300;                                  // 과목 목록 (회원 화면 최대와 같음)
     static final int TITLE_MAX = 30;                                          // share_title
-    static final int DEPARTMENT_MAX = 30;                                     // share_department
+    static final int DEPARTMENT_MAX = 50;                                     // share_department
     static final int SUMMARY_MAX = 200;
     static final Set<String> SOURCES = Set.of(TimetableCourse.SOURCE_MANUAL, TimetableCourse.SOURCE_AI_TEXT);
     private static final Pattern KEY = Pattern.compile("[0-9a-f]{64}");

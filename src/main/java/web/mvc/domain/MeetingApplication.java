@@ -45,7 +45,7 @@ public class MeetingApplication {
     @Column(name = "gender", nullable = false, length = 10)
     private String gender;              // 신청 당시
 
-    @Column(name = "department", length = 30)
+    @Column(name = "department", length = 50)
     private String department;          // 신청 당시 (과팅 필수)
 
     @Column(name = "school_id", nullable = false)

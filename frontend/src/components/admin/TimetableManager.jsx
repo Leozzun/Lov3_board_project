@@ -135,7 +135,7 @@ export default function TimetableManager({ showToast }) {
         </div>
         <div className="form-group">
           <label htmlFor="att-dept">학과 <span className="ui-meta">(비우면 학교 전체 과목)</span></label>
-          <input id="att-dept" list="att-dept-list" value={form.department} maxLength={30} onChange={e => setForm(f => ({ ...f, department: e.target.value }))} placeholder="예: 컴퓨터공학과" />
+          <input id="att-dept" list="att-dept-list" value={form.department} maxLength={50} onChange={e => setForm(f => ({ ...f, department: e.target.value }))} placeholder="예: 컴퓨터공학과" />
           <datalist id="att-dept-list">{(data?.departments || []).map(d => <option key={d} value={d} />)}</datalist>
         </div>
         <button type="submit" className="ui-btn primary" disabled={!form.schoolId || !form.semester || loading}>{loading ? '불러오는 중…' : '보기'}</button>

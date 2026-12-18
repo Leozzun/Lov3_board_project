@@ -219,7 +219,7 @@ class SchoolVerificationApiTest {
         String bearer = testMembers.bearer("ROLE_USER");
         json(put("/members/my"), bearer, Map.of("department", "  컴퓨터공학과 ")).andExpect(status().isOk()).andExpect(jsonPath("$.department").value("컴퓨터공학과"));
         json(put("/members/my"), bearer, Map.of("department", "카톡 abc_123")).andExpect(status().isBadRequest());
-        json(put("/members/my"), bearer, Map.of("department", "가".repeat(31))).andExpect(status().isBadRequest());
+        json(put("/members/my"), bearer, Map.of("department", "가".repeat(51))).andExpect(status().isBadRequest());
     }
 
     @Test

@@ -116,7 +116,7 @@ export default function ApplySheet({ meeting, onClose, onDone }) {
             {needDept && (
               <div className="form-group" style={{ marginTop: '16px' }}>
                 <label htmlFor="apply-dept">학과</label>
-                <input id="apply-dept" required maxLength={30} value={department} onChange={e => setDepartment(e.target.value)} placeholder="예: 컴퓨터소프트웨어과" />
+                <input id="apply-dept" required maxLength={50} value={department} onChange={e => setDepartment(e.target.value)} placeholder="예: 컴퓨터소프트웨어과" />
                 <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', marginTop: '4px' }}>과팅은 같은 과 사람들끼리 한 팀이 되고, 상대 팀은 다른 과예요. 프로필에서도 바꿀 수 있어요.</p>
               </div>
             )}

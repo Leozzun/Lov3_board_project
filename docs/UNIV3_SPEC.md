@@ -129,6 +129,15 @@
 | 고려대학교 | `korea.ac.kr` | 서울 성북구 | [고려대 정보통신 매뉴얼(PDF)](https://cpp.korea.ac.kr/sites/itc/files/download_itc_03.pdf) — 하이웍스 메일, `ID@korea.ac.kr` | 확인 (문서가 오래됐을 수 있음) |
 | 연세대학교 | `yonsei.ac.kr` | 서울 서대문구 | [연세대 정보통신처 연세메일](https://yis.yonsei.ac.kr/ics/service/yonseiMail.do) — 재학·재직 구성원 연세메일 | V24에서는 제외, **V27에서 확인 후 추가** |
 
+### 2-6. 학교별 학과 목록 (U4-7, 2026-12-18 결정 — 구현 중)
+- 학과 입력칸(프로필 학교 인증 칸·과팅 신청)에 글자를 치면 내 학교 학과 목록에서 골라 넣음. 없으면 "직접 입력"으로 지금처럼 자유 입력
+- 저장: `member.department`(보여 줄 이름, 50자)는 그대로 + 목록에서 고르면 `member.department_id`. 직접 입력한 이름은 관리자가 목록 학과로 합침(`school_department_alias`)
+- 비교값: id가 있으면 그 학과, 없으면 별칭, 없으면 지금 `DepartmentKey` 규칙. 우리 과 과목 목록과 **과팅 매칭(신청의 `department_key`)** 이 같은 값을 씀 → "컴퓨터공학과/부"가 같은 과. 간호과/간호학과는 자동으로 묶지 않고 관리자 합치기로
+- 기존 회원: 배포할 때 비교값이 목록 학과 하나와 정확히 맞으면 자동 연결. 다시 고르라고 강제하지 않음
+- 관리자: 학교별 학과 추가·이름 바꾸기·숨김(지우지 않음, `/admin/schools/{id}/departments`), 직접 입력 학과 합치기(학과마다 회원 수, 많은 순)
+- 데이터: 대학알리미 학과별 공시 CSV(공공누리 1유형, 출처 표시 "학과 목록 출처: 대학알리미"), 전문대는 따로. 출처·넣는 규칙·매년 갱신은 `docs/SCHOOL_DEPARTMENTS.md`
+- V47: `school_department`·`school_department_alias`, `school.academy_code`, `member.department_id`, `meeting_application.department_key`, 학과 칸 30 → 50자(`member`·`meeting_application`·`timetable_semester.share_department`). 목록 적재는 V48
+
 ### 2-5. 우리 학교 추가 요청 (2026-12-09 결정)
 - 지원 안 하는 도메인으로 코드를 요청하면(서버 422) 안내 아래 "추가 요청하기". 기록은 **도메인(@ 뒷부분)과 요청 회원**만, 메일 원문은 저장 안 함. 같은 회원·같은 도메인은 1번, 회원당 하루 5번, gmail·naver 같은 메일 서비스 도메인은 거절 (`school_domain_request`, V26)
 - **가입 화면에서도 요청 (2026-12-09)**: 코드 받기 422 → "우리 학교 추가 요청" (`POST /schools/requests {schoolEmail}`, 로그인 불필요). 회원이 없어서 `member_no` NULL(V33), **IP당 하루 5번**(`school.request.ip-daily-limit`, 서버 메모리라 재시작하면 초기화), 처리 전인 같은 도메인은 1줄만

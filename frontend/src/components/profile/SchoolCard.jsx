@@ -109,8 +109,8 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
         <form onSubmit={handleSaveDepartment}>
           <div className="form-group">
             <label htmlFor="school-department">학과 <span style={{ fontWeight: 400, color: 'var(--c-sub2)' }}>(선택, 비우면 삭제)</span></label>
-            <input id="school-department" value={department} onChange={e => setDepartment(e.target.value)} maxLength={30} placeholder="예: 컴퓨터공학과" style={{ marginTop: '6px' }} />
-            <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{department.length}/30</p>
+            <input id="school-department" value={department} onChange={e => setDepartment(e.target.value)} maxLength={50} placeholder="예: 컴퓨터공학과" style={{ marginTop: '6px' }} />
+            <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{department.length}/50</p>
           </div>
           <p style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>과팅에서 같은 과 사람과 매칭되지 않게 하고, 우리 과 과목 목록에 쓰여요.</p>
           <EditActions saving={saving} error={error} onCancel={() => setEditing(false)} />

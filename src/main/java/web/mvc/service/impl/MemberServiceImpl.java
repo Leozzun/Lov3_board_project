@@ -81,7 +81,7 @@ public class MemberServiceImpl implements MemberService {
     private static final int MAX_PHOTOS = 6;
     private static final int INTRODUCE_MAX_LENGTH = 500;
     private static final int HEADLINE_MAX_LENGTH = 40;
-    private static final int DEPARTMENT_MAX_LENGTH = 30;
+    private static final int DEPARTMENT_MAX_LENGTH = 50;   // member.department (V47, 공식 학과명 최대 46자)
     private static final int MAX_TAGS = 5;
 
     // 8~64자, 영문·숫자 각각 1개 이상, 공백·한글 제외(ASCII 출력 문자만)

@@ -48,7 +48,7 @@ public class TimetableSemester {
     @Column(name = "share_school_id")
     private Long shareSchoolId;
 
-    @Column(name = "share_department", length = 30)
+    @Column(name = "share_department", length = 50)
     private String shareDepartment;
 
     @Column(name = "share_department_key", length = 60)

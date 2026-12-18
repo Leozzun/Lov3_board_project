@@ -79,7 +79,7 @@ public class Member {
     @Column(name = "school_email_hash", unique = true, length = 64)
     private String schoolEmailHash;         // 학교 메일 HMAC-SHA256 (원문 저장 안 함). 같은 학교 메일로 여러 계정 인증 방지
 
-    @Column(name = "department", length = 30)
+    @Column(name = "department", length = 50)
     private String department;              // 학과 (선택. 비어 있으면 과팅 "같은 과 제외" 미적용)
 
     @Column(name = "status", nullable = false, length = 20)
