@@ -55,7 +55,9 @@ describe('개인정보처리방침·약관', () => {
   test('방침: 과목 목록(U4-6) — 쓰는 곳, 보이는 정보, 빠지는 때. 학과 안내 문구도 같은 내용', () => {
     show(Privacy)
     expect(text()).toContain('내 시간표와 성적은 다른 회원에게 보이지 않아요')
-    expect(text()).toContain('안내를 본 시각과 쓰지 않기 설정')
+    expect(text()).toContain('안내에서 확인(또는 쓰지 않기)을 누른 시각과 쓰지 않기 설정')
+    expect(text()).toContain("프로필의 학교 인증 칸에서 '내 과목을 과목 목록에 쓰지 않기'")
+    expect(text()).not.toContain('시간표 화면에서 \'내 과목')
     expect(text()).toContain('2명 이상이 넣었을 때 회원 정보 없이 같은 학교·과의 과목 목록에 쓰여요')
     expect(text()).toContain('쓰지 않기를 켜거나 과목을 지우거나 탈퇴하면 바로 빠져요')
     for (const file of ['../components/profile/SchoolCard.jsx']) expect(readFileSync(new URL(file, import.meta.url), 'utf8')).toContain('우리 과 과목 목록에 쓰여요')

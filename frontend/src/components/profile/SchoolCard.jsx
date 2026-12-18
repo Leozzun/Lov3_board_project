@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { getMySchool, updateMyInfo } from '../../api/axios'
+import { getMySchool, updateMyInfo, getCatalogSetting, updateCatalogSetting } from '../../api/axios'
 import ProfileSection, { Field, EditActions } from './ProfileSection'
 import SchoolVerificationForm from '../school/SchoolVerificationForm'
+import { CatalogSwitch } from '../timetable/CatalogNotice'
 
 /**
  * 프로필 탭 학교 인증 카드 (U2)
  * - 인증 전: 학교 인증 폼 (가입 메일이 학교 메일이면 "이 메일로 학교 인증")
- * - 인증 후: 학교·인증일·학과(톱니로 수정), "학교 메일 다시 인증 / 학교 변경" (다른 학교는 30일에 한 번)
+ * - 인증 후: 학교·인증일·학과(톱니로 수정), 내 과목을 과목 목록에 쓰지 않기(U4-6, 못 불러오면 안 보임), "학교 메일 다시 인증 / 학교 변경" (다른 학교는 30일에 한 번)
  */
 export default function SchoolCard({ info, onInfoChange, showToast }) {
   const [school, setSchool] = useState(null)
@@ -16,8 +17,24 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  const [catalog, setCatalog] = useState(null)       // { noticeSeen, excluded }
+  const [savingCatalog, setSavingCatalog] = useState(false)
+
   const load = () => getMySchool().then(r => setSchool(r.data)).catch(() => {})
   useEffect(() => { load() }, [])
+  useEffect(() => { if (school?.schoolId) getCatalogSetting().then(r => setCatalog(r.data)).catch(() => {}) }, [school?.schoolId])
+
+  const saveExcluded = async (excluded) => {
+    setSavingCatalog(true)
+    try {
+      setCatalog((await updateCatalogSetting(excluded)).data)
+      showToast(excluded ? '내 과목을 과목 목록에 쓰지 않아요' : '내 과목을 과목 목록에 써요')
+    } catch (err) {
+      showToast(err.response?.data?.message || '바꾸지 못했어요. 다시 시도해 주세요.')
+    } finally {
+      setSavingCatalog(false)
+    }
+  }
 
   const handleVerified = (data) => {
     setSchool(data)
@@ -62,6 +79,7 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
         <Field label="학교" value={`${school.schoolName} ✓`} />
         <Field label="인증일" value={verifiedDate} />
         <Field label="학과" value={info.department} />
+        {catalog && <CatalogSwitch excluded={catalog.excluded} onChange={saveExcluded} busy={savingCatalog} />}
         {changing ? (
           <div style={{ marginTop: '20px' }}>
             <p style={{ fontSize: '12px', color: 'var(--c-sub2)', lineHeight: 1.7, marginBottom: '12px' }}>

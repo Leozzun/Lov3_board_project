@@ -492,12 +492,15 @@ img { max-width: 100%; display: block; }
 .ts-notice { padding: 16px; }
 .ts-notice { word-break: keep-all; overflow-wrap: anywhere; }
 .ts-notice a { white-space: nowrap; }
+.ts-notice-head { display: flex; align-items: flex-start; gap: 4px; }
+.ts-notice-head h2 { flex: 1; }
+.ts-notice-close { flex: 0 0 auto; width: 44px; height: 44px; margin: -12px -12px 0 0; border: 0; background: none; color: var(--c-sub2); font-size: var(--fs-22); line-height: 1; cursor: pointer; }
 .ts-notice h2 { margin: 0 0 6px; font-size: var(--fs-16); font-weight: var(--fw-title); line-height: 1.4; }
 .ts-notice p { margin: 0; font-size: var(--fs-14); color: var(--c-sub1); line-height: 1.6; }
 .ts-notice a { font-weight: var(--fw-strong); color: var(--c-text); text-decoration: underline; }
 .ts-notice .ts-actions { margin-top: 12px; }
 .ts-notice .ts-actions .ui-btn { flex: 1 1 0; }
-.ts-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px 0; border-top: 1px solid rgba(0,0,0,0.08); }
+.ts-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(0,0,0,0.08); }
 .ts-setting strong { font-size: var(--fs-14); font-weight: var(--fw-strong); }
 .ts-setting p { margin: 2px 0 0; line-height: 1.5; }
 .ts-tabs { margin-bottom: 14px; }
@@ -694,3 +697,32 @@ li:last-child > .home-row { border-bottom: none; }
   .home-preview .home-row { min-height: 40px; }
   .home-preview li:nth-last-child(2) > .home-row { border-bottom: none; }
 }
+
+/* 관리자 시간표 탭 (U4-6 5단계) */
+.att-filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; align-items: end; }
+.att-filter select, .att-filter input { width: 100%; min-height: 44px; box-sizing: border-box; }
+.att-filter .ui-btn { min-height: 44px; }
+.att-body { display: flex; flex-direction: column; gap: 24px; margin-top: 20px; }
+.att-where { margin: 0; font-size: var(--fs-14); font-weight: var(--fw-strong); }
+.att-section h3 { margin: 0 0 6px; font-size: var(--fs-16); font-weight: var(--fw-title); }
+.att-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.att-section-head h3 { margin: 0; }
+.att-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.att-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid rgba(0,0,0,0.08); }
+.att-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--c-shade); }
+.att-row > div { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.att-row strong { font-size: var(--fs-14); margin-right: 6px; }
+.att-row .ui-badge { margin-right: 6px; }
+.att-row .ui-meta { margin: 2px 0 0; }
+.att-row .ui-btn { flex: 0 0 auto; }
+.att-entry { padding: 12px 0; border-bottom: 1px solid var(--c-shade); }
+.att-item-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.att-courses { margin: 6px 0 0; padding-left: 18px; font-size: var(--fs-13); line-height: 1.6; overflow-wrap: anywhere; }
+.att-name { font-weight: var(--fw-strong); }
+.att-ai { margin-bottom: 16px; padding: 12px; border-radius: var(--r-md); background: var(--c-shade); }
+.att-ai-label { display: block; font-size: var(--fs-14); font-weight: var(--fw-strong); margin-bottom: 4px; }
+.att-ai textarea { width: 100%; box-sizing: border-box; min-height: 140px; margin-top: 8px; padding: 10px 12px; font: inherit; font-size: var(--fs-14); border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: var(--c-white); resize: vertical; }
+.att-forms { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.att-forms > li { padding: 14px; border-radius: var(--r-md); border: 1px solid rgba(0,0,0,0.08); }
+.att-form-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: var(--fs-14); }
+@media (min-width: 769px) { .att-editor { max-width: 640px; } }

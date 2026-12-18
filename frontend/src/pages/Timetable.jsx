@@ -5,7 +5,7 @@ import { TERMS, semesterLabel, colorOf } from '../utils/timetable'
 import { hasCatalog } from '../utils/timetableCatalog'
 import { useAuth } from '../contexts/AuthContext'
 import CatalogSheet from '../components/timetable/CatalogSheet'
-import { CatalogNotice, CatalogSwitch } from '../components/timetable/CatalogNotice'
+import { CatalogNotice } from '../components/timetable/CatalogNotice'
 import WeekGrid from '../components/timetable/WeekGrid'
 import CourseSheet from '../components/timetable/CourseSheet'
 import GradesView from '../components/timetable/GradesView'
@@ -21,7 +21,7 @@ import { useConfirm } from '../components/ui/ConfirmDialog'
  * - 학기: 주소(?year&term)에 남김. 없으면 서버가 날짜로 정한 기본 학기
  * - 주간 표 + 시간 없는 과목 목록 + 학점 합계, 과목을 누르면 수정 창
  * - 빈 학기: 직접 추가 / 글 붙여넣기(U4-4) / 시간표 사진(U4-5) — AI 초안 → 미리보기 → 한 번에 저장
- * - 우리 과 시간표·과목에서 넣기(U4-6): 이번 학기부터만. 안내 띠 한 번(안 본 회원), 쓰지 않기 스위치는 맨 아래. 관리자는 학교가 없어서 안 보임
+ * - 우리 과 시간표·과목에서 넣기(U4-6): 이번 학기부터만. 안내 띠는 [확인]·닫기·[쓰지 않기]를 누를 때까지 매번(누를 때 기록). 쓰지 않기 스위치는 프로필 학교 인증 칸. 관리자는 학교가 없어서 안 보임
  * - 위쪽 "시간표 | 학점" 세그먼트 (?view=grades): 학점 계산기(U4-3)
  * - 2026-12-15 B안: 주간 표는 유리 카드 하나, 과목 칸은 파스텔(흑백의 예외) + 테두리, 이번 학기면 오늘 지금(없으면 다음) 수업 칸만 검정
  */
@@ -40,8 +40,7 @@ export default function Timetable() {
   const [pasting, setPasting] = useState(false)
   const [photo, setPhoto] = useState(false)
   const [catalogOpen, setCatalogOpen] = useState(false)   // 우리 과 시간표·과목 창
-  const [setting, setSetting] = useState(null)            // { noticeSeen, excluded } (못 불러오면 null → 안내·스위치만 안 보임)
-  const [notice, setNotice] = useState(false)             // 안내 띠: 본 기록이 남아도 누를 때까지는 보임
+  const [notice, setNotice] = useState(false)             // 안내 띠 (설정을 못 불러오면 안 보임)
   const [savingSetting, setSavingSetting] = useState(false)
   const { isAdmin } = useAuth()
   const [toast, showToast] = useToast()
@@ -63,7 +62,7 @@ export default function Timetable() {
   useEffect(() => { loadList() }, [])
   useEffect(() => {
     if (isAdmin) return
-    getCatalogSetting().then(r => { setSetting(r.data); setNotice(!r.data.noticeSeen) }).catch(() => {})
+    getCatalogSetting().then(r => setNotice(!r.data.noticeSeen)).catch(() => {})
   }, [isAdmin])
   useEffect(() => { loadSemester() }, [year, term])
   // 학점 화면에서 과목을 넣고 시간표로 돌아오면 다시 불러옴
@@ -80,12 +79,14 @@ export default function Timetable() {
 
   const afterSave = (msg) => { setSheet(null); showToast(msg); loadSemester(); loadList() }
 
-  const saveExcluded = async (excluded) => {
+  // 띠에서 누른 것만 기록 (확인·닫기 = 안내를 봄, 쓰지 않기 = 봄 + 쓰지 않음)
+  const answerNotice = async (exclude) => {
     setSavingSetting(true)
     try {
-      setSetting((await updateCatalogSetting(excluded)).data)
+      if (exclude) await updateCatalogSetting(true)
+      else await seeCatalogNotice()
       setNotice(false)
-      showToast(excluded ? '내 과목을 과목 목록에 쓰지 않아요' : '내 과목을 과목 목록에 써요')
+      if (exclude) showToast('내 과목을 과목 목록에 쓰지 않아요. 프로필에서 바꿀 수 있어요')
     } catch (err) {
       showToast(err.response?.data?.message || '바꾸지 못했어요. 다시 시도해 주세요.')
     } finally {
@@ -124,8 +125,7 @@ export default function Timetable() {
           <GradesView currentYear={list.currentYear} currentTerm={list.currentTerm} showToast={showToast} />
         ) : (<>
         {notice && (
-          <CatalogNotice busy={savingSetting} onConfirm={() => setNotice(false)} onExclude={() => saveExcluded(true)}
-            onShown={() => seeCatalogNotice().then(r => setSetting(r.data)).catch(() => {})} />
+          <CatalogNotice busy={savingSetting} onConfirm={() => answerNotice(false)} onExclude={() => answerNotice(true)} />
         )}
         {/* 학기 + 버튼: 좁은 화면은 버튼 셋이 한 묶음으로 다음 줄로 (버튼끼리는 절대 안 나뉨, 2026-12-10) */}
         <div style={{ display: 'flex', alignItems: 'center', columnGap: '8px', rowGap: '6px', flexWrap: 'wrap' }}>
@@ -222,7 +222,6 @@ export default function Timetable() {
             )}
           </>
         )}
-        {setting && <CatalogSwitch excluded={setting.excluded} onChange={saveExcluded} busy={savingSetting} />}
         </>)}
       </div>
 

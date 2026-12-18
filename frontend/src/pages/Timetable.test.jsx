@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, within, act } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within, act, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 // 시간표 탭 (2026-12-15): 시간표·학점 세그먼트, 과목 칸 파스텔(colorIndex) + 테두리, 검은 칸 없음(2026-12-16), 색 고르기 있음
@@ -72,7 +72,8 @@ describe('우리 과 시간표·과목 (U4-6)', () => {
   afterEach(() => { cleanup(); vi.clearAllMocks(); auth.isAdmin = false })
   const entry = () => screen.queryByRole('button', { name: '우리 과 시간표·과목에서 넣기' })
   const click = (el) => act(async () => { fireEvent.click(el) })
-  const ready = () => screen.findByRole('switch')
+  // 학기 표와 과목 목록 설정을 다 받은 뒤
+  const ready = async () => { await waitFor(() => expect(getTimetable).toHaveBeenCalled()); await waitFor(() => expect(getCatalogSetting).toHaveBeenCalled()); await act(async () => {}) }
 
   test('진입점: 과목이 있으면 한 줄, 빈 학기는 맨 위 버튼, 지난 학기는 없음', async () => {
     show()
@@ -92,28 +93,44 @@ describe('우리 과 시간표·과목 (U4-6)', () => {
     expect(screen.getByRole('button', { name: '직접 추가' }).className).toContain('primary')
   })
 
-  test('안내 띠: 처음 보면 본 것을 한 번 기록, 확인하면 닫힘. 인원수 표현 없음', async () => {
+  test('안내 띠: 나오기만 하면 기록 안 함(다음에 다시 나옴), 확인을 누를 때 기록. 인원수 표현 없음', async () => {
     show(2026, 'FALL', { noticeSeen: false })
-    const band = await screen.findByRole('region', { name: /과목 목록에 쓰여요/ })
+    let band = await screen.findByRole('region', { name: /과목 목록에 쓰여요/ })
     await act(async () => {})
-    expect(seeCatalogNotice).toHaveBeenCalledTimes(1)
-    expect(document.body.textContent).not.toMatch(/\d+\s*명/)
-    await click(within(band).getByRole('button', { name: '확인' }))
-    expect(screen.queryByRole('region')).toBeNull()
+    expect(seeCatalogNotice).not.toHaveBeenCalled()
     expect(updateCatalogSetting).not.toHaveBeenCalled()
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false')
+    expect(document.body.textContent).not.toMatch(/\d+\s*명/)
+    expect(band.textContent).toContain('프로필')
+    cleanup()
+    show(2026, 'FALL', { noticeSeen: false })                 // 누르지 않고 다시 들어옴 → 또 나옴
+    band = await screen.findByRole('region', { name: /과목 목록에 쓰여요/ })
+    await click(within(band).getByRole('button', { name: '확인' }))
+    expect(seeCatalogNotice).toHaveBeenCalledTimes(1)
+    expect(updateCatalogSetting).not.toHaveBeenCalled()
+    expect(screen.queryByRole('region')).toBeNull()
+    expect(screen.queryByRole('switch')).toBeNull()             // 스위치는 프로필로 옮김
   })
 
-  test('안내 띠에서 쓰지 않기 → 맨 아래 스위치도 켜짐, 다시 끌 수 있음', async () => {
+  test('안내 띠 닫기(×)도 확인과 같이 기록', async () => {
+    show(2026, 'FALL', { noticeSeen: false })
+    await click(await screen.findByRole('button', { name: '안내 닫기' }))
+    expect(seeCatalogNotice).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('region')).toBeNull()
+  })
+
+  test('안내 띠에서 쓰지 않기 → 쓰지 않기로 기록하고 닫힘', async () => {
     show(2026, 'FALL', { noticeSeen: false })
     await click(await screen.findByRole('button', { name: '쓰지 않기' }))
     expect(updateCatalogSetting).toHaveBeenLastCalledWith(true)
+    expect(seeCatalogNotice).not.toHaveBeenCalled()
     expect(screen.queryByRole('region')).toBeNull()
-    const sw = screen.getByRole('switch', { name: '내 과목을 과목 목록에 쓰지 않기' })
-    expect(sw.getAttribute('aria-checked')).toBe('true')
-    await click(sw)
-    expect(updateCatalogSetting).toHaveBeenLastCalledWith(false)
-    expect(sw.getAttribute('aria-checked')).toBe('false')
+  })
+
+  test('기록이 실패하면 띠가 남음', async () => {
+    show(2026, 'FALL', { noticeSeen: false })
+    seeCatalogNotice.mockRejectedValueOnce({ response: { data: { message: '잠시 뒤에' } } })
+    await click(await screen.findByRole('button', { name: '확인' }))
+    expect(screen.getByRole('region', { name: /과목 목록에 쓰여요/ })).toBeTruthy()
   })
 
   test('이미 본 회원은 띠 없음, 관리자는 진입점·띠·스위치 없음', async () => {
