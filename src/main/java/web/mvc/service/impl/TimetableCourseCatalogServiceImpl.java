@@ -41,6 +41,7 @@ public class TimetableCourseCatalogServiceImpl implements TimetableCourseCatalog
 
     private final TimetableCourseRepository courseRepository;
     private final MemberRepository memberRepository;
+    private final web.mvc.service.DepartmentKeyService departmentKeyService;
     private final Clock clock;
 
     @Override
@@ -101,7 +102,7 @@ public class TimetableCourseCatalogServiceImpl implements TimetableCourseCatalog
     }
 
     private CatalogScope scope(Long memberNo, int year, String term) {
-        return CatalogScope.of(memberRepository.findById(memberNo).orElse(null), year, term, LocalDate.now(clock),
+        return CatalogScope.of(memberRepository.findById(memberNo).orElse(null), year, term, LocalDate.now(clock), departmentKeyService::keyOf,
                 () -> new TimetableException("볼 수 없는 학기예요.", HttpStatus.NOT_FOUND));
     }
 }

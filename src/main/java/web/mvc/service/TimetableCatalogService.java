@@ -32,6 +32,9 @@ public interface TimetableCatalogService {
     // 다른 학교로 바꾼 뒤: 이전 학교에서 빠지고 새 학교로 다시 표시 (READ COMMITTED에서 부를 것)
     void onSchoolChanged(Long memberNo);
 
+    // 학교 학과 목록이 바뀌어 학과 비교값이 달라졌을 수 있을 때 (합치기·추가·이름 바꾸기, U4-7): 비교값이 달라진 회원·관리자 등록분만 다시 표시, 숨김도 따라감
+    void onDepartmentKeysChanged(Long schoolId);
+
     // 탈퇴: 설정 삭제 (시간표는 TimetableService가 지움)
     void onWithdraw(Long memberNo);
 

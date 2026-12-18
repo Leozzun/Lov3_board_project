@@ -5,9 +5,10 @@ import java.util.Locale;
 
 /**
  * 학과 비교값 (우리 과 시간표, SPEC 7-6). 학과는 자유 입력이라 적는 방식이 달라도 같은 학과로 봄
- * - 과목 목록의 학과 비교값은 반드시 이 함수로만 만듦. 학교별 학과 목록이 생기면(V47 예정) 여기만 바꾸고 TimetableShareHash.VERSION을 올림 (저장된 값은 서버가 켜질 때 다시 계산)
+ * - 학과 비교값은 DepartmentKeyService로만 만듦(U4-7: 목록 학과·합치기 → "d 번호", 없으면 이 함수). 이 함수는 그 마지막 단계와 학과 목록 name_key
+ * - 규칙을 바꾸면 TimetableShareHash.VERSION을 올림 (저장된 값은 서버가 켜질 때 다시 계산)
  * - 전각·반각 통일, 공백·보이지 않는 글자 제거, 소문자, 끝의 "전공"·"과"·"부" 하나를 뗌 (컴퓨터공학과 = 컴퓨터공학부 = 컴퓨터공학 전공)
- * - 미팅의 같은 과 제외(MeetingMatcher)는 이 값을 쓰지 않음
+ * - 과팅 매칭도 같은 비교값(meeting_application.department_key)을 씀 (U4-7)
  */
 public final class DepartmentKey {
 

@@ -54,6 +54,7 @@ class TimetableCatalogMarkTest {
     @Autowired private TimetableSemesterRepository semesterRepository;
     @Autowired private RetentionService retentionService;
     @Autowired private TimetableCatalogService catalogService;
+    @Autowired private web.mvc.service.AdminDepartmentService adminDepartmentService;
 
     private final List<Long> members = new ArrayList<>();
     private SemesterCalendar.YearTerm now;
@@ -68,6 +69,8 @@ class TimetableCatalogMarkTest {
         for (Long no : members) jdbcTemplate.update("DELETE FROM timetable_semester WHERE member_no = ?", no);
         jdbcTemplate.update("DELETE FROM timetable_semester WHERE member_no IS NULL AND share_department_key = ?", DepartmentKey.of(DEPT));
         jdbcTemplate.update("DELETE FROM timetable_catalog_hidden WHERE summary = ?", DEPT);
+        jdbcTemplate.update("DELETE FROM school_department_alias WHERE alias_key IN (?, ?)", DepartmentKey.of(DEPT), DepartmentKey.of(OTHER_DEPT));
+        jdbcTemplate.update("DELETE FROM school_department WHERE name_key IN (?, ?)", DepartmentKey.of(DEPT), DepartmentKey.of(OTHER_DEPT));
         members.clear();
         testMembers.cleanUp();
     }
@@ -486,6 +489,34 @@ class TimetableCatalogMarkTest {
         assertThat(jdbcTemplate.queryForList("SELECT c.name_key FROM timetable_course c JOIN timetable_semester s ON s.timetable_semester_id = c.timetable_semester_id WHERE s.share_department = ? AND s.member_no IS NULL", String.class, DEPT)).containsExactly("ai개론", "ai개론");
 
         assertThat(catalogService.recalculateOldKeys().done()).isZero();                   // 두 번째는 할 일 없음
+    }
+
+    // U4-7: 관리자가 학과를 넣거나 합치면 학과 비교값이 목록 번호로 바뀌고, 숨긴 묶음도 따라감
+    @Test
+    void 학과_목록에_넣거나_합치면_비교값이_목록_번호로_바뀌고_숨김도_따라감() throws Exception {
+        Member a = sharing();
+        Member b = student();
+        b.setDepartment(OTHER_DEPT);
+        memberRepository.save(b);
+        addThree(b);
+        setting(b, true);
+        Long school = a.getSchool().getSchoolId();
+        String bundle = savedHash(a);
+        hide("BUNDLE", a, DepartmentKey.of(DEPT), bundle, TimetableShareHash.VERSION);
+        String key = "SELECT share_department_key FROM timetable_semester WHERE member_no = ? AND year = ? AND term = ?";
+
+        web.mvc.dto.school.SchoolDepartmentReqDto dto = new web.mvc.dto.school.SchoolDepartmentReqDto();
+        dto.setDepartmentName(DEPT);
+        Long id = adminDepartmentService.addDepartment(school, dto).departmentId();
+        assertThat(jdbcTemplate.queryForObject(key, String.class, a.getMemberNo(), now.year(), now.term())).isEqualTo("d " + id);
+        assertThat(jdbcTemplate.queryForObject(key, String.class, b.getMemberNo(), now.year(), now.term())).isEqualTo(DepartmentKey.of(OTHER_DEPT));
+        assertThat(jdbcTemplate.queryForList("SELECT department_key FROM timetable_catalog_hidden WHERE summary = ?", String.class, DEPT)).containsExactly("d " + id);
+
+        web.mvc.dto.school.SchoolDepartmentReqDto merge = new web.mvc.dto.school.SchoolDepartmentReqDto();
+        merge.setMergeName(OTHER_DEPT);
+        adminDepartmentService.merge(school, id, merge);
+        assertThat(jdbcTemplate.queryForObject(key, String.class, b.getMemberNo(), now.year(), now.term())).isEqualTo("d " + id);
+        assertThat(savedHash(a)).isEqualTo(bundle);                                         // 내용 비교값은 그대로
     }
 
     @RepeatedTest(5)

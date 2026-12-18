@@ -18,6 +18,11 @@ public interface MeetingApplicationRepository extends JpaRepository<MeetingAppli
             + "AND m.status = 'ACTIVE' ORDER BY a.applyDate, a.meetingApplicationId")
     List<MeetingApplication> findWaitingForMatch(@Param("meetingId") Long meetingId);
 
+    // 학과 비교값 채우기·다시 계산 (U4-7): 짝을 찾는 중인 신청만 (끝난 매칭은 건드리지 않음). schoolId가 null이면 모든 학교
+    @Query("SELECT a FROM MeetingApplication a JOIN FETCH a.member WHERE a.status = 'WAITING' AND a.department IS NOT NULL "
+            + "AND (:schoolId IS NULL OR a.schoolId = :schoolId) AND (:onlyMissing = false OR a.departmentKey IS NULL)")
+    List<MeetingApplication> findWaitingWithDepartment(@Param("schoolId") Long schoolId, @Param("onlyMissing") boolean onlyMissing);
+
     // 성별 정원: 짝이 없는 WAITING만 셈
     long countByMeeting_MeetingIdAndStatusAndGender(Long meetingId, String status, String gender);
 
@@ -59,9 +64,9 @@ public interface MeetingApplicationRepository extends JpaRepository<MeetingAppli
             + "ORDER BY a.applyDate DESC")
     List<MeetingApplication> findMine(@Param("memberNo") Long memberNo, @Param("since") LocalDateTime since);
 
-    // 신청 인원: 그 모임의 WAITING을 성별·학과·학교별로 [gender, department, schoolId, count]
-    @Query("SELECT a.gender, a.department, a.schoolId, COUNT(a) FROM MeetingApplication a "
-            + "WHERE a.meeting.meetingId = :meetingId AND a.status = 'WAITING' GROUP BY a.gender, a.department, a.schoolId")
+    // 신청 인원: 그 모임의 WAITING을 성별·학과·학교별로 [gender, department, schoolId, count, departmentKey]
+    @Query("SELECT a.gender, a.department, a.schoolId, COUNT(a), a.departmentKey FROM MeetingApplication a "
+            + "WHERE a.meeting.meetingId = :meetingId AND a.status = 'WAITING' GROUP BY a.gender, a.department, a.schoolId, a.departmentKey")
     List<Object[]> countWaitingGroups(@Param("meetingId") Long meetingId);
 
     // 관리자 숫자: 상태별 [status, count]

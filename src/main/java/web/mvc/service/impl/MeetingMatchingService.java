@@ -40,6 +40,7 @@ public class MeetingMatchingService {
     private final MemberBlockRepository blockRepository;
     private final MeetingSettings settings;
     private final MeetingNotifier notifier;
+    private final web.mvc.service.DepartmentKeyService departmentKeyService;
 
     // 남은 사람으로 매칭이 더 이상 안 될 때까지 → 만든 매칭들
     @Transactional(propagation = Propagation.MANDATORY)
@@ -60,7 +61,10 @@ public class MeetingMatchingService {
             List<Candidate> candidates = new ArrayList<>();
             for (int i = 0; i < waiting.size(); i++) {
                 MeetingApplication a = waiting.get(i);
-                String group = dept ? a.getDepartment() : String.valueOf(a.getSchoolId());
+                // 과팅: 학과 비교값으로 묶음 (U4-7). 예전 신청이라 비어 있으면 지금 계산
+                String group = dept ? (a.getDepartmentKey() != null ? a.getDepartmentKey()
+                        : a.getDepartment() == null ? null : departmentKeyService.keyOf(a.getSchoolId(), null, a.getDepartment()))
+                        : String.valueOf(a.getSchoolId());
                 if (group == null || group.isBlank()) continue;
                 byId.put(a.getMeetingApplicationId(), a);
                 candidates.add(new Candidate(a.getMeetingApplicationId(), a.getMember().getMemberNo(), a.getGender(), group, i));
@@ -75,8 +79,9 @@ public class MeetingMatchingService {
             match.setMeeting(meeting);
             match.setLeaderMemberNo(r.leader().memberNo());
             match.setLinkDeadline(deadline);
-            match.setTeamAKey(r.teamA().get(0).group());
-            match.setTeamBKey(r.teamB().get(0).group());
+            // 관리자 화면용 이름 (과팅은 학과 이름, team_*_key는 30자)
+            match.setTeamAKey(teamLabel(dept, byId.get(r.teamA().get(0).applicationId()), r.teamA().get(0).group()));
+            match.setTeamBKey(teamLabel(dept, byId.get(r.teamB().get(0).applicationId()), r.teamB().get(0).group()));
             match.setRegDate(now);
             match.setModDate(now);
             List<Long> ids = new ArrayList<>();
@@ -104,5 +109,10 @@ public class MeetingMatchingService {
             log.info("미팅 매칭 meeting={} match={} ({}:{})", meeting.getMeetingId(), match.getMeetingMatchId(), meeting.getTeamSize(), meeting.getTeamSize());
         }
         return created;
+    }
+
+    private static String teamLabel(boolean dept, MeetingApplication a, String group) {
+        String label = dept && a.getDepartment() != null ? a.getDepartment() : group;
+        return label.length() <= 30 ? label : label.substring(0, 30);
     }
 }

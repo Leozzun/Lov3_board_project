@@ -137,6 +137,11 @@
 - 관리자: 학교별 학과 추가·이름 바꾸기·숨김(지우지 않음, `/admin/schools/{id}/departments`), 직접 입력 학과 합치기(학과마다 회원 수, 많은 순)
 - 데이터: 대학알리미 학과별 공시 CSV(공공누리 1유형, 출처 표시 "학과 목록 출처: 대학알리미"), 전문대는 따로. 출처·넣는 규칙·매년 갱신은 `docs/SCHOOL_DEPARTMENTS.md`
 - V47: `school_department`·`school_department_alias`, `school.academy_code`, `member.department_id`, `meeting_application.department_key`, 학과 칸 30 → 50자(`member`·`meeting_application`·`timetable_semester.share_department`). 목록 적재는 V48
+- 회원 API (3단계): `GET /members/my/school/departments` → 내 학교의 숨기지 않은 학과 `{departments:[{departmentId, departmentName}], source}`(공공데이터가 있으면 source "대학알리미"). 학교 인증 전 404. 학과 저장(`PUT /members/my`)에 `departmentId`를 보내면 내 학교의 숨기지 않은 학과만(지금 고른 학과는 숨겨도 다시 저장 가능), 이름은 목록 이름으로 저장. 학교를 바꾸면 `department_id`만 지우고 이름은 남김
+- 학과 입력칸 `DepartmentInput`: 목록을 한 번 받아 화면에서 찾음(2글자부터, 20개, 마지막 줄 "직접 입력"), 고른 뒤 글자를 고치면 직접 입력. 아래에 "목록에서 골랐어요 / 직접 입력한 학과예요" + 출처
+- 비교값 (4단계, `DepartmentKeyService` 한 곳): ① 고른 학과 번호 → ② 별칭(합치기) → ③ 목록 학과와 이름 비교값이 같음 → ④ `DepartmentKey`. ①~③은 `"d {학과 번호}"`(합친 학과는 합친 쪽 번호), ④는 지금 값. 직접 입력한 이름이 목록 이름과 같으면 고른 것과 같은 과. `TimetableShareHash.VERSION` 3
+- 과팅: 신청 때 비교값을 `meeting_application.department_key`에 저장하고 매칭·신청 인원을 이 값으로 묶음(인원 이름은 그 그룹에서 가장 많이 쓴 학과 이름). 비어 있으면 그 자리에서 계산. 서버가 켜질 때 비어 있는 **짝 찾는 중** 신청만 채움(끝난 매칭·취소는 그대로). 관리자 화면 팀 이름(`team_*_key`)은 학과 이름
+- 관리자가 학과를 추가·이름 바꾸기·합치기 하면 그 학교의 과목 목록 표시(비교값이 바뀐 회원·관리자 등록분, 숨김도 새 값으로 옮김)와 짝 찾는 중인 과팅 신청을 바로 다시 계산. 합치기 `POST /admin/schools/{id}/departments/{학과}/merge {mergeName | mergeDepartmentId}`: 목록 학과를 합치면 그 학과는 숨김, 이미 합쳐진 학과로는 합칠 수 없음
 
 ### 2-5. 우리 학교 추가 요청 (2026-12-09 결정)
 - 지원 안 하는 도메인으로 코드를 요청하면(서버 422) 안내 아래 "추가 요청하기". 기록은 **도메인(@ 뒷부분)과 요청 회원**만, 메일 원문은 저장 안 함. 같은 회원·같은 도메인은 1번, 회원당 하루 5번, gmail·naver 같은 메일 서비스 도메인은 거절 (`school_domain_request`, V26)

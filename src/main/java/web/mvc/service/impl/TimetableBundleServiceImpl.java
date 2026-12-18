@@ -42,6 +42,7 @@ public class TimetableBundleServiceImpl implements TimetableBundleService {
     private final TimetableSemesterRepository semesterRepository;
     private final TimetableCourseRepository courseRepository;
     private final MemberRepository memberRepository;
+    private final web.mvc.service.DepartmentKeyService departmentKeyService;
     private final TimetableService timetableService;
     private final TimetableCatalogService timetableCatalogService;
     private final Clock clock;
@@ -120,7 +121,7 @@ public class TimetableBundleServiceImpl implements TimetableBundleService {
     }
 
     private CatalogScope scope(Long memberNo, int year, String term) {
-        return CatalogScope.of(memberRepository.findById(memberNo).orElse(null), year, term, LocalDate.now(clock), TimetableBundleServiceImpl::notFound);
+        return CatalogScope.of(memberRepository.findById(memberNo).orElse(null), year, term, LocalDate.now(clock), departmentKeyService::keyOf, TimetableBundleServiceImpl::notFound);
     }
 
     // 볼 수 있는 묶음 하나. 읽는 사이 누가 빠지거나 내용을 바꿨으면 404

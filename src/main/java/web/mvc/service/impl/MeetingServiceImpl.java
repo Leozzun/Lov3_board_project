@@ -76,6 +76,7 @@ public class MeetingServiceImpl implements MeetingService {
     private final S3FileService s3FileService;
     private final MeetingCafeService cafeService;
     private final Clock clock;
+    private final web.mvc.service.DepartmentKeyService departmentKeyService;
 
     @Override
     @Transactional(readOnly = true)
@@ -138,6 +139,7 @@ public class MeetingServiceImpl implements MeetingService {
         a.setWeekStart(meeting.getWeekStart());
         a.setGender(gender);
         a.setDepartment(member.getDepartment() == null ? null : member.getDepartment().strip());
+        a.setDepartmentKey(departmentKeyService.keyOf(member));       // 과팅 매칭은 이 값으로 (U4-7)
         a.setSchoolId(member.getSchool().getSchoolId());
         a.setApplyDate(now);
         a.setModDate(now);
@@ -216,29 +218,40 @@ public class MeetingServiceImpl implements MeetingService {
         boolean dept = Meeting.KIND_DEPT.equals(meeting.getKind());
         Map<Long, String> schoolNames = new HashMap<>();
         meeting.getSchools().forEach(s -> schoolNames.put(s.getSchoolId(), s.getSchoolName()));
+        // 과팅은 학과 비교값으로 묶고(U4-7: 컴퓨터공학과/부·합친 학과가 한 그룹), 이름은 그 그룹에서 가장 많이 쓴 이름
         Map<String, Long> byGroup = new HashMap<>();
+        Map<String, Map<String, Long>> names = new HashMap<>();
         long total = 0, myGender = 0;
         for (Object[] r : applicationRepository.countWaitingGroups(meetingId)) {
             long n = ((Number) r[3]).longValue();
             total += n;
             if (r[0].equals(member.getGender())) myGender += n;
-            String label = dept ? (String) r[1] : schoolNames.get(((Number) r[2]).longValue());
-            if (label != null) byGroup.merge(label, n, Long::sum);
+            String group = !dept ? schoolNames.get(((Number) r[2]).longValue())
+                    : r[4] != null ? (String) r[4] : r[1] == null ? null : departmentKeyService.keyOf(((Number) r[2]).longValue(), null, (String) r[1]);   // 채우기 전 신청
+            if (group == null) continue;
+            byGroup.merge(group, n, Long::sum);
+            names.computeIfAbsent(group, k -> new HashMap<>()).merge(dept ? (String) r[1] : group, n, Long::sum);
         }
-        String myGroup = adminView ? null : dept ? (member.getDepartment() == null || member.getDepartment().isBlank() ? null : member.getDepartment().strip())
-                : member.getSchool().getSchoolName();
-        long mine = myGroup == null ? 0 : byGroup.getOrDefault(myGroup, 0L);
+        String myKey = adminView ? null : dept ? departmentKeyService.keyOf(member) : member.getSchool().getSchoolName();
+        String myGroup = myKey == null ? null : dept ? member.getDepartment().strip() : myKey;
+        long mine = myKey == null ? 0 : byGroup.getOrDefault(myKey, 0L);
         boolean myUnder3 = mine < GROUP_SHOW_MIN;
         List<MeetingStatsResDto.Group> groups = new ArrayList<>();
         long other = 0;
         for (var e : byGroup.entrySet()) {
-            if (e.getKey().equals(myGroup)) continue;
-            if (e.getValue() >= GROUP_SHOW_MIN) groups.add(new MeetingStatsResDto.Group(e.getKey(), e.getValue()));
+            if (e.getKey().equals(myKey)) continue;
+            if (e.getValue() >= GROUP_SHOW_MIN) groups.add(new MeetingStatsResDto.Group(label(names.get(e.getKey())), e.getValue()));
             else other += e.getValue();
         }
         groups.sort(Comparator.comparingLong(MeetingStatsResDto.Group::count).reversed().thenComparing(MeetingStatsResDto.Group::label));
         return new MeetingStatsResDto(total, myGroup, myGroup == null || myUnder3 ? null : mine, myGroup != null && myUnder3, groups, other,
                 !adminView && myGender >= meeting.getGenderCap());
+    }
+
+    // 그룹 안에서 가장 많이 쓴 이름 (같으면 가나다 앞)
+    private static String label(Map<String, Long> names) {
+        return names.entrySet().stream().min(Comparator.comparing((Map.Entry<String, Long> e) -> -e.getValue()).thenComparing(Map.Entry::getKey))
+                .map(Map.Entry::getKey).orElse("");
     }
 
     @Override

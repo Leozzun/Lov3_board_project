@@ -78,7 +78,7 @@ class TimetableShareHashTest {
     // 규칙을 바꾸면 이 값이 달라짐 → VERSION을 올리고(저장된 값이 다시 계산됨) 여기도 새 값으로
     @Test
     void 규칙이_바뀌면_VERSION도_올려야_함() {
-        assertThat(TimetableShareHash.VERSION).isEqualTo(2);
-        assertThat(hash(A, B)).isEqualTo("a41a7afa2b068a64c54b05ffc6ab5d42cb41cfa57c17866d7a627b617441252f");
+        assertThat(TimetableShareHash.VERSION).isEqualTo(3);
+        assertThat(hash(A, B)).isEqualTo("2402a5a46547639c247ca178f2b8720738262accff37fe0f05f66373b830e981");
     }
 }

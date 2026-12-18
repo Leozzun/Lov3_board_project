@@ -24,7 +24,7 @@ import web.mvc.repository.TimetableCourseRepository;
 import web.mvc.repository.TimetableSemesterRepository;
 import web.mvc.service.TimetableCatalogService;
 import web.mvc.text.ContactPatternChecker;
-import web.mvc.util.DepartmentKey;
+import web.mvc.service.DepartmentKeyService;
 import web.mvc.util.SemesterCalendar;
 import web.mvc.util.TimetableShareHash;
 
@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
@@ -58,11 +59,13 @@ public class TimetableCatalogServiceImpl implements TimetableCatalogService {
     private final Clock clock;
     private final int minCourses;
     private final TransactionTemplate readCommitted;
+    private final DepartmentKeyService departmentKeyService;
 
     public TimetableCatalogServiceImpl(TimetableCatalogSettingRepository settingRepository, TimetableCatalogHiddenRepository hiddenRepository,
                                        TimetableSemesterRepository semesterRepository, TimetableCourseRepository courseRepository,
                                        MemberRepository memberRepository, ContactPatternChecker contactPatternChecker, Clock clock,
-                                       PlatformTransactionManager transactionManager, @Value("${timetable.catalog.min-courses:3}") int minCourses) {
+                                       PlatformTransactionManager transactionManager, @Value("${timetable.catalog.min-courses:3}") int minCourses,
+                                       DepartmentKeyService departmentKeyService) {
         this.settingRepository = settingRepository;
         this.hiddenRepository = hiddenRepository;
         this.semesterRepository = semesterRepository;
@@ -71,6 +74,7 @@ public class TimetableCatalogServiceImpl implements TimetableCatalogService {
         this.contactPatternChecker = contactPatternChecker;
         this.clock = clock;
         this.minCourses = minCourses;
+        this.departmentKeyService = departmentKeyService;
         this.readCommitted = new TransactionTemplate(transactionManager);
         this.readCommitted.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -154,6 +158,23 @@ public class TimetableCatalogServiceImpl implements TimetableCatalogService {
     }
 
     @Override
+    public void onDepartmentKeysChanged(Long schoolId) {
+        for (Long memberNo : semesterRepository.findMembersMarkedInSchool(schoolId)) {
+            Member member = member(memberNo);
+            String key = departmentKeyService.keyOf(member);
+            List<TimetableSemester> rows = semesterRepository.findAllOfMember(memberNo).stream().filter(s -> schoolId.equals(s.getShareSchoolId())).toList();
+            if (rows.stream().allMatch(s -> Objects.equals(s.getShareDepartmentKey(), key))) continue;
+            lock(memberNo);
+            boolean counted = isCounted(memberNo);
+            rows.forEach(s -> keepHidden(s, t -> apply(t, member, counted), true));
+        }
+        for (TimetableSemester s : semesterRepository.findAdminRowsOfSchool(schoolId)) {
+            String key = departmentKeyService.keyOf(schoolId, null, s.getShareDepartment());
+            if (key != null && !key.equals(s.getShareDepartmentKey())) keepHidden(s, this::applyAdmin, true);
+        }
+    }
+
+    @Override
     public void onWithdraw(Long memberNo) {
         settingRepository.deleteByMemberNo(memberNo);
     }
@@ -180,7 +201,7 @@ public class TimetableCatalogServiceImpl implements TimetableCatalogService {
             setKeys(c, !bad);
             contact |= bad;
         }
-        String departmentKey = DepartmentKey.of(member.getDepartment());
+        String departmentKey = departmentKeyService.keyOf(member);
         boolean bundle = departmentKey != null && !contact && courses.stream().filter(c -> !c.getTimes().isEmpty()).count() >= minCourses;
         s.setShareSchoolId(member.getSchool().getSchoolId());
         s.setShareDepartment(member.getDepartment());
@@ -193,7 +214,7 @@ public class TimetableCatalogServiceImpl implements TimetableCatalogService {
     private void applyAdmin(TimetableSemester s) {
         List<TimetableCourse> courses = courseRepository.findAllOfSemester(s.getTimetableSemesterId());
         courses.forEach(c -> setKeys(c, true));
-        String departmentKey = DepartmentKey.of(s.getShareDepartment());
+        String departmentKey = departmentKeyService.keyOf(s.getShareSchoolId(), null, s.getShareDepartment());
         if (departmentKey != null) s.setShareDepartmentKey(departmentKey);
         s.setShareHash(TimetableSemester.TITLE_COURSES.equals(s.getShareTitle()) ? null : hashOf(courses));
         s.setShareKeyVersion(TimetableShareHash.VERSION);
@@ -264,6 +285,11 @@ public class TimetableCatalogServiceImpl implements TimetableCatalogService {
 
     // 다시 계산하기 전 값이 숨겨져 있었으면 새 값도 숨김
     private void keepHidden(TimetableSemester s, Consumer<TimetableSemester> recalculate) {
+        keepHidden(s, recalculate, false);
+    }
+
+    // sameVersion: 규칙 번호는 그대로인데 학과 비교값만 바뀐 경우(합치기 등)에도 숨김을 새 값으로 옮김
+    private void keepHidden(TimetableSemester s, Consumer<TimetableSemester> recalculate, boolean sameVersion) {
         Long schoolId = s.getShareSchoolId();
         String oldDepartment = s.getShareDepartmentKey();
         String oldHash = s.getShareHash();
@@ -273,16 +299,20 @@ public class TimetableCatalogServiceImpl implements TimetableCatalogService {
 
         recalculate.accept(s);
         if (s.getShareSchoolId() == null) return;
-        moveHidden(TimetableCatalogHidden.KIND_BUNDLE, schoolId, s, oldDepartment, oldHash, s.getShareDepartmentKey(), s.getShareHash());
-        courses.forEach(c -> moveHidden(TimetableCatalogHidden.KIND_COURSE, schoolId, s, "", oldKeys.get(c), "", c.getCourseKey()));
+        moveHidden(TimetableCatalogHidden.KIND_BUNDLE, schoolId, s, oldDepartment, oldHash, s.getShareDepartmentKey(), s.getShareHash(), sameVersion);
+        courses.forEach(c -> moveHidden(TimetableCatalogHidden.KIND_COURSE, schoolId, s, "", oldKeys.get(c), "", c.getCourseKey(), sameVersion));
     }
 
-    private void moveHidden(String kind, Long schoolId, TimetableSemester s, String oldDepartment, String oldKey, String newDepartment, String newKey) {
+    private void moveHidden(String kind, Long schoolId, TimetableSemester s, String oldDepartment, String oldKey, String newDepartment, String newKey, boolean sameVersion) {
         if (oldKey == null || newKey == null || oldDepartment == null || newDepartment == null) return;
         if (!schoolId.equals(s.getShareSchoolId())) return;
         hiddenRepository.findOne(kind, schoolId, s.getYear(), s.getTerm(), oldDepartment, oldKey)
-                .filter(old -> old.getKeyVersion() != TimetableShareHash.VERSION)
+                .filter(old -> sameVersion || old.getKeyVersion() != TimetableShareHash.VERSION)
                 .ifPresent(old -> {
+                    if (sameVersion) {                                   // 같은 규칙 번호 안에서 옮김(합치기 등): 옛 값은 이제 아무도 안 씀
+                        if (oldDepartment.equals(newDepartment) && oldKey.equals(newKey)) return;
+                        hiddenRepository.delete(old);
+                    }
                     if (hiddenRepository.findOne(kind, schoolId, s.getYear(), s.getTerm(), newDepartment, newKey).isPresent()) return;
                     TimetableCatalogHidden h = new TimetableCatalogHidden();
                     h.setKind(kind);

@@ -13,4 +13,8 @@ public interface AdminDepartmentService {
     SchoolDepartmentAdminResDto addDepartment(Long schoolId, SchoolDepartmentReqDto dto);
 
     SchoolDepartmentAdminResDto updateDepartment(Long schoolId, Long departmentId, SchoolDepartmentReqDto dto);
+
+    // 합치기: 직접 입력된 이름(mergeName)이나 목록의 다른 학과(mergeDepartmentId)를 이 학과로 봄. 목록 학과를 합치면 그 학과는 숨김
+    // 그 뒤 비교값이 바뀐 회원의 과목 목록 표시·짝 찾는 중인 과팅 신청을 다시 계산
+    SchoolDepartmentAdminResDto merge(Long schoolId, Long departmentId, SchoolDepartmentReqDto dto);
 }

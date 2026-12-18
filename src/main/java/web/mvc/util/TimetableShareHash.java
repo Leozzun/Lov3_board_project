@@ -18,15 +18,15 @@ import java.util.regex.Pattern;
  * - 이름: 공백·대소문자·전각 차이 무시
  * - 같은 과목·요일에서 15분 이하로 붙은 시간대는 하나로 봄 (교시마다 따로 넣은 것과 한 번에 넣은 것이 같게)
  * - 시간 없는 과목(온라인)도 비교에 들어감
- * - 규칙(여기나 DepartmentKey)을 바꾸면 VERSION을 하나 올림 → 배포 뒤 서버가 켜질 때 저장된 값을 다시 계산 (TimetableKeyScheduler)
- *   1: 강의실까지 비교 (배포된 적 없음), 2: 강의실을 뺌 (2026-12-18)
+ * - 규칙(여기나 DepartmentKey·DepartmentKeyService)을 바꾸면 VERSION을 하나 올림 → 배포 뒤 서버가 켜질 때 저장된 값을 다시 계산 (TimetableKeyScheduler)
+ *   1: 강의실까지 비교 (배포된 적 없음), 2: 강의실을 뺌 (2026-12-18), 3: 학과 비교값을 학교 학과 목록 기준으로 (U4-7, DepartmentKeyService)
  */
 public final class TimetableShareHash {
 
     private TimetableShareHash() {
     }
 
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     static final int NAME_KEY_MAX = 60;      // timetable_course.name_key
     private static final Pattern BLANK = Pattern.compile("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+");
     private static final char FIELD = '\u001F';

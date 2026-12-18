@@ -48,6 +48,9 @@ public class MeetingApplication {
     @Column(name = "department", length = 50)
     private String department;          // 신청 당시 (과팅 필수)
 
+    @Column(name = "department_key", length = 60)
+    private String departmentKey;       // 신청 당시 학과 비교값 (DepartmentKeyService, U4-7). 과팅 매칭·신청 인원은 이 값으로 묶음
+
     @Column(name = "school_id", nullable = false)
     private Long schoolId;              // 신청 당시 (학팅 팀 기준)
 

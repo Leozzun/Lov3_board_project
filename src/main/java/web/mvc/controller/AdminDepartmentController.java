@@ -28,6 +28,13 @@ public class AdminDepartmentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(adminDepartmentService.addDepartment(schoolId, dto));
     }
 
+    // 합치기: { mergeName } 직접 입력된 이름 또는 { mergeDepartmentId } 목록의 다른 학과 → 이 학과로 봄
+    @PostMapping("/{departmentId}/merge")
+    public ResponseEntity<SchoolDepartmentAdminResDto> merge(@PathVariable Long schoolId, @PathVariable Long departmentId,
+                                                             @RequestBody SchoolDepartmentReqDto dto) {
+        return ResponseEntity.ok(adminDepartmentService.merge(schoolId, departmentId, dto));
+    }
+
     // 이름 바꾸기·숨김·숨김 해제 (보낸 값만)
     @PatchMapping("/{departmentId}")
     public ResponseEntity<SchoolDepartmentAdminResDto> updateDepartment(@PathVariable Long schoolId, @PathVariable Long departmentId,

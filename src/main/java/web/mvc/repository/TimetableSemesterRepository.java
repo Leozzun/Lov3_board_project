@@ -76,6 +76,13 @@ public interface TimetableSemesterRepository extends JpaRepository<TimetableSeme
             + "AND (s.shareKeyVersion IS NULL OR s.shareKeyVersion <> :version) ORDER BY s.timetableSemesterId")
     List<Long> findAdminRowsWithOldKeys(@Param("version") int version);
 
+    // 학교 학과 목록이 바뀐 뒤(합치기·추가·이름 바꾸기, U4-7): 그 학교에 표시가 있는 회원 / 관리자 등록분
+    @Query("SELECT DISTINCT s.memberNo FROM TimetableSemester s WHERE s.memberNo IS NOT NULL AND s.shareSchoolId = :schoolId ORDER BY s.memberNo")
+    List<Long> findMembersMarkedInSchool(@Param("schoolId") Long schoolId);
+
+    @Query("SELECT s FROM TimetableSemester s WHERE s.memberNo IS NULL AND s.shareSchoolId = :schoolId")
+    List<TimetableSemester> findAdminRowsOfSchool(@Param("schoolId") Long schoolId);
+
     // 지표: 회원 목록에 보이는 묶음 (학교·학과·내용마다 하나, 아무도 빼지 않고 셈). schoolId가 null이면 모든 학교
     @Query("SELECT s.shareSchoolId, s.shareDepartmentKey, s.shareHash FROM TimetableSemester s LEFT JOIN Member m ON m.memberNo = s.memberNo "
             + "WHERE (:schoolId IS NULL OR s.shareSchoolId = :schoolId) AND s.shareSchoolId IS NOT NULL AND s.year = :year AND s.term = :term AND s.shareHash IS NOT NULL "

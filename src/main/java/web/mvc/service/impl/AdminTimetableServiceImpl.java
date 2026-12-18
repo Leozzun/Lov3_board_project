@@ -19,7 +19,6 @@ import web.mvc.service.TimetableBundleService;
 import web.mvc.service.TimetableCatalogService;
 import web.mvc.service.TimetableCourseCatalogService;
 import web.mvc.util.CatalogCourse;
-import web.mvc.util.DepartmentKey;
 import web.mvc.util.TimetableShareHash;
 
 import java.time.Clock;
@@ -55,6 +54,7 @@ public class AdminTimetableServiceImpl implements AdminTimetableService {
     private final TimetableCourseRepository courseRepository;
     private final TimetableCatalogHiddenRepository hiddenRepository;
     private final SchoolRepository schoolRepository;
+    private final web.mvc.service.DepartmentKeyService departmentKeyService;
     private final TimetableCatalogService timetableCatalogService;
     private final TimetableBundleService timetableBundleService;
     private final TimetableCourseCatalogService timetableCourseCatalogService;
@@ -269,7 +269,7 @@ public class AdminTimetableServiceImpl implements AdminTimetableService {
         String t = TimetableServiceImpl.checkYearTerm(year, term);
         String d = department == null ? "" : department.strip();
         if (d.codePointCount(0, d.length()) > DEPARTMENT_MAX) throw new TimetableException("학과는 " + DEPARTMENT_MAX + "자 이하로 입력해 주세요.");
-        String key = DepartmentKey.of(d);
+        String key = departmentKeyService.keyOf(schoolId, null, d);      // 목록 학과·합치기 반영 (U4-7)
         if (departmentRequired && key == null) throw new TimetableException("학과를 입력해 주세요.");
         return new Where(schoolId, year, t, key == null ? null : d, key);
     }
