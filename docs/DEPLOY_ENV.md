@@ -1596,3 +1596,60 @@ docker logs backend 2>&1 | grep -E "Migrating schema|now at version|Started Univ
 → `"43 - stat daily"`, `now at version v43`, `Started Univ3Application`, `지표 집계(시작할 때): N칸` (처음 켜질 때 남아 있는 과거를 채움)
 ③ 관리자 → 지표 탭이 열리는지, 다음 날 로그에 `지표 집계(매일)`이 있는지
 - 롤백: 이전 이미지로만 되돌리면 됨(6-7 ②). 이전 코드는 `stat_daily`를 쓰지 않으므로 표는 그대로 둬도 됨.
+
+## 31. 우리 과 시간표·과목 목록 배포 (V44·V45·V46 한 번에) — Secret 추가 없음
+
+- 바뀌는 것: 세 마이그레이션이 한 번에 차례로 실행됨. 기존 시간표·과목·성적은 그대로(칸 추가만, 지우는 것은 V44·V45가 만든 표·칸뿐)
+  - V44: `timetable_semester`에 `share_*` 칸·관리자 등록분 CHECK·유니크, 공유 설정·신고 표 생성
+  - V45: 숨김 표·`share_hidden_id`, 신고 표 다시 만들기
+  - V46: 공유 시절 표·칸 걷어냄, `share_key_version`, `timetable_course.name_key`·`course_key` + 인덱스, `timetable_catalog_setting`·`timetable_catalog_hidden` 생성
+- 설정(`application.properties`, Secret 아님): `timetable.catalog.min-courses=3`, `timetable.catalog.search-per-minute=60`, `timetable.catalog.recalculate-on-start=true`, `ai.limit.timetable-text-per-admin=50`
+- 방침이 바뀌는 배포라 **시행일을 먼저 정하고** 머지함 (방침 화면과 공지가 같은 날짜)
+
+### 31-1. 머지 전
+① 시행일 정하기 → `frontend/src/pages/Policy.jsx`의 `EFFECTIVE_DATE`와 `docs/notices/2026-12_course_catalog_notice.md`의 `[시행일]` 자리(본문 두 군데, 맨 위 안내 줄은 지움)를 같은 날짜로 바꿔 `feature/ai-course`에 커밋. 시행일은 배포하는 날이나 그 뒤
+② EC2 백업 (폴더 `pre-v46`):
+```
+BK=~/backup/$(date +%Y%m%d-%H%M)-pre-v46 && mkdir -p $BK && echo $BK
+```
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u "$MYSQL_USER" --single-transaction --no-tablespaces --default-character-set=utf8mb4 jpa' | gzip > $BK/jpa-full-pre-v46.sql.gz && gunzip -t $BK/jpa-full-pre-v46.sql.gz && ls -lh $BK
+```
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM timetable_semester) semesters, (SELECT COUNT(*) FROM timetable_course) courses, (SELECT COUNT(*) FROM timetable_course WHERE grade IS NOT NULL) grades, (SELECT COUNT(*) FROM timetable_course_time) times, (SELECT MAX(CAST(version AS UNSIGNED)) FROM flyway_schema_history WHERE success = 1) version;"' | tee $BK/counts.txt
+```
+→ `version`이 `43`이어야 함 (아니면 멈추고 확인)
+③ 롤백 태그 (지금 도는 이미지):
+```
+docker tag $U/univ3-backend:latest $U/univ3-backend:rollback && docker tag $U/univ3-frontend:latest $U/univ3-frontend:rollback && docker images | grep rollback
+```
+
+### 31-2. 머지 → Actions 배포 → 확인
+```
+docker logs backend 2>&1 | grep -E "Migrating schema|now at version|Started Univ3|비교값 다시 계산"
+```
+→ `"44 - timetable share"`, `"45 - timetable share report"`, `"46 - timetable catalog"`, `Successfully applied 3 migrations ... now at version v46`, `Started Univ3Application`
+→ `시간표 비교값 다시 계산: N건, 실패 0건`은 **처음 배포에는 안 나오는 게 정상** (아직 목록에 쓰인 시간표가 없어서 0건이면 찍지 않음). `시간표 비교값 다시 계산 실패`(WARN)가 보이면 멈추고 확인
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "SELECT (SELECT COUNT(*) FROM timetable_semester) semesters, (SELECT COUNT(*) FROM timetable_course) courses, (SELECT COUNT(*) FROM timetable_course WHERE grade IS NOT NULL) grades, (SELECT COUNT(*) FROM timetable_course_time) times, (SELECT MAX(CAST(version AS UNSIGNED)) FROM flyway_schema_history WHERE success = 1) version, (SELECT COUNT(*) FROM timetable_catalog_setting) settings, (SELECT COUNT(*) FROM timetable_catalog_hidden) hidden;"'
+```
+→ 앞의 네 숫자가 `counts.txt`와 같고 `version` `46`, `settings`·`hidden` `0`
+- 화면: 회원 시간표에 안내 띠([확인] 뒤 다시 안 나옴), 프로필 학교 인증 칸의 "쓰지 않기" 스위치, `/privacy` 시행일, 관리자 → 시간표 탭·지표 탭 아래 "우리 과 시간표·과목 목록"
+- 다음 날 04:30 로그에 보관 기간 정리 오류가 없는지
+
+### 31-3. 배포 뒤
+① 공지 올리기: `docs/notices/2026-12_course_catalog_notice.md`(시행일을 넣은 것)를 관리자 계정으로 게시판에 올림 (전체 게시판 자유. 학교별로도 올릴지는 운영자가 정함)
+② EC2에서 자동완성 속도 한 번 재기: 학교 인증한 회원 계정으로 PC 브라우저에서 시간표 → 과목 추가 → 과목 이름에 두 글자 입력 → 개발자 도구 Network에서 `catalog/courses/search` 요청의 Waiting(TTFB)을 5번 보고 가운데 값을 기록 (로컬 MySQL 측정은 5,000명 학교 기준 쿼리 약 15ms, 2026-12-18). 데이터가 적을 때라 참고 값이고, 결과는 로드맵 진행 로그에 적음
+- 토큰을 복사해서 curl로 재지 않음 (토큰이 터미널 기록에 남음)
+
+### 31-4. 롤백
+- **이미지만 되돌리면 됨** (6-7 ②, ③에서 붙인 `univ3-*:rollback`). DB는 v46 그대로 둠
+- 확인한 것 (2026-12-18):
+  - 옛 코드(V43까지)가 v46 DB에서 켜짐: Flyway가 미래 버전(V44~V46)을 무시하고 검사를 통과, 실행하는 마이그레이션 없음 (`jpa_test`에서 옛 마이그레이션 파일로 확인)
+  - 새 칸은 모두 NULL 허용이라 옛 코드가 과목을 넣고 고칠 수 있음. `source`에 `CATALOG`가 있어도 옛 코드는 글자로만 읽음
+  - 옛 코드의 시간표 쿼리는 모두 회원 번호로 찾아서 관리자 등록분(`member_no` NULL)이 섞이지 않음. 새 표(`timetable_catalog_*`)는 옛 코드가 안 씀
+- 되돌린 동안 회원이 과목을 고치면 비교값이 안 바뀜 → **새 코드로 다시 배포할 때** 켜기 전에 아래를 한 번 실행하면, 켜질 때 표시가 있는 회원 시간표를 모두 다시 계산함(로그 `시간표 비교값 다시 계산: N건`)
+```
+docker exec mysql_db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" jpa -e "UPDATE timetable_semester SET share_key_version = NULL WHERE share_school_id IS NOT NULL;"'
+```
+- DB까지 되돌려야 하면(새 표를 지우고 싶을 때만): 백업 `jpa-full-pre-v46.sql.gz`로 복원. 배포 뒤 들어온 다른 데이터(글·가입 등)도 같이 사라지므로 마지막 수단

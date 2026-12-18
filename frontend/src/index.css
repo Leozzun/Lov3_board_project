@@ -726,3 +726,9 @@ li:last-child > .home-row { border-bottom: none; }
 .att-forms > li { padding: 14px; border-radius: var(--r-md); border: 1px solid rgba(0,0,0,0.08); }
 .att-form-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: var(--fs-14); }
 @media (min-width: 769px) { .att-editor { max-width: 640px; } }
+
+/* 지표: 우리 과 시간표·과목 목록 (U4-6) */
+.st-timetable { margin-top: 20px; }
+.st-section-title { margin: 0 0 10px; font-size: var(--fs-16); font-weight: var(--fw-title); }
+.st-timetable .st-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 600px) { .st-timetable .st-tiles { grid-template-columns: minmax(0, 1fr); } }

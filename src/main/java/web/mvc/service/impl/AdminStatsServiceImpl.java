@@ -8,7 +8,12 @@ import web.mvc.ai.AiOutcome;
 import web.mvc.domain.School;
 import web.mvc.dto.stats.AdminStatsResDto;
 import web.mvc.dto.stats.AdminStatsResDto.*;
+import web.mvc.domain.TimetableCourse;
 import web.mvc.repository.AiDailyUsageRepository;
+import web.mvc.repository.TimetableCatalogSettingRepository;
+import web.mvc.repository.TimetableCourseRepository;
+import web.mvc.repository.TimetableSemesterRepository;
+import web.mvc.util.SemesterCalendar;
 import web.mvc.repository.SchoolRepository;
 import web.mvc.repository.StatCountRepository;
 import web.mvc.repository.StatDailyRepository;
@@ -42,6 +47,9 @@ public class AdminStatsServiceImpl implements AdminStatsService {
     private final StatDailyRepository statDailyRepository;
     private final AiDailyUsageRepository aiUsageRepository;
     private final SchoolRepository schoolRepository;
+    private final TimetableSemesterRepository semesterRepository;
+    private final TimetableCourseRepository courseRepository;
+    private final TimetableCatalogSettingRepository catalogSettingRepository;
     private final Clock clock;
 
     @Override
@@ -71,7 +79,8 @@ public class AdminStatsServiceImpl implements AdminStatsService {
         Members members = new Members(stateOf(state, StatMetric.MEMBER_TOTAL, schoolId), stateOf(state, StatMetric.VERIFIED_TOTAL, schoolId),
                 daily.sum(StatMetric.SIGNUP, today, today.plusDays(1)), current.signup(), current.withdraw());
         return new AdminStatsResDto(school == null ? null : school.getSchoolId(), school == null ? null : school.getSchoolName(),
-                today, thisWeek, recordedFrom, members, weeks, days, meetingWeeks, topSchools(state), ai(today, recordedFrom));
+                today, thisWeek, recordedFrom, members, weeks, days, meetingWeeks, topSchools(state), ai(today, recordedFrom),
+                timetable(school == null ? null : school.getSchoolId(), today));
     }
 
     private Counts dailyCounts(long schoolId, LocalDate from, LocalDate today, LocalDate last) {
@@ -158,6 +167,20 @@ public class AdminStatsServiceImpl implements AdminStatsService {
     }
 
     // 소수 한 자리 %. 분모가 0이면 null
+    private static final List<String> SOURCES = List.of(TimetableCourse.SOURCE_MANUAL, TimetableCourse.SOURCE_AI_TEXT, TimetableCourse.SOURCE_AI_IMAGE, TimetableCourse.SOURCE_CATALOG);
+
+    // 우리 과 시간표·과목 목록 (U4-6): 이번 학기. 보이는 수는 회원 화면과 같은 규칙(CatalogRule)을 아무도 빼지 않고 셈
+    private Timetable timetable(Long schoolId, LocalDate today) {
+        SemesterCalendar.YearTerm now = SemesterCalendar.currentOf(today);
+        int bundles = semesterRepository.findVisibleBundlesForStats(schoolId, now.year(), now.term(), CatalogScope.NO_VIEWER).size();
+        int courses = courseRepository.findVisibleCoursesForStats(schoolId, now.year(), now.term(), CatalogScope.NO_VIEWER).size();
+        Map<String, Integer> bySource = new HashMap<>();
+        for (Object[] r : courseRepository.countSourcesForStats(schoolId, now.year(), now.term())) bySource.put((String) r[0], ((Number) r[1]).intValue());
+        int total = bySource.values().stream().mapToInt(Integer::intValue).sum();
+        List<SourceCount> sources = SOURCES.stream().map(s -> new SourceCount(s, bySource.getOrDefault(s, 0), percent(bySource.getOrDefault(s, 0), total))).toList();
+        return new Timetable(now.year(), now.term(), bundles, courses, sources, (int) catalogSettingRepository.countExcluded(schoolId));
+    }
+
     static Double percent(int part, int whole) {
         return whole <= 0 ? null : Math.round(part * 1000.0 / whole) / 10.0;
     }

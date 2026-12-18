@@ -3,8 +3,11 @@ import { adminGetStats } from '../../api/axios'
 import { useAdminViewSchool } from '../../utils/adminView'
 import AdminSchoolSelect from '../AdminSchoolSelect'
 import StatBars from './StatBars'
+import { semesterLabel } from '../../utils/timetable'
 
 const AI_LABEL = { PLACE_EXTRACT: '장소 추출', TIMETABLE_TEXT: '시간표 글 정리', TIMETABLE_IMAGE: '시간표 사진 인식', GROUP_INTRO: '그룹 소개', SAFETY_CHECK: '안전 검사', SELFIE_SCREEN: '셀카 선별' }
+
+const SOURCE_LABEL = { MANUAL: '직접 입력', AI_TEXT: 'AI 글 정리', AI_IMAGE: 'AI 사진 인식', CATALOG: '우리 과 목록에서' }
 
 const md = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${m}/${d}` }
 const num = (n) => (n == null ? '–' : n.toLocaleString())
@@ -42,6 +45,7 @@ function Table({ title, note, head, rows, empty }) {
  * 관리자 지표 (U8): 숫자만, 회원 정보 없음
  * - 볼 학교는 홈·게시판·미팅과 같은 값을 씀. 안 고르면 전체
  * - 탈퇴 수는 학교별로 나눌 수 없고(탈퇴하면 학교를 지움), AI는 학교 구분이 없어서 항상 전체
+ * - 우리 과 시간표·과목 목록(U4-6): 이번 학기 보이는 묶음·과목 수, 넣은 방법 비율, 쓰지 않기 회원 수. 학과별 세부는 없음
  */
 export default function StatsPanel() {
   const [schoolId] = useAdminViewSchool(true)
@@ -73,7 +77,7 @@ export default function StatsPanel() {
   if (error) return <div>{filters}<p role="alert" className="ui-error">{error}</p></div>
   if (!stats) return <div>{filters}<div className="loading">불러오는 중</div></div>
 
-  const { members, weeks, days, meetingWeeks, topSchools, ai, thisWeek } = stats
+  const { members, weeks, days, meetingWeeks, topSchools, ai, thisWeek, timetable } = stats
   const meet = meetingWeeks.find(w => w.weekStart === thisWeek)
   const weekly = period === 'week'
   const every = weekly ? 2 : 7
@@ -137,6 +141,19 @@ export default function StatsPanel() {
               rows={ai.features.length ? [...ai.features.map(f => [AI_LABEL[f.feature] || f.feature, ...failCells(f.count)]), ['합계', ...failCells(ai.last30Days)]] : []} />
           </div>
         </div>
+
+        {timetable && (
+          <section className="st-timetable" aria-labelledby="st-timetable-title">
+            <h3 id="st-timetable-title" className="st-section-title">우리 과 시간표·과목 목록 · {semesterLabel(timetable.year, timetable.term)}</h3>
+            <dl className="st-tiles">
+              <Tile label="회원 목록에 보이는 시간표" value={num(timetable.visibleBundles)} />
+              <Tile label="회원 목록에 보이는 과목" value={num(timetable.visibleCourses)} />
+              <Tile label="쓰지 않기를 켠 회원" value={num(timetable.excluded)} />
+            </dl>
+            <Table title="과목을 넣은 방법" note="이번 학기 회원 시간표의 과목. 관리자 등록분은 빼고 세요" head={['방법', '과목', '비율']}
+              rows={timetable.sources.map(s => [SOURCE_LABEL[s.source] || s.source, num(s.courses), pct(s.rate)])} />
+          </section>
+        )}
       </div>
     </div>
   )

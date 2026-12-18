@@ -19,7 +19,8 @@ public record AdminStatsResDto(
         List<Day> days,                     // 최근 30일 (오늘까지)
         List<MeetingWeek> meetingWeeks,     // 최근 12주 (다음 주까지). 만나는 주 기준
         List<SchoolCount> topSchools,       // 회원이 많은 학교 10곳 (고른 학교와 상관없음)
-        Ai ai                               // 학교 구분이 없어 항상 전체
+        Ai ai,                              // 학교 구분이 없어 항상 전체
+        Timetable timetable                 // 우리 과 시간표·과목 목록 (U4-6), 이번 학기
 ) {
     public record Members(int total, int verified, int signupToday, int signupThisWeek, Integer withdrawThisWeek) {
     }
@@ -37,6 +38,14 @@ public record AdminStatsResDto(
     // matchRate = 매칭된 신청 ÷ (신청 − 짝 찾기 전 본인 취소), leaveRate = 매칭 뒤 본인 취소 ÷ 매칭된 신청
     // otherCanceled: 상대가 취소했거나 대표가 링크를 안 올려 같이 취소된 신청 (leaveRate에는 안 들어감)
     public record MeetingCount(int meetings, int applied, int userCanceled, int matched, int left, int otherCanceled, Double matchRate, Double leaveRate) {
+    }
+
+    // visibleBundles·visibleCourses: 지금 회원 목록에 보이는 묶음·과목 수 (숨긴 것 빼고). 학교·학과별 세부는 없음
+    // sources: 이번 학기 회원 과목을 넣은 방법 (MANUAL·AI_TEXT·AI_IMAGE·CATALOG 순서), excluded: "쓰지 않기"를 켠 회원 수
+    public record Timetable(int year, String term, int visibleBundles, int visibleCourses, List<SourceCount> sources, int excluded) {
+    }
+
+    public record SourceCount(String source, int courses, Double rate) {
     }
 
     public record SchoolCount(long schoolId, String schoolName, int members) {

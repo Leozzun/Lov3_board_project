@@ -30,6 +30,8 @@ const stats = (o = {}) => ({
   ai: { failTrackedFrom: '2026-12-17', today: aiCount({ calls: 8, failed: 1, format: 1, failRate: 25 }), last30Days: aiCount({ calls: 108, failed: 1, format: 1, rejected: 5, failRate: 25 }),
     days: Array.from({ length: 30 }, (_, i) => ({ date: day(17, i - 29), count: aiCount({ calls: i }) })),
     features: [{ feature: 'TIMETABLE_TEXT', count: aiCount({ calls: 108, failed: 1, format: 1, rejected: 5, failRate: 25 }) }] },
+  timetable: { year: 2026, term: 'FALL', visibleBundles: 4, visibleCourses: 1520, excluded: 7,
+    sources: [{ source: 'MANUAL', courses: 600, rate: 60 }, { source: 'AI_TEXT', courses: 250, rate: 25 }, { source: 'AI_IMAGE', courses: 50, rate: 5 }, { source: 'CATALOG', courses: 100, rate: 10 }] },
   ...o,
 })
 const show = () => render(<MemoryRouter><StatsPanel /></MemoryRouter>)
@@ -87,6 +89,17 @@ describe('StatsPanel', () => {
     await screen.findByText('전체 회원')
     const columns = [...container.querySelectorAll('.st-stack')].map(col => [...col.querySelectorAll('h3')].map(h => h.textContent))
     expect(columns).toEqual([['경고·노쇼·신고', '날짜별 AI 호출'], ['회원이 많은 학교', 'AI 기능별']])
+  })
+
+  test('우리 과 시간표·과목 목록: 보이는 수, 쓰지 않기, 넣은 방법 비율. 학과별 세부 없음', async () => {
+    show()
+    await screen.findByText('우리 과 시간표·과목 목록 · 2026 2학기')
+    expect(tile('회원 목록에 보이는 시간표')).toContain('4')
+    expect(tile('회원 목록에 보이는 과목')).toContain('1,520')
+    expect(tile('쓰지 않기를 켠 회원')).toContain('7')
+    const t = screen.getByRole('table', { name: '과목을 넣은 방법' })
+    expect(within(t).getAllByRole('row').slice(1).map(r => r.textContent)).toEqual(['직접 입력60060%', 'AI 글 정리25025%', 'AI 사진 인식505%', '우리 과 목록에서10010%'])
+    expect(screen.queryByText(/학과별/)).toBeNull()
   })
 
   test('불러오지 못하면 안내한다', async () => {
