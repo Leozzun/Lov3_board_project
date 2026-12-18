@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
  * - 관리자 등록분은 timetable_semester(member_no NULL) + 제목. 묶음은 제목마다 한 줄, 과목 하나씩은 제목 "과목 목록"인 줄 하나에 모음
  * - 비교값은 TimetableCatalogService.refreshAdmin (개수·연락처 조건 없음 → 1개여도 바로 보임)
  * - 목록은 회원 화면과 같은 쿼리(CatalogRule)를 아무도 빼지 않고 씀. 숨김은 내용 기준(timetable_catalog_hidden)
+ * - 관리자 등록분을 고치면 숨김이 항목을 따라감(carryHidden): 옛 내용이 다른 곳에 남아 있으면 옛 기록도 두고 새 내용으로 하나 더, 아니면 새 내용으로 옮김
  */
 @Service
 @Transactional
@@ -104,13 +105,13 @@ public class AdminTimetableServiceImpl implements AdminTimetableService {
                     .filter(s -> TimetableSemester.TITLE_COURSES.equals(s.getShareTitle())).findFirst()
                     .orElseGet(() -> newRow(w, TimetableSemester.TITLE_COURSES));
             List<TimetableCourse> existing = courseRepository.findAllOfSemester(row.getTimetableSemesterId());
-            List<CourseReqDto> courses = courses(dto.getCourses(), MAX_LIST_COURSES - existing.size(), MAX_LIST_COURSES);
+            List<AdminCourseReqDto> courses = courses(dto.getCourses(), MAX_LIST_COURSES - existing.size(), MAX_LIST_COURSES);
             Set<String> have = existing.stream().map(AdminTimetableServiceImpl::keyOf).collect(Collectors.toSet());
             save(row, existing, courses, source, have);
             return reload(row);
         }
         checkTitle(title, w, null);
-        List<CourseReqDto> courses = courses(dto.getCourses(), MAX_BUNDLE_COURSES, MAX_BUNDLE_COURSES);
+        List<AdminCourseReqDto> courses = courses(dto.getCourses(), MAX_BUNDLE_COURSES, MAX_BUNDLE_COURSES);
         TimetableSemester row = newRow(w, title);
         save(row, List.of(), courses, source, null);
         return reload(row);
@@ -123,23 +124,73 @@ public class AdminTimetableServiceImpl implements AdminTimetableService {
         boolean courseList = TimetableSemester.TITLE_COURSES.equals(row.getShareTitle());
         String source = TimetableServiceImpl.checkSource(dto.getSource(), SOURCES);
         int max = courseList ? MAX_LIST_COURSES : MAX_BUNDLE_COURSES;
-        List<CourseReqDto> courses = courses(dto.getCourses(), max, max);
+        List<AdminCourseReqDto> courses = courses(dto.getCourses(), max, max);
         if (!courseList) {
             String title = dto.getTitle() == null ? "" : dto.getTitle().strip();
             Where w = new Where(row.getShareSchoolId(), row.getYear(), row.getTerm(), row.getShareDepartment(), row.getShareDepartmentKey());
             checkTitle(title, w, row.getTimetableSemesterId());
             row.setShareTitle(title);
         }
-        // 통째로 바꿈 (시간대는 과목과 같이 지워짐)
-        courseRepository.deleteAll(courseRepository.findAllOfSemester(row.getTimetableSemesterId()));
+        // 통째로 바꿈 (시간대는 과목과 같이 지워짐). 바꾸기 전 비교값은 숨김을 이어 주려고 기억
+        String oldHash = row.getShareHash();
+        List<TimetableCourse> old = courseRepository.findAllOfSemester(row.getTimetableSemesterId());
+        Set<String> oldKeys = old.stream().map(TimetableCourse::getCourseKey).filter(Objects::nonNull).collect(Collectors.toSet());
+        courseRepository.deleteAll(old);
         courseRepository.flush();
-        save(row, List.of(), courses, source, courseList ? new HashSet<>() : null);
+        List<TimetableCourse> saved = save(row, List.of(), courses, source, courseList ? new HashSet<>() : null);
         try {
             semesterRepository.saveAndFlush(row);
         } catch (DataIntegrityViolationException e) {
             throw duplicateTitle();
         }
+        courseRepository.flush();
+        carryHidden(TimetableCatalogHidden.KIND_BUNDLE, row, row.getShareDepartmentKey(), oldHash, row.getShareHash(), () -> bundleSummary(row, saved));
+        for (int i = 0; i < saved.size(); i++) {
+            String origin = courses.get(i).getOriginKey();
+            TimetableCourse c = saved.get(i);
+            if (origin != null && oldKeys.contains(origin)) carryHidden(TimetableCatalogHidden.KIND_COURSE, row, "", origin, c.getCourseKey(), () -> courseSummary(c));
+        }
         return reload(row);
+    }
+
+    // 숨긴 관리자 등록분을 고쳤으면 새 내용도 숨김. 옛 내용을 다른 시간표·과목이 아직 쓰면 옛 기록은 그대로 둠
+    private void carryHidden(String kind, TimetableSemester row, String departmentKey, String oldKey, String newKey, java.util.function.Supplier<String> summary) {
+        if (oldKey == null || newKey == null || oldKey.equals(newKey)) return;
+        Long school = row.getShareSchoolId();
+        Optional<TimetableCatalogHidden> found = hiddenRepository.findOne(kind, school, row.getYear(), row.getTerm(), departmentKey, oldKey);
+        if (found.isEmpty()) return;
+        TimetableCatalogHidden old = found.get();
+        boolean already = hiddenRepository.findOne(kind, school, row.getYear(), row.getTerm(), departmentKey, newKey).isPresent();
+        boolean oldStillUsed = TimetableCatalogHidden.KIND_BUNDLE.equals(kind)
+                ? semesterRepository.existsBundle(school, row.getYear(), row.getTerm(), departmentKey, oldKey)
+                : courseRepository.existsCourseKey(school, row.getYear(), row.getTerm(), oldKey);
+        if (already) {
+            if (!oldStillUsed) hiddenRepository.delete(old);
+            return;
+        }
+        TimetableCatalogHidden target = old;
+        if (oldStillUsed) {
+            target = new TimetableCatalogHidden();
+            target.setKind(kind);
+            target.setSchoolId(school);
+            target.setYear(row.getYear());
+            target.setTerm(row.getTerm());
+            target.setDepartmentKey(departmentKey);
+            target.setHiddenDate(old.getHiddenDate());
+        }
+        target.setContentKey(newKey);
+        target.setKeyVersion(TimetableShareHash.VERSION);
+        target.setSummary(cut(summary.get()));
+        hiddenRepository.saveAndFlush(target);
+    }
+
+    private static String bundleSummary(TimetableSemester row, List<TimetableCourse> courses) {
+        return row.getShareTitle() + " — " + courses.stream().map(TimetableCourse::getName).sorted().collect(Collectors.joining(", "));
+    }
+
+    private static String courseSummary(TimetableCourse c) {
+        String times = timesText(CatalogCourse.times(List.of(c)));
+        return times.isEmpty() ? c.getName() : c.getName() + " · " + times;
     }
 
     @Override
@@ -235,7 +286,7 @@ public class AdminTimetableServiceImpl implements AdminTimetableService {
     }
 
     // max: 이번에 넣을 수 있는 수, total: 안내에 쓰는 전체 한도
-    private static List<CourseReqDto> courses(List<CourseReqDto> courses, int max, int total) {
+    private static List<AdminCourseReqDto> courses(List<AdminCourseReqDto> courses, int max, int total) {
         if (courses == null || courses.isEmpty()) throw new TimetableException("과목을 하나 이상 넣어 주세요.");
         if (courses.size() > max) throw new TimetableException("과목은 " + total + "개까지 넣을 수 있어요.");
         return courses;
@@ -258,7 +309,8 @@ public class AdminTimetableServiceImpl implements AdminTimetableService {
     }
 
     // 입력 검사는 회원 과목과 같음. have가 있으면(과목 목록) 이름+시간이 같은 과목은 거부
-    private void save(TimetableSemester row, List<TimetableCourse> existing, List<CourseReqDto> dtos, String source, Set<String> have) {
+    private List<TimetableCourse> save(TimetableSemester row, List<TimetableCourse> existing, List<? extends CourseReqDto> dtos, String source, Set<String> have) {
+        List<TimetableCourse> added = new ArrayList<>();
         List<TimetableCourse> all = new ArrayList<>(existing);
         LocalDateTime now = LocalDateTime.now(clock);
         for (int i = 0; i < dtos.size(); i++) {
@@ -276,9 +328,10 @@ public class AdminTimetableServiceImpl implements AdminTimetableService {
                 throw new TimetableException((i + 1) + "번째 과목(" + (dto == null || dto.getName() == null ? "" : dto.getName().strip()) + "): " + e.getMessage(), e.getStatus());
             }
             all.add(c);
-            courseRepository.save(c);
+            added.add(courseRepository.save(c));
         }
         timetableCatalogService.refreshAdmin(row);
+        return added;
     }
 
     private AdminTimetableResDto.Entry reload(TimetableSemester row) {
@@ -288,7 +341,7 @@ public class AdminTimetableServiceImpl implements AdminTimetableService {
 
     private static AdminTimetableResDto.Entry toEntry(TimetableSemester s, List<TimetableCourse> courses) {
         return new AdminTimetableResDto.Entry(s.getTimetableSemesterId(), s.getShareTitle(), TimetableSemester.TITLE_COURSES.equals(s.getShareTitle()),
-                courses.stream().map(c -> new AdminTimetableResDto.Course(c.getName(), c.getProfessor(), c.getRoom(), c.getCredit(), CatalogCourse.times(List.of(c)))).toList());
+                courses.stream().map(c -> new AdminTimetableResDto.Course(c.getCourseKey(), c.getName(), c.getProfessor(), c.getRoom(), c.getCredit(), CatalogCourse.times(List.of(c)))).toList());
     }
 
     private static AdminTimetableResDto.Hidden toDto(TimetableCatalogHidden h) {

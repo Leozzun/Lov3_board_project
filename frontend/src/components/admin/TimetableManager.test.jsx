@@ -21,7 +21,7 @@ const t = (dayOfWeek, startTime, endTime) => ({ dayOfWeek, startTime, endTime })
 const DATA = {
   department: '컴퓨터공학과', departments: ['컴퓨터공학과'],
   entries: [
-    { id: 11, title: '1학년 A반', courseList: false, courses: [{ name: '자료구조', professor: '김교수', room: null, credit: 3, times: [t(1, '09:00:00', '10:15:00')] }] },
+    { id: 11, title: '1학년 A반', courseList: false, courses: [{ key: 'k'.repeat(64), name: '자료구조', professor: '김교수', room: null, credit: 3, times: [t(1, '09:00:00', '10:15:00')] }] },
     { id: 10, title: '과목 목록', courseList: true, courses: [{ name: '대학영어', professor: null, room: null, credit: 2, times: [] }] },
   ],
   bundles: [{ key: 'b'.repeat(64), official: false, titles: [], mine: false, credits: null, courseNames: ['운영체제', '알고리즘', '데이터베이스'] }],
@@ -126,7 +126,7 @@ describe('TimetableManager', () => {
     expect(within(dialog).getByLabelText('과목 이름').value).toBe('자료구조')
     await click(within(dialog).getByRole('button', { name: '1과목 저장' }))
     expect(adminUpdateTimetable).toHaveBeenCalledWith(11, { title: '1학년 A반', source: 'MANUAL',
-      courses: [{ name: '자료구조', professor: '김교수', room: '', credit: 3, times: [{ dayOfWeek: 1, startTime: '09:00', endTime: '10:15' }] }] })
+      courses: [{ originKey: 'k'.repeat(64), name: '자료구조', professor: '김교수', room: '', credit: 3, times: [{ dayOfWeek: 1, startTime: '09:00', endTime: '10:15' }] }] })
 
     await click(within(entry).getByRole('button', { name: '삭제' }))
     await click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '삭제' }))

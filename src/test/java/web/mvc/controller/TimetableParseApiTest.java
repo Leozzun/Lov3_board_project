@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -37,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // U4-4: 시간표 글 붙여넣기 → AI 초안(저장 안 함), 가리기, 회원 한도, 실패 처리, batch 저장(전부 또는 하나도)
-@SpringBootTest(properties = "ai.limit.timetable-text-per-member=3")
+@SpringBootTest(properties = {"ai.limit.timetable-text-per-member=3", "ai.limit.timetable-text-per-admin=5"})
 @AutoConfigureMockMvc
 class TimetableParseApiTest {
 
@@ -145,6 +146,29 @@ class TimetableParseApiTest {
         verify(lambdaClient, never()).invoke(any(InvokeRequest.class));
         mockMvc.perform(get("/timetables/parse-text/usage").header("Authorization", testMembers.bearer(me)))
                 .andExpect(jsonPath("$.remainingToday").value(3));
+    }
+
+    @Test
+    void 관리자는_글_정리_한도가_따로이고_전체_하루_한도에는_같이_센다() throws Exception {
+        Member admin = testMembers.create("ROLE_ADMIN");
+        members.add(admin.getMemberNo());
+        Member me = student();
+        lambdaReturns("{\"courses\":[]}");
+        mockMvc.perform(get("/timetables/parse-text/usage").header("Authorization", testMembers.bearer(admin)))
+                .andExpect(jsonPath("$.dailyLimit").value(5)).andExpect(jsonPath("$.remainingToday").value(5));
+        for (int i = 0; i < 5; i++) {
+            json(post("/timetables/parse-text"), admin, Map.of("text", TEXT)).andExpect(status().isOk()).andExpect(jsonPath("$.remainingToday").value(4 - i));
+        }
+        json(post("/timetables/parse-text"), admin, Map.of("text", TEXT)).andExpect(status().isTooManyRequests());
+        // 회원 한도는 그대로 3
+        mockMvc.perform(get("/timetables/parse-text/usage").header("Authorization", testMembers.bearer(me)))
+                .andExpect(jsonPath("$.dailyLimit").value(3)).andExpect(jsonPath("$.remainingToday").value(3));
+        // 전체 하루 한도에 관리자 호출도 들어감
+        assertThat(jdbcTemplate.queryForObject("SELECT SUM(call_count) FROM ai_daily_usage WHERE usage_date = CURDATE() AND feature = 'TIMETABLE_TEXT'", Integer.class)).isEqualTo(5);
+        jdbcTemplate.update("UPDATE ai_daily_usage SET call_count = 300 WHERE usage_date = CURDATE() AND feature = 'TIMETABLE_TEXT'");
+        jdbcTemplate.update("DELETE FROM member_daily_usage WHERE member_no = ?", admin.getMemberNo());
+        json(post("/timetables/parse-text"), admin, Map.of("text", TEXT)).andExpect(status().isTooManyRequests());
+        verify(lambdaClient, times(5)).invoke(any(InvokeRequest.class));
     }
 
     private static Map<String, Object> course(String name, Object... times) {

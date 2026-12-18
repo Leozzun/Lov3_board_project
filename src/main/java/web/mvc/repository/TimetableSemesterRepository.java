@@ -35,13 +35,15 @@ public interface TimetableSemesterRepository extends JpaRepository<TimetableSeme
     @Query("SELECT s FROM TimetableSemester s WHERE s.memberNo = :memberNo")
     List<TimetableSemester> findAllOfMember(@Param("memberNo") Long memberNo);
 
-    // 우리 과 시간표 묶음. 누구를 세고 언제 보이는지는 CatalogRule. 관리자가 숨긴 묶음이나 숨긴 과목이 들어 있는 시간표는 빠짐
-    String BUNDLE_FROM = "FROM TimetableSemester s LEFT JOIN Member m ON m.memberNo = s.memberNo WHERE " + CatalogRule.SCOPE
-            + "AND s.shareDepartmentKey = :departmentKey AND s.shareHash IS NOT NULL " + CatalogRule.COUNTED
-            + "AND NOT EXISTS (SELECT 1 FROM TimetableCatalogHidden h WHERE h.kind = 'BUNDLE' AND h.schoolId = s.shareSchoolId AND h.year = s.year AND h.term = s.term "
+    // 숨긴 묶음이나 숨긴 과목이 든 시간표는 빠짐 (별칭 s)
+    String BUNDLE_NOT_HIDDEN = "AND NOT EXISTS (SELECT 1 FROM TimetableCatalogHidden h WHERE h.kind = 'BUNDLE' AND h.schoolId = s.shareSchoolId AND h.year = s.year AND h.term = s.term "
             + "AND h.departmentKey = s.shareDepartmentKey AND h.contentKey = s.shareHash) "
             + "AND NOT EXISTS (SELECT 1 FROM TimetableCatalogHidden h, TimetableCourse hc WHERE hc.semester = s AND h.kind = 'COURSE' AND h.schoolId = s.shareSchoolId "
-            + "AND h.year = s.year AND h.term = s.term AND h.departmentKey = '' AND h.contentKey = hc.courseKey) ";
+            + "AND h.year = s.year AND h.term = s.term AND h.departmentKey = '' AND h.contentKey = hc.courseKey) ";
+
+    // 우리 과 시간표 묶음. 누구를 세고 언제 보이는지는 CatalogRule. 관리자가 숨긴 묶음이나 숨긴 과목이 들어 있는 시간표는 빠짐
+    String BUNDLE_FROM = "FROM TimetableSemester s LEFT JOIN Member m ON m.memberNo = s.memberNo WHERE " + CatalogRule.SCOPE
+            + "AND s.shareDepartmentKey = :departmentKey AND s.shareHash IS NOT NULL " + CatalogRule.COUNTED + BUNDLE_NOT_HIDDEN;
 
     // 볼 수 있는 묶음의 비교값
     @Query("SELECT s.shareHash " + BUNDLE_FROM + "GROUP BY s.shareHash " + CatalogRule.VISIBLE)
@@ -74,6 +76,12 @@ public interface TimetableSemesterRepository extends JpaRepository<TimetableSeme
             + "AND (s.shareKeyVersion IS NULL OR s.shareKeyVersion <> :version) ORDER BY s.timetableSemesterId")
     List<Long> findAdminRowsWithOldKeys(@Param("version") int version);
 
+    // 지표: 회원 목록에 보이는 묶음 (학교·학과·내용마다 하나, 아무도 빼지 않고 셈). schoolId가 null이면 모든 학교
+    @Query("SELECT s.shareSchoolId, s.shareDepartmentKey, s.shareHash FROM TimetableSemester s LEFT JOIN Member m ON m.memberNo = s.memberNo "
+            + "WHERE (:schoolId IS NULL OR s.shareSchoolId = :schoolId) AND s.shareSchoolId IS NOT NULL AND s.year = :year AND s.term = :term AND s.shareHash IS NOT NULL "
+            + CatalogRule.COUNTED + BUNDLE_NOT_HIDDEN + "GROUP BY s.shareSchoolId, s.shareDepartmentKey, s.shareHash " + CatalogRule.VISIBLE)
+    List<Object[]> findVisibleBundlesForStats(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term, @Param("viewer") Long viewer);
+
     // ── 관리자 등록분 (member_no NULL, 5단계 관리자 시간표 탭) ──
 
     @Query("SELECT s FROM TimetableSemester s WHERE s.memberNo IS NULL AND s.shareSchoolId = :schoolId AND s.year = :year AND s.term = :term "
@@ -88,6 +96,12 @@ public interface TimetableSemesterRepository extends JpaRepository<TimetableSeme
     @Query("SELECT DISTINCT s.shareDepartment FROM TimetableSemester s WHERE s.memberNo IS NULL AND s.shareSchoolId = :schoolId AND s.year = :year AND s.term = :term "
             + "ORDER BY s.shareDepartment")
     List<String> findAdminDepartments(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term);
+
+    // 그 내용의 묶음이 아직 있는지 (관리자 등록분을 고친 뒤 옛 숨김 기록을 남길지)
+    @Query("SELECT COUNT(s) > 0 FROM TimetableSemester s WHERE s.shareSchoolId = :schoolId AND s.year = :year AND s.term = :term "
+            + "AND s.shareDepartmentKey = :departmentKey AND s.shareHash = :hash")
+    boolean existsBundle(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                         @Param("departmentKey") String departmentKey, @Param("hash") String hash);
 
     // 과목·시간대는 DB FK ON DELETE CASCADE로 같이 삭제
     @Modifying

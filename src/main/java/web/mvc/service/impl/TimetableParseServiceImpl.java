@@ -63,6 +63,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
     private final ImageProcessor imageProcessor;
     private final Clock clock;
     private final int textPerMember;
+    private final int textPerAdmin;              // 관리자 시간표 탭에서 수강편람을 넣느라 많이 씀 (U4-6). 전체 하루 한도에는 같이 셈
     private final int imagePerMember;
     private final String photoAgreementVersion;
     private final int mergeGapMinutes;
@@ -72,6 +73,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
                                      MemberAgreementRepository agreementRepository, MemberRepository memberRepository,
                                      ImageProcessor imageProcessor, Clock clock,
                                      @Value("${ai.limit.timetable-text-per-member:10}") int textPerMember,
+                                     @Value("${ai.limit.timetable-text-per-admin:50}") int textPerAdmin,
                                      @Value("${ai.limit.timetable-image-per-member:3}") int imagePerMember,
                                      @Value("${agreement.version.timetable-photo-ai:v1}") String photoAgreementVersion,
                                      @Value("${timetable.ai.merge-gap-minutes:15}") int mergeGapMinutes,
@@ -84,6 +86,7 @@ public class TimetableParseServiceImpl implements TimetableParseService {
         this.imageProcessor = imageProcessor;
         this.clock = clock;
         this.textPerMember = textPerMember;
+        this.textPerAdmin = textPerAdmin;
         this.imagePerMember = imagePerMember;
         this.photoAgreementVersion = photoAgreementVersion;
         this.mergeGapMinutes = mergeGapMinutes;
@@ -99,15 +102,23 @@ public class TimetableParseServiceImpl implements TimetableParseService {
         if (t.length() < MIN_CHARS) throw new TimetableException(MIN_CHARS + "자 이상 붙여넣어 주세요.");
         if (t.length() > MAX_CHARS) throw new TimetableException(MAX_CHARS + "자까지 붙여넣을 수 있어요.");
 
-        JsonNode body = invoke(memberNo, AiFeature.TIMETABLE_TEXT, textPerMember, "글 정리",
+        int limit = textLimit(memberNo);
+        JsonNode body = invoke(memberNo, AiFeature.TIMETABLE_TEXT, limit, "글 정리",
                 Map.of("mode", "text", "text", PersonalInfoMasker.mask(t)));
         TimetableDraftParser.Result result = parse(AiFeature.TIMETABLE_TEXT, body, "입력 " + t.length() + "자", "글을 정리하지 못했어요. 글을 줄이거나 직접 입력해 주세요.");
-        return new ParseTextResDto(result.courses(), result.notices(), remaining(memberNo, AiFeature.TIMETABLE_TEXT, textPerMember), result.checkDays());
+        return new ParseTextResDto(result.courses(), result.notices(), remaining(memberNo, AiFeature.TIMETABLE_TEXT, limit), result.checkDays());
     }
 
     @Override
     public ParseUsageResDto usage(Long memberNo) {
-        return new ParseUsageResDto(remaining(memberNo, AiFeature.TIMETABLE_TEXT, textPerMember), textPerMember, MAX_CHARS);
+        int limit = textLimit(memberNo);
+        return new ParseUsageResDto(remaining(memberNo, AiFeature.TIMETABLE_TEXT, limit), limit, MAX_CHARS);
+    }
+
+    // 글 정리 하루 횟수: 관리자는 따로 (ai.limit.timetable-text-per-admin)
+    private int textLimit(Long memberNo) {
+        boolean admin = memberRepository.findById(memberNo).map(m -> "ROLE_ADMIN".equals(m.getRole())).orElse(false);
+        return admin ? textPerAdmin : textPerMember;
     }
 
     @Override

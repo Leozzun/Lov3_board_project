@@ -5,14 +5,15 @@ import CourseFields from '../timetable/CourseFields'
 
 const emptyForm = () => ({ name: '', professor: '', room: '', credit: '', major: false, colorIndex: null, times: [{ dayOfWeek: 1, startTime: '09:00', endTime: '10:15' }] })
 
-// 서버 과목(등록분·AI 초안) → 입력 칸 값
+// 서버 과목(등록분·AI 초안) → 입력 칸 값. 등록분이면 key를 originKey로 들고 있다가 수정할 때 보냄(숨김이 과목을 따라감)
 export const toForm = (c) => ({
+  ...(c.key ? { originKey: c.key } : {}),
   name: c.name || '', professor: c.professor || '', room: c.room || '', credit: c.credit != null ? String(Number(c.credit)) : '',
   major: false, colorIndex: null,
   times: (c.times || []).map(t => ({ dayOfWeek: t.dayOfWeek, startTime: hhmm(t.startTime), endTime: hhmm(t.endTime) })),
 })
 
-const toCourse = (f) => ({ name: f.name, professor: f.professor, room: f.room, credit: f.credit === '' ? null : Number(f.credit), times: f.times })
+const toCourse = (f) => ({ ...(f.originKey ? { originKey: f.originKey } : {}), name: f.name, professor: f.professor, room: f.room, credit: f.credit === '' ? null : Number(f.credit), times: f.times })
 
 /**
  * 관리자 시간표 등록·수정 창 (U4-6 5단계)

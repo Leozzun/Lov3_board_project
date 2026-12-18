@@ -17,7 +17,8 @@ public record AdminTimetableResDto(String department, List<String> departments, 
     public record Entry(Long id, String title, boolean courseList, List<Course> courses) {
     }
 
-    public record Course(String name, String professor, String room, BigDecimal credit, List<CourseTimeDto> times) {
+    // key: 이 과목의 비교값 (수정할 때 originKey로 다시 보냄)
+    public record Course(String key, String name, String professor, String room, BigDecimal credit, List<CourseTimeDto> times) {
     }
 
     public record Hidden(Long id, String kind, String summary, LocalDate hiddenDate) {

@@ -51,6 +51,19 @@ public interface TimetableCourseRepository extends JpaRepository<TimetableCourse
     List<String> findVisibleCourseKeys(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
                                        @Param("departmentKey") String departmentKey, @Param("viewer") Long viewer, @Param("namePattern") String namePattern, Pageable limit);
 
+    // 지표: 회원 목록에 보이는 과목 (학교·과목마다 하나, 아무도 빼지 않고 셈). schoolId가 null이면 모든 학교
+    @Query("SELECT s.shareSchoolId, c.courseKey FROM TimetableCourse c JOIN c.semester s LEFT JOIN Member m ON m.memberNo = s.memberNo "
+            + "WHERE (:schoolId IS NULL OR s.shareSchoolId = :schoolId) AND s.shareSchoolId IS NOT NULL AND s.year = :year AND s.term = :term AND c.courseKey IS NOT NULL "
+            + CatalogRule.COUNTED
+            + "AND NOT EXISTS (SELECT 1 FROM TimetableCatalogHidden h WHERE h.kind = 'COURSE' AND h.schoolId = s.shareSchoolId AND h.year = s.year AND h.term = s.term "
+            + "AND h.departmentKey = '' AND h.contentKey = c.courseKey) GROUP BY s.shareSchoolId, c.courseKey " + CatalogRule.VISIBLE)
+    List<Object[]> findVisibleCoursesForStats(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term, @Param("viewer") Long viewer);
+
+    // 지표: 그 학기 회원 과목을 넣은 방법별 개수 (Object[]: source, 개수). 학교는 회원의 지금 학교
+    @Query("SELECT c.source, COUNT(c) FROM TimetableCourse c JOIN c.semester s JOIN Member m ON m.memberNo = s.memberNo "
+            + "WHERE s.year = :year AND s.term = :term AND (:schoolId IS NULL OR m.school.schoolId = :schoolId) GROUP BY c.source")
+    List<Object[]> countSourcesForStats(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term);
+
     // 그 과목들을 넣은 줄 전부 (이름 표기·교수·강의실·학점을 정할 때)
     @Query("SELECT new web.mvc.dto.timetable.CatalogCourseRow(c.courseKey, c.timetableCourseId, s.timetableSemesterId, s.memberNo, c.name, c.professor, c.room, c.credit) "
             + CATALOG_FROM + "AND c.courseKey IN :keys ORDER BY c.timetableCourseId")
@@ -65,6 +78,10 @@ public interface TimetableCourseRepository extends JpaRepository<TimetableCourse
     Optional<TimetableCourse> findMine(@Param("courseId") Long courseId, @Param("memberNo") Long memberNo);
 
     long countBySemesterTimetableSemesterId(Long semesterId);
+
+    // 그 내용의 과목이 아직 있는지 (관리자 등록분을 고친 뒤 옛 숨김 기록을 남길지)
+    @Query("SELECT COUNT(c) > 0 FROM TimetableCourse c JOIN c.semester s WHERE s.shareSchoolId = :schoolId AND s.year = :year AND s.term = :term AND c.courseKey = :key")
+    boolean existsCourseKey(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term, @Param("key") String key);
 
     // 학점 계산기 (U4-3): 내 모든 학기 과목 + 학기 (시간대는 안 씀)
     @Query("SELECT c FROM TimetableCourse c JOIN FETCH c.semester s WHERE s.memberNo = :memberNo ORDER BY c.timetableCourseId")

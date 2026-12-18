@@ -204,6 +204,64 @@ class AdminTimetableApiTest {
         assertThat(memberCourses(me)).containsExactly("관리자시험 운영체제");                     // 과목은 그대로
     }
 
+    private static Map<String, Object> origin(Map<String, Object> c, String key) {
+        c.put("originKey", key);
+        return c;
+    }
+
+    private static Map<String, Object> at(String name, int day, String start, String end) {
+        Map<String, Object> c = course(name, day);
+        c.put("times", List.of(Map.of("dayOfWeek", day, "startTime", start, "endTime", end)));
+        return c;
+    }
+
+    @Test
+    void 숨긴_관리자_묶음은_고쳐도_계속_숨기고_해제해야_보임() throws Exception {
+        Member me = student();
+        long id = call(post("/admin/timetables"), admin, entry("1학년 A반", List.of(course("관리자시험 운영체제", 2)))).body().get("id").asLong();
+        hide("BUNDLE", adminView(DEPT).body().get("bundles").get(0).get("key").asText());
+        assertThat(call(put("/admin/timetables/" + id), admin, Map.of("title", "1학년 B반",
+                "courses", List.of(course("관리자시험 운영체제", 2), course("관리자시험 선형대수", 3)))).status()).isEqualTo(200);
+        assertThat(memberBundles(me)).isEmpty();
+        JsonNode hidden = adminView(DEPT).body().get("hidden");
+        assertThat(hidden).hasSize(1);                                                  // 옛 내용은 아무도 안 써서 옮김
+        assertThat(hidden.get(0).get("summary").asText()).isEqualTo("1학년 B반 — 관리자시험 선형대수, 관리자시험 운영체제");
+        call(delete("/admin/timetables/hidden/" + hidden.get(0).get("id").asLong()), admin, null);
+        assertThat(memberBundles(me).get(0).get("titles").toString()).isEqualTo("[\"1학년 B반\"]");
+    }
+
+    @Test
+    void 숨긴_관리자_과목은_시간을_고쳐도_계속_숨기고_다른_과목은_그대로() throws Exception {
+        Member me = student();
+        JsonNode entry = call(post("/admin/timetables"), admin, entry(null, List.of(course("관리자시험 자료구조", 1), course("관리자시험 영어", 5)))).body();
+        String key = entry.get("courses").get(0).get("key").asText();
+        String other = entry.get("courses").get(1).get("key").asText();
+        hide("COURSE", key);
+        // 순서를 바꾸고 시간도 고침 → originKey로 이어짐
+        Res r = call(put("/admin/timetables/" + entry.get("id").asLong()), admin, Map.of("courses",
+                List.of(origin(course("관리자시험 영어", 5), other), origin(at("관리자시험 자료구조", 1, "10:00", "11:00"), key))));
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(memberCourses(me)).containsExactly("관리자시험 영어");
+        JsonNode hidden = adminView(DEPT).body().get("hidden");
+        assertThat(hidden).hasSize(1);
+        assertThat(hidden.get(0).get("summary").asText()).isEqualTo("관리자시험 자료구조 · 월 10:00~11:00");
+        call(delete("/admin/timetables/hidden/" + hidden.get(0).get("id").asLong()), admin, null);
+        assertThat(memberCourses(me)).containsExactlyInAnyOrder("관리자시험 영어", "관리자시험 자료구조");
+    }
+
+    @Test
+    void 옛_내용을_회원이_아직_쓰면_옛_숨김도_남음() throws Exception {
+        owner(List.of(course("관리자시험 같은과목", 4)));
+        owner(List.of(course("관리자시험 같은과목", 4)));
+        JsonNode entry = call(post("/admin/timetables"), admin, entry(null, List.of(course("관리자시험 같은과목", 4)))).body();
+        String key = entry.get("courses").get(0).get("key").asText();
+        hide("COURSE", key);
+        call(put("/admin/timetables/" + entry.get("id").asLong()), admin, Map.of("courses", List.of(origin(at("관리자시험 같은과목", 4, "13:00", "14:00"), key))));
+        Member viewer = student();
+        assertThat(memberCourses(viewer)).doesNotContain("관리자시험 같은과목");          // 회원 것도, 고친 관리자 것도 숨김
+        assertThat(adminView(DEPT).body().get("hidden")).hasSize(2);
+    }
+
     @Test
     void 수정하면_바로_바뀌고_삭제하면_빠짐() throws Exception {
         Member me = student();
