@@ -106,6 +106,12 @@ export const adminRejectPhotoReview  = (id, reason) => api.post(`/admin/photo-re
 export const adminGetSchools      = () => api.get('/admin/schools')
 export const adminAddSchool       = (data) => api.post('/admin/schools', data)                 // { schoolName, regionId }
 export const adminUpdateSchool    = (schoolId, data) => api.patch(`/admin/schools/${schoolId}`, data)   // 보낸 항목만 { schoolName, regionId, active, meetingEnabled, googlePlaceId }
+// 학교별 학과 목록 (U4-7): 추가·이름 바꾸기·숨김, 직접 입력 학과(회원 수 많은 순·비슷한 후보) 합치기
+export const adminGetDepartments         = (schoolId) => api.get(`/admin/schools/${schoolId}/departments`)
+export const adminAddDepartment          = (schoolId, departmentName) => api.post(`/admin/schools/${schoolId}/departments`, { departmentName })
+export const adminUpdateDepartment       = (schoolId, departmentId, data) => api.patch(`/admin/schools/${schoolId}/departments/${departmentId}`, data)   // { departmentName } | { hidden }
+export const adminGetFreeTextDepartments = (schoolId) => api.get(`/admin/schools/${schoolId}/departments/free-text`)
+export const adminMergeDepartment        = (schoolId, departmentId, data) => api.post(`/admin/schools/${schoolId}/departments/${departmentId}/merge`, data)   // { mergeName } | { mergeDepartmentId } → { department, meetingApplications, matches }
 export const adminAddSchoolDomain = (schoolId, data) => api.post(`/admin/schools/${schoolId}/domains`, data)   // { domain, includeSubdomains }
 export const adminDeleteSchoolDomain = (schoolId, domainId) => api.delete(`/admin/schools/${schoolId}/domains/${domainId}`)
 export const adminGetSchoolRequests = () => api.get('/admin/schools/requests')                 // [{ domain, requestCount, lastRequestDate }]

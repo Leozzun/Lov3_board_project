@@ -17,8 +17,8 @@ public class MeetingDepartmentKeyScheduler {
     @EventListener(ApplicationReadyEvent.class)
     public void onStart() {
         try {
-            int n = meetingDepartmentKeys.refresh(null, true);
-            if (n > 0) log.info("과팅 신청 학과 비교값 채움: {}건", n);
+            MeetingDepartmentKeys.Result r = meetingDepartmentKeys.refresh(null, true);
+            if (r.changed() > 0) log.info("과팅 신청 학과 비교값 채움: {}건, 매칭 {}건", r.changed(), r.matches());
         } catch (RuntimeException e) {
             log.warn("과팅 신청 학과 비교값 채우기 실패 ({})", e.getClass().getSimpleName());
         }

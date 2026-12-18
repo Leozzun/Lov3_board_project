@@ -3,22 +3,32 @@ package web.mvc.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.School;
 import web.mvc.domain.SchoolDepartment;
 import web.mvc.domain.SchoolDepartmentAlias;
 import web.mvc.dto.school.SchoolDepartmentAdminResDto;
+import web.mvc.dto.school.SchoolDepartmentFreeTextResDto;
+import web.mvc.dto.school.SchoolDepartmentMergeResDto;
 import web.mvc.dto.school.SchoolDepartmentReqDto;
 import web.mvc.exception.MemberException;
+import web.mvc.repository.MemberRepository;
 import web.mvc.repository.SchoolDepartmentAliasRepository;
 import web.mvc.repository.SchoolDepartmentRepository;
 import web.mvc.repository.SchoolRepository;
 import web.mvc.service.AdminDepartmentService;
+import web.mvc.service.DepartmentKeyService;
 import web.mvc.service.TimetableCatalogService;
+import web.mvc.util.DepartmentSimilarity;
 import web.mvc.util.DepartmentKey;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -29,10 +39,11 @@ import java.util.List;
  */
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(isolation = Isolation.READ_COMMITTED)      // 학과가 바뀌면 회원·모임 행을 잠그고 다시 계산 (잠근 뒤 최신 값을 읽어야 함)
 public class AdminDepartmentServiceImpl implements AdminDepartmentService {
 
     static final int NAME_MAX = 50;      // school_department.department_name
+    static final int CANDIDATE_MAX = 3;  // 합치기 화면의 비슷한 학과 후보
 
     private final SchoolRepository schoolRepository;
     private final SchoolDepartmentRepository departmentRepository;
@@ -40,6 +51,8 @@ public class AdminDepartmentServiceImpl implements AdminDepartmentService {
     private final SchoolDepartmentAliasRepository aliasRepository;
     private final TimetableCatalogService timetableCatalogService;
     private final MeetingDepartmentKeys meetingDepartmentKeys;
+    private final MemberRepository memberRepository;
+    private final DepartmentKeyService departmentKeyService;
 
     @Override
     @Transactional(readOnly = true)
@@ -91,7 +104,7 @@ public class AdminDepartmentServiceImpl implements AdminDepartmentService {
     }
 
     @Override
-    public SchoolDepartmentAdminResDto merge(Long schoolId, Long departmentId, SchoolDepartmentReqDto dto) {
+    public SchoolDepartmentMergeResDto merge(Long schoolId, Long departmentId, SchoolDepartmentReqDto dto) {
         school(schoolId);
         SchoolDepartment target = departmentRepository.findBySchoolDepartmentIdAndSchoolSchoolId(departmentId, schoolId)
                 .orElseThrow(() -> new MemberException("학과를 찾을 수 없어요.", HttpStatus.NOT_FOUND));
@@ -126,15 +139,48 @@ public class AdminDepartmentServiceImpl implements AdminDepartmentService {
             from.setModDate(now);
         }
         aliasRepository.flush();
-        keysChanged(schoolId);
-        return SchoolDepartmentAdminResDto.of(target);
+        MeetingDepartmentKeys.Result r = keysChanged(schoolId);
+        return new SchoolDepartmentMergeResDto(SchoolDepartmentAdminResDto.of(target), r.changed(), r.matches());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SchoolDepartmentFreeTextResDto> getFreeTextDepartments(Long schoolId) {
+        school(schoolId);
+        // 비교값이 같은 이름은 한 줄. 목록 학과(이름이 같거나 합친 것)로 묶이는 것은 뺌
+        Map<String, Map<String, Long>> groups = new HashMap<>();
+        for (String raw : memberRepository.findFreeTextDepartments(schoolId)) {
+            String name = raw.strip();
+            String key = DepartmentKey.of(name);
+            if (key != null) groups.computeIfAbsent(key, k -> new HashMap<>()).merge(name, 1L, Long::sum);
+        }
+        List<SchoolDepartment> visible = departmentRepository.findBySchoolSchoolIdAndHiddenFalseOrderByDepartmentNameAsc(schoolId);
+        List<SchoolDepartmentFreeTextResDto> result = new ArrayList<>();
+        for (var g : groups.entrySet()) {
+            String key = g.getKey();
+            List<String> names = g.getValue().entrySet().stream()
+                    .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                    .map(Map.Entry::getKey).toList();
+            if (departmentKeyService.keyOf(schoolId, null, names.get(0)).startsWith(DepartmentKeyService.LIST_PREFIX)) continue;
+            long count = g.getValue().values().stream().mapToLong(Long::longValue).sum();
+            List<SchoolDepartmentFreeTextResDto.Candidate> candidates = visible.stream()
+                    .map(d -> Map.entry(d, DepartmentSimilarity.score(key, d.getNameKey())))
+                    .filter(e -> e.getValue() >= DepartmentSimilarity.CANDIDATE_MIN)
+                    .sorted(Comparator.comparing((Map.Entry<SchoolDepartment, Double> e) -> -e.getValue()).thenComparing(e -> e.getKey().getDepartmentName()))
+                    .limit(CANDIDATE_MAX)
+                    .map(e -> new SchoolDepartmentFreeTextResDto.Candidate(e.getKey().getSchoolDepartmentId(), e.getKey().getDepartmentName()))
+                    .toList();
+            result.add(new SchoolDepartmentFreeTextResDto(names.get(0), count, names.subList(1, Math.min(names.size(), 4)), candidates));
+        }
+        result.sort(Comparator.comparingLong(SchoolDepartmentFreeTextResDto::memberCount).reversed().thenComparing(SchoolDepartmentFreeTextResDto::name));
+        return result;
     }
 
     // 비교값이 바뀌었을 수 있음 → 과목 목록 표시·짝 찾는 중인 과팅 신청 다시 계산
-    private void keysChanged(Long schoolId) {
+    private MeetingDepartmentKeys.Result keysChanged(Long schoolId) {
         departmentRepository.flush();
         timetableCatalogService.onDepartmentKeysChanged(schoolId);
-        meetingDepartmentKeys.refresh(schoolId, false);
+        return meetingDepartmentKeys.refresh(schoolId, false);      // 같은 과가 하나가 되며 인원이 차면 그 자리에서 매칭
     }
 
     private School school(Long schoolId) {

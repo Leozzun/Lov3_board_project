@@ -57,11 +57,13 @@ class MeetingDepartmentKeyTest {
     @MockBean private EmailSender emailSender;
     @MockBean private Clock clock;
 
+    private final java.util.concurrent.atomic.AtomicReference<Instant> now = new java.util.concurrent.atomic.AtomicReference<>();
+
     @BeforeEach
     void setUp() {
-        Instant now = WED.atZone(ZONE).toInstant();
+        now.set(WED.atZone(ZONE).toInstant());
         given(clock.getZone()).willReturn(ZONE);
-        given(clock.instant()).willReturn(now);
+        given(clock.instant()).willAnswer(inv -> now.get());
         cleanUp();
     }
 
@@ -163,6 +165,83 @@ class MeetingDepartmentKeyTest {
         JsonNode res = read(apply(fx.applicant(SCHOOL, "MALE", "U47기계과"), id).andExpect(status().isCreated()));
         assertThat(res.get("status").asText()).isEqualTo("MATCHED");
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM meeting_application WHERE meeting_id = ? AND status = 'MATCHED'", Integer.class, id)).isEqualTo(4);
+    }
+
+    @Test
+    void 합친_순간_나뉘어_있던_같은_과가_인원이_차면_그_자리에서_매칭_상태와_메일은_평소처럼() throws Exception {
+        Long id = fx.openMeeting("DEPT", 2, List.of(SCHOOL), FRI, null);
+        Long nursing = addDepartment("U47간호학과");
+        Member a = picked("FEMALE", nursing, "U47간호학과");
+        Member b = fx.applicant(SCHOOL, "FEMALE", "U47간호과");
+        Member m1 = fx.applicant(SCHOOL, "MALE", "U47기계과");
+        Member m2 = fx.applicant(SCHOOL, "MALE", "U47기계과");
+        for (Member m : List.of(a, b, m1, m2)) apply(m, id).andExpect(jsonPath("$.status").value("WAITING"));     // 간호 둘이 다른 과라 아직
+
+        JsonNode res = read(merge(nursing, Map.of("mergeName", "U47간호과")).andExpect(status().isOk()));
+        assertThat(res.get("meetingApplications").asInt()).isEqualTo(1);
+        assertThat(res.get("matches").asInt()).isEqualTo(1);
+        assertThat(res.get("department").get("departmentName").asText()).isEqualTo("U47간호학과");
+
+        // 상태 띠: 신청 때 매칭과 같은 단계·대표
+        mockMvc.perform(get("/meetings/my").header("Authorization", testMembers.bearer(b)))
+                .andExpect(jsonPath("$[0].status").value("MATCHED")).andExpect(jsonPath("$[0].step").value(3));
+        mockMvc.perform(get("/meetings/my").header("Authorization", testMembers.bearer(a)))
+                .andExpect(jsonPath("$[0].leader").value(true));                                   // 가장 먼저 신청
+        // 메일: 4명 모두, 대표에게만 링크 안내
+        org.mockito.Mockito.verify(emailSender, org.mockito.Mockito.timeout(3000)).send(org.mockito.ArgumentMatchers.eq(a.getEmail()),
+                org.mockito.ArgumentMatchers.eq("[UNIV3] 미팅이 매칭됐어요"), org.mockito.ArgumentMatchers.argThat(t -> t.contains("대표예요")), org.mockito.ArgumentMatchers.anyString());
+        for (Member m : List.of(b, m1, m2)) {
+            org.mockito.Mockito.verify(emailSender, org.mockito.Mockito.timeout(3000)).send(org.mockito.ArgumentMatchers.eq(m.getEmail()),
+                    org.mockito.ArgumentMatchers.eq("[UNIV3] 미팅이 매칭됐어요"), org.mockito.ArgumentMatchers.argThat(t -> !t.contains("대표예요")), org.mockito.ArgumentMatchers.anyString());
+        }
+    }
+
+    @Test
+    void 모집이_끝난_모임은_합쳐도_비교값만_바꾸고_매칭은_안_함() throws Exception {
+        Long id = fx.openMeeting("DEPT", 2, List.of(SCHOOL), FRI, null);
+        Long nursing = addDepartment("U47간호학과");
+        Member b = fx.applicant(SCHOOL, "FEMALE", "U47간호과");
+        apply(picked("FEMALE", nursing, "U47간호학과"), id); apply(b, id);
+        apply(fx.applicant(SCHOOL, "MALE", "U47기계과"), id); apply(fx.applicant(SCHOOL, "MALE", "U47기계과"), id);
+        jdbcTemplate.update("UPDATE meeting SET apply_end = ? WHERE meeting_id = ?", WED.minusHours(1), id);   // 신청 마감 지남
+
+        JsonNode res = read(merge(nursing, Map.of("mergeName", "U47간호과")).andExpect(status().isOk()));
+        assertThat(res.get("meetingApplications").asInt()).isEqualTo(1);
+        assertThat(res.get("matches").asInt()).isZero();
+        assertThat(keyOf(b)).isEqualTo("d " + nursing);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM meeting_application WHERE meeting_id = ? AND status = 'WAITING'", Integer.class, id)).isEqualTo(4);
+    }
+
+    @Test
+    void 합치기_화면_직접_입력_학과는_회원_수_많은_순_목록_학과로_묶이는_것은_빼고_비슷한_후보() throws Exception {
+        Long nursing = addDepartment("U47간호학과");
+        Long computer = addDepartment("U47컴퓨터공학과");
+        addDepartment("U47경영학과");
+        for (int i = 0; i < 2; i++) fx.applicant(SCHOOL, "FEMALE", "U47간호과");
+        fx.applicant(SCHOOL, "FEMALE", "U47 간호과");                                       // 같은 줄로 묶임
+        fx.applicant(SCHOOL, "MALE", "U47컴공");
+        fx.applicant(SCHOOL, "MALE", "U47컴퓨터공학부");                                    // 목록 학과와 비교값이 같아 뺌
+        picked("MALE", computer, "U47컴퓨터공학과");                                        // 목록에서 고른 회원은 뺌
+        fx.applicant(SCHOOL, "MALE", "U47천문우주과");                                      // 후보 없음
+
+        JsonNode list = read(mockMvc.perform(get("/admin/schools/" + fx.schoolId(SCHOOL) + "/departments/free-text")
+                .header("Authorization", testMembers.bearer("ROLE_ADMIN"))).andExpect(status().isOk()));
+        List<JsonNode> mine = new java.util.ArrayList<>();
+        list.forEach(n -> { if (n.get("name").asText().startsWith("U47")) mine.add(n); });
+        assertThat(mine).extracting(n -> n.get("name").asText()).containsExactly("U47간호과", "U47천문우주과", "U47컴공");
+        assertThat(mine.get(0).get("memberCount").asLong()).isEqualTo(3);
+        assertThat(mine.get(0).get("otherNames").get(0).asText()).isEqualTo("U47 간호과");
+        assertThat(mine.get(0).get("candidates").get(0).get("departmentId").asLong()).isEqualTo(nursing);
+        assertThat(mine.get(1).get("candidates")).isEmpty();
+        assertThat(mine.get(2).get("candidates").get(0).get("departmentName").asText()).isEqualTo("U47컴퓨터공학과");
+        assertThat(list.toString()).doesNotContain("email").doesNotContain("memberNo");
+
+        merge(nursing, Map.of("mergeName", "U47간호과")).andExpect(status().isOk());
+        String after = read(mockMvc.perform(get("/admin/schools/" + fx.schoolId(SCHOOL) + "/departments/free-text")
+                .header("Authorization", testMembers.bearer("ROLE_ADMIN")))).toString();
+        assertThat(after).doesNotContain("U47간호과").contains("U47컴공");
+        mockMvc.perform(get("/admin/schools/" + fx.schoolId(SCHOOL) + "/departments/free-text").header("Authorization", testMembers.bearer("ROLE_USER")))
+                .andExpect(status().isForbidden());
     }
 
     @Test

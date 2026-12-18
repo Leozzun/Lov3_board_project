@@ -19,9 +19,13 @@ public interface MeetingApplicationRepository extends JpaRepository<MeetingAppli
     List<MeetingApplication> findWaitingForMatch(@Param("meetingId") Long meetingId);
 
     // 학과 비교값 채우기·다시 계산 (U4-7): 짝을 찾는 중인 신청만 (끝난 매칭은 건드리지 않음). schoolId가 null이면 모든 학교
-    @Query("SELECT a FROM MeetingApplication a JOIN FETCH a.member WHERE a.status = 'WAITING' AND a.department IS NOT NULL "
+    @Query("SELECT DISTINCT a.meeting.meetingId FROM MeetingApplication a WHERE a.status = 'WAITING' AND a.department IS NOT NULL "
+            + "AND (:schoolId IS NULL OR a.schoolId = :schoolId) AND (:onlyMissing = false OR a.departmentKey IS NULL) ORDER BY a.meeting.meetingId")
+    List<Long> findMeetingsWithWaitingDepartment(@Param("schoolId") Long schoolId, @Param("onlyMissing") boolean onlyMissing);
+
+    @Query("SELECT a FROM MeetingApplication a JOIN FETCH a.member WHERE a.meeting.meetingId = :meetingId AND a.status = 'WAITING' AND a.department IS NOT NULL "
             + "AND (:schoolId IS NULL OR a.schoolId = :schoolId) AND (:onlyMissing = false OR a.departmentKey IS NULL)")
-    List<MeetingApplication> findWaitingWithDepartment(@Param("schoolId") Long schoolId, @Param("onlyMissing") boolean onlyMissing);
+    List<MeetingApplication> findWaitingWithDepartment(@Param("meetingId") Long meetingId, @Param("schoolId") Long schoolId, @Param("onlyMissing") boolean onlyMissing);
 
     // 성별 정원: 짝이 없는 WAITING만 셈
     long countByMeeting_MeetingIdAndStatusAndGender(Long meetingId, String status, String gender);

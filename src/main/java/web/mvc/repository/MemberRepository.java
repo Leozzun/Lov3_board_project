@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import web.mvc.domain.Member;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -47,6 +48,10 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     Long lockByMemberNo(@Param("memberNo") Long memberNo);
 
     // 홈(U6): 역할만 (엔티티를 꺼내지 않음)
+    // 관리자 합치기 화면: 그 학교 회원이 직접 입력한 학과 이름 (목록에서 고르지 않음, 탈퇴 제외)
+    @Query("SELECT m.department FROM Member m WHERE m.school.schoolId = :schoolId AND m.department IS NOT NULL AND m.departmentId IS NULL AND m.status <> 'WITHDRAWN'")
+    List<String> findFreeTextDepartments(@Param("schoolId") Long schoolId);
+
     @Query("SELECT m.role FROM Member m WHERE m.memberNo = :memberNo")
     Optional<String> findRoleByMemberNo(@Param("memberNo") Long memberNo);
 

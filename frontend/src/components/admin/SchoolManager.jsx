@@ -5,6 +5,7 @@ import {
 } from '../../api/axios'
 import { sidoShortName, regionOptionLabel } from '../../utils/regionLabel'
 import SchoolPlacePicker from './SchoolPlacePicker'
+import DepartmentManager from './DepartmentManager'
 import { useConfirm } from '../ui/ConfirmDialog'
 
 // 관리자: 학교 추가·이름/지역 수정·사용 안 함, 학교 메일 도메인 추가·삭제 (U2), 미팅 켜기 (U5-1)
@@ -22,6 +23,7 @@ export default function SchoolManager({ showToast }) {
   const [onlyMeeting, setOnlyMeeting] = useState(false)
   const [onlyActive, setOnlyActive] = useState(false)
   const [handling, setHandling] = useState(null)        // { domain, mode: 'link'|'create', schoolId, schoolName, regionId, includeSubdomains }
+  const [deptOpen, setDeptOpen] = useState(null)        // 학과 관리를 연 학교 (U4-7, 한 번에 한 학교)
 
   useEffect(() => {
     adminGetSchools().then(r => setSchools(r.data)).catch(() => showToast('목록을 불러오지 못했어요. 새로고침해 주세요'))
@@ -228,6 +230,8 @@ export default function SchoolManager({ showToast }) {
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
                   <button type="button" className="btn btn-outline-dark" disabled={busy} style={small}
                     onClick={() => setEditing({ schoolId: school.schoolId, schoolName: school.schoolName, regionId: String(school.regionId) })}>수정</button>
+                  <button type="button" className="btn btn-outline-dark" style={small} aria-expanded={deptOpen === school.schoolId}
+                    onClick={() => setDeptOpen(o => o === school.schoolId ? null : school.schoolId)}>{deptOpen === school.schoolId ? '학과 닫기' : '학과'}</button>
                   <button type="button" className="btn btn-outline-dark" disabled={busy || (!school.active && !school.meetingEnabled)} style={small} onClick={() => toggleMeeting(school)}
                     title="켜면 매주 월요일 09:00에 다음 주 과팅 초안(2:2·3:3·4:4)이 만들어져요">
                     {school.meetingEnabled ? '미팅 끄기' : '미팅 켜기'}
@@ -262,6 +266,7 @@ export default function SchoolManager({ showToast }) {
               </label>
               <button type="submit" className="btn btn-outline-dark" disabled={busy} style={small}>도메인 추가</button>
             </form>
+            {deptOpen === school.schoolId && <DepartmentManager school={school} showToast={showToast} />}
           </div>
         ))}
       </div>
