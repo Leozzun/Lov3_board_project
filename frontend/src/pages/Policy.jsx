@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 // 이용약관·개인정보처리방침 (로그인 없이 볼 수 있음, U8). 서비스 코드가 실제로 하는 일만 적음 — 보관 기간은 RetentionServiceImpl·BoardPurgeScheduler와 같은 값
 // 보관 기간·보이는 항목을 바꾸면 이 문서와 시행일도 같이 바꿔야 함. 시행일은 아래 상수 하나만 바꾸면 약관·방침에 같이 반영됨
-export const EFFECTIVE_DATE = '2026년 12월 17일'
+export const EFFECTIVE_DATE = '2026년 12월 18일'
 export const CONTACT_EMAIL = 'univ3.help@gmail.com'
 
 function PolicyLayout({ title, children }) {
