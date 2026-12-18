@@ -5,10 +5,11 @@ import { MemoryRouter } from 'react-router-dom'
 // U4-6: "내 과목을 과목 목록에 쓰지 않기" 스위치는 프로필 학교 인증 칸에 (시간표 화면 맨 아래에서 옮김)
 vi.mock('../../api/axios', () => ({
   getMySchool: vi.fn(), updateMyInfo: vi.fn(), getCatalogSetting: vi.fn(), updateCatalogSetting: vi.fn(),
-  sendSchoolCode: vi.fn(), verifySchoolCode: vi.fn(), verifyWithSignupEmail: vi.fn(), requestSchool: vi.fn(),
+  sendSchoolCode: vi.fn(), verifySchoolCode: vi.fn(), verifyWithSignupEmail: vi.fn(), requestSchool: vi.fn(), getMyDepartments: vi.fn(),
 }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ updateMember: () => {} }) }))
-import { getMySchool, getCatalogSetting, updateCatalogSetting } from '../../api/axios'
+import { getMySchool, getCatalogSetting, updateCatalogSetting, getMyDepartments, updateMyInfo } from '../../api/axios'
+import { clearDepartmentCache } from '../school/DepartmentInput'
 import SchoolCard from './SchoolCard'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -48,4 +49,21 @@ test('학교 인증 전이면 설정을 부르지 않고 스위치 없음, 설�
   await screen.findByText('컴퓨터공학과')
   await act(async () => {})
   expect(screen.queryByRole('switch')).toBeNull()
+})
+
+test('학과 수정: 목록에서 고르면 이름과 번호를 같이 저장 (U4-7)', async () => {
+  clearDepartmentCache()
+  getMyDepartments.mockResolvedValue({ data: { departments: [{ departmentId: 9, departmentName: '컴퓨터소프트웨어과' }], source: null } })
+  updateMyInfo.mockResolvedValue({ data: { department: '컴퓨터소프트웨어과', departmentId: 9 } })
+  const onInfoChange = vi.fn()
+  getMySchool.mockResolvedValue({ data: { schoolId: 7, schoolName: '신구대학교', verifiedDate: '2026-12-01T10:00:00' } })
+  getCatalogSetting.mockResolvedValue({ data: { noticeSeen: true, excluded: false } })
+  render(<MemoryRouter><SchoolCard info={{ department: '컴공', departmentId: null }} onInfoChange={onInfoChange} showToast={() => {}} /></MemoryRouter>)
+  fireEvent.click(await screen.findByRole('button', { name: '학교 인증 수정' }))
+  await act(async () => {})
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: '소프트웨어' } })
+  fireEvent.click(screen.getByText('컴퓨터소프트웨어과'))
+  await act(async () => { fireEvent.submit(screen.getByRole('combobox').closest('form')) })
+  expect(updateMyInfo).toHaveBeenCalledWith({ department: '컴퓨터소프트웨어과', departmentId: 9 })
+  expect(onInfoChange).toHaveBeenCalledWith({ department: '컴퓨터소프트웨어과', departmentId: 9 })
 })

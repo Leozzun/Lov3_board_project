@@ -27,6 +27,7 @@ public class MemberResDto {
     private String schoolName;
     private boolean schoolVerified;
     private String department;         // 학과 (선택)
+    private Long departmentId;         // 학과 목록에서 고른 학과 (직접 입력이면 null, U4-7)
     private boolean verified;          // 본인확인(셀카) 승인 여부 (본인·관리자 응답. 화면 배지는 schoolVerified, feature.identity-verification)
     private LocalDateTime verifiedDate;
     private List<TagResDto> tags;  // 취향 태그 (숨긴 태그 제외)
@@ -53,6 +54,7 @@ public class MemberResDto {
         this.schoolName = member.getSchool() == null ? null : member.getSchool().getSchoolName();
         this.schoolVerified = member.isSchoolVerified();
         this.department = member.getDepartment();
+        this.departmentId = member.getDepartmentId();
         this.verified = member.getVerifiedDate() != null;
         this.verifiedDate = member.getVerifiedDate();
         this.tags = member.getActiveTags().stream().map(TagResDto::new).toList();

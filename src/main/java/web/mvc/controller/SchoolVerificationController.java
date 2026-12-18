@@ -8,7 +8,9 @@ import org.springframework.web.bind.annotation.*;
 import web.mvc.dto.school.MySchoolResDto;
 import web.mvc.dto.school.SchoolEmailReqDto;
 import web.mvc.security.CustomMemberDetails;
+import web.mvc.dto.school.SchoolDepartmentListResDto;
 import web.mvc.service.EmailVerificationService;
+import web.mvc.service.SchoolDepartmentService;
 import web.mvc.service.SchoolVerificationService;
 
 import java.util.Map;
@@ -20,10 +22,17 @@ import java.util.Map;
 public class SchoolVerificationController {
 
     private final SchoolVerificationService schoolVerificationService;
+    private final SchoolDepartmentService schoolDepartmentService;
 
     @GetMapping
     public ResponseEntity<MySchoolResDto> getMySchool(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
         return ResponseEntity.ok(schoolVerificationService.getMySchool(memberDetails.getMember().getMemberNo()));
+    }
+
+    // 내 학교 학과 목록 (U4-7, 학과 입력칸 드롭다운). 숨긴 학과 제외, 회원 정보 없음
+    @GetMapping("/departments")
+    public ResponseEntity<SchoolDepartmentListResDto> getMyDepartments(@AuthenticationPrincipal CustomMemberDetails memberDetails) {
+        return ResponseEntity.ok(schoolDepartmentService.getMyDepartments(memberDetails.getMember().getMemberNo()));
     }
 
     // 학교 메일로 코드 받기. 운영에서는 request.getRemoteAddr()가 X-Forwarded-For로 찾은 진짜 사용자 IP

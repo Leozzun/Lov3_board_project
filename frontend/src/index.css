@@ -736,3 +736,8 @@ li:last-child > .home-row { border-bottom: none; }
 /* 인증 코드 남은 시간 (가입·학교 인증) */
 .code-timer { display: block; font-size: var(--fs-13); font-weight: var(--fw-strong); color: var(--c-sub1); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .code-timer.expired { color: var(--c-danger); }
+
+/* 학과 입력칸 목록 (U4-7): 아래 공간이 모자라면 위로 펼침 */
+.ts-options.up { top: auto; bottom: calc(100% + 4px); }
+.ts-options li.dept-direct { color: var(--c-sub1); border-top: 1px solid rgba(0,0,0,0.08); border-radius: 0 0 8px 8px; }
+.dept-note { display: block; margin-top: 4px; font-size: var(--fs-12); color: var(--c-sub2); line-height: 1.5; overflow-wrap: anywhere; }

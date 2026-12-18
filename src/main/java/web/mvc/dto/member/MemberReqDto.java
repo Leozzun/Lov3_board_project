@@ -14,6 +14,7 @@ public class MemberReqDto {
     private String introduce;       // 자기소개 500자
     private String headline;        // 한 줄 메시지 40자
     private String department;      // 학과 50자 (선택, "" = 비움)
+    private Long departmentId;      // 학과 목록에서 고른 학과 (U4-7). department와 함께 보냄, 있으면 이름은 목록의 공식 이름으로 저장
 
     // 비밀번호 변경 (바꿀 때만 보냄). 현재 비밀번호가 맞아야 변경됨
     private String pwd;             // 새 비밀번호 8~64자, 영문·숫자 포함

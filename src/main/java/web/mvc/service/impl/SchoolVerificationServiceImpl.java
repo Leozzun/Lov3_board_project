@@ -230,6 +230,7 @@ public class SchoolVerificationServiceImpl implements SchoolVerificationService 
         if (!sameSchool) {
             member.setSchool(school);
             member.setSchoolVerifiedDate(LocalDateTime.now(clock));
+            member.setDepartmentId(null);       // 학과 목록은 학교마다 따로 (이름은 그대로, 직접 입력으로 남음, U4-7)
         }
         try {
             memberRepository.flush();

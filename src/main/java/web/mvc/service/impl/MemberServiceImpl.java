@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import web.mvc.domain.Member;
+import web.mvc.domain.SchoolDepartment;
 import web.mvc.domain.MemberAgreement;
 import web.mvc.domain.MemberPhoto;
 import web.mvc.domain.MemberTasteTag;
@@ -44,6 +45,7 @@ import web.mvc.service.TimetableCatalogService;
 import web.mvc.service.GradeService;
 import web.mvc.config.FeatureFlags;
 import web.mvc.service.MemberService;
+import web.mvc.service.SchoolDepartmentService;
 import web.mvc.service.S3FileService;
 import web.mvc.text.ContactPatternChecker;
 import web.mvc.util.AgeUtil;
@@ -107,6 +109,7 @@ public class MemberServiceImpl implements MemberService {
     private final ReportService reportService;
     private final TimetableService timetableService;
     private final TimetableCatalogService timetableCatalogService;
+    private final SchoolDepartmentService schoolDepartmentService;
     private final GradeService gradeService;
     private final TasteTagRepository tasteTagRepository;
     private final ContactPatternChecker contactPatternChecker;
@@ -253,9 +256,13 @@ public class MemberServiceImpl implements MemberService {
         }
         boolean departmentChanged = false;
         if (dto.getDepartment() != null) {
-            String department = checkOptionalText(dto.getDepartment(), DEPARTMENT_MAX_LENGTH, "학과");
-            departmentChanged = !Objects.equals(department, member.getDepartment());
+            // 목록에서 골랐으면 내 학교의 그 학과인지 확인하고 공식 이름으로, 아니면 직접 입력(이름만)
+            SchoolDepartment picked = dto.getDepartmentId() == null ? null : schoolDepartmentService.pickable(member, dto.getDepartmentId());
+            String department = picked != null ? picked.getDepartmentName() : checkOptionalText(dto.getDepartment(), DEPARTMENT_MAX_LENGTH, "학과");
+            Long departmentId = picked != null ? picked.getSchoolDepartmentId() : null;
+            departmentChanged = !Objects.equals(department, member.getDepartment()) || !Objects.equals(departmentId, member.getDepartmentId());
             member.setDepartment(department);
+            member.setDepartmentId(departmentId);
         }
 
         // 비밀번호는 새 비밀번호를 보냈을 때만 변경, 현재 비밀번호 확인 필수
@@ -493,6 +500,7 @@ public class MemberServiceImpl implements MemberService {
         member.setSchoolVerifiedDate(null);
         member.setSchoolEmailHash(null);
         member.setDepartment(null);
+        member.setDepartmentId(null);
 
         member.setId(Member.WITHDRAWN_PREFIX + memberNo);
         member.setName(Member.WITHDRAWN_PREFIX + memberNo);

@@ -3,6 +3,7 @@ import { getMySchool, updateMyInfo, getCatalogSetting, updateCatalogSetting } fr
 import ProfileSection, { Field, EditActions } from './ProfileSection'
 import SchoolVerificationForm from '../school/SchoolVerificationForm'
 import { CatalogSwitch } from '../timetable/CatalogNotice'
+import DepartmentInput from '../school/DepartmentInput'
 
 /**
  * 프로필 탭 학교 인증 카드 (U2)
@@ -13,7 +14,7 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
   const [school, setSchool] = useState(null)
   const [changing, setChanging] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [department, setDepartment] = useState('')
+  const [department, setDepartment] = useState({ name: '', departmentId: null })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -48,8 +49,8 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
     setSaving(true)
     setError('')
     try {
-      const res = await updateMyInfo({ department })
-      onInfoChange({ department: res.data.department })
+      const res = await updateMyInfo({ department: department.name, departmentId: department.departmentId })
+      onInfoChange({ department: res.data.department, departmentId: res.data.departmentId })
       setEditing(false)
       showToast('학과를 저장했습니다')
     } catch (err) {
@@ -74,7 +75,7 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
   const verifiedDate = school.verifiedDate?.slice(0, 10)
   return (
     <ProfileSection title="학교 인증" note="가입 메일은 로그인 계정 확인·안내 메일에만 쓰고 다른 회원에게 보이지 않아요. 인증에 쓴 메일은 해시로만 남겨요"
-      editing={editing} onEdit={changing ? undefined : () => { setDepartment(info.department || ''); setError(''); setEditing(true) }}
+      editing={editing} onEdit={changing ? undefined : () => { setDepartment({ name: info.department || '', departmentId: info.departmentId ?? null }); setError(''); setEditing(true) }}
       view={<>
         <Field label="학교" value={`${school.schoolName} ✓`} />
         <Field label="인증일" value={verifiedDate} />
@@ -109,8 +110,10 @@ export default function SchoolCard({ info, onInfoChange, showToast }) {
         <form onSubmit={handleSaveDepartment}>
           <div className="form-group">
             <label htmlFor="school-department">학과 <span style={{ fontWeight: 400, color: 'var(--c-sub2)' }}>(선택, 비우면 삭제)</span></label>
-            <input id="school-department" value={department} onChange={e => setDepartment(e.target.value)} maxLength={50} placeholder="예: 컴퓨터공학과" style={{ marginTop: '6px' }} />
-            <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{department.length}/50</p>
+            <div style={{ marginTop: '6px' }}>
+              <DepartmentInput id="school-department" value={department} onChange={setDepartment} />
+            </div>
+            <p style={{ fontSize: 'var(--fs-12)', color: 'var(--c-sub2)', textAlign: 'right', marginTop: '4px' }}>{department.name.length}/50</p>
           </div>
           <p style={{ fontSize: '12px', color: 'var(--c-sub2)' }}>과팅에서 같은 과 사람과 매칭되지 않게 하고, 우리 과 과목 목록에 쓰여요.</p>
           <EditActions saving={saving} error={error} onCancel={() => setEditing(false)} />

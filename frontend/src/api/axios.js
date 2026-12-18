@@ -75,6 +75,7 @@ export const submitSelfie        = (file) => { const f = new FormData(); f.appen
 export const saveMyTags       = (tagIds) => api.put('/members/my/tags', { tagIds })   // 최대 5개, 보낸 목록으로 교체
 
 // 학교 인증 (U2)
+export const getMyDepartments    = () => api.get('/members/my/school/departments')   // { departments: [{ departmentId, departmentName }], source } 내 학교 학과 목록 (U4-7)
 export const getMySchool          = () => api.get('/members/my/school')   // { schoolId, schoolName, verifiedDate, nextChangeDate, signupEmailSchoolId, signupEmailSchoolName }
 export const sendSchoolCode       = (schoolEmail) => api.post('/members/my/school/code', { schoolEmail })
 export const verifySchoolCode     = (schoolEmail, code) => api.post('/members/my/school/verify', { schoolEmail, code })

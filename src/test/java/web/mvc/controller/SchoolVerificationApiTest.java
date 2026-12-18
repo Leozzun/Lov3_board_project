@@ -59,6 +59,7 @@ class SchoolVerificationApiTest {
         jdbcTemplate.update("DELETE FROM board WHERE title LIKE 'u2-test-%'");
         jdbcTemplate.update("DELETE FROM email_verification WHERE email LIKE 'u2t-%'");
         jdbcTemplate.update("DELETE FROM blocked_email WHERE block_reason = 'U2_TEST'");
+        jdbcTemplate.update("DELETE FROM school_department WHERE name_key = 'u47전환테스트'");
         testMembers.cleanUp();
     }
 
@@ -130,6 +131,15 @@ class SchoolVerificationApiTest {
     void 다른_학교로는_30일에_한_번_같은_학교_다른_메일은_언제든() throws Exception {
         Member me = testMembers.verifySchool(testMembers.create("ROLE_USER"), "신구대학교");
         String bearer = testMembers.bearer(me);
+        // U4-7: 목록에서 고른 학과 (학교를 바꾸면 id만 지움, 같은 학교 다시 인증은 그대로)
+        Long shinguId = jdbcTemplate.queryForObject("SELECT school_id FROM school WHERE school_name = '신구대학교'", Long.class);
+        jdbcTemplate.update("INSERT INTO school_department (school_id, department_name, name_key, source, hidden, reg_date, mod_date) "
+                + "VALUES (?, 'U47전환테스트과', 'u47전환테스트', 'ADMIN', 0, NOW(6), NOW(6))", shinguId);
+        Long deptId = jdbcTemplate.queryForObject("SELECT school_department_id FROM school_department WHERE name_key = 'u47전환테스트'", Long.class);
+        me = memberRepository.findById(me.getMemberNo()).orElseThrow();
+        me.setDepartment("U47전환테스트과");
+        me.setDepartmentId(deptId);
+        memberRepository.save(me);
 
         sendCode(bearer, "u2t-" + UUID.randomUUID().toString().substring(0, 8) + "@snu.ac.kr").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("학교는 30일에 한 번 바꿀 수 있어요.")));
@@ -141,6 +151,7 @@ class SchoolVerificationApiTest {
         Member saved = memberRepository.findById(me.getMemberNo()).orElseThrow();
         assertThat(saved.getSchoolEmailHash()).isEqualTo(emailHasher.hash(EmailHasher.SCHOOL_EMAIL, email));
         assertThat(saved.getSchoolVerifiedDate()).isEqualToIgnoringNanos(before);
+        assertThat(saved.getDepartmentId()).isEqualTo(deptId);
 
         // 31일이 지나면 다른 학교로 바꿀 수 있음
         saved.setSchoolVerifiedDate(LocalDateTime.now().minusDays(31));
@@ -148,6 +159,10 @@ class SchoolVerificationApiTest {
         String snu = "u2t-" + UUID.randomUUID().toString().substring(0, 8) + "@snu.ac.kr";
         sendCode(bearer, snu).andExpect(status().isOk()).andExpect(jsonPath("$.schoolName").value("서울대학교"));
         verifyCode(bearer, snu, lastCode(snu)).andExpect(jsonPath("$.schoolName").value("서울대학교"));
+        Member moved = memberRepository.findById(me.getMemberNo()).orElseThrow();
+        assertThat(moved.getDepartmentId()).isNull();
+        assertThat(moved.getDepartment()).isEqualTo("U47전환테스트과");
+        jdbcTemplate.update("DELETE FROM school_department WHERE name_key = 'u47전환테스트'");
     }
 
     @Test

@@ -13,4 +13,7 @@ public interface SchoolDepartmentRepository extends JpaRepository<SchoolDepartme
     Optional<SchoolDepartment> findBySchoolSchoolIdAndNameKey(Long schoolId, String nameKey);
 
     Optional<SchoolDepartment> findBySchoolDepartmentIdAndSchoolSchoolId(Long schoolDepartmentId, Long schoolId);
+
+    // 회원 학과 목록: 숨기지 않은 것만, 이름순
+    List<SchoolDepartment> findBySchoolSchoolIdAndHiddenFalseOrderByDepartmentNameAsc(Long schoolId);
 }

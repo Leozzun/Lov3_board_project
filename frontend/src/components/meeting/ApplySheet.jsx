@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getMyInfo, getMeetingStats, enterBirthDate, updateMyInfo, applyMeeting, cancelMeetingApplication } from '../../api/axios'
 import { formatMeetingTime } from '../../utils/meeting'
+import DepartmentInput from '../school/DepartmentInput'
 
 /**
  * 미팅 신청 창 (U5-2, SPEC 9-3)
@@ -14,14 +15,14 @@ export default function ApplySheet({ meeting, onClose, onDone }) {
   const [info, setInfo] = useState(null)
   const [stats, setStats] = useState(null)
   const [birthDate, setBirthDate] = useState('')
-  const [department, setDepartment] = useState('')
+  const [department, setDepartment] = useState({ name: '', departmentId: null })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
 
   useEffect(() => {
     Promise.all([getMyInfo(), getMeetingStats(meeting.meetingId)])
-      .then(([i, s]) => { setInfo(i.data); setStats(s.data); setDepartment(i.data.department || '') })
+      .then(([i, s]) => { setInfo(i.data); setStats(s.data); setDepartment({ name: i.data.department || '', departmentId: i.data.departmentId ?? null }) })
       .catch(err => setError(err.response?.data?.message || '정보를 불러오지 못했어요.'))
   }, [meeting.meetingId])
 
@@ -36,7 +37,7 @@ export default function ApplySheet({ meeting, onClose, onDone }) {
     setError('')
     try {
       if (needBirth) await enterBirthDate(birthDate)
-      if (needDept) await updateMyInfo({ department: department.trim() })
+      if (needDept) await updateMyInfo({ department: department.name.trim(), departmentId: department.departmentId })
       const r = (await applyMeeting(meeting.meetingId)).data
       setResult(r)
     } catch (err) {
@@ -116,7 +117,7 @@ export default function ApplySheet({ meeting, onClose, onDone }) {
             {needDept && (
               <div className="form-group" style={{ marginTop: '16px' }}>
                 <label htmlFor="apply-dept">학과</label>
-                <input id="apply-dept" required maxLength={50} value={department} onChange={e => setDepartment(e.target.value)} placeholder="예: 컴퓨터소프트웨어과" />
+                <DepartmentInput id="apply-dept" required value={department} onChange={setDepartment} placeholder="예: 컴퓨터소프트웨어과" />
                 <p className="ui-meta" style={{ fontSize: 'var(--fs-12)', marginTop: '4px' }}>과팅은 같은 과 사람들끼리 한 팀이 되고, 상대 팀은 다른 과예요. 프로필에서도 바꿀 수 있어요.</p>
               </div>
             )}

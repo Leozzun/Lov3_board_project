@@ -80,7 +80,10 @@ public class Member {
     private String schoolEmailHash;         // 학교 메일 HMAC-SHA256 (원문 저장 안 함). 같은 학교 메일로 여러 계정 인증 방지
 
     @Column(name = "department", length = 50)
-    private String department;              // 학과 (선택. 비어 있으면 과팅 "같은 과 제외" 미적용)
+    private String department;              // 학과 (선택. 비어 있으면 과팅 "같은 과 제외" 미적용). 목록에서 고르면 그 학과의 공식 이름
+
+    @Column(name = "department_id")
+    private Long departmentId;              // 학교 학과 목록에서 고른 학과 (U4-7, V47). 직접 입력이면 null, 학교를 바꾸면 null
 
     @Column(name = "status", nullable = false, length = 20)
     private String status = STATUS_ACTIVE;
