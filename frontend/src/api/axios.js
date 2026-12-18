@@ -168,6 +168,13 @@ export const devListTestMembersAsAdmin = (adminToken) => api.get('/admin/dev/tes
 export const devTestMemberTokenAsAdmin = (adminToken, memberNo) => api.post(`/admin/dev/test-members/${memberNo}/token`, null, asAdmin(adminToken))
 export const devExpireMatchLink    = (matchId) => api.post(`/admin/dev/matches/${matchId}/expire-link`)
 export const devMeetingApplications = (meetingId) => api.get(`/admin/dev/meetings/${meetingId}/applications`)
+// 관리자 시간표 탭 (U4-6 5단계). AI 정리는 회원과 같은 parseTimetableText
+export const adminGetTimetables   = (params) => api.get('/admin/timetables', { params })        // { schoolId, year, term, department? }
+export const adminCreateTimetable = (data) => api.post('/admin/timetables', data)             // { schoolId, year, term, department, title(없으면 과목 목록에 더함), source, courses }
+export const adminUpdateTimetable = (id, data) => api.put(`/admin/timetables/${id}`, data)    // { title, source, courses } 통째로
+export const adminDeleteTimetable = (id) => api.delete(`/admin/timetables/${id}`)
+export const adminHideCatalog     = (data) => api.post('/admin/timetables/hidden', data)      // { schoolId, year, term, department, kind: BUNDLE|COURSE, key }
+export const adminUnhideCatalog   = (id) => api.delete(`/admin/timetables/hidden/${id}`)
 export const adminGetTags         = () => api.get('/admin/tags')
 export const adminAddTag          = (name) => api.post('/admin/tags', { name })
 export const adminUpdateTag       = (tagId, data) => api.patch(`/admin/tags/${tagId}`, data)   // { name } 또는 { active }

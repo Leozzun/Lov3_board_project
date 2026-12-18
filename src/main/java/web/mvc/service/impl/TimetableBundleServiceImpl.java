@@ -63,21 +63,31 @@ public class TimetableBundleServiceImpl implements TimetableBundleService {
         String department = scope.member().getDepartment();
         if (scope.departmentKey() == null) return new BundleListResDto(null, List.of());
 
-        List<String> keys = semesterRepository.findVisibleBundleKeys(scope.schoolId(), scope.year(), scope.term(), scope.departmentKey(), memberNo);
-        if (keys.isEmpty()) return new BundleListResDto(department, List.of());
-        List<BundleRow> rows = rows(scope, keys);
+        String myKey = TimetableCatalogServiceImpl.hashOf(myCourses(scope));
+        return new BundleListResDto(department, items(scope.schoolId(), scope.year(), scope.term(), scope.departmentKey(), memberNo, myKey));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BundleListResDto.Item> adminList(Long schoolId, int year, String term, String departmentKey) {
+        return items(schoolId, year, term, departmentKey, CatalogScope.NO_VIEWER, null);
+    }
+
+    // 볼 수 있는 묶음 (viewer 것은 빼고 셈). myKey와 같으면 mine
+    private List<BundleListResDto.Item> items(Long schoolId, int year, String term, String departmentKey, Long viewer, String myKey) {
+        List<String> keys = semesterRepository.findVisibleBundleKeys(schoolId, year, term, departmentKey, viewer);
+        if (keys.isEmpty()) return List.of();
+        List<BundleRow> rows = semesterRepository.findBundleRows(schoolId, year, term, departmentKey, viewer, keys);
         Map<Long, List<TimetableCourse>> courses = courseRepository.findAllOfSemestersWithoutTimes(rows.stream().map(BundleRow::semesterId).toList()).stream()
                 .collect(Collectors.groupingBy(c -> c.getSemester().getTimetableSemesterId()));
-        String myKey = TimetableCatalogServiceImpl.hashOf(myCourses(scope));
 
-        List<BundleListResDto.Item> items = rows.stream().collect(Collectors.groupingBy(BundleRow::key)).entrySet().stream().map(e -> {
+        return rows.stream().collect(Collectors.groupingBy(BundleRow::key)).entrySet().stream().map(e -> {
                     Bundle b = new Bundle(e.getValue(), CatalogCourse.ofBundle(owners(e.getValue(), courses), false));
                     return new BundleListResDto.Item(e.getKey(), b.official(), b.titles(), e.getKey().equals(myKey), CatalogCourse.credits(b.courses()),
                             b.courses().stream().map(CatalogCourse::name).toList());
                 }).sorted(Comparator.comparing(BundleListResDto.Item::official).reversed()
                         .thenComparing(i -> String.join("\n", i.titles())).thenComparing(i -> String.join("\n", i.courseNames())).thenComparing(BundleListResDto.Item::key))
                 .limit(MAX_LIST).toList();
-        return new BundleListResDto(department, items);
     }
 
     @Override

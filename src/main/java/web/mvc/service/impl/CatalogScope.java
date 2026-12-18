@@ -16,6 +16,9 @@ import java.util.function.Supplier;
  */
 record CatalogScope(Member member, Long schoolId, int year, String term, String departmentKey) {
 
+    // 관리자 화면: 아무도 빼지 않고 셈 (회원 번호 0은 없음)
+    static final Long NO_VIEWER = 0L;
+
     // member가 null이면(없는 회원) 같은 404
     static CatalogScope of(Member member, int year, String term, LocalDate today, Supplier<TimetableException> notFound) {
         String t = term == null ? "" : term.strip().toUpperCase(Locale.ROOT);

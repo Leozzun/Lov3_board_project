@@ -136,6 +136,12 @@ public class TimetableCatalogServiceImpl implements TimetableCatalogService {
     }
 
     @Override
+    public void refreshAdmin(TimetableSemester semester) {
+        if (semester.getMemberNo() != null) throw new IllegalArgumentException("관리자 등록분이 아님");
+        applyAdmin(semester);
+    }
+
+    @Override
     public void onDepartmentChanged(Long memberNo) {
         lock(memberNo);                                       // 바꾼 학과도 이때 같이 저장됨
         refreshAll(member(memberNo));

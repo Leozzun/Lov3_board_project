@@ -13,6 +13,7 @@ import ReportManager from '../components/admin/ReportManager'
 import MeetingManager from '../components/admin/MeetingManager'
 import MeetingWarningManager from '../components/admin/MeetingWarningManager'
 import StatsPanel from '../components/admin/StatsPanel'
+import TimetableManager from '../components/admin/TimetableManager'
 import { loadFeatures } from '../utils/features'
 import Toast, { useToast } from '../components/ui/Toast'
 
@@ -26,6 +27,7 @@ const TABS = [
   { key: 'stats', label: '지표', Component: StatsPanel },
   { key: 'members', label: '회원 관리', Component: MemberManager },
   { key: 'schools', label: '학교 관리', Component: SchoolManager },
+  { key: 'timetables', label: '시간표', Component: TimetableManager },
   { key: 'reports', label: '게시판 신고', Component: ReportManager, countKey: 'reports' },
   { key: 'meetings', label: '모임 관리', Component: MeetingManager },
   { key: 'meeting-warnings', label: '미팅 경고', Component: MeetingWarningManager },

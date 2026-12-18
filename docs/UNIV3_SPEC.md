@@ -282,20 +282,24 @@
 - **누구를 세고 언제 보이는지는 `CatalogRule` 한 곳**: 묶음·과목 목록·자동완성 쿼리가 같은 조각을 씀. 보는 사람 것은 세기 전에 빼므로 내가 무엇을 넣고 지워도 결과가 같음(`TimetableCatalogRuleTest`)
 - **나를 빼고 세는 이유**: 과목을 일부러 넣어 보고 다른 사람이 듣는지 알아내지 못하게. 목록에서 넣은 과목도 넣은 사람 1명으로 셈
 - **관리자 등록분**: 1개여도 보임. 같은 표에 `member_no` NULL + 제목("1학년 A반"). 과목만 하나씩 등록한 것은 제목이 "과목 목록"인 행에 모으고 묶음으로 안 봄. 회원용 쿼리는 `= :memberNo`를 직접 적어서 NULL 행이 안 섞이게 함, DB CHECK `chk_timetable_semester_owner`
-- **안내 띠 + 설정**: 시간표 화면에 안내 띠를 한 번 보여 주고 **본 시각을 기록**(`timetable_catalog_setting.notice_date`). **안내를 보기 전 회원의 과목은 안 셈**(행이 없으면 안 셈). "내 과목을 과목 목록에 쓰지 않기"(`excluded`)를 켜면 바로 빠짐
+- **안내 띠 + 설정**: 시간표 화면의 안내 띠에서 [확인]·닫기(×)·[쓰지 않기]를 **누른 시각을 기록**(`timetable_catalog_setting.notice_date`, 2026-12-18 변경: 띠가 나온 순간이 아니라 누를 때). 한 번 확인하면 계속 셈. **누르기 전 회원의 과목은 안 셈**(행이 없으면 안 셈)이고 띠는 다음에 다시 나옴. "내 과목을 과목 목록에 쓰지 않기"(`excluded`)를 켜면 바로 빠짐
 - **세는 방법**: 따로 집계하지 않고 볼 때마다 원본에서 셈 → 탈퇴·정지·설정이 바로 반영. 학기 행의 표시(`share_school_id`·`share_department_key`·`share_hash`)와 과목 행의 비교값(`name_key`·`course_key`)만 저장 (`TimetableCatalogServiceImpl`). 5,000명 학교·한 학기 3만 5천 과목에서 학교 전체 이름 검색 약 15ms(2026-12-18, 로컬 MySQL 8.0)
 - **바뀔 때**: 과목 추가·수정·삭제마다 다시 계산. 학과를 바꾸면 새 비교값으로 옮김. 다른 학교로 바꾸면 이전 학교에서 빠지고 과목을 안 건드려도 바로 새 학교로 셈. 같은 회원의 변경은 회원 행을 잠가 차례로 처리(READ COMMITTED). 지난 학기 표시는 매일 04:30에 지움(관리자 등록분 제외)
 - **비교값 규칙**: `TimetableShareHash`(이름+요일+시작+끝의 SHA-256. 순서·공백·대소문자·전각 무시, 15분 이하로 붙은 시간은 하나로, 시간 없는 과목도 포함, **강의실은 안 봄**), 학과는 `DepartmentKey.of` 하나로만(전각·공백·대소문자 통일, 끝의 "전공"·"과"·"부" 하나를 뗌). 미팅의 같은 과 제외(9-4)는 이 값을 쓰지 않음
 - **규칙을 바꿀 때**: `TimetableShareHash.VERSION`을 하나 올림(`DepartmentKey`를 바꿀 때도) → 배포 뒤 서버가 켜질 때 번호가 다른 행만 회원마다 잠그고 다시 계산(`TimetableKeyScheduler`, `share_key_version`). 숨긴 것은 새 비교값으로 옮겨 계속 숨기고, 모두 성공하면 옛 숨김 기록을 지움. 실패한 것은 다음에 켜질 때 이어서 함
 - **숨김(관리자만)**: `timetable_catalog_hidden`, 내용 기준이라 같은 내용을 다시 넣어도 안 보임. 묶음은 학과마다, 과목은 학교 전체이고 그 과목이 든 묶음도 같이 빠짐. 회원 정보 없음, 해제하면 바로·아니면 1년 뒤 삭제. **회원 신고는 없음**
-- **설정 API**: `GET /timetables/catalog/setting` → `{noticeSeen, excluded}`(본 시각은 안 보냄), `POST /timetables/catalog/notice`(안내 띠를 보여 줄 때, 처음 한 번만 기록), `PUT /timetables/catalog/setting {excluded}`. 학교가 없는 관리자는 400
+- **설정 API**: `GET /timetables/catalog/setting` → `{noticeSeen, excluded}`(본 시각은 안 보냄), `POST /timetables/catalog/notice`(띠에서 [확인]·닫기를 누를 때, 처음 한 번만 기록), `PUT /timetables/catalog/setting {excluded}`. 학교가 없는 관리자는 400
 - **묶음 API (`/timetables/{year}/{term}/catalog/timetables`)**: `GET`(목록, 최대 100개), `GET /{key}`(미리보기), `POST /{key}/import {mode, expectedCourses, expectedGrades}`. 응답 필드 고정(`TimetableBundleApiTest`). 학교 인증·학교·학과·학기를 서버에서 다시 확인, 볼 수 없으면 이유를 구분하지 않고 같은 404. 정지·미인증은 `JWTFilter`가 먼저 401·403 가져오기 결과의 `creditUnknown`은 학점을 몰라 3학점으로 넣은 과목 이름
 - **과목 API (`/timetables/{year}/{term}/catalog/courses`)**: `GET`(우리 과 과목, 최대 300개), `GET /search?name=`(과목 이름 자동완성, 같은 학교·학기로 과와 무관, 공백을 뺀 2글자부터, 최대 20개. 짧으면 빈 목록). 응답 `{department, courses: [{key, official, name, professor, room, credit, times}]}`로 고정(`TimetableCourseCatalogApiTest`). 정렬은 관리자 등록분 → 이름 → 시간. 둘을 합쳐 회원마다 1분에 60번(`timetable.catalog.search-per-minute`), 넘으면 429. 볼 수 없으면 같은 404
 - **가져오기**: 성적·계산에서 빼기·색은 안 가져옴, `source=CATALOG`. `MERGE`는 이름이 같은 과목을 건너뛰고 겹침은 `overlaps`로 알림, 합쳐서 30과목을 넘으면 거부. `REPLACE`는 미리보기의 `replace`(지워질 과목·성적 수)를 다시 보내야 하고 그 사이 바뀌었으면 409. 지금 내 시간표와 같으면 409
 - **화면**: 빈 학기는 맨 위 "우리 과 시간표·과목에서 넣기", 과목이 있으면 버튼 줄 아래 한 줄(이번 학기부터만, 관리자 없음) → `CatalogSheet` 창 하나에 [시간표 | 과목] 전환. 과목 칸은 받은 목록 안에서 검색, 여러 개 체크, 겹침은 경고만, `source=CATALOG`로 한 번에. 학점을 몰라 3학점으로 넣은 과목은 결과에서 알림. 인원수·기준 숫자는 화면에 안 적음
 - **자동완성 화면**: 과목 추가 창의 이름 칸(`CourseNameInput`, 새 과목만·학점 화면 제외). 입력이 멈추고 300ms 뒤, 429면 알리지 않고 1분 멈춤. 고르면 채우고, 직접 적은 시간이 있으면 바꿀지 물어봄
 - **넣은 방법 (`timetable_course.source`)**: 과목 추가 요청의 `source`(`MANUAL` 기본·`CATALOG`), 여러 개 저장은 AI 두 가지도. 고른 뒤 이름을 바꾸면 직접으로, 다른 값만 바꾸면 목록으로. 저장한 뒤 수정해도 처음 값 유지. 화면이 보내는 값이라 통계에만 씀
-- **안내 띠 화면**: 띠가 화면에 나온 때 본 시각을 기록(그때부터 셈), [확인]·[쓰지 않기]를 누르면 닫힘. 쓰지 않기 스위치는 시간표 화면 맨 아래
+- **안내 띠 화면**: [확인]·닫기(×)는 `notice`, [쓰지 않기]는 `PUT setting {excluded: true}`를 부르고 닫힘. 아무것도 안 누르면 기록하지 않음. 쓰지 않기 스위치는 **프로필 학교 인증 칸**(학과 아래, `SchoolCard`)
+- **관리자 시간표 탭** (5단계, `/admin/timetables`, `AdminTimetableService`): 학교·학기(이번 학기 앞 1개~뒤 2개)·학과를 고르고 보기
+  - 관리자 등록: 묶음(제목 + 과목, 30과목까지)·과목 목록(제목 "과목 목록"인 줄에 더함, 300과목까지, 이름+시간이 같은 과목은 거부) 등록·통째로 수정·삭제. 직접 입력과 글 붙여넣기 AI 정리(회원과 같은 `/timetables/parse-text`, 관리자 계정의 하루 한도). `source`는 `MANUAL`·`AI_TEXT`. 제목은 학과·학기마다 겹치면 409(공백·대소문자 무시)
+  - 회원 목록에 지금 보이는 묶음·과목(회원 화면과 같은 `CatalogRule`, 아무도 빼지 않고 셈)을 숨김(`POST /hidden`)·해제(`DELETE /hidden/{id}`). 지금 안 보이는 것은 숨길 수 없음(404). 학과를 비우면 과목은 학교 전체, 숨긴 것 목록은 과목(학교 전체) + 그 학과 묶음
+  - 응답에 회원 번호·인원수 없음(`AdminTimetableApiTest`). 숨김 요약은 이름·시간·제목만
 - **방침**: `Policy.jsx` 1·2·5항에 반영. 변경 공지 초안은 `docs/notices/2026-12_course_catalog_notice.md`. 시행일(`EFFECTIVE_DATE` 하나)과 공지의 `[시행일]`은 머지할 때 사용자가 정함
 
 ---

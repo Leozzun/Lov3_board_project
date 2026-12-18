@@ -47,7 +47,7 @@ public class TimetableCourseCatalogServiceImpl implements TimetableCourseCatalog
     public CatalogCourseListResDto getDepartmentCourses(Long memberNo, int year, String term) {
         CatalogScope scope = scope(memberNo, year, term);
         if (scope.departmentKey() == null) return new CatalogCourseListResDto(null, List.of());
-        return new CatalogCourseListResDto(scope.member().getDepartment(), find(scope, scope.departmentKey(), "%", MAX_LIST));
+        return new CatalogCourseListResDto(scope.member().getDepartment(), find(scope.schoolId(), scope.year(), scope.term(), scope.member().getMemberNo(), scope.departmentKey(), "%", MAX_LIST));
     }
 
     @Override
@@ -57,18 +57,23 @@ public class TimetableCourseCatalogServiceImpl implements TimetableCourseCatalog
         String department = scope.departmentKey() == null ? null : scope.member().getDepartment();
         if (query.codePointCount(0, query.length()) < MIN_SEARCH_LENGTH) return new CatalogCourseListResDto(department, List.of());
         String pattern = "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        return new CatalogCourseListResDto(department, find(scope, null, pattern, MAX_SEARCH));
+        return new CatalogCourseListResDto(department, find(scope.schoolId(), scope.year(), scope.term(), scope.member().getMemberNo(), null, pattern, MAX_SEARCH));
     }
 
-    // departmentKey가 null이면 학교 전체
-    private List<CatalogCourseListResDto.Course> find(CatalogScope scope, String departmentKey, String namePattern, int limit) {
-        Long viewer = scope.member().getMemberNo();
-        List<String> keys = courseRepository.findVisibleCourseKeys(scope.schoolId(), scope.year(), scope.term(), departmentKey, viewer, namePattern, PageRequest.ofSize(limit));
+    @Override
+    @Transactional(readOnly = true)
+    public List<CatalogCourseListResDto.Course> adminList(Long schoolId, int year, String term, String departmentKey) {
+        return find(schoolId, year, term, CatalogScope.NO_VIEWER, departmentKey, "%", MAX_LIST);
+    }
+
+    // departmentKey가 null이면 학교 전체. viewer 것은 빼고 셈
+    private List<CatalogCourseListResDto.Course> find(Long schoolId, int year, String term, Long viewer, String departmentKey, String namePattern, int limit) {
+        List<String> keys = courseRepository.findVisibleCourseKeys(schoolId, year, term, departmentKey, viewer, namePattern, PageRequest.ofSize(limit));
         if (keys.isEmpty()) return List.of();
 
         // 과목마다, 그 안에서 시간표(사람)마다 한 줄. 같은 과목을 두 번 넣은 사람도 한 표
         Map<String, Map<Long, CatalogCourseRow>> byKey = new LinkedHashMap<>();
-        for (CatalogCourseRow r : courseRepository.findCatalogRows(scope.schoolId(), scope.year(), scope.term(), departmentKey, viewer, keys)) {
+        for (CatalogCourseRow r : courseRepository.findCatalogRows(schoolId, year, term, departmentKey, viewer, keys)) {
             byKey.computeIfAbsent(r.key(), k -> new LinkedHashMap<>()).putIfAbsent(r.semesterId(), r);
         }
         // 같은 과목이면 시간이 같으므로 시간은 하나만 읽음

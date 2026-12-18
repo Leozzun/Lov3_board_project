@@ -23,6 +23,9 @@ public interface TimetableCatalogService {
     // 과목이 바뀐 학기의 표시를 다시 계산 (lock을 잡은 같은 트랜잭션에서)
     void refresh(TimetableSemester semester);
 
+    // 관리자 등록분의 비교값을 다시 계산 (과목을 바꾼 같은 트랜잭션에서). 개수·연락처 조건 없음, 제목이 "과목 목록"이면 묶음이 아님
+    void refreshAdmin(TimetableSemester semester);
+
     // 학과를 바꾼 뒤: 새 학과로 다시 표시 (READ COMMITTED에서 부를 것)
     void onDepartmentChanged(Long memberNo);
 

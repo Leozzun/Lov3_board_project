@@ -73,4 +73,24 @@ public interface TimetableSemesterRepository extends JpaRepository<TimetableSeme
     @Query("SELECT s.timetableSemesterId FROM TimetableSemester s WHERE s.memberNo IS NULL "
             + "AND (s.shareKeyVersion IS NULL OR s.shareKeyVersion <> :version) ORDER BY s.timetableSemesterId")
     List<Long> findAdminRowsWithOldKeys(@Param("version") int version);
+
+    // ── 관리자 등록분 (member_no NULL, 5단계 관리자 시간표 탭) ──
+
+    @Query("SELECT s FROM TimetableSemester s WHERE s.memberNo IS NULL AND s.shareSchoolId = :schoolId AND s.year = :year AND s.term = :term "
+            + "AND s.shareDepartmentKey = :departmentKey ORDER BY s.shareTitle")
+    List<TimetableSemester> findAdminRows(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term,
+                                          @Param("departmentKey") String departmentKey);
+
+    @Query("SELECT s FROM TimetableSemester s WHERE s.timetableSemesterId = :id AND s.memberNo IS NULL")
+    Optional<TimetableSemester> findAdminRow(@Param("id") Long id);
+
+    // 관리자가 등록한 학과 (화면의 학과 고르기)
+    @Query("SELECT DISTINCT s.shareDepartment FROM TimetableSemester s WHERE s.memberNo IS NULL AND s.shareSchoolId = :schoolId AND s.year = :year AND s.term = :term "
+            + "ORDER BY s.shareDepartment")
+    List<String> findAdminDepartments(@Param("schoolId") Long schoolId, @Param("year") int year, @Param("term") String term);
+
+    // 과목·시간대는 DB FK ON DELETE CASCADE로 같이 삭제
+    @Modifying
+    @Query("DELETE FROM TimetableSemester s WHERE s.timetableSemesterId = :id AND s.memberNo IS NULL")
+    int deleteAdminRow(@Param("id") Long id);
 }

@@ -279,8 +279,8 @@ public class TimetableServiceImpl implements TimetableService {
         timetableCatalogService.onWithdraw(memberNo);
     }
 
-    // 입력값 검사 후 과목에 반영 (시간대는 통째로 교체)
-    private void apply(TimetableCourse course, CourseReqDto dto, LocalDateTime now) {
+    // 입력값 검사 후 과목에 반영 (시간대는 통째로 교체). 관리자 등록(AdminTimetableServiceImpl)도 씀
+    static void apply(TimetableCourse course, CourseReqDto dto, LocalDateTime now) {
         course.setName(required(dto.getName(), NAME_MAX, "과목 이름"));
         course.setProfessor(optional(dto.getProfessor(), TEXT_MAX, "교수"));
         course.setRoom(optional(dto.getRoom(), TEXT_MAX, "강의실"));
@@ -304,7 +304,7 @@ public class TimetableServiceImpl implements TimetableService {
         }
     }
 
-    private void checkTime(CourseTimeDto t) {
+    private static void checkTime(CourseTimeDto t) {
         if (t == null || t.getDayOfWeek() == null || t.getDayOfWeek() < 1 || t.getDayOfWeek() > 7) {
             throw new TimetableException("요일을 골라 주세요.");
         }
@@ -321,11 +321,11 @@ public class TimetableServiceImpl implements TimetableService {
         }
     }
 
-    private boolean fiveMinutes(LocalTime time) {
+    private static boolean fiveMinutes(LocalTime time) {
         return time.getSecond() == 0 && time.getNano() == 0 && time.getMinute() % 5 == 0;
     }
 
-    private BigDecimal checkCredit(BigDecimal credit) {
+    private static BigDecimal checkCredit(BigDecimal credit) {
         if (credit == null) return DEFAULT_CREDIT;
         if (credit.signum() < 0 || credit.compareTo(MAX_CREDIT) > 0 || credit.remainder(HALF).signum() != 0) {
             throw new TimetableException("학점은 0~10 사이 0.5 단위로 넣어 주세요.");
@@ -339,7 +339,7 @@ public class TimetableServiceImpl implements TimetableService {
     }
 
     // 그 학기에서 아직 안 쓴 색 중 첫 번째 (다 쓰면 과목 수로 돌려 씀)
-    private int nextColor(List<TimetableCourse> existing) {
+    static int nextColor(List<TimetableCourse> existing) {
         Set<Integer> used = new HashSet<>();
         existing.forEach(c -> used.add(c.getColorIndex()));
         for (int i = 0; i < COLOR_COUNT; i++) {
@@ -348,14 +348,14 @@ public class TimetableServiceImpl implements TimetableService {
         return existing.size() % COLOR_COUNT;
     }
 
-    private String required(String value, int max, String label) {
+    static String required(String value, int max, String label) {
         String v = value == null ? "" : value.strip();
         if (v.isEmpty()) throw new TimetableException(label + "을(를) 입력해 주세요.");
         if (v.codePointCount(0, v.length()) > max) throw new TimetableException(label + "은(는) " + max + "자 이하로 입력해 주세요.");
         return v;
     }
 
-    private String optional(String value, int max, String label) {
+    private static String optional(String value, int max, String label) {
         String v = value == null ? "" : value.strip();
         if (v.isEmpty()) return null;
         if (v.codePointCount(0, v.length()) > max) throw new TimetableException(label + "은(는) " + max + "자 이하로 입력해 주세요.");
@@ -363,13 +363,13 @@ public class TimetableServiceImpl implements TimetableService {
     }
 
     // 넣은 방법 (없으면 직접). 화면이 보내는 값이라 통계에만 씀
-    private String checkSource(String source, Set<String> allowed) {
+    static String checkSource(String source, Set<String> allowed) {
         String src = source == null ? TimetableCourse.SOURCE_MANUAL : source.strip().toUpperCase(Locale.ROOT);
         if (!allowed.contains(src)) throw new TimetableException("저장 방식이 올바르지 않아요.");
         return src;
     }
 
-    private String checkYearTerm(int year, String term) {
+    static String checkYearTerm(int year, String term) {
         if (year < MIN_YEAR || year > MAX_YEAR) throw new TimetableException("연도가 올바르지 않아요.");
         String t = term == null ? "" : term.strip().toUpperCase(Locale.ROOT);
         if (!TimetableSemester.TERMS.contains(t)) throw new TimetableException("학기가 올바르지 않아요.");

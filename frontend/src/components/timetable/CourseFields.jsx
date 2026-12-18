@@ -6,8 +6,9 @@ import TimeSelect from './TimeSelect'
  * value: { name, professor, room, credit, major, colorIndex, times: [{ dayOfWeek, startTime, endTime }] }
  * nameInput: 이름 칸을 바꿔 끼울 때 (id) => 요소 (과목 추가 창의 자동완성)
  * idPrefix: 한 화면에 여러 개를 놓을 때 label 연결용
+ * plain: 전공·색상 칸 없이 (관리자 시간표 등록)
  */
-export default function CourseFields({ value, onChange, idPrefix = 'course', nameInput }) {
+export default function CourseFields({ value, onChange, idPrefix = 'course', nameInput, plain }) {
   const set = (key, v) => onChange({ ...value, [key]: v })
   const setTime = (i, key, v) => set('times', value.times.map((t, j) => (j === i ? { ...t, [key]: v } : t)))
   const id = (name) => `${idPrefix}-${name}`
@@ -34,13 +35,15 @@ export default function CourseFields({ value, onChange, idPrefix = 'course', nam
           <label htmlFor={id('credit')}>학점</label>
           <input id={id('credit')} type="number" inputMode="decimal" min="0" max="10" step="0.5" value={value.credit} onChange={e => set('credit', e.target.value)} />
         </div>
-        <label className="board-check" style={{ minHeight: '44px' }}>
-          <input type="checkbox" checked={value.major} onChange={e => set('major', e.target.checked)} />
-          전공
-        </label>
+        {!plain && (
+          <label className="board-check" style={{ minHeight: '44px' }}>
+            <input type="checkbox" checked={value.major} onChange={e => set('major', e.target.checked)} />
+            전공
+          </label>
+        )}
       </div>
 
-      <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
+      {!plain && <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
         <legend style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>색상</legend>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           {PALETTE.map((c, i) => (
@@ -49,7 +52,7 @@ export default function CourseFields({ value, onChange, idPrefix = 'course', nam
                 border: value.colorIndex === i ? `3px solid ${c.fg}` : '1px solid rgba(0,0,0,0.12)' }} />
           ))}
         </div>
-      </fieldset>
+      </fieldset>}
 
       <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
         <legend style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>시간 (온라인 강의처럼 시간이 없으면 비워 둬도 돼요)</legend>
